@@ -5,6 +5,7 @@ import { refreshUsage, setChatSettings, setSettingsOpen, useAccountsSupported, u
 import { setPreference, usePreferences } from '../preferences'
 import { agentLabel } from '../labels'
 import { Segmented, SettingsGroup, SettingsRow, Toggle } from './SettingsControls'
+import { InfoTip } from './InfoTip'
 import { UsageAutomationSettings } from './UsageAutomationSettings'
 import { SettingsQuotaReadout } from './SettingsQuotaReadout'
 import { SettingsEmptyState } from './SettingsEmptyState'
@@ -56,6 +57,7 @@ export function UsageSettings() {
   const plans = providers.flatMap((provider) => (provider.planUsage ? [{ provider, plan: provider.planUsage }] : []))
   const display = usePreferences((s) => s.usageDisplay)
   const advice = usePreferences((s) => s.quotaAdvice)
+  const loginPoints = useCore((s) => s.chatSettings?.raccoonLoginPoints)
   const announcements = useCore((s) => s.chatSettings?.resetAnnouncements)
   return (
     <div className="quota-settings">
@@ -96,6 +98,14 @@ export function UsageSettings() {
         ) :
           <SettingsEmptyState icon={<GaugeIcon />} title={t('AgentAccounts.noUsage')} actions={accountsSupported ? <button type="button" className="button" onClick={() => setSettingsOpen(true, 'accounts')}>{t('AgentAccounts.manage')}</button> : undefined}>{connected ? t('SettingsPage.quotaEmptyHint') : t('ChatCommandSettings.connectToAntumiCoreToView')}</SettingsEmptyState>}
       </section>
+      {loginPoints !== undefined && (
+        <SettingsRow
+          label={<>{t('SettingsPage.raccoonLoginPoints')} <InfoTip text={t('SettingsPage.raccoonLoginPointsHint')} /></>}
+          control={(labelId) => (
+            <Toggle labelId={labelId} checked={loginPoints} disabled={!connected} onChange={(next) => void setChatSettings({ raccoonLoginPoints: next })} />
+          )}
+        />
+      )}
       <details className="settings-disclosure">
         <summary>{t('SettingsPage.quotaAdviceAndAlerts')}</summary>
       <SettingsRow
