@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { DEFAULT_ACCOUNT, type AgentKind, type AgentUsage } from '@antumi/protocol'
 import { readJsonIfExists, writePrivateJson } from '@antumi/protocol/node'
 import { fetchUsageJson, UsageFetchError, type UsageReading } from '../../usage-source'
-import { desktopProfile, raccoonHome, syncSignIn } from './raccoon-home'
+import { desktopProfile, raccoonHome, syncSignIn, tokenUser } from './raccoon-home'
 
 const Device = z.object({ clientDeviceId: z.string().trim().min(1) })
 const Balance = z.object({ code: z.literal(0), data: z.object({ available_points: z.number() }) })
@@ -12,18 +12,24 @@ const platform = process.platform === 'darwin' ? 'macos' : process.platform === 
 
 const failed = () => new UsageFetchError('request-failed', '无法读取小浣熊积分')
 
+type PointsSignIn = { headers: Record<string, string>; user: string | null }
+
 // syncSignIn returns the token of Antumi's box-agent copy and drops that copy on sign-out.
-async function pointsHeaders(): Promise<Record<string, string> | null> {
+// 'no-device': a desktop app that keeps no device id (older versions), so there is nothing to ask with.
+async function pointsSignIn(): Promise<PointsSignIn | 'signed-out' | 'no-device'> {
   const signIn = await syncSignIn(raccoonHome()).catch(() => { throw failed() })
-  if (signIn.state === 'missing') return null
+  if (signIn.state === 'missing') return 'signed-out'
   if (signIn.state === 'expired') throw new UsageFetchError('auth-expired', '小浣熊登录已过期')
   const identity = path.join(desktopProfile(), 'desktop-device-identity.json')
   const device = Device.safeParse(await readJsonIfExists(identity).catch(() => null)).data
-  if (!device) throw failed()
+  if (!device) return 'no-device'
   return {
-    Authorization: `Bearer ${signIn.token}`,
-    'X-Client-Platform': `desktop-${platform}`,
-    'X-Client-Device-ID': device.clientDeviceId
+    headers: {
+      Authorization: `Bearer ${signIn.token}`,
+      'X-Client-Platform': `desktop-${platform}`,
+      'X-Client-Device-ID': device.clientDeviceId
+    },
+    user: tokenUser(signIn.token)
   }
 }
 
@@ -38,9 +44,11 @@ async function pointsRequest(route: string, headers: Record<string, string>, bod
 }
 
 export async function raccoonUsage(): Promise<UsageReading> {
-  const headers = await pointsHeaders()
-  if (!headers) return { signedIn: false }
-  const answer = Balance.safeParse(await pointsRequest('points/v1/balance', headers)).data
+  const signIn = await pointsSignIn()
+  if (signIn === 'signed-out') return { signedIn: false }
+  // Nothing to show rather than a warning that stays: the app is signed in, only its balance cannot be asked for.
+  if (signIn === 'no-device') return { signedIn: true, windows: [], plan: null }
+  const answer = Balance.safeParse(await pointsRequest('points/v1/balance', signIn.headers)).data
   if (!answer) throw failed()
   const balance = answer.data.available_points
   return { signedIn: true, windows: [], plan: null, wallet: { balance: String(balance), hasCredits: balance > 0, unlimited: false } }
@@ -61,6 +69,10 @@ const DAY = 24 * 60 * 60_000
 const SHANGHAI = 8 * 60 * 60_000
 const RETRY = 10 * 60_000
 
+// The day last settled, and for whom: another account signing in the same day still claims its own.
+const Settled = z.object({ day: z.number(), user: z.string().nullable() })
+type Settled = z.infer<typeof Settled>
+
 export class RaccoonLoginPoints {
   private readonly agent: AgentKind = 'raccoon'
   private enabled = false
@@ -68,7 +80,7 @@ export class RaccoonLoginPoints {
   private timer?: NodeJS.Timeout
   private due = 0
   private retry = RETRY
-  private settled?: number
+  private settled?: Settled | null
 
   constructor(private readonly version: (agent: AgentKind) => string | null, private readonly refresh: (agent: AgentKind, account: string) => void) {}
 
@@ -98,14 +110,14 @@ export class RaccoonLoginPoints {
     const file = path.join(raccoonHome(), 'login-points-day.json')
     const day = Math.floor((Date.now() + SHANGHAI) / DAY)
     try {
-      this.settled ??= z.number().safeParse(await readJsonIfExists(file).catch(() => null)).data
-      if (this.settled !== day) {
-        const headers = await pointsHeaders()
-        // Without a login, wait for the next successful balance reading.
-        if (!headers || !this.enabled) return
-        await grantLoginPoints(headers, this.version(this.agent))
-        this.settled = day
-        await writePrivateJson(file, day).catch(() => {})
+      this.settled ??= Settled.safeParse(await readJsonIfExists(file).catch(() => null)).data ?? null
+      const signIn = await pointsSignIn()
+      // Without a login or a device id, wait for the next successful balance reading.
+      if (typeof signIn === 'string' || !this.enabled) return
+      if (this.settled?.day !== day || this.settled.user !== signIn.user) {
+        await grantLoginPoints(signIn.headers, this.version(this.agent))
+        this.settled = { day, user: signIn.user }
+        await writePrivateJson(file, this.settled).catch(() => {})
         if (this.enabled) this.refresh(this.agent, DEFAULT_ACCOUNT)
       }
       this.retry = RETRY

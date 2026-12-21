@@ -54,7 +54,7 @@ describe('Raccoon balance on the user’s own login', () => {
 
   it('stays offline without a login or a device identity', async () => {
     rmSync(device)
-    await expect(raccoonUsage()).rejects.toMatchObject({ code: 'request-failed' })
+    expect(await raccoonUsage()).toEqual({ signedIn: true, windows: [], plan: null })
     rmSync(source)
     expect(await raccoonUsage()).toEqual({ signedIn: false })
     expect(request).not.toHaveBeenCalled()
@@ -117,6 +117,25 @@ describe('opt-in Raccoon login points', () => {
     expect(request).toHaveBeenCalledTimes(2)
     next.setEnabled(false)
     expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('claims again the same day for another account', async () => {
+    const jwt = (sub: string) => `x.${Buffer.from(JSON.stringify({ sub })).toString('base64url')}.y`
+    writeFileSync(source, JSON.stringify({ access_token: jwt('alice') }))
+    request.mockImplementation(async () => Response.json({ code: 0, data: { granted: true } }))
+    const points = scheduler()
+    points.setEnabled(true)
+    await vi.waitFor(() => expect(refresh).toHaveBeenCalledOnce())
+    points.observed(reading)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(request).toHaveBeenCalledOnce()
+    points.setEnabled(false)
+    writeFileSync(source, JSON.stringify({ access_token: jwt('bob') }))
+    const next = scheduler()
+    next.setEnabled(true)
+    await vi.waitFor(() => expect(refresh).toHaveBeenCalledTimes(2))
+    expect(request).toHaveBeenCalledTimes(2)
+    next.setEnabled(false)
   })
 
   it('sends no client version where the desktop app was not detected', async () => {

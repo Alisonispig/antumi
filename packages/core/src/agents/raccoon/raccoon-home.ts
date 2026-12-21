@@ -54,14 +54,25 @@ function tokenOf(auth: Auth | undefined): string | null {
 
 // When a JWT says it ends, in ms; null for a token that does not say.
 export function tokenExpiry(token: string): number | null {
+  const exp = claims(token)?.exp
+  return exp === undefined ? null : exp * 1000
+}
+
+const Claims = z.looseObject({ exp: z.number().optional().catch(undefined), sub: z.union([z.string(), z.number()]).transform(String).optional().catch(undefined) })
+
+function claims(token: string): z.infer<typeof Claims> | null {
   const payload = token.split('.')[1]
   if (!payload) return null
   try {
-    const exp = z.looseObject({ exp: z.number() }).safeParse(JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'))).data?.exp
-    return exp === undefined ? null : exp * 1000
+    return Claims.safeParse(JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'))).data ?? null
   } catch {
     return null
   }
+}
+
+// Who a JWT is for, where it says: its sub claim.
+export function tokenUser(token: string): string | null {
+  return claims(token)?.sub ?? null
 }
 
 // The desktop app's sign-in without its refresh token: box-agent refreshes a token it can, and the

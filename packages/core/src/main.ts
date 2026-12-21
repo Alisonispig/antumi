@@ -698,6 +698,8 @@ for (const kind of AGENT_KINDS) {
 const workbuddy = workbuddyServices({ pluginStore: paths.workbuddyPlugins, accounts: () => accounts, balanceChanged: (id) => void usage.readAccount(workbuddy.agent, id) })
 usageSources[workbuddy.agent] = workbuddy.usage
 
+// Not for an agent the user turned off.
+const raccoonLoginPointsOn = (settings: ChatSettings) => settings.raccoonLoginPoints === true && !settings.disabledAgents?.includes('raccoon')
 const loginPoints = new RaccoonLoginPoints(
   (agent) => environment.current()?.checks.find((entry) => entry.tool === agent)?.version ?? null,
   (agent, id) => void usage.readAccount(agent, id)
@@ -1038,7 +1040,7 @@ const chatSettings = new ChatSettingsStore(paths.chatSettings, (settings) => {
   void autoArchive.sweep()
   void worktreeAutoClean.sweep()
   announcements.settingsChanged()
-  loginPoints.setEnabled(settings.raccoonLoginPoints === true)
+  loginPoints.setEnabled(raccoonLoginPointsOn(settings))
   server?.broadcast('system.chatSettingsChanged', { settings })
   const nextDefaultPermissionMode = settings.defaultPermissionMode ?? null
   const nextProjectColors = settings.projectColors ?? {}
@@ -1662,7 +1664,7 @@ pullRequests.current?.start()
 analytics.start()
 automation.start()
 announcements.start()
-loginPoints.setEnabled(chatSettings.current().raccoonLoginPoints, 30_000)
+loginPoints.setEnabled(raccoonLoginPointsOn(chatSettings.current()), 30_000)
 routines.start()
 schedules.start()
 autoArchive.start()
