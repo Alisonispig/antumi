@@ -5,6 +5,7 @@ import { mergeComposerImages } from '../browser-context'
 import { getLanguage, t, tr } from '../i18n'
 import { HelperStartOptions } from './HelperModelPicker'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import type { EditorState } from '@codemirror/state'
 import type { EditorView } from '@codemirror/view'
 import { hasReadOnlyFence, chatReferencesIn, chatReferencesFor, hasLeadingChatReference, commandOf, type ChatReference, agentDescriptor, canReuseConversation, channelPlatform, isLocked, type ChatImage, type ChatItem, type ChatQueued, type Conversation, type SavedChatCommand } from '@antumi/protocol'
 import { perform, useChatImagesSupported, useChatOptionsSupported, useCore, useFileMentionsSupported, usePastedTextSupported, useScheduleImagesSupported, useSchedulesSupported, useProductHelpEnabled } from '../core-store'
@@ -74,6 +75,10 @@ export function steerShortcutMode({ working, editing, canInterruptSend }: {
 
 function takesSuggestion(event: KeyboardEvent<HTMLElement>): boolean {
   return !event.repeat && isShortcut('accept-suggestion', event.nativeEvent)
+}
+
+export function suggestionTransaction(state: EditorState, suggestion: string) {
+  return state.update(state.replaceSelection(suggestion), { userEvent: 'input.complete', scrollIntoView: true })
 }
 
 // Images from two sources in order, each once.
@@ -797,9 +802,9 @@ function ComposerBody({ conversation, state, onSendNow, repairPermission, compac
           if (handingOff && (steersMessage(event) || sendsMessage(event))) {
             event.preventDefault()
             void handOff()
-          } else if (suggestion && takesSuggestion(event)) {
+          } else if (suggestion && takesSuggestion(event) && editorRef.current && !editorRef.current.state.readOnly) {
             event.preventDefault()
-            setText(suggestion)
+            editorRef.current.dispatch(suggestionTransaction(editorRef.current.state, suggestion))
           } else if (reusable && sendsToNewConversation(event)) {
             event.preventDefault()
             void sendNew()
