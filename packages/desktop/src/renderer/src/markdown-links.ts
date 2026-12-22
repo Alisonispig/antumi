@@ -1,3 +1,6 @@
+import { isNetworkSharePath } from '../../shared/preview-path'
+import { linkTarget } from './file-links'
+
 type Node = {
   type: string
   value?: string
@@ -10,7 +13,36 @@ const CJK = '[\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}\\p{Script=
 const CJK_START = new RegExp(`^${CJK}`, 'u')
 const CJK_END = new RegExp(`${CJK}$`, 'u')
 
+// A single path, with optional metadata such as artifact_kind or purpose on either side.
+const METADATA = String.raw`(?!path=)[\w-]+="[^"\r\n]*"`
+const FILE_CITATION = new RegExp(String.raw`:codex-file-citation\{[ \t]*(?:${METADATA}[ \t]+)*path="([^"\r\n]+)"(?:[ \t]+${METADATA})*[ \t]*\}`, 'g')
+
+// Only split prose, leaving code examples and existing link labels untouched.
+function citationLinks(node: Node): Node | Node[] {
+  const text = node.value
+  if (node.type !== 'text' || !text) return node
+  const parts: Node[] = []
+  let start = 0
+  for (const match of text.matchAll(FILE_CITATION)) {
+    // Codex gives a filesystem path, so a literal % must survive URL decoding.
+    const url = match[1]!.replaceAll('%', '%25')
+    const target = linkTarget(url)
+    if (target?.kind !== 'file' || isNetworkSharePath(target.path)) continue
+    const name = target.path.split(/[\\/]/).at(-1)
+    if (!name) continue
+    if (match.index > start) parts.push({ type: 'text', value: text.slice(start, match.index) })
+    parts.push({ type: 'link', url, children: [{ type: 'text', value: name }] })
+    start = match.index + match[0].length
+  }
+  if (!start) return node
+  if (start < text.length) parts.push({ type: 'text', value: text.slice(start) })
+  return parts
+}
+
 function inlineParts(node: Node): Node[] {
+  if (node.children?.some((child) => child.value?.includes(':codex-file-citation{'))) {
+    node.children = node.children.flatMap(citationLinks)
+  }
   return (node.children ?? []).flatMap((child) =>
     ['strong', 'emphasis', 'delete'].includes(child.type) ? inlineParts(child) : [child])
 }
