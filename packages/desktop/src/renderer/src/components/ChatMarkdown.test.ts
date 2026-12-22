@@ -157,6 +157,19 @@ describe('chat link presentation', () => {
     }
   })
 
+  it('keeps a Windows path whose backslashes Markdown would read as escapes', () => {
+    const desktop = window.antumi
+    Object.assign(window, { antumi: { platform: 'win32', revealFile: vi.fn() } })
+    try {
+      const path = 'C:\\Users\\me\\.codex\\[draft] (1).xlsx'
+      const html = render(`> 见 :codex-file-citation{path="${path}"} 和 :codex-file-citation{path="D:\\a\\_x_.md"}`)
+      expect(html).toContain(`data-file-path="${path}">[draft] (1).xlsx</button>`)
+      expect(html).toContain('data-file-path="D:\\a\\_x_.md">_x_.md</button>')
+    } finally {
+      Object.assign(window, { antumi: desktop })
+    }
+  })
+
   it('shows multiple file names in place when file actions are unavailable', () => {
     const html = render('See :codex-file-citation{path="/a/first.pdf"} and :codex-file-citation{path="/b/second.xlsx"}.')
     expect(html).toContain('<p>See first.pdf and second.xlsx.</p>')
