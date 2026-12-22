@@ -131,6 +131,8 @@ export type AgentDescriptor = {
   // that claims it every day says of it; deviceMissing: what this computer needs before it can claim one (AccountCheckin.blocked);
   // signInUnsupported: what an account is told whose kind of sign-in has no check-in to read (AccountCheckin.unsupported).
   accountCheckin?: { sites: readonly string[]; enable: { label: string; hint: string }; hint: string; deviceMissing: string; signInUnsupported?: string }
+  // Daily login reward claimed with the desktop app's sign-in, outside managed accounts.
+  desktopLoginPoints?: true
   // What its conversations make with the account they run as, spending that account's credits: tools only its own conversations get.
   accountMedia?: readonly ('image' | 'video')[]
   // Needs Antumi's MCP step-progress tool because its headless protocol leaves out its own checklist tool.
