@@ -789,7 +789,8 @@ function ComposerBody({ conversation, state, onSendNow, repairPermission, compac
             : workingPlaceholder({ awaiting: turn === 'awaiting', queueable, steerable, interruptSendable }, { send: currentShortcutLabel('send-message', shortcuts), steer: steerKey, interrupt: currentShortcutLabel('interrupt-turn', shortcuts) }))
         }
         setValue={(next) => {
-          if (suggestion && next.text) setDismissed(suggestion)
+          // Taking it reports here too: only other text puts it away.
+          if (suggestion && next.text && next.text !== suggestion.replace(/\r\n?/g, '\n')) setDismissed(suggestion)
           setValue(next)
         }}
         onPasteCapture={(event) => {
