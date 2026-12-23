@@ -393,9 +393,12 @@ describe('letting go of a machine', () => {
     let answer: (id: string) => void = () => {}
     const b = await join(serverB())
     const kept = (await b.link.request('tabs.open', {})).tab
-    const a = await join({ ...serverA(), hostId: () => new Promise<string>((resolve) => { answer = resolve }) })
+    // Asked only as the tab opens, for the partition it is to be in.
+    let asked = () => {}
+    const pending = new Promise<void>((resolve) => { asked = resolve })
+    const a = await join({ ...serverA(), hostId: () => new Promise<string>((resolve) => { answer = resolve; asked() }) })
     const opening = a.link.request('tabs.open', {}).catch(() => null)
-    await b.link.request('status', {})
+    await pending
     await host.disconnect('ssh:a', { closeTabs: true })
     answer(ID_A)
     await opening
