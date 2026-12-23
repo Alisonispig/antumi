@@ -358,7 +358,7 @@ describe('a machine\'s session over restarts', () => {
 describe('a plugin\'s sign-in', () => {
   const KEY = 'a'.repeat(64)
   const OWN = `persist:antumi-plugin-${KEY}`
-  const session = { key: KEY, site: { id: 'forum', origin: 'https://forum.test', loginPath: '/login' } }
+  const session = { key: KEY, site: { id: 'forum', origin: 'https://forum.example', loginPath: '/login' } }
   type Core = Awaited<ReturnType<typeof join>>
   const ask = ({ link }: Core, action: 'open' | 'status' | 'disconnect') => link.request('plugin.session', { ...session, request: { action, site: 'forum' } })
   const signedIn = async (at: BrowserMachine) => {
@@ -422,6 +422,65 @@ describe('a plugin\'s sign-in', () => {
     expect(sessionOf(`${OWN}-${ID_B}`).clearStorageData).not.toHaveBeenCalled()
     expect((await a.link.request('tabs.list', {})).tabs).toEqual([])
     expect((await b.link.request('tabs.list', {})).tabs.map((tab) => tab.id)).toEqual([other])
+  })
+})
+
+describe('a plugin\'s tab of another machine', () => {
+  const KEY = 'a'.repeat(64)
+  const refused = { reason: 'plugin-site-denied' }
+  const open = async ({ link }: Awaited<ReturnType<typeof join>>, origin = 'https://forum.example') =>
+    (await link.request('plugin.session', { key: KEY, site: { id: 'forum', origin, loginPath: '/login' }, request: { action: 'open', site: 'forum' } })).tabId ?? ''
+  const load = (tabId: string, url: string, resourceType = 'mainFrame') => new Promise<CallbackResponse>((resolve) => {
+    const contents = contentsOf(tabId)
+    contents.session.gate?.({ url, resourceType, webContentsId: contents.id }, resolve)
+  })
+
+  it('is kept from this computer and its network, where this computer\'s own goes as ever', async () => {
+    const a = await join(serverA())
+    const here = await join(machine('local'))
+    const theirs = await open(a)
+    const own = await open(here)
+    for (const url of ['http://localhost:3000/', 'http://192.168.1.1/', 'http://[::ffff:127.0.0.1]:8080/', 'file:///etc/hosts']) {
+      await expect(a.link.request('navigate', { tabId: theirs, to: { url } }), url).rejects.toMatchObject(refused)
+    }
+    expect((await here.link.request('navigate', { tabId: own, to: { url: 'http://localhost:3000/' } })).outcome).toBe('done')
+    // Where a page sends itself, a redirect or a frame of it.
+    expect(await load(theirs, 'http://127.0.0.1:8080/')).toEqual({ cancel: true })
+    expect(await load(theirs, 'http://127.0.0.1:8080/', 'subFrame')).toEqual({ cancel: true })
+    expect(await load(theirs, 'https://cdn.example.com/', 'subFrame')).toEqual({})
+    expect(await load(own, 'http://127.0.0.1:8080/')).toEqual({})
+  })
+
+  it('says why, where a redirect took it there', async () => {
+    const a = await join(serverA())
+    const tabId = await open(a)
+    const { session } = contentsOf(tabId)
+    const gate = session.gate
+    session.gate = (details, callback) => gate?.({ ...details, url: 'http://10.0.0.1/admin' }, callback)
+    await expect(a.link.request('navigate', { tabId, to: { url: 'https://forum.example/go' } })).rejects.toMatchObject(refused)
+  })
+
+  it('has no sign-in at such an address, nor a request to one', async () => {
+    const a = await join(serverA())
+    await expect(open(a, 'https://127.0.0.1:8443')).rejects.toMatchObject(refused)
+    const site = { id: 'forum', origin: 'https://forum.example', requestOrigins: ['https://192.168.1.1'], loginPath: '/login' }
+    sessionOf((contentsOf(await open(a))).session.partition).cookies.get = async () => [{}]
+    fake.request.mockClear()
+    await expect(a.link.request('plugin.session', { key: KEY, site, request: { action: 'request', site: 'forum', origin: 'https://192.168.1.1', path: '/' } })).rejects.toMatchObject(refused)
+    expect(fake.request).not.toHaveBeenCalled()
+  })
+
+  it('leaves its other tabs their way: they go out through that machine', async () => {
+    const a = await join(serverA())
+    expect((await a.link.request('tabs.open', { url: 'http://localhost:3000/' })).outcome).toBe('done')
+  })
+
+  it('cannot be asked for by a key that names another machine', async () => {
+    const a = await join(serverA())
+    const request = { action: 'status' as const, site: 'forum' }
+    const site = { id: 'forum', origin: 'https://forum.example', loginPath: '/login' }
+    for (const key of [`${KEY}-${ID_B}`, `${KEY.slice(0, 27)}-${ID_B}`, '', '../x']) await expect(a.link.request('plugin.session', { key, site, request }), key).rejects.toThrow()
+    expect([...fake.sessions.keys()].filter((partition) => partition.includes(ID_B))).toEqual([])
   })
 })
 

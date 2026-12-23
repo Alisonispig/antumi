@@ -37,10 +37,12 @@ export function machinePartition(host: HostKey, hostId: string | null): string {
   return `${SHARED_PARTITION}-${validHostId(hostId) ?? `at-${createHash('sha256').update(host).digest('hex').slice(0, 32)}`}`
 }
 
+export const PLUGIN_PARTITION = 'persist:antumi-plugin-'
+
 // The session of a plugin's sign-in, by the machine whose core runs the plugin: `key` comes from the
 // plugin's folder there, and two machines may have the same path, or another plugin at it. The machine
 // with the shared partition keeps the names from before there were several, and the sign-ins in them;
 // another's carry what sets its own partition apart, which is on record and so never changes.
 export function pluginPartition(key: string, ofMachine: string): string {
-  return `persist:antumi-plugin-${key}${ofMachine.slice(SHARED_PARTITION.length)}`
+  return `${PLUGIN_PARTITION}${key}${ofMachine.slice(SHARED_PARTITION.length)}`
 }

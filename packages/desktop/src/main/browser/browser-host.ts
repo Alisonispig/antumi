@@ -9,6 +9,7 @@ import * as actions from './actions'
 import { withinDeadline } from './action-deadline'
 import { HostError } from './host-error'
 import { HostGate } from './host-gate'
+import { refusedFromElsewhere } from './own-network'
 import { startHostServer, type HostServer } from './host-server'
 import { startTabProxy } from './tab-cdp-proxy'
 import { TabRegistry, type Tab } from './tabs'
@@ -19,7 +20,7 @@ import { bindBrowserShortcuts } from './browser-shortcuts'
 import { browserContextMenuTemplate, type BrowserContextMenuLabels } from './browser-context-menu'
 import { BrowserCapture } from './browser-capture'
 import { BrowserDownloads } from './browser-downloads'
-import { pluginPartition, type BrowserEntry, type BrowserMachine } from './browser-machine'
+import { PLUGIN_PARTITION, pluginPartition, type BrowserEntry, type BrowserMachine } from './browser-machine'
 import type { BrowserPartitions } from './browser-partitions'
 import { UserInputs } from './user-input'
 import { pluginSessionRequest } from './plugin-session-request'
@@ -27,6 +28,7 @@ import { opensAsWindow, popupWindowOptions, POPUPS_PER_TAB } from './popup-windo
 
 // Longer than the gate's wait, so a navigation held for the user is not a timeout.
 const NAVIGATION_TIMEOUT_MS = 35_000
+const REFUSED_ADDRESS = '其他电脑上的插件不能打开这台电脑或本地网络的地址'
 const READY: BrowserStatus = { state: 'ready', running: true }
 
 type Navigation = BrowserHostResult<'navigate'>
@@ -202,6 +204,10 @@ export async function startBrowserHost(slot: WindowSlot, hostFile: string, parti
     return machine.ready
   }
 
+  // A plugin's tab goes out from this computer whichever machine the plugin is on, so another's is
+  // kept from what only this computer reaches.
+  const fromElsewhere = (host: HostKey, partition: string | undefined): boolean => host !== 'local' && partition?.startsWith(PLUGIN_PARTITION) === true
+
   const gate = new HostGate((webContentsId) => {
     const tab = tabOf(webContentsId)
     if (tab) return tab
@@ -354,7 +360,7 @@ export async function startBrowserHost(slot: WindowSlot, hostFile: string, parti
     const view = new WebContentsView({ webPreferences: { partition, sandbox: true, contextIsolation: true, nodeIntegration: false } })
     view.setBounds({ x: 0, y: 0, ...BROWSER_VIEWPORT })
     const contents = view.webContents
-    gate.install(contents.session)
+    gate.install(contents.session, fromElsewhere(machine.at.host, partition))
     followSiteUserAgent(contents, () => deviceOf(tabOf(contents.id)?.viewport ?? null) !== 'desktop')
     await contents.loadURL('about:blank')
     const scaleState: ViewportScaleState = { applied: 1, desired: 1, seq: 0, syncing: false, changing: false }
@@ -505,6 +511,7 @@ export async function startBrowserHost(slot: WindowSlot, hostFile: string, parti
   const goto = async (tab: Tab, to: BrowserNavigateTo): Promise<Navigation> => {
     const { page } = tab
     const registry = registryOf(tab)
+    if ('url' in to && fromElsewhere(tab.host, partitionOfTab.get(tab.id)) && refusedFromElsewhere(normalizeBrowserUrl(to.url))) throw new HostError('plugin-site-denied', REFUSED_ADDRESS)
     try {
       if ('url' in to) await page.goto(normalizeBrowserUrl(to.url), { waitUntil: 'load', timeout: NAVIGATION_TIMEOUT_MS })
       else if (to.history === 'back') await page.goBack({ waitUntil: 'load', timeout: NAVIGATION_TIMEOUT_MS })
@@ -512,6 +519,7 @@ export async function startBrowserHost(slot: WindowSlot, hostFile: string, parti
       else await page.reload({ waitUntil: 'load', timeout: NAVIGATION_TIMEOUT_MS })
     } catch (error) {
       const outcome = gate.takeOutcome(tab.id)
+      if (outcome === 'refused') throw new HostError('plugin-site-denied', REFUSED_ADDRESS)
       if (outcome !== 'done') return { tab: registry.describe(tab), outcome, snapshot: null }
       const message = error instanceof Error ? error.message : String(error)
       // A slow page still shows what it has; anything else is a failure the agent should know,
@@ -638,6 +646,11 @@ export async function startBrowserHost(slot: WindowSlot, hostFile: string, parti
         await current.clearStorageData()
         await current.clearCache()
         return { connected: false }
+      }
+      // Said here, as a sign-in page opens after the answer is out.
+      if (host !== 'local' && (request.action === 'open' || request.action === 'request')) {
+        const target = request.action === 'request' ? request.origin ?? site.origin : site.origin
+        if (refusedFromElsewhere(target)) throw new HostError('plugin-site-denied', REFUSED_ADDRESS)
       }
       if (request.action === 'open') {
         const existing = pluginTabs()[0]

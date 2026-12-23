@@ -16,6 +16,8 @@ async function run() {
   app.setPath('userData', path.join(home, 'user-data'))
   app.commandLine.appendSwitch('ignore-certificate-errors')
   app.commandLine.appendSwitch('disable-gpu')
+  // Another machine's sign-in is refused at a loopback address, so its fixture goes by a name.
+  app.commandLine.appendSwitch('host-resolver-rules', 'MAP forum.example 127.0.0.1')
   await app.whenReady()
   let writes = 0
   let followed = 0
@@ -61,39 +63,47 @@ async function run() {
   const link = await connectBrowserHost(endpoint)
   const otherMachine = await host.connect({ host: 'ssh:other', hostId: async () => null, proxy: null, mirror: null })
   const elsewhere = await connectBrowserHost({ ...endpoint, ...otherMachine })
-  const site = { id: 'forum', origin, loginPath: '/login' }
+  const here = { id: 'forum', origin, loginPath: '/login' }
+  const there = { ...here, origin: `https://forum.example:${address.port}` }
+  const siteFor = (from: typeof link) => from === link ? here : there
+  // Core is asked about a site that is no local one; its user says yes.
+  elsewhere.onEvent((event) => { if (event.event === 'hostCheck') void elsewhere.request('host.resolve', { checkId: event.checkId, allow: true }) })
   const key = createHash('sha256').update('plugin-one').digest('hex')
   const other = createHash('sha256').update('plugin-two').digest('hex')
-  const status = (key: string, from = link) => from.request('plugin.session', { key, site, request: { action: 'status', site: 'forum' } })
+  const status = (key: string, from = link) => from.request('plugin.session', { key, site: siteFor(from), request: { action: 'status', site: 'forum' } })
   const login = async (key: string, from = link) => {
-    const result = await from.request('plugin.session', { key, site, request: { action: 'open', site: 'forum' } })
+    const result = await from.request('plugin.session', { key, site: siteFor(from), request: { action: 'open', site: 'forum' } })
     assert.ok(result.tabId)
     const until = Date.now() + 5000
     while (!(await status(key, from)).connected && Date.now() < until) await new Promise((resolve) => setTimeout(resolve, 25))
     assert.equal((await status(key, from)).connected, true)
+    return result.tabId
   }
   try {
     assert.equal((await status(key)).connected, false)
     await login(key)
     console.log('smoke: signed in, reading local private endpoint')
-    const read = await link.request('plugin.session', { key, site, request: { action: 'request', site: 'forum', path: '/private' } })
+    const read = await link.request('plugin.session', { key, site: here, request: { action: 'request', site: 'forum', path: '/private' } })
     assert.equal(JSON.parse(read.response?.body ?? '{}').authenticated, true)
     assert.equal((await status(other)).connected, false)
-    await assert.rejects(link.request('plugin.session', { key: other, site, request: { action: 'request', site: 'forum', path: '/private' } }))
-    await link.request('plugin.session', { key, site, request: { action: 'request', site: 'forum', path: '/csrf' } })
-    const reply = await link.request('plugin.session', { key, site, request: { action: 'request', site: 'forum', path: '/reply', method: 'POST', headers: { 'x-csrf-token': 'fixture-csrf' }, body: 'raw=fixture' } })
+    await assert.rejects(link.request('plugin.session', { key: other, site: here, request: { action: 'request', site: 'forum', path: '/private' } }))
+    await link.request('plugin.session', { key, site: here, request: { action: 'request', site: 'forum', path: '/csrf' } })
+    const reply = await link.request('plugin.session', { key, site: here, request: { action: 'request', site: 'forum', path: '/reply', method: 'POST', headers: { 'x-csrf-token': 'fixture-csrf' }, body: 'raw=fixture' } })
     console.log('smoke: local write confirmed')
     assert.equal(reply.response?.status, 200)
     assert.equal(writes, 1)
     assert.equal(reply.response?.headers['set-cookie'], undefined)
-    const redirect = await link.request('plugin.session', { key, site, request: { action: 'request', site: 'forum', path: '/redirect' } })
+    const redirect = await link.request('plugin.session', { key, site: here, request: { action: 'request', site: 'forum', path: '/redirect' } })
     assert.equal(redirect.response?.status, 302)
     assert.equal(followed, 0)
     await login(other)
     // The same plugin at the same path on another machine is signed in there on its own.
     assert.equal((await status(key, elsewhere)).connected, false)
-    await login(key, elsewhere)
-    await link.request('plugin.session', { key, site, request: { action: 'disconnect', site: 'forum' } })
+    const theirTab = await login(key, elsewhere)
+    // A redirect to this computer is stopped in Chromium's own network stack.
+    await assert.rejects(elsewhere.request('navigate', { tabId: theirTab, to: { url: `${there.origin}/redirect` } }), { reason: 'plugin-site-denied' })
+    assert.equal(followed, 0)
+    await link.request('plugin.session', { key, site: here, request: { action: 'disconnect', site: 'forum' } })
     assert.equal((await status(key)).connected, false)
     assert.equal((await status(other)).connected, true)
     assert.equal((await status(key, elsewhere)).connected, true)
