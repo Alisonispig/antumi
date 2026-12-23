@@ -7398,6 +7398,8 @@
     "failed": "Could not change this setting."
   },
   "HostNotice": {
+    "sameComputer": "The same computer as {host}",
+    "sameComputerDetails": "This is the same computer as {host}, which is connected already, so it is not connected a second time. Switch one of the two off. If it is a copy of that computer, such as a cloned virtual machine, delete ~/.antumi/host-id on the copy, restart its backend, then switch it off and on here.",
     "noBrowser": "Connected, without the built-in browser",
     "noBrowserDetails": "Agents on this computer cannot use the built-in browser ({detail}). It is tried again when the computer reconnects, or once you switch it off and on."
   },

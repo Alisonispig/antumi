@@ -17,8 +17,17 @@ export function useHostOf(key: HostKey): ConnectedHost | null {
   return useBackendLocation(({ hosts }) => hosts.find((host) => host.key === key) ?? null)
 }
 
+// The host already connected that this one is the same computer as.
+export function sameComputer(host: ConnectedHost): string | null {
+  if (host.sameAs === undefined) return null
+  const first = useBackendLocation.getState().hosts.find(({ key }) => key === host.sameAs)
+  return first ? hostLabel(first) : host.sameAs
+}
+
 // How a host fares, in a word or two; one that cannot talk to this app says that before anything else.
 export function hostStatus(host: ConnectedHost): string {
+  const same = sameComputer(host)
+  if (same !== null) return t('HostNotice.sameComputer', { host: same })
   if (host.mismatch && (host.state === 'up' || host.state === 'interrupted')) return t('BackendLocation.stateMismatch')
   switch (host.state) {
     case 'off': return t('BackendLocation.stateOff')
@@ -30,6 +39,7 @@ export function hostStatus(host: ConnectedHost): string {
 }
 
 export function hostLevel(host: ConnectedHost): StatusLevel {
+  if (host.sameAs !== undefined) return 'warning'
   switch (host.state) {
     case 'off': return 'muted'
     case 'starting': return 'progress'

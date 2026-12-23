@@ -75,9 +75,12 @@ async function app(left: Left = {}, { dir, distros = [], core = {} }: { dir?: st
   }
   const local = session('local', null)
   const told: ConnectedHost[][] = []
+  // Which machine each host's core says it is on; one that is not here is too old to say.
+  const machines = new Map<string, string>()
   const backend = new AppBackend({ ...inDir(home), onHostsChanged: (hosts) => told.push(hosts) }, {
     local,
     open: async (location, reports) => { opened.push(location); return session(hostKey(location), reports) },
+    hostId: async (endpoint) => machines.get(endpoint.token) ?? null,
     wslSupported: async () => distros.length > 0,
     distros: async () => ({ status: 'ok', distros })
   })
@@ -90,7 +93,7 @@ async function app(left: Left = {}, { dir, distros = [], core = {} }: { dir?: st
   const states = async () => Object.fromEntries((await backend.hosts()).map(({ key, state }) => [key, state]))
   const read = async (file: string): Promise<unknown> => JSON.parse(await readFile(join(home, file), 'utf8'))
   const recorded = async () => ({ hosts: await read('backend-hosts.json'), servers: await read('backend-servers.json').catch(() => null) })
-  return { backend, local, at, made, opened, told, states, recorded, home }
+  return { backend, local, at, made, opened, told, states, recorded, home, machines }
 }
 
 const three = { hosts: { on: ['local', A, B] }, servers: [{ host: 'dev@a', name: '生产机' }, { host: 'dev@b' }] }
@@ -278,6 +281,102 @@ describe('several hosts at once', () => {
     await new Promise((resolve) => setTimeout(resolve, 5))
     expect(backend.connected(B)).toBeNull()
     expect(told).toHaveLength(said)
+  })
+})
+
+describe('one computer reached two ways', () => {
+  const row = async (backend: AppBackend, key: HostKey) => (await backend.hosts()).find((host) => host.key === key)
+  // A is up first, then B.
+  async function both(ids: [HostKey, string][]) {
+    const made = await app({ hosts: { on: [A, B] }, servers: [{ host: 'dev@a' }, { host: 'dev@b' }] })
+    for (const [host, id] of ids) made.machines.set(host, id)
+    const started = made.backend.start()
+    const [a, b] = [await made.at(A), await made.at(B)]
+    a.settle(null)
+    await vi.waitFor(async () => expect((await made.states())[A]).toBe('up'))
+    b.settle(null)
+    await started
+    return { ...made, a, b }
+  }
+
+  it('is connected once, by the first way, which the other says', async () => {
+    const { backend, a, b, told } = await both([[A, 'one'], [B, 'one']])
+    expect(await row(backend, A)).not.toHaveProperty('sameAs')
+    expect(await row(backend, B)).toMatchObject({ on: true, state: 'off', sameAs: A })
+    expect([backend.connected(A), backend.connected(B), await backend.settled(B)]).toEqual([A, null, null])
+    expect([a.stop.mock.calls.length, b.stop.mock.calls.length]).toEqual([0, 1])
+    // No window ever hears that it is up, so none connects to it.
+    expect(told.flat().filter(({ key, state }) => key === B && state === 'up')).toEqual([])
+  })
+
+  it('goes over to the second once the first is switched off', async () => {
+    const { backend, at, machines, states } = await both([[A, 'one'], [B, 'one']])
+    expect(await backend.setOn(A, false)).toBe('done')
+    ;(await at(B, 1)).settle(null)
+    await vi.waitFor(async () => expect(await states()).toMatchObject({ [A]: 'off', [B]: 'up' }))
+    expect(await row(backend, B)).not.toHaveProperty('sameAs')
+    // The first, on again, is now the second.
+    expect(machines.get(A)).toBe('one')
+    await backend.setOn(A, true)
+    ;(await at(A, 1)).settle(null)
+    await vi.waitFor(async () => expect(await row(backend, A)).toMatchObject({ sameAs: B }))
+    expect((await states())[B]).toBe('up')
+  })
+
+  it('stays with the first while that is out of reach, and when its core restarts', async () => {
+    const { backend, a, made, states } = await both([[A, 'one'], [B, 'one']])
+    a.reports?.link(false)
+    expect(await row(backend, B)).toMatchObject({ sameAs: A })
+    a.reports?.link(true)
+    const { endpoint } = a.at
+    a.at.endpoint = null
+    await backend.sessions.endpoint(A)
+    a.at.endpoint = endpoint
+    await backend.sessions.endpoint(A)
+    expect(await states()).toMatchObject({ [A]: 'up', [B]: 'off' })
+    expect(made.get(B)).toHaveLength(1)
+  })
+
+  it('is two again once the first says it is another, as a copy given its own id does', async () => {
+    const { backend, a, at, machines, states } = await both([[A, 'one'], [B, 'one']])
+    machines.set('restarted', 'two')
+    if (a.at.endpoint) a.at.endpoint = { ...a.at.endpoint, token: 'restarted' }
+    await backend.sessions.endpoint(A)
+    ;(await at(B, 1)).settle(null)
+    await vi.waitFor(async () => expect(await states()).toMatchObject({ [A]: 'up', [B]: 'up' }))
+  })
+
+  it('is never said of a core too old to say which it is on, nor of two that differ', async () => {
+    for (const ids of [[], [[A, 'one']], [[A, 'one'], [B, 'two']]] satisfies [HostKey, string][][]) {
+      const { states } = await both(ids)
+      expect(await states()).toMatchObject({ [A]: 'up', [B]: 'up' })
+    }
+  })
+
+  it('may be this one, reached through its own ssh', async () => {
+    const { backend, local, at, machines, states } = await app({ hosts: { on: ['local', A] }, servers: [{ host: 'dev@a' }] })
+    machines.set('local', 'one').set(A, 'one')
+    const started = backend.start()
+    local.settle(null)
+    await vi.waitFor(async () => expect((await states()).local).toBe('up'))
+    ;(await at(A)).settle(null)
+    await started
+    expect(await row(backend, A)).toMatchObject({ sameAs: 'local' })
+    await backend.setOn('local', false)
+    ;(await at(A, 1)).settle(null)
+    await vi.waitFor(async () => expect(await states()).toEqual({ local: 'off', [A]: 'up' }))
+  })
+
+  it('found out only after a restart takes the browser back from the second', async () => {
+    const { backend, b, machines, states } = await both([[A, 'one'], [B, 'two']])
+    const calls: string[] = []
+    backend.useBrowser({ connect: async ({ host }) => { calls.push(`+${host}`); return { port: 9, token: host } }, disconnect: async (host) => { calls.push(`-${host}`) } })
+    await vi.waitFor(() => expect(calls).toHaveLength(2))
+    machines.set('restarted', 'one')
+    if (b.at.endpoint) b.at.endpoint = { ...b.at.endpoint, token: 'restarted' }
+    expect(await backend.sessions.endpoint(B)).toBeNull()
+    await vi.waitFor(() => expect(calls).toContain(`-${B}`))
+    expect(await states()).toMatchObject({ [A]: 'up', [B]: 'off' })
   })
 })
 

@@ -31,7 +31,7 @@ export type AppBackendOptions = SessionOpenerOptions & {
   onHostsChanged?: (hosts: ConnectedHost[]) => void
 }
 
-export type AppBackendParts = Partial<Pick<BackendSessionsParts, 'local' | 'open'>> & {
+export type AppBackendParts = Partial<Pick<BackendSessionsParts, 'local' | 'open' | 'hostId'>> & {
   distros?: typeof listDistros
   wslSupported?: () => Promise<boolean>
 }
@@ -68,8 +68,26 @@ export class AppBackend {
       onCoreReady: (host, endpoint) => options.onCoreReady?.(host, endpoint),
       onSshStartup: (host, progress) => options.onSshStartup?.({ host, progress }),
       onReconnect: (host) => { if (this.browserProblems.has(host)) this.lend(host) },
-      onChange: () => this.tell()
+      ...(parts.hostId ? { hostId: parts.hostId } : {}),
+      onChange: (host) => this.hostChanged(host)
     })
+  }
+
+  private hostChanged(host: HostKey): void {
+    // One found to be another's computer only after its core restarted may have the browser already.
+    if (this.sessions.sameAs(host)) this.queueLending(host, async (browser) => browser.disconnect(host))
+    this.tell()
+    this.connectFreed()
+  }
+
+  // One that was the same computer as another takes its place once that one is let go of.
+  private connectFreed(): void {
+    if (this.stopped) return
+    for (const host of this.on) {
+      if (!this.sessions.freed(host)) continue
+      this.sessions.stop(host)
+      void this.launch(host)
+    }
   }
 
   // Connects to every host that is on, all at once. Done when each is up or has failed, which none of
@@ -160,6 +178,7 @@ export class AppBackend {
     const location = this.locationOf(key)
     const on = this.isOn(key)
     const core = on ? this.sessions.core(key) : null
+    const sameAs = on ? this.sessions.sameAs(key) : null
     const browserProblem = on ? this.browserProblems.get(key) : undefined
     const distro = location.kind === 'wsl' ? this.distros.find(({ name }) => name === location.distro) : undefined
     return {
@@ -175,6 +194,7 @@ export class AppBackend {
       newer: key !== 'local' && core?.version !== undefined && compareVersions(core.version, this.options.version) > 0,
       mismatch: !core || core.protocolVersion === PROTOCOL_VERSION ? null : core.protocolVersion > PROTOCOL_VERSION ? 'app' : 'backend',
       distro: distro ? { version: distro.version, isDefault: distro.isDefault } : null,
+      ...(sameAs ? { sameAs } : {}),
       ...(browserProblem === undefined ? {} : { browserProblem })
     }
   }
@@ -270,6 +290,7 @@ export class AppBackend {
     this.sessions.stop(host)
     this.browserProblems.delete(host)
     this.queueLending(host, async (browser) => browser.disconnect(host))
+    this.connectFreed()
   }
 
   // Adds a server and switches it on.

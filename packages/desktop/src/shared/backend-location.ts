@@ -168,6 +168,9 @@ export const ConnectedHost = z.object({
   mismatch: z.enum(['app', 'backend']).nullable(),
   // What wsl.exe says of a distro; null for one it has not listed, and for any other place.
   distro: z.object({ version: z.union([z.literal(1), z.literal(2)]), isDefault: z.boolean() }).nullable(),
+  // The host connected before it that is the same computer, by what its core says; this one is on and
+  // not connected then, and takes over once that one is off. Left out for a computer of its own.
+  sameAs: HostKey.optional(),
   // Why its agents have no built-in browser though it is connected; left out where nothing is wrong.
   browserProblem: z.string().optional()
 })

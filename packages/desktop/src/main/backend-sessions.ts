@@ -1,4 +1,4 @@
-import { connectRpc, coreUrl, type CoreEndpoint } from '@antumi/protocol'
+import { connectRpc, coreUrl, PROTOCOL_VERSION, type CoreEndpoint } from '@antumi/protocol'
 import type { BackendStop, DaemonBuildState } from '@antumi/protocol/node'
 import { hostKey, type BackendAccess, type BackendLocation, type BackendProblem, type HostKey, type HostStartup, type HostState, type RemoteBackend, type SshBackendProblem, type SshStartupProgress, type SshStartupStage } from '../shared/backend-location'
 import { backendAccess, type BackendElsewhere, type BackendFiles } from './linux-backend/backend-elsewhere'
@@ -48,8 +48,9 @@ export type BackendSessionsParts = {
   hostId?(endpoint: CoreEndpoint): Promise<string | null>
 }
 
-// Null from a core too old to say.
+// Null from a core too old to say, or that this app cannot talk to.
 async function askHostId(endpoint: CoreEndpoint): Promise<string | null> {
+  if (endpoint.protocolVersion !== PROTOCOL_VERSION) return null
   const rpc = await connectRpc(coreUrl(endpoint))
   rpc.close()
   return rpc.hostId ?? null
@@ -66,6 +67,13 @@ type HostEntry = {
   // The end of the session before it at this host, whose last step may still be running there.
   before: Promise<unknown> | null
   problem: BackendProblem | null
+  // Which machine it is, as the core with this token said; null from one too old to say.
+  hostId: string | null
+  askedOf: string | null
+  asking: Promise<void> | null
+  // The host connected before it that is the same machine: this one is let go of, and is no host of
+  // its own until that one is.
+  sameAs: HostKey | null
   connecting: Promise<BackendProblem | null> | null
   started: Promise<BackendProblem | null> | null
   startup: SshStartup
@@ -93,6 +101,10 @@ export class BackendSessions {
       stopped: false,
       before: before && Promise.allSettled([before.before, before.connecting]).then(() => before.session?.ended?.()),
       problem: null,
+      hostId: null,
+      askedOf: null,
+      asking: null,
+      sameAs: null,
       connecting: here ? Promise.resolve(null) : null,
       started: null,
       // A session let go of may still have something to say, about a host since started anew.
@@ -161,6 +173,9 @@ export class BackendSessions {
       session.stop()
       return this.failed(host, entry, problem)
     }
+    // Whether it is a machine already connected is known before anybody hears that it is up.
+    await this.reach(host, entry).catch(() => null)
+    if (entry.stopped || entry.sameAs) return null
     this.changed(host, entry, { up: true })
     return null
   }
@@ -169,9 +184,8 @@ export class BackendSessions {
   start(location: BackendLocation): Promise<BackendProblem | null> {
     const host = hostKey(location)
     const entry = this.entryFor(host)
-    entry.started ??= host === 'local' ? this.startHere(entry) : this.connect(location).then(async (problem) => {
-      const endpoint = entry.up ? await this.reach(host, entry).catch(() => null) : null
-      if (endpoint && !entry.stopped) this.parts.onCoreReady?.(host, endpoint)
+    entry.started ??= host === 'local' ? this.startHere(entry) : this.connect(location).then((problem) => {
+      if (entry.up && !entry.lost && entry.core && !entry.stopped) this.parts.onCoreReady?.(host, entry.core)
       return problem
     })
     return entry.started
@@ -184,7 +198,7 @@ export class BackendSessions {
       const problem = await this.parts.local.start()
       if (problem) return this.failed('local', entry, problem)
       if (await this.reach('local', entry)) return null
-      return entry.stopped ? null : this.failed('local', entry, { kind: 'start', detail: '' })
+      return entry.stopped || entry.sameAs ? null : this.failed('local', entry, { kind: 'start', detail: '' })
     } catch (error) {
       return this.failed('local', entry, { kind: 'start', detail: String(error) })
     }
@@ -193,10 +207,52 @@ export class BackendSessions {
   // Asks a session where its core is, and keeps what that says of the host.
   private async reach(host: HostKey, entry: HostEntry): Promise<CoreEndpoint | null> {
     const endpoint = (await entry.session?.endpoint()) ?? null
+    if (endpoint && entry.askedOf !== endpoint.token) await (entry.asking ??= this.identify(host, entry, endpoint).finally(() => { entry.asking = null }))
     if (entry.stopped) return null
+    if (entry.sameAs) {
+      this.changed(host, entry, { up: false, core: endpoint, problem: null })
+      return null
+    }
     if (endpoint) this.changed(host, entry, { core: endpoint, lost: false, problem: null })
     else if (entry.core || host !== 'local') this.changed(host, entry, { lost: true })
     return endpoint
+  }
+
+  // Asked of each core once. The first host to say an id has it for as long as it is switched on, out of
+  // reach or not, so two ways to one machine never take turns. A core that could not be asked is no
+  // duplicate, keeps what was known of it, and is asked again the next time it is reached.
+  private async identify(host: HostKey, entry: HostEntry, endpoint: CoreEndpoint): Promise<void> {
+    let id: string | null
+    try {
+      id = await (this.parts.hostId ?? askHostId)(endpoint)
+    } catch (error) {
+      console.error(`[antumi] the core at ${host} did not say which machine it is on`, error)
+      return
+    }
+    if (entry.stopped) return
+    entry.askedOf = endpoint.token
+    entry.hostId = id
+    const first = id === null ? undefined : [...this.entries].find(([, other]) => other !== entry && !other.stopped && !other.sameAs && other.hostId === id)
+    entry.sameAs = first?.[0] ?? null
+    if (!first) return
+    console.error(`[antumi] ${host} is the same computer as ${first[0]}, which is connected already`)
+    entry.session?.stop()
+    if (host !== 'local') entry.session = null
+  }
+
+  // The host this one is another way to; null for a host of its own.
+  sameAs(host: HostKey): HostKey | null {
+    const entry = this.entries.get(host)
+    return entry && !entry.stopped ? entry.sameAs : null
+  }
+
+  // Whether it was let go of for another that has since been switched off, or turned out to be another
+  // machine: starting it again after stop() connects to it.
+  freed(host: HostKey): boolean {
+    const same = this.sameAs(host)
+    if (!same) return false
+    const first = this.entries.get(same)
+    return !first || first.stopped || first.sameAs !== null || first.hostId !== this.entries.get(host)?.hostId
   }
 
   // Once a host is no longer on its way: whether it is connected.
@@ -214,10 +270,12 @@ export class BackendSessions {
     return this.entries.get(host)?.problem ?? null
   }
 
-  // For a host that is to be connected; one not started yet is about to be.
-  state(host: HostKey): Exclude<HostState, 'off'> {
+  // For a host that is to be connected; one not started yet is about to be. `off` is one let go of as
+  // the same machine as another.
+  state(host: HostKey): HostState {
     const entry = this.entries.get(host)
     if (!entry || entry.stopped) return 'starting'
+    if (entry.sameAs) return 'off'
     if (entry.problem) return 'failed'
     if (entry.lost) return 'interrupted'
     return entry.core ? 'up' : 'starting'
@@ -306,10 +364,8 @@ export class BackendSessions {
 
   private async hostId(host: HostKey): Promise<string | null> {
     try {
-      const endpoint = await this.endpoint(host)
-      return endpoint ? await (this.parts.hostId ?? askHostId)(endpoint) : null
-    } catch (error) {
-      console.error(`[antumi] the core at ${host} did not say which machine it is on`, error)
+      return await this.endpoint(host) ? this.entries.get(host)?.hostId ?? null : null
+    } catch {
       return null
     }
   }

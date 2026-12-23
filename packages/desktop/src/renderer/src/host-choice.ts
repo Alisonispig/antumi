@@ -4,9 +4,9 @@ import { useBackendLocation } from './backend-location-state'
 import { coreOf } from './hosts'
 
 // The hosts there are to choose from where a page or a form asks which one it is about: those switched
-// on, this machine first. With fewer than two there is nothing to choose, and nothing asks.
+// on, this machine first, and one computer once. With fewer than two there is nothing to choose, and nothing asks.
 export function hostsToChoose(hosts: readonly ConnectedHost[]): readonly ConnectedHost[] {
-  const on = hosts.filter((host) => host.on)
+  const on = hosts.filter((host) => host.on && host.sameAs === undefined)
   return [...on.filter(({ key }) => key === 'local'), ...on.filter(({ key }) => key !== 'local')]
 }
 

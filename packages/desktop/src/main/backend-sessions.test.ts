@@ -257,6 +257,22 @@ describe('one host', () => {
     expect(sessions.state('ssh:a')).toBe('up')
   })
 
+  it('is no other\'s double when its core cannot be asked, and is asked again when next reached', async () => {
+    const { a, here } = setup()
+    const asked = vi.fn(async (): Promise<string | null> => 'one')
+    const sessions = new BackendSessions({ local: here, open: async () => a.session, hostId: asked })
+    await sessions.start({ kind: 'local' })
+    asked.mockRejectedValueOnce(new Error('timed out'))
+    a.starting.resolve(null)
+    await sessions.start(at('a'))
+    expect(sessions.state('ssh:a')).toBe('up')
+    expect(await sessions.endpoint('ssh:a')).toBeNull()
+    expect(sessions.sameAs('ssh:a')).toBe('local')
+    // Asked once of each core that answered.
+    await sessions.endpoint('local')
+    expect(asked).toHaveBeenCalledTimes(3)
+  })
+
   it('installs nothing when stopped before its session opened, and opens anew when started again', async () => {
     const { a, open, sessions } = setup()
     const first = sessions.start(at('a'))
