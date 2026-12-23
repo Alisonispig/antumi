@@ -5,12 +5,14 @@ import type { CoreState } from './host-store'
 
 type Records<T> = Readonly<Record<string, T>>
 
-// What several hosts list by id, as one: their ids differ. With one host it is that host's own record,
+// What several hosts list by id, as one; an id two of them have is the first's, as hostOf says. With one host it is that host's own record,
 // so nothing is copied and what is derived from it is kept as before.
 export function mergedRecords<T>(each: readonly OfHost<Records<T>>[]): Records<T> {
   const [first] = each
   if (each.length <= 1) return first?.value ?? {}
-  return Object.assign({}, ...each.map(({ value }) => value))
+  const all: Record<string, T> = {}
+  for (const { value } of each) for (const [id, record] of Object.entries(value)) if (!Object.hasOwn(all, id)) all[id] = record
+  return all
 }
 
 const NONE: Records<never> = {}

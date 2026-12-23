@@ -14,12 +14,15 @@ import { authorizePreview } from './agent-preview'
 import { openFileInBrowser } from './browser-state'
 import { renameConversation } from './components/ConversationActions'
 import { moveTask } from './components/TaskActions'
+import { setChatPage, useChat } from './chat-state'
 import { useConfirmDialog } from './confirm-dialog'
 import { closeTerminal, perform, receivePlugins, setChatSettings, setInboxOpen, startHostConnection } from './core-store'
-import { renameDiscussion } from './discussions'
+import { getAllTodos, receiveTodos } from './conversation-todos'
+import { renameDiscussion, useDiscussionPosts } from './discussions'
 import { exportFileTabs, hasUnsavedFiles, markedDirty, openedFile, updateFileTabs } from './file-tabs'
 import { HostScope, readHosts, useCore, useHostKey } from './host-scope'
 import { coreOf, hostInFront, hostKeys, hostOf, perHost, registerHost, removeHost, subscribeHosts } from './hosts'
+import { mergedRecords } from './merged-hosts'
 import { createPerHostStore } from './per-host-store'
 import { usePluginLooks } from './plugin-looks'
 import { usePreferences } from './preferences'
@@ -271,6 +274,101 @@ describe('two connections', () => {
     await vi.advanceTimersByTimeAsync(5000)
     expect(useWindow.getState()).toMatchObject({ section: 'conversations', pluginPage: null })
     stops.forEach((stop) => stop())
+  })
+})
+
+// As a machine copied from another has: the ids of everything from before the copy.
+describe('an id two hosts list', () => {
+  const connect = async (host: HostKey, core: ReturnType<typeof fakeCore>) => {
+    vi.mocked(connectRpc).mockResolvedValueOnce(core.rpc)
+    const stop = startHostConnection(host)
+    await vi.advanceTimersByTimeAsync(0)
+    return stop
+  }
+  const titles = (host: HostKey) => Object.values(coreOf(host).getState().conversations).map(({ title }) => title)
+  beforeEach(() => { vi.mocked(connectRpc).mockReset().mockRejectedValue(new Error('no more cores')) })
+
+  it.each([['first', [HERE, SERVER]], ['last', [SERVER, HERE]]] as const)('is the first host\'s, that one connecting %s, in every view', async (_name, order) => {
+    const here = fakeCore({ 'conversations.list': [conversation(1, 'Here')], 'tasks.list': [task(3)] })
+    const server = fakeCore({ 'conversations.list': [conversation(1, 'There'), conversation(2, 'Only there')], 'tasks.list': [task(3)] })
+    const stops: (() => void)[] = []
+    for (const host of order) stops.push(await connect(host, host === HERE ? here : server))
+    expect([hostOf(uuid(1)), hostOf(uuid(2)), hostOf(uuid(3))]).toEqual([HERE, SERVER, HERE])
+    expect([titles(HERE), titles(SERVER)]).toEqual([['Here'], ['Only there']])
+    expect(coreOf(SERVER).getState().tasks).toEqual({})
+    here.clear()
+    server.clear()
+
+    void renameConversation(uuid(1), 'New name')
+    void moveTask(uuid(3), 'done')
+    void perform(hostOf(uuid(1)), (rpc) => rpc.call('conversations.delete', { id: uuid(1) }))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(here.asked.map(({ method }) => method)).toEqual(expect.arrayContaining(['conversations.rename', 'tasks.move', 'conversations.delete']))
+    expect(server.asked).toEqual([])
+    stops.forEach((stop) => stop())
+  })
+
+  it('is told of by that host alone: what the other says of it changes nothing', async () => {
+    const here = fakeCore({ 'conversations.list': [conversation(1, 'Here')], 'tasks.list': [task(3)] })
+    const server = fakeCore({ 'conversations.list': [conversation(1, 'There')], 'tasks.list': [task(3)] })
+    const stops = [await connect(HERE, here), await connect(SERVER, server)]
+    coreOf(HERE).setState({ discussions: { [uuid(4)]: discussion(4) } })
+    useDiscussionPosts.setState({ [uuid(4)]: [] })
+    receiveTodos(uuid(1), [])
+    setChatPage(uuid(1), { items: [], before: null })
+    useWindow.setState({ selectedConversationId: uuid(1), selectedId: uuid(3), selectedDiscussionId: uuid(4) })
+    const before = [coreOf(HERE).getState(), coreOf(SERVER).getState(), useWindow.getState(), useChat.getState(), useDiscussionPosts.getState(), getAllTodos()]
+    vi.mocked(console.warn).mockClear()
+
+    server.say('conversations.changed', { conversation: conversation(1, 'Renamed there') })
+    server.say('conversations.chatItems', { conversationId: uuid(1), items: [{ id: 'i', stageId: uuid(8), type: 'user', text: 'from there', at: 1 }] })
+    server.say('conversations.chatDelta', { conversationId: uuid(1), stageId: uuid(8), itemId: 'i', append: 'more' })
+    server.say('todos.changed', { conversationId: uuid(1), groups: [] })
+    server.say('conversations.deleted', { id: uuid(1) })
+    server.say('tasks.changed', { task: { ...task(3), title: 'Renamed there' } })
+    server.say('tasks.deleted', { id: uuid(3) })
+    server.say('discussions.deleted', { id: uuid(4) })
+    server.say('discussions.posts', { discussionId: uuid(4), posts: [] })
+    // Text that streams in is held back for a moment.
+    await vi.advanceTimersByTimeAsync(200)
+    expect([coreOf(HERE).getState(), coreOf(SERVER).getState(), useWindow.getState(), useChat.getState(), useDiscussionPosts.getState(), getAllTodos()]).toEqual(before)
+    // Said once for each id.
+    expect(vi.mocked(console.warn).mock.calls.filter(([text]) => String(text).includes('ignored'))).toHaveLength(3)
+
+    here.say('conversations.deleted', { id: uuid(1) })
+    expect(useWindow.getState().selectedConversationId).toBeNull()
+    stops.forEach((stop) => stop())
+  })
+
+  it('is the other\'s once the first is gone, which lists what it has again', async () => {
+    const here = fakeCore({ 'conversations.list': [conversation(1, 'Here')] })
+    const server = fakeCore({ 'conversations.list': [conversation(1, 'There')] })
+    const stopHere = await connect(HERE, here)
+    const stopServer = await connect(SERVER, server)
+    expect(titles(SERVER)).toEqual([])
+    vi.mocked(connectRpc).mockResolvedValueOnce(fakeCore({ 'conversations.list': [conversation(1, 'There')] }).rpc)
+    stopHere()
+    removeHost(HERE)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(server.rpc.close).toHaveBeenCalledOnce()
+    expect(titles(SERVER)).toEqual(['There'])
+    expect(hostOf(uuid(1))).toBe(SERVER)
+    stopServer()
+  })
+
+  it('leaves a host that shares none connected when another goes', async () => {
+    const stopHere = await connect(HERE, fakeCore({ 'conversations.list': [conversation(1)] }))
+    const server = fakeCore({ 'conversations.list': [conversation(2)] })
+    const stopServer = await connect(SERVER, server)
+    stopHere()
+    removeHost(HERE)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(server.rpc.close).not.toHaveBeenCalled()
+    stopServer()
+  })
+
+  it('is one record, the first host\'s, where the lists are merged', () => {
+    expect(mergedRecords([{ host: HERE, value: { a: 1, b: 2 } }, { host: SERVER, value: { b: 3, c: 4 } }])).toEqual({ a: 1, b: 2, c: 4 })
   })
 })
 
