@@ -6,7 +6,7 @@ import { agentProfileTemplateModel, startingAgent, type AgentProfileTemplate } f
 import { draftAskers, draftedText, redrafted, redraftOverwrites, requestAgentProfileDraft, type DraftFailure } from '../agent-profile-drafting'
 import { dispatchesToNobody, helpSummary, restSummary, runtimeSummary, withCapability } from '../agent-profile-form'
 import { newAgentConversation } from '../pinned-agents'
-import { composerDraft } from '../composer-drafts'
+import { composerDraft, newConversationSlot } from '../composer-drafts'
 import { insertIntoComposer } from '../composer-insertions'
 import { useReadsByInstruction, useAgentAvatarSupported, useAgentCoordinatorSupported, useAgentMemorySupported, useAgentPermissionsSupported, useCodingRulesEnabled, useCore, useProfileDelegationModeSupported, useHostKey, usePerform } from '../core-store'
 import { useWindow } from '../window-store'
@@ -48,7 +48,7 @@ import { AgentHomeStatus } from './AgentHomeStatus'
 import { AgentChannelThreads } from './AgentChannelThreads'
 import { groupSections } from '../agent-groups'
 import './agent-profile-editor.css'
-import { coreOf } from '../hosts'
+import { coreOf, hostKeys } from '../hosts'
 
 // A skill as the checklist names it, and the skills of each repository as its groups.
 const skillId = (ref: SkillRef) => `${ref.repo}/${ref.skill}`
@@ -242,7 +242,8 @@ export function AgentProfileEditor({ profile, seed, template, copyFrom, imported
     onSaved(saved)
     if (!tryIt) return
     // Into the new conversation's own input, only where nothing written there would be added to.
-    if (!composerDraft(null).text.trim()) insertIntoComposer(null, { text: t('ProfileEditor.tryPrompt'), images: [] })
+    const slot = newConversationSlot(host, hostKeys())
+    if (!composerDraft(slot).text.trim()) insertIntoComposer(slot, { text: t('ProfileEditor.tryPrompt'), images: [] })
     newAgentConversation(host, saved.id)
   }
   const agents = installed.includes(fields.agent) ? installed : [fields.agent, ...installed]

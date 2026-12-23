@@ -39,7 +39,7 @@ import { SourceMark } from './SourceMark'
 import { ProjectPicker } from './ProjectPicker'
 import { DraftBranchPicker, useProjectBranches } from './DraftBranchPicker'
 import { useGitShortfall, worktreeBlockerText } from '../git-requirement'
-import { composerDraft, EMPTY_DRAFT, saveComposerDraft } from '../composer-drafts'
+import { composerDraft, EMPTY_DRAFT, newConversationSlot, saveComposerDraft } from '../composer-drafts'
 import { inboxKey, investigationMode, rememberInvestigationProjects } from '../source-inboxes'
 import { draftChoiceFor, providerChoiceKey, rememberedPick, type DraftChoice } from '../draft-choices'
 import { agentDefaultModelChoice, type ModelChoice } from '../agent-models'
@@ -50,7 +50,7 @@ import { useNow } from '../usage-format'
 import { ModelsUnavailableNote } from './ModelsUnavailableNote'
 import { DraftModeSwitch } from './DraftModeSwitch'
 import { AgentAvatar } from './AgentAvatar'
-import { coreOf } from '../hosts'
+import { coreOf, hostKeys } from '../hosts'
 
 type DraftPicks = Record<string, { model?: string; effort?: string; serviceTier?: string }>
 type DraftCatalog = ChatCatalog | null | 'failed' | 'retrying' | 'unsupported'
@@ -181,7 +181,8 @@ export function ConversationDraft() {
   const accounts = useCore((state) => state.accounts)
   const initial = from?.configuration
   const draftProfile = reusableAgentProfile(profiles, draftProfileId, initial?.agent)
-  const composerId = helpDraft ? 'antumi-help' : from?.key ?? null
+  const [slot] = useState(() => newConversationSlot(host, hostKeys()))
+  const composerId = helpDraft ? (slot === null ? 'antumi-help' : `antumi-help:${host}`) : from?.key ?? slot
   // Unset when nothing settles it, for each start to pick.
   // The title greets by the time of day until the user picks an agent, then names it.
   const [agentPicked, setAgentPicked] = useState(false)
