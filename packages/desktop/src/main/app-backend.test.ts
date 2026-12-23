@@ -151,6 +151,7 @@ describe('the one host the app is on', () => {
     expect(backend.access()).toEqual({ where: { kind: 'ssh', host: 'dev@box' }, filesHere: false })
     expect(backend.toBackendPath('/a')).toBeNull()
     expect(backend.files()).toBe(files)
+    expect(await backend.currentHost()).toEqual({ host: 'ssh:dev@box', settled: true })
     // Only the server's core is let into the browser: this machine's must not find it as its own.
     const connect = vi.fn(async (_machine: BrowserMachine) => ({ port: 9, token: 'server' }))
     await backend.joinBrowser({ connect })
@@ -184,6 +185,7 @@ describe('the one host the app is on', () => {
     expect((await backend.coreEndpoint())?.port).toBe(1)
     expect(backend.access()).toEqual({ where: null, filesHere: true })
     const connect = vi.fn(async (_machine: BrowserMachine) => ({ port: 9, token: 'here' }))
+    expect(await backend.currentHost()).toEqual({ host: 'local', settled: false })
     await backend.joinBrowser({ connect })
     expect(connect.mock.calls).toMatchObject([[{ host: 'local', proxy: null, mirror: null }]])
     expect(server.setBrowserHost).not.toHaveBeenCalled()

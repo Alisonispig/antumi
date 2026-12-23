@@ -32,6 +32,7 @@ import { PanelWindows, parseDockPayload, parseHandoff, parsePanelCommands, parse
 import { panelWindowBounds, panelWindowHash, type PanelKind } from '../shared/panel-window'
 import { PanelBrowserContext, PanelQuote, PanelReceipt } from '../shared/panel-window'
 import { startBrowserHost, type BrowserHost } from './browser/browser-host'
+import { BrowserPartitions } from './browser/browser-partitions'
 import { WindowSlot } from './browser/window-slot'
 import { findBookmarkSources, htmlBookmarks, readBookmarkSource, type BookmarkPlaces } from './browser/bookmark-import'
 import { defaultBrowserHomepage } from './browser/browser-homepage'
@@ -1396,7 +1397,8 @@ void app.whenReady().then(async () => {
   void removeUpdateLeftovers()
   // After the backend: ensureBackend may move the home, and the host file belongs in the one core reads.
   void backendStart.catch(() => {}).then(async () => {
-    browserHost = await startBrowserHost(slot, antumiPaths().browserHostFile, confirmLeavePage, (key) => uiText(key))
+    const partitions = await BrowserPartitions.load(join(app.getPath('userData'), 'browser-partitions.json'), await backend.currentHost())
+    browserHost = await startBrowserHost(slot, antumiPaths().browserHostFile, partitions, confirmLeavePage, (key) => uiText(key))
     await backend.joinBrowser(browserHost)
   }).catch((error: unknown) => console.error('[antumi] the browser host did not start', error))
   // The place the app switched away from is still running; its requests and finished turns are

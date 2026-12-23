@@ -19,7 +19,8 @@ import { bindBrowserShortcuts } from './browser-shortcuts'
 import { browserContextMenuTemplate, type BrowserContextMenuLabels } from './browser-context-menu'
 import { BrowserCapture } from './browser-capture'
 import { BrowserDownloads } from './browser-downloads'
-import { machinePartition, type BrowserEntry, type BrowserMachine } from './browser-machine'
+import type { BrowserEntry, BrowserMachine } from './browser-machine'
+import type { BrowserPartitions } from './browser-partitions'
 import { UserInputs } from './user-input'
 import { pluginSessionRequest } from './plugin-session-request'
 import { opensAsWindow, popupWindowOptions, POPUPS_PER_TAB } from './popup-window'
@@ -123,13 +124,14 @@ type MachineTabs = {
 // connects over the host server with its own token, reaches only its own tabs, and keeps every
 // policy; this only does.
 // hostFile: where this machine's core looks for the host.
+// partitions: the session each machine's tabs live in.
 // confirmLeave: asks the user, there and then, whether to leave a page that asks before it is left.
-export async function startBrowserHost(slot: WindowSlot, hostFile: string, confirmLeave: () => boolean, label: BrowserContextMenuLabels): Promise<BrowserHost> {
+export async function startBrowserHost(slot: WindowSlot, hostFile: string, partitions: BrowserPartitions, confirmLeave: () => boolean, label: BrowserContextMenuLabels): Promise<BrowserHost> {
   const machines = new Map<HostKey, MachineTabs>()
   const views = new Map<string, WebContentsView>()
   const captures = new Map<string, BrowserCapture>()
   // The session each tab is in: its machine's, or a plugin's.
-  const partitions = new Map<string, string>()
+  const partitionOfTab = new Map<string, string>()
   const pluginRequests = new Map<string, Set<AbortController>>()
   type ViewportScaleState = { applied: number; desired: number; seq: number; syncing: boolean; changing: boolean }
   const viewportScales = new Map<string, ViewportScaleState>()
@@ -174,11 +176,8 @@ export async function startBrowserHost(slot: WindowSlot, hostFile: string, confi
   }
   const prepare = async (machine: MachineTabs): Promise<string> => {
     if (!machine.partition) {
-      const { host } = machine.at
-      const named = machinePartition(host, host === 'local' ? null : await machine.at.hostId())
-      // Two places giving one id (a copied VM, two aliases of a server) still have a way out each.
-      const taken = [...machines.values()].some((other) => other !== machine && other.partition === named)
-      machine.partition = taken ? machinePartition(host, null) : named
+      const connected = (host: string) => [...machines.values()].some((other) => other.connected && other.at.host === host)
+      machine.partition = await partitions.resolve(machine.at.host, () => machine.at.hostId(), connected)
     }
     const { partition } = machine
     await applyProxy(machine, partition)
@@ -235,7 +234,7 @@ export async function startBrowserHost(slot: WindowSlot, hostFile: string, confi
     const view = views.get(tab.id)
     if (view) slot.release(view)
     views.delete(tab.id)
-    partitions.delete(tab.id)
+    partitionOfTab.delete(tab.id)
     awake.delete(tab.id)
     captures.delete(tab.id)
     viewportScales.delete(tab.id)
@@ -331,7 +330,7 @@ export async function startBrowserHost(slot: WindowSlot, hostFile: string, confi
     const byUser = userInputs.opensForUser(tab.id, acting, Date.now())
     if (opensAsWindow(details, { byUser, agentActing: acting, shown: slot.visibleTabId() === tab.id })) {
       if (!http && url !== 'about:blank') return { action: 'deny' }
-      const partition = partitions.get(tab.id)
+      const partition = partitionOfTab.get(tab.id)
       if (!partition || (popupsOfTab.get(tab.id)?.size ?? 0) >= POPUPS_PER_TAB) return { action: 'deny' }
       return { action: 'allow', createWindow: (options) => openPopup(tab, partition, opener, details.features, options).webContents }
     }
@@ -444,7 +443,7 @@ export async function startBrowserHost(slot: WindowSlot, hostFile: string, confi
     captures.set(tab.id, capture)
     viewportScales.set(tab.id, scaleState)
     views.set(tab.id, view)
-    partitions.set(tab.id, partition)
+    partitionOfTab.set(tab.id, partition)
     slot.rest(view)
     contents.once('destroyed', () => {
       userInputs.forget(tab.id)
@@ -519,7 +518,7 @@ export async function startBrowserHost(slot: WindowSlot, hostFile: string, confi
   // A link opened from a tab gets a tab of the same owner's; one the user opened is theirs to take,
   // as their click took the tab it came from.
   const openLinkTab = (opener: Tab, url: string, byUser: boolean) => {
-    void open(machineOf(opener.host), opener.conversationId, null, opener.userOwned, partitions.get(opener.id)).then((opened) => {
+    void open(machineOf(opener.host), opener.conversationId, null, opener.userOwned, partitionOfTab.get(opener.id)).then((opened) => {
       // Sent before anything else can emit tabs: core shows the new tab only when this input lands
       // on a tab its latest tabs event added (BrowserService's freshTabs).
       if (byUser) emit(opened.host, { event: 'userInput', tabId: opened.id })
@@ -576,6 +575,7 @@ export async function startBrowserHost(slot: WindowSlot, hostFile: string, confi
     machine.closed = false
     machines.set(host, machine)
     if (machine.partition) await applyProxy(machine, machine.partition)
+    void partitions.learnId(host, at.hostId).catch(() => {})
     const entry = { port: server.port, token: server.admit(host) }
     if (host === 'local') {
       await changeHostFile(async () => {
@@ -624,7 +624,7 @@ export async function startBrowserHost(slot: WindowSlot, hostFile: string, confi
       siteUserAgents(current)
       // A plugin's sign-in is this app's, not a machine's: signing out ends every request on it, but
       // a tab another machine's core has there is that core's to close.
-      const pluginTabs = () => machine.tabs.all().filter((tab) => partitions.get(tab.id) === partition)
+      const pluginTabs = () => machine.tabs.all().filter((tab) => partitionOfTab.get(tab.id) === partition)
       if (request.action === 'disconnect') {
         for (const controller of pluginRequests.get(key) ?? []) controller.abort()
         await Promise.all(pluginTabs().map((tab) => tab.attachment.close()))

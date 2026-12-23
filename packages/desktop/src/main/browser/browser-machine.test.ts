@@ -4,9 +4,9 @@ import { machinePartition } from './browser-machine'
 const ID = 'b0a4f3a2-6a4c-4a6e-9d55-0d1f5c7f3c11'
 
 describe('machinePartition', () => {
-  it('keeps this machine\'s sign-ins where they are, whatever its core says', () => {
-    expect(machinePartition('local', null)).toBe('persist:antumi-browser')
-    expect(machinePartition('local', ID)).toBe('persist:antumi-browser')
+  it('names a machine, this one included, by its id, never by the shared name', () => {
+    expect(machinePartition('local', ID)).toBe(`persist:antumi-browser-${ID}`)
+    expect(machinePartition('local', null)).toMatch(/^persist:antumi-browser-at-/)
   })
 
   it('names another machine\'s by its id, however it is reached', () => {

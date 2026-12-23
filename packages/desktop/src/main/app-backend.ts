@@ -3,6 +3,7 @@ import { hostKey, type BackendAccess, type BackendLocation, type BackendLocation
 import { readBackendLocation, writeBackendLocation } from './backend-location'
 import { readSavedServers, SAVED_SERVER_LIMIT, writeSavedServers } from './backend-servers'
 import { BackendSessions, type BackendSessionsParts } from './backend-sessions'
+import type { CurrentHost } from './browser/browser-partitions'
 import { backendAccess, type BackendFiles } from './linux-backend/backend-elsewhere'
 import { LocalSession } from './local-session'
 import { SessionOpener, type SessionOpenerOptions } from './session-opener'
@@ -92,6 +93,12 @@ export class AppBackend {
   async replaceOldDaemon(): Promise<void> {
     await this.decide()
     await this.sessions.replaceOldDaemon(this.host)
+  }
+
+  // Whose the browser's shared session is, when that is not on record yet.
+  async currentHost(): Promise<CurrentHost> {
+    await this.decide()
+    return { host: this.host, settled: this.host === this.wanted }
   }
 
   // Lets core use the built-in browser. Only the host the app is on: a core of this machine, left
