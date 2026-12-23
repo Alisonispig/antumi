@@ -21,6 +21,7 @@ import { usePetSkin } from './PetSprite'
 import { settingsSectionOf } from '../source-settings-route'
 import { canShowPet } from '../desktop-bridge'
 import { useHostPlace } from '../host-place'
+import { RowHostMark } from './HostMark'
 import { AgentIcon } from './icons'
 import './setup-guide.css'
 
@@ -99,6 +100,7 @@ export function SetupGuide() {
                 onChange={(value) => { if (isAgentKind(value)) updateSetup({ agent: value, confirmed: null }) }}
               />}
               <span role="status">{text}</span>
+              <RowHostMark />
             </span>} dismiss={pause}>
             <div className="setup-guide-details">
               {step === 'agent' && descriptor && <p>{readiness?.state === 'missing' || readiness?.state === 'cli-missing' ? descriptor.environment.missing?.hint ?? descriptor.environment.install

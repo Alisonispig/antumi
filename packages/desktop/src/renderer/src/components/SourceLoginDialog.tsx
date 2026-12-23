@@ -1,3 +1,4 @@
+import { NamedTitle } from './HostPicker'
 import { SupportActions } from './ContactAuthor'
 import { t, tr, translated } from '../i18n'
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
@@ -108,7 +109,7 @@ export function SourceLoginDialog() {
     >
       <div className="modal-body">
         <header className="modal-header">
-          <h2 id={`${ids}-heading`}>{tr('SourceLoginDialog.signInTo', { value1: login.name })}</h2>
+          <NamedTitle id={`${ids}-heading`}>{tr('SourceLoginDialog.signInTo', { value1: login.name })}</NamedTitle>
           <button type="button" className="icon-button modal-close" aria-label={t('BackdropPicker.close')} onClick={() => closeLogin(host)}>
             ×
           </button>

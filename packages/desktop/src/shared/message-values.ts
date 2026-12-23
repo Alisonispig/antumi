@@ -8065,4 +8065,6 @@ export interface MessageValues {
   "HostChoice.left": { names: unknown; host: unknown }
   "HostChoice.imagesNotMoved": { host: unknown }
   "HostChoice.fixedByIssue": { host: unknown }
+  "HostChoice.noHandoff": NoValues
+  "HostChoice.modeThere": { host: unknown; was: unknown }
 }

@@ -7,6 +7,7 @@ import { canPickPlugin, pickPlugin } from '../desktop-bridge'
 import { t, tr } from '../i18n'
 import { useHostPlace } from '../host-place'
 import { CloseIcon } from './icons'
+import { NamedTitle } from './HostPicker'
 import { installAfterReview } from './PluginAccessConfirm'
 
 type Run = (action: Parameters<Perform>[0], message: string, done?: () => void) => Promise<void>
@@ -77,7 +78,7 @@ export function PluginInstallDialog({ busy, installing, run, onClose }: { busy: 
   const pick = (what: 'directory' | 'zip') => { void pickPlugin(host, what).then((path) => { if (path) { setLocation(path); setTrusted(false) } }) }
   return <dialog ref={dialog} className="modal plugin-install-dialog" aria-labelledby={`${ids}-title`} onCancel={(event) => { event.preventDefault(); if (!busy) onClose() }}>
     <form className="modal-body" onSubmit={(event) => { event.preventDefault(); install() }}>
-      <header className="modal-header"><h2 id={`${ids}-title`}>{t('PluginSettings.installFromElsewhere')}</h2><button type="button" className="icon-button modal-close" aria-label={t('BackdropPicker.close')} disabled={busy} onClick={onClose}><CloseIcon /></button></header>
+      <header className="modal-header"><NamedTitle id={`${ids}-title`}>{t('PluginSettings.installFromElsewhere')}</NamedTitle><button type="button" className="icon-button modal-close" aria-label={t('BackdropPicker.close')} disabled={busy} onClick={onClose}><CloseIcon /></button></header>
       <div className="settings-field">
         <label className="settings-field-label" htmlFor={`${ids}-kind`}>{t('PluginSettings.installationSource')}</label>
         <select id={`${ids}-kind`} className="input" value={kind} disabled={busy} onChange={(event) => {

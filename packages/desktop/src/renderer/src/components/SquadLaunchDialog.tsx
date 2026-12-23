@@ -13,6 +13,7 @@ import { useHostPreferences } from '../host-preferences'
 import { useAgentBackend } from './ChatOptionsBar'
 import { useEditsInPlace } from './TaskLaunch'
 import { ChatPicker } from './ChatPicker'
+import { NamedTitle } from './HostPicker'
 import { CloseIcon, SquadIcon } from './icons'
 import { coreOf, hostOf } from '../hosts'
 import { rememberConfigurationHost } from '../front-host'
@@ -100,7 +101,7 @@ export function SquadLaunchDialog({ task, onSingle }: { task: Task; onSingle(): 
     onCancel={(event) => { event.preventDefault(); close() }}
     onClick={(event) => { if (event.target === event.currentTarget) close() }}>
     <form className="modal-body" onSubmit={(event) => { event.preventDefault(); start() }}>
-      <header className="modal-header"><h2 id="squad-launch-title">{plan ? t('SquadLaunchDialog.assignPlanningToSquad') : t('SquadLaunchDialog.assignToDevelopmentSquad')}</h2><button type="button" className="icon-button modal-close" aria-label={t('BackdropPicker.close')} onClick={close}><CloseIcon /></button></header>
+      <header className="modal-header"><NamedTitle id="squad-launch-title">{plan ? t('SquadLaunchDialog.assignPlanningToSquad') : t('SquadLaunchDialog.assignToDevelopmentSquad')}</NamedTitle><button type="button" className="icon-button modal-close" aria-label={t('BackdropPicker.close')} onClick={close}><CloseIcon /></button></header>
       <p className="task-launch-name">{task.title}</p>
       {!plan && <button type="button" className="link-button" disabled={starting} onClick={onSingle}>{t('SquadLaunchDialog.useASingleAgent')}</button>}
       <fieldset className="task-launch-fields" disabled={starting}>
