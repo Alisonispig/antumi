@@ -32,7 +32,7 @@ export function heldBranchText(host: HostKey, branch: string, folder: string, ho
 export function HeldBranchNote({ branch, folder, holder, onLeave, onFreed }: { branch: string; folder: string; holder: BranchHolder | undefined; onLeave: () => void; onFreed?: () => void }) {
   const host = useHostKey()
   const known = useCore((s) => (holder?.conversationId ? Boolean(s.conversations[holder.conversationId]) : false))
-  const reveal = <button type="button" className="link-button" onClick={() => void revealFile([folder])}>{t('FileMenu.showIn', { FILE_MANAGER: FILE_MANAGER() })}</button>
+  const reveal = <button type="button" className="link-button" onClick={() => void revealFile(host, [folder])}>{t('FileMenu.showIn', { FILE_MANAGER: FILE_MANAGER() })}</button>
   if (holder?.kind === 'conversation' && holder.conversationId) {
     const id = holder.conversationId
     return (

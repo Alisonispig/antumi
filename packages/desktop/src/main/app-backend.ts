@@ -1,10 +1,9 @@
 import { compareVersions, type CoreEndpoint } from '@antumi/protocol'
-import { hostKey, type BackendAccess, type BackendLocation, type BackendLocationState, type HostKey, type SaveBackendServer, type SavedSshServer, type SshStartupProgress } from '../shared/backend-location'
+import { hostKey, hostLocation, type BackendLocation, type BackendLocationState, type ConnectedHost, type HostKey, type HostStartup, type SaveBackendServer, type SavedSshServer } from '../shared/backend-location'
 import { readBackendLocation, writeBackendLocation } from './backend-location'
 import { readSavedServers, SAVED_SERVER_LIMIT, writeSavedServers } from './backend-servers'
 import { BackendSessions, type BackendSessionsParts } from './backend-sessions'
 import type { CurrentHost } from './browser/browser-partitions'
-import { backendAccess, type BackendFiles } from './linux-backend/backend-elsewhere'
 import { LocalSession } from './local-session'
 import { SessionOpener, type SessionOpenerOptions } from './session-opener'
 import type { WatchedBackend } from './watched-backends'
@@ -13,126 +12,142 @@ import { listDistros } from './wsl/wsl-distros'
 // The one host this app is on today, out of those BackendSessions can hold: where the user chose to
 // run the backend, on this machine as ever, in a WSL distro (docs/WSL.md) or on a server over SSH
 // (docs/REMOTE.md), with this machine's as what it falls back to when the chosen one will not start.
-// The rest of main asks here what the backend can do, never which kind it is.
+// The rest of main asks the sessions what a host's backend can do, never which kind it is.
 
 export type AppBackendOptions = SessionOpenerOptions & {
   // The user's choice, beside the app's other preferences.
   locationFile: string
   // The servers kept for the location picker, beside the choice.
   serversFile: string
-  onSshStartup?: (progress: SshStartupProgress) => void
-  onCoreReady?: (endpoint: CoreEndpoint) => void
+  onSshStartup?: (startup: HostStartup) => void
+  onCoreReady?: (host: HostKey, endpoint: CoreEndpoint) => void
+  // The hosts the app is on, when that is no longer what hosts() answered.
+  onHostsChanged?: (hosts: ConnectedHost[]) => void
 }
 
 export class AppBackend {
+  readonly sessions: BackendSessions
   private chosen: BackendLocation = { kind: 'local' }
   private servers: SavedSshServer[] = []
   private serversLoaded = false
   // The host chosen as the app started, which it is not on if that one did not start.
   private wanted: HostKey = 'local'
-  // The host the app is on: this machine until the chosen one runs.
-  private host: HostKey = 'local'
-  private decided: Promise<BackendLocation> | null = null
+  // The host the app is on, or is getting to; null until the choice is read.
+  private on: HostKey | null = null
+  private stopped = false
+  private choiceRead: Promise<void> | null = null
+  private decided: Promise<void> | null = null
   private started: Promise<void> | null = null
   private readonly opener: SessionOpener
-  private readonly sessions: BackendSessions
 
   // Tests stand their own sessions in.
   constructor(private readonly options: AppBackendOptions, parts: Partial<Pick<BackendSessionsParts, 'local' | 'open'>> = {}) {
     const opener = new SessionOpener(options)
     this.opener = opener
     this.sessions = new BackendSessions({
-      local: parts.local ?? new LocalSession(options.onCoreReady),
+      local: parts.local ?? new LocalSession((endpoint) => options.onCoreReady?.('local', endpoint)),
       open: parts.open ?? ((location, reports) => opener.open(location, reports)),
-      onCoreReady: (_host, endpoint) => options.onCoreReady?.(endpoint),
-      onSshStartup: (_host, progress) => options.onSshStartup?.(progress)
+      onCoreReady: (host, endpoint) => options.onCoreReady?.(host, endpoint),
+      onSshStartup: (host, progress) => options.onSshStartup?.({ host, progress })
     })
   }
 
   // Starts the backend where the user chose, once. One elsewhere that will not start leaves the app
   // on this machine's, and `state` saying why.
   start(): Promise<void> {
-    this.started ??= this.decide().then(async (location) => { await this.sessions.start(location) })
+    this.started ??= this.decide().then(async () => {
+      if (this.stopped) return
+      await Promise.all(this.connectedHosts().map((host) => this.sessions.start(this.locationOf(host))))
+    })
     return this.started
   }
 
-  // Which host this is: the chosen one once it runs, else this machine.
-  private decide(): Promise<BackendLocation> {
-    this.decided ??= (async () => {
+  private readChoice(): Promise<void> {
+    this.choiceRead ??= (async () => {
       await this.loadServers()
       this.chosen = await readBackendLocation(this.options.locationFile)
-      const chosen = this.chosen
-      const wanted = hostKey(chosen)
-      this.wanted = wanted
-      await this.sessions.connect(chosen)
-      if (!this.sessions.connected(wanted)) return { kind: 'local' }
-      this.host = wanted
-      return chosen
+      this.wanted = hostKey(this.chosen)
+      this.on = this.wanted
+    })()
+    return this.choiceRead
+  }
+
+  // Which host this is: the chosen one once it runs, else this machine.
+  private decide(): Promise<void> {
+    this.decided ??= (async () => {
+      await this.readChoice()
+      await this.sessions.connect(this.chosen).catch((error: unknown) => console.error('[antumi] the chosen backend did not start', error))
+      if (this.stopped || this.wanted === 'local') return
+      if (!this.sessions.connected(this.wanted)) this.on = 'local'
+      this.options.onHostsChanged?.(this.listed())
     })()
     return this.decided
   }
 
-  // Available before decide() finishes, including to a renderer that opened midway through startup.
-  sshStartup(): SshStartupProgress | null {
-    return this.sessions.sshStartup(this.wanted)
+  // The hosts the app is on: one, for as long as a choice is applied by restarting.
+  private connectedHosts(): HostKey[] {
+    return this.on !== null && this.sessions.connected(this.on) ? [this.on] : []
   }
 
-  // Nothing until it is known which host this is: the renderer must not find this machine's core
-  // while the chosen one is still starting.
-  async coreEndpoint(): Promise<CoreEndpoint | null> {
+  // The host a window named, if the app is on it; null refuses the rest, so nothing asked of one
+  // machine is ever done on another. This machine too, when the app is on a server.
+  connected(host: unknown): HostKey | null {
+    return this.connectedHosts().find((each) => each === host) ?? null
+  }
+
+  // The same, once it is known which host the app is on.
+  async settled(host: unknown): Promise<HostKey | null> {
     await this.decide()
-    return this.sessions.endpoint(this.host)
+    return this.connected(host)
   }
 
-  // Asked while a window looks for core. Not before the launch's own start is over, which may yet
-  // fall back to this machine.
-  restoreCore(): void {
-    void this.started?.catch(() => {}).then(() => this.sessions.restoreCore(this.host))
+  // Waits for no backend: one that is still starting is listed as that.
+  async hosts(): Promise<ConnectedHost[]> {
+    await this.readChoice()
+    return this.listed()
   }
 
+  private listed(): ConnectedHost[] {
+    if (this.on === null) return []
+    const location = this.locationOf(this.on)
+    return [{
+      key: this.on,
+      location,
+      name: (location.kind === 'ssh' ? this.serverName(location.host) : undefined) ?? null,
+      access: this.sessions.access(this.on),
+      state: this.sessions.connected(this.on) ? 'up' : 'starting',
+      problem: this.sessions.problem(this.on)
+    }]
+  }
+
+  // A host's place, with the consent its server was given.
+  private locationOf(host: HostKey): BackendLocation {
+    const location = hostLocation(host) ?? { kind: 'local' }
+    if (location.kind !== 'ssh') return location
+    const consent = this.chosen.kind === 'ssh' && this.chosen.host === location.host
+      ? this.chosen.allowSharedStorage === true
+      : this.servers.find((server) => server.host === location.host)?.allowSharedStorage === true
+    return { ...location, ...(consent ? { allowSharedStorage: true } : {}) }
+  }
+
+  // One host's failure keeps no other from being looked after.
   async replaceOldDaemon(): Promise<void> {
     await this.decide()
-    await this.sessions.replaceOldDaemon(this.host)
+    const failed = (await Promise.allSettled(this.connectedHosts().map((host) => this.sessions.replaceOldDaemon(host)))).find((each) => each.status === 'rejected')
+    if (failed) throw failed.reason
   }
 
   // Whose the browser's shared session is, when that is not on record yet.
   async currentHost(): Promise<CurrentHost> {
     await this.decide()
-    return { host: this.host, settled: this.host === this.wanted }
+    return { host: this.on ?? 'local', settled: this.on === this.wanted }
   }
 
-  // Lets core use the built-in browser. Only the host the app is on: a core of this machine, left
+  // Lets the cores use the built-in browser. Only of hosts the app is on: a core of this machine, left
   // running from before, must not find the browser as its own while the app is on a server.
   async joinBrowser(browser: Parameters<BackendSessions['joinBrowser']>[1]): Promise<void> {
     await this.decide()
-    await this.sessions.joinBrowser(this.host, browser)
-  }
-
-  // Where the backend runs, and whether this machine reaches its files, for the renderer.
-  access(): BackendAccess {
-    return this.sessions.access(this.host) ?? backendAccess(null)
-  }
-
-  // A path chosen on this machine as core names it; null for one core cannot reach.
-  toBackendPath(path: string): string | null {
-    return this.sessions.toBackendPath(this.host, path)
-  }
-
-  // A path core named as this machine opens it; null for one with no spelling here.
-  fromBackendPath(path: string): string | null {
-    return this.sessions.fromBackendPath(this.host, path)
-  }
-
-  // Where a folder dialog opens when the renderer names no place; the system's own choice when
-  // undefined.
-  dialogStart(): string | undefined {
-    return this.sessions.dialogStart(this.host)
-  }
-
-  // The backend's files where this machine has no path to them, read and put through its way
-  // there; null where it opens them by path (this machine, WSL).
-  files(): BackendFiles | null {
-    return this.sessions.files(this.host)
+    await Promise.all(this.connectedHosts().map((host) => this.sessions.joinBrowser(host, browser)))
   }
 
   async state(): Promise<BackendLocationState> {
@@ -144,7 +159,7 @@ export class AppBackend {
       ssh: await this.opener.sshSupported(),
       chosen: this.chosen,
       servers: this.servers,
-      running: this.access().where?.kind ?? 'local',
+      running: this.locationOf(this.on ?? 'local').kind,
       newerBackend: this.newerBackend(),
       distros: listed?.status === 'ok' ? listed.distros.map(({ name, version, isDefault }) => ({ name, version, isDefault })) : wsl ? null : [],
       problem: this.sessions.problem(this.wanted)
@@ -153,7 +168,7 @@ export class AppBackend {
 
   // The version of a backend newer than this app, which a server several apps reach keeps.
   private newerBackend(): string | null {
-    const version = this.sessions.coreVersion(this.host)
+    const version = this.sessions.coreVersion(this.on ?? 'local')
     return version && compareVersions(version, this.options.version) > 0 ? version : null
   }
 
@@ -200,6 +215,7 @@ export class AppBackend {
       ? [server, ...this.servers.filter((saved) => saved.host !== request.host)].slice(0, SAVED_SERVER_LIMIT)
       : this.servers.filter((saved) => saved.host !== request.host)
     await writeSavedServers(this.options.serversFile, this.servers)
+    if (this.connected(`ssh:${request.host}`)) this.options.onHostsChanged?.(this.listed())
     return this.servers
   }
 
@@ -211,13 +227,7 @@ export class AppBackend {
   // Where this app actually talks to, after a chosen one that would not start fell back here.
   async runningLocation(): Promise<BackendLocation> {
     await this.decide()
-    const { where } = this.access()
-    if (!where) return { kind: 'local' }
-    if (where.kind === 'wsl') return { kind: 'wsl', distro: where.distro }
-    const consent = this.chosen.kind === 'ssh' && this.chosen.host === where.host
-      ? this.chosen.allowSharedStorage === true
-      : this.servers.find((server) => server.host === where.host)?.allowSharedStorage === true
-    return { kind: 'ssh', host: where.host, ...(consent ? { allowSharedStorage: true } : {}) }
+    return this.locationOf(this.on ?? 'local')
   }
 
   // A backend this app is not on, only to be watched: it is never installed or started here. Null
@@ -226,8 +236,10 @@ export class AppBackend {
     return this.opener.watch(location)
   }
 
-  // Lets go of the tunnel to a backend elsewhere; daemon and core run on wherever they are.
+  // Lets go of every tunnel; daemon and core run on wherever they are. Nothing is started any more,
+  // so a server given up on halfway does not bring up this machine's backend as the app quits.
   stop(): void {
-    this.sessions.stop(this.host)
+    this.stopped = true
+    this.sessions.stopAll()
   }
 }

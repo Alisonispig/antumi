@@ -83,8 +83,8 @@ function SinglePreview({ conversationId, item, path, title, stored }: { conversa
           {browsable && !refused && !pending && access.status === 'ready' && !access.external && (
             <button type="button" className="link-button" data-tooltip={t('ChatPreviewCard.openAtFullSizeInTheBuiltIn')} data-tooltip-side="top-end" onClick={() => void openFileInBrowser(host, path, conversationId)}>{t('ChatPreviewCard.openInBrowser')}</button>
           )}
-          {canRevealFile() && (
-            <button type="button" className="link-button" onClick={() => void revealFile([path])}>{t('ChatPreviewCard.showFile')}</button>
+          {canRevealFile(host) && (
+            <button type="button" className="link-button" onClick={() => void revealFile(host, [path])}>{t('ChatPreviewCard.showFile')}</button>
           )}
         </span>
       </div>

@@ -30,6 +30,16 @@ export function hostKey(location: BackendLocation): HostKey {
   }
 }
 
+// The place a key names; null for what is no key, as a window may send.
+export function hostLocation(key: unknown): BackendLocation | null {
+  if (key === 'local') return { kind: 'local' }
+  const [, kind, name] = (typeof key === 'string' && /^(wsl|ssh):(.+)$/s.exec(key)) || []
+  const parsed = BackendLocation.safeParse(kind === 'wsl' ? { kind, distro: name } : { kind, host: name })
+  return parsed.success ? parsed.data : null
+}
+
+export const HostKey = z.custom<HostKey>((key) => hostLocation(key) !== null)
+
 // Two names of the same place: this machine, one distro, or one ssh destination.
 export function sameLocation(a: BackendLocation, b: BackendLocation): boolean {
   return hostKey(a) === hostKey(b)
@@ -116,7 +126,8 @@ export const SshStartupProgress = z.object({
 })
 export type SshStartupProgress = z.infer<typeof SshStartupProgress>
 
-export type BackendProblem = WslBackendProblem | SshBackendProblem
+export const BackendProblem = z.union([WslBackendProblem, SshBackendProblem])
+export type BackendProblem = z.infer<typeof BackendProblem>
 
 // Where a backend runs that is not on this machine.
 export const RemoteBackend = z.discriminatedUnion('kind', [
@@ -131,6 +142,24 @@ export type RemoteBackend = z.infer<typeof RemoteBackend>
 export const BackendAccess = z.object({ where: RemoteBackend.nullable(), filesHere: z.boolean() })
 export type BackendAccess = z.infer<typeof BackendAccess>
 
+// A host a window shows, as main tells of it. One that is starting is drawn as connecting and asked for
+// nothing yet: today it may still give way to this machine, which the app falls back to.
+export const ConnectedHost = z.object({
+  key: HostKey,
+  location: BackendLocation,
+  // What the user calls it; null where they named nothing.
+  name: z.string().nullable(),
+  // Null until its backend is reached.
+  access: BackendAccess.nullable(),
+  state: z.enum(['starting', 'up']),
+  problem: BackendProblem.nullable()
+})
+export type ConnectedHost = z.infer<typeof ConnectedHost>
+
+// How far one server's startup has got, and which host that is.
+export const HostStartup = z.object({ host: HostKey, progress: SshStartupProgress })
+export type HostStartup = z.infer<typeof HostStartup>
+
 export const BackendLocationState = z.object({
   // Whether this app can run its backend in WSL at all: Windows, installed, carrying the archive.
   wsl: z.boolean(),
@@ -142,7 +171,7 @@ export const BackendLocationState = z.object({
   running: z.enum(['local', 'wsl', 'ssh']),
   // The distros to choose from; null when wsl.exe would not say.
   distros: z.array(z.object({ name: z.string(), version: z.union([z.literal(1), z.literal(2)]), isDefault: z.boolean() })).nullable(),
-  problem: z.union([WslBackendProblem, SshBackendProblem]).nullable(),
+  problem: BackendProblem.nullable(),
   // Servers kept for the location picker, most recent first. Optional only for a main of before it.
   servers: z.array(SavedSshServer).optional(),
   // A server's backend newer than this app, kept for the other computers using it: this app is

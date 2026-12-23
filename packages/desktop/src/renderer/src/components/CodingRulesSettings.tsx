@@ -591,7 +591,7 @@ function RulePreviewSection({
   const [trashedNotice, setTrashedNotice] = useState<string | null>(null)
   const previewWorkModeId = useId()
   const nativeFilterId = useId()
-  const canTrashNative = canTrashNativeRuleFile()
+  const canTrashNative = canTrashNativeRuleFile(host)
 
   const projectOptions = useMemo(() => {
     const all = new Set<string>(projects)
@@ -657,7 +657,7 @@ function RulePreviewSection({
     if (!confirmed) return
     setTrashingPath(file.path)
     try {
-      const result = await trashNativeRuleFile({
+      const result = await trashNativeRuleFile(host, {
         path: file.path,
         projectPaths: projectPath ? [projectPath] : []
       })

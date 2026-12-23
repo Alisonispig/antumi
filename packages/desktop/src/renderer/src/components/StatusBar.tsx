@@ -55,7 +55,7 @@ function ConnectionStatus() {
   const [ssh, setSsh] = useState<SshStartupProgress | null>(null)
   const [connectedAttempt, setConnectedAttempt] = useState<number | null>(null)
   const attempt = ssh?.steps[0].at ?? null
-  useEffect(() => watchSshStartup(setSsh), [])
+  useEffect(() => watchSshStartup(({ progress }) => setSsh(progress)), [])
   useEffect(() => {
     if (connection === 'connected') setConnectedAttempt(attempt)
   }, [attempt, connection])

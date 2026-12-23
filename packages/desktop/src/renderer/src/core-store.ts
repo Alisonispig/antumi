@@ -1846,7 +1846,7 @@ export function startHostConnection(host: HostKey, scope: 'app' | 'requests' | '
     if (connectedEndpoint && activeRpc && !sameEndpoint(connectedEndpoint, incoming)) {
       const currentRpc = activeRpc
       const currentEndpoint = connectedEndpoint
-      void resolveCoreEndpoint().then((latest) => {
+      void resolveCoreEndpoint(host).then((latest) => {
         if (stopped || activeRpc !== currentRpc) return
         if (latest && !sameEndpoint(currentEndpoint, latest)) {
           supersedeActiveRpc?.()
@@ -1856,9 +1856,7 @@ export function startHostConnection(host: HostKey, scope: 'app' | 'requests' | '
     }
   }
 
-  // Main has one backend, so its endpoint is asked for without saying whose: "host" goes to both of
-  // these (resolveCoreEndpoint, onCoreReady) once main keeps several.
-  const offReady = typeof window !== 'undefined' ? window.antumi?.onCoreReady?.(notifyReady) : undefined
+  const offReady = typeof window !== 'undefined' ? window.antumi?.onCoreReady?.((ready, endpoint) => { if (ready === host) notifyReady(endpoint) }) : undefined
   const stop = () => {
     if (stopped) return
     stopped = true
@@ -1876,7 +1874,7 @@ export function startHostConnection(host: HostKey, scope: 'app' | 'requests' | '
     for (;;) {
       if (stopped) break
       const readyBefore = readySeq
-      const endpoint = await resolveCoreEndpoint()
+      const endpoint = await resolveCoreEndpoint(host)
       if (stopped) break
       // A newer core-ready event arrived while resolveCoreEndpoint() was in flight (whether it
       // returned null or a stale endpoint): re-read immediately instead of connecting to old data.

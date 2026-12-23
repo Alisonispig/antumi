@@ -85,7 +85,7 @@ export function useChatContextMenu(list: RefObject<HTMLDivElement | null>, scope
     {menu.code !== null && <MenuItem label={t('ChatContextMenu.copyCode')} icon={<CodeIcon />} onSelect={() => copy(menu.code ?? '')} />}
     {menu.href && <MenuItem label={t('ChatContextMenu.copyLink')} icon={<LinkIcon />} onSelect={() => copy(menu.href ?? '')} />}
     {menu.file && <FileMenuItems scope={scope} file={menu.file} line={menu.reference?.line} onClose={close} />}
-    {menu.reference && !filePreviewSupported(host) && canRevealFile() && <MenuItem label={t('ChatContextMenu.showInFileManager')} icon={<FolderIcon />} onSelect={() => { close(); if (menu.reference) void showChatFile(host, scope, menu.reference) }} />}
+    {menu.reference && !filePreviewSupported(host) && canRevealFile(host) && <MenuItem label={t('ChatContextMenu.showInFileManager')} icon={<FolderIcon />} onSelect={() => { close(); if (menu.reference) void showChatFile(host, scope, menu.reference) }} />}
     {menu.resolving && <div className="menu-label" role="status">{t('ChatContextMenu.findingFile')}</div>}
     {menu.error && <div className="menu-label" role="status">{menu.error}</div>}
     {!menu.selection && !menu.text && menu.code === null && !menu.reference && !menu.href && <MenuItem label={t('ChatContextMenu.nothingToCopy')} disabled onSelect={close} />}

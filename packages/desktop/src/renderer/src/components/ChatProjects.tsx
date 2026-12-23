@@ -2,7 +2,7 @@ import { useHostKey } from '../host-scope'
 import { t } from '../i18n'
 import { useRef, useState } from 'react'
 import { canAddConversationProject, checkEditAdditionalProjects, checkSwitchBranch, MAX_TASK_REPOS, type Conversation, type ProjectChoice } from '@antumi/protocol'
-import { useCore, usePerform } from '../core-store'
+import { useCore, useHostKey, usePerform } from '../core-store'
 import { askConfirm } from '../confirm-dialog'
 import { canPickFolder, pickFolder } from '../desktop-bridge'
 import { reasonText } from '../labels'
@@ -112,7 +112,7 @@ export function ChatProjects({ conversation }: { conversation: Conversation }) {
   // The dialog takes the focus, which closes the menu anyway; its pick joins the ticks in one apply.
   const browse = async () => {
     const base = dismiss() ?? extras
-    const picked = await pickFolder(parentDir(primary))
+    const picked = await pickFolder(host, parentDir(primary))
     await apply(picked && !base.includes(picked) ? [...base, picked] : base)
   }
   // The agent is given its directories at launch.

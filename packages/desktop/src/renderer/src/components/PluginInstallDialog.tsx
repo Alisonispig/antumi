@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { githubRepository, type PluginInstallSource } from '@antumi/protocol'
 import { useOccludesBrowser } from '../browser-occlusion'
-import { type Perform, useCore, usePerform } from '../core-store'
+import { type Perform, useCore, useHostKey, usePerform } from '../core-store'
 import { showError } from '../window-store'
 import { canPickPlugin, pickPlugin } from '../desktop-bridge'
 import { t, tr } from '../i18n'
@@ -13,6 +13,7 @@ type Run = (action: Parameters<Perform>[0], message: string, done?: () => void) 
 // Installs from somewhere other than the market. Mounted only while open, so closing it clears the
 // form and whatever it said.
 export function PluginInstallDialog({ busy, installing, run, onClose }: { busy: boolean; installing: boolean; run: Run; onClose: () => void }) {
+  const host = useHostKey()
   const perform = usePerform()
   useOccludesBrowser()
   const dialog = useRef<HTMLDialogElement>(null)
@@ -71,7 +72,7 @@ export function PluginInstallDialog({ busy, installing, run, onClose }: { busy: 
     start(source(chosen))
   }
 
-  const pick = (what: 'directory' | 'zip') => { void pickPlugin(what).then((path) => { if (path) { setLocation(path); setTrusted(false) } }) }
+  const pick = (what: 'directory' | 'zip') => { void pickPlugin(host, what).then((path) => { if (path) { setLocation(path); setTrusted(false) } }) }
   return <dialog ref={dialog} className="modal plugin-install-dialog" aria-labelledby={`${ids}-title`} onCancel={(event) => { event.preventDefault(); if (!busy) onClose() }}>
     <form className="modal-body" onSubmit={(event) => { event.preventDefault(); install() }}>
       <header className="modal-header"><h2 id={`${ids}-title`}>{t('PluginSettings.installFromElsewhere')}</h2><button type="button" className="icon-button modal-close" aria-label={t('BackdropPicker.close')} disabled={busy} onClick={onClose}><CloseIcon /></button></header>
@@ -87,7 +88,7 @@ export function PluginInstallDialog({ busy, installing, run, onClose }: { busy: 
       <div className="settings-field">
         <label className="settings-field-label" htmlFor={`${ids}-location`}>{kind === 'local' ? t('PluginSettings.pluginPath') : t('PluginSettings.githubRepository')}</label>
         <input id={`${ids}-location`} className="input mono" value={location} required disabled={busy} autoFocus placeholder={kind === 'local' ? t('PluginSettings.fullPathToPluginDirectoryOrZip') : 'https://github.com/owner/repository'} onChange={(event) => { setLocation(event.target.value); setTrusted(false) }} />
-        {kind === 'local' && canPickPlugin() && <div className="plugin-actions">
+        {kind === 'local' && canPickPlugin(host) && <div className="plugin-actions">
           <button className="button ghost" type="button" disabled={busy} onClick={() => pick('directory')}>{t('PluginSettings.chooseDirectory')}</button>
           <button className="button ghost" type="button" disabled={busy} onClick={() => pick('zip')}>{t('PluginSettings.chooseZip')}</button>
         </div>}

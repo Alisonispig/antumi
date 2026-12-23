@@ -60,21 +60,21 @@ export async function showChatFile(host: HostKey, scope: FileScope, reference: F
   if (filePreviewSupported(host)) {
     const found = await resolveChatFile(host, scope, reference)
     if (found) showResolvedFile(host, scope, found, reference.line)
-  } else if (canRevealFile()) {
-    if (await revealFile(fileCandidates(reference.path, scope.roots))) return
+  } else if (canRevealFile(host)) {
+    if (await revealFile(host, fileCandidates(reference.path, scope.roots))) return
     const found = coreOf(host).getState().rpc?.features.includes('find-file')
       ? await perform(host, (rpc) => rpc.call('projects.findFile', { roots: [...scope.roots], path: reference.path })) : null
-    if (found?.length && await revealFile(found)) return
+    if (found?.length && await revealFile(host, found)) return
     showError(t('ChatMarkdown.fileNotFound', { value1: reference.path }))
   }
 }
 
-export async function revealResolvedFile(file: ResolvedFile): Promise<void> {
-  if (!await revealFile([file.path])) showError(t('fileActions.cannotShowIn', { FILE_MANAGER: FILE_MANAGER(), value2: file.path }))
+export async function revealResolvedFile(host: HostKey, file: ResolvedFile): Promise<void> {
+  if (!await revealFile(host, [file.path])) showError(t('fileActions.cannotShowIn', { FILE_MANAGER: FILE_MANAGER(), value2: file.path }))
 }
 
-export async function openResolvedFile(file: ResolvedFile): Promise<void> {
-  const error = await openFile(file.path)
+export async function openResolvedFile(host: HostKey, file: ResolvedFile): Promise<void> {
+  const error = await openFile(host, file.path)
   if (error) showError(error)
 }
 

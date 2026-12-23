@@ -53,6 +53,7 @@ export function startNotifications(host: HostKey): void {
     void takePendingOpen().then((target) => { if (target) openTarget(target) })
   })
   if (!canNotify()) return
+  const tell = (notice: Notice) => notify(host, notice)
   const toldTurns = new Set<string>()
   const toldFailures = new Set<string>()
   const toldStops = new Set<string>()
@@ -70,10 +71,10 @@ export function startNotifications(host: HostKey): void {
     const away = usePreferences.getState().notifications && !document.hasFocus()
     if (away && next.quotaAlert && next.quotaAlert !== prev.quotaAlert && usePreferences.getState().quotaAdvice) {
       const alert = next.quotaAlert
-      notify({ ...quotaAlertText(alert, getLocale() !== 'en'), target: alert.target.kind === 'agent' ? { kind: 'usage', agent: alert.target.agent } : { kind: 'providers' } })
+      tell({ ...quotaAlertText(alert, getLocale() !== 'en'), target: alert.target.kind === 'agent' ? { kind: 'usage', agent: alert.target.agent } : { kind: 'providers' } })
     }
     // Only what the user allowed notifications for, and told of once however many windows are open.
-    if (next.pluginNotification && next.pluginNotification !== prev.pluginNotification && usePreferences.getState().notifications) notify(pluginNotice(next.pluginNotification, next.plugins))
+    if (next.pluginNotification && next.pluginNotification !== prev.pluginNotification && usePreferences.getState().notifications) tell(pluginNotice(next.pluginNotification, next.plugins))
     const failure = next.workFailure
     if (failure && failure !== prev.workFailure && !toldFailures.has(failure.id)) {
       toldFailures.add(failure.id)
@@ -82,7 +83,7 @@ export function startNotifications(host: HostKey): void {
         const label = t(failure.kind === 'member' ? 'attention.teamMemberFailed' : 'attention.turnFailed')
         const reason = failure.reason === 'model-unavailable' ? t('attention.modelUnavailable')
           : failure.reason === 'credentials-invalid' ? t('attention.credentialsInvalid') : ''
-        notify({ title: 'Antumi', body: reason ? `${label} · ${reason}` : label,
+        tell({ title: 'Antumi', body: reason ? `${label} · ${reason}` : label,
           target: { kind: 'conversation', id: failure.conversationId } })
       }
     }
@@ -92,7 +93,7 @@ export function startNotifications(host: HostKey): void {
     if (stopped && !toldStops.has(stopped.key)) {
       toldStops.add(stopped.key)
       if (toldStops.size > 500) toldStops.delete(toldStops.values().next().value!)
-      if (away) notify(stopped.notice)
+      if (away) tell(stopped.notice)
     } else if (changed && !stopped) tellRework(host, [changed])
     if (next.connection === 'connected' && prev.connection !== 'connected') startReworkTold(host)
     // Back in touch with core: what it did on its own meanwhile, or while the app was closed.
@@ -104,20 +105,20 @@ export function startNotifications(host: HostKey): void {
           toldTurns.add(notice.turnKey)
           if (toldTurns.size > 500) toldTurns.delete(toldTurns.values().next().value!)
         }
-        notify(notice)
+        tell(notice)
       }
     }
     if (next.schedules !== prev.schedules && away) {
-      scheduleNoticesBetween(prev.schedules, next.schedules).forEach(notify)
+      scheduleNoticesBetween(prev.schedules, next.schedules).forEach(tell)
     }
     if (next.routines !== prev.routines && away) {
-      routineNoticesBetween(prev.routines, next.routines).forEach(notify)
+      routineNoticesBetween(prev.routines, next.routines).forEach(tell)
     }
     if (next.inboxes !== prev.inboxes && away) {
-      inboxNoticesBetween(prev.inboxes, activeInboxes(next.sources, next.inboxes)).forEach(notify)
+      inboxNoticesBetween(prev.inboxes, activeInboxes(next.sources, next.inboxes)).forEach(tell)
     }
     if (next.pullRequests !== prev.pullRequests && away) {
-      prNoticesBetween(prev.pullRequests, next.pullRequests, next.tasks).forEach(notify)
+      prNoticesBetween(prev.pullRequests, next.pullRequests, next.tasks).forEach(tell)
     }
     // Advice seen while the window is in front counts as told: the usage bar shows it there.
     if (next.usage !== prev.usage && usePreferences.getState().quotaAdvice) {
@@ -125,11 +126,11 @@ export function startNotifications(host: HostKey): void {
       const sent = new Set(told)
       const notices = quotaNoticesBetween(next.rpc?.features.includes('quota-alerts') ? null : prev.usage, next.usage, Date.now(), sent, currentInstalledAgents(host))
       if (sent.size > told.length) setHostPreference(host, 'quotaAdviceSent', [...sent].slice(-SENT_ADVICE_MAX))
-      if (away) notices.forEach(notify)
+      if (away) notices.forEach(tell)
     }
     prev = next
   })
-  onNotificationClick(openTarget)
+  onNotificationClick((clicked, target) => { if (clicked === host) openTarget(target) })
   // A notification from the backend left behind: bring the window there only once the user agrees,
   // as a switch from the picker does. The target rides the restart that follows.
   onWatchedNotificationClick(({ location, target }) => {
@@ -160,7 +161,7 @@ function tellRework(host: HostKey, runs: readonly AutoInvestigationRun[]): void 
   if (untold.length === 0) return
   for (const notice of untold) {
     const run = runs.find((each) => notice.key.startsWith(`${each.id}:`))
-    if (run) notify({ title: notice.title, body: notice.body, target: noticeTarget(run) })
+    if (run) notify(host, { title: notice.title, body: notice.body, target: noticeTarget(run) })
   }
   setHostPreference(host, 'reworkTold', { since: told.since, keys: [...told.keys, ...untold.map((notice) => notice.key)].slice(-REWORK_TOLD_MAX) })
 }

@@ -1,16 +1,17 @@
 import { DesktopPetWindow, desktopPetWindowOptions, supportsDesktopPetPlatform } from './desktop-pet'
 import { DesktopPetAction, PetDragEvent, PetEdge, PetOverlayRequest, PetWindowConfig } from '../shared/desktop-pet'
 import { existsSync } from 'node:fs'
-import { createHash } from 'node:crypto'
-import { mkdir, readFile, realpath, stat, writeFile } from 'node:fs/promises'
+import { readFile, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { spawn } from 'node:child_process'
-import { basename, dirname, extname, isAbsolute, join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, net, Notification, protocol, safeStorage, screen, session, shell, systemPreferences, Tray, type OpenDialogOptions, type WebContents } from 'electron'
 import { z } from 'zod'
-import { agentDescriptor, AgentPreviewRef, connectRpc, coreUrl, decodePreviewRequestPath, PLUGIN_PAGE_SCHEME, PluginPageFiles, PREVIEW_MAX_BYTES, PREVIEW_TYPES, previewHtml, previewPolicy, isAgentKind, VISUALIZATION_SCHEME, type CoreEndpoint } from '@antumi/protocol'
+import { agentDescriptor, AgentPreviewRef, connectRpc, coreUrl, PLUGIN_PAGE_SCHEME, PluginPageFiles, isAgentKind, VISUALIZATION_SCHEME, type CoreEndpoint } from '@antumi/protocol'
 import { antumiPaths } from '@antumi/protocol/node'
 import { AGENT_PREVIEW_SCHEME } from '../shared/agent-preview'
+import { leavesPreviewHost, PREVIEW_SCHEME } from '../shared/file-preview'
+import { previewResponse, servePreview } from './file-preview'
 import { CloseBehavior, CloseConfirmResponse, DEFAULT_CLOSE_BEHAVIOR, supportsSystemTray } from '../shared/close-behavior'
 import { readCloseBehavior, writeCloseBehavior } from './close-behavior-store'
 import { launchesAtLogin, supportsLoginItem, type LoginItemState } from '../shared/login-item'
@@ -18,11 +19,12 @@ import { trayIconPath, trayMenuTemplate, WindowCloseController } from './system-
 import { applicationMenu } from './application-menu'
 import { hasNativeText, loadNativeText, nativeText, type NativeArgs, type NativeKey, type NativeLabel } from './native-text'
 import { offeredLanguage } from '../shared/ui-languages'
-import type { BackendFileRead } from './linux-backend/backend-elsewhere'
 import { ShortcutAction, ShortcutSettings } from '../shared/keyboard-shortcuts'
 import { ensureBackend, installBlockers, readDaemonBuild, replaceStaleDaemon, stopBackendForInstall } from './backend'
 import { AppBackend } from './app-backend'
-import { BackendLocation, SaveBackendServer, sameLocation } from '../shared/backend-location'
+import { HostCalls } from './host-calls'
+import { BackendLocation, hostKey, SaveBackendServer, sameLocation, type HostKey } from '../shared/backend-location'
+import { readNotice } from './notice'
 import { NoticeTarget, openTargetArgument, pendingTargetArgument, takeWatchedBackend, writeWatchedBackend, type WatchedBackendRef } from './watched-backends'
 import { popupWindowOptions, RequestPopup } from './request-popup'
 import { defaultIslandMode, islandDisplay } from './popup-placement'
@@ -45,12 +47,11 @@ import { replaceMacBundle } from './mac-update-backend'
 import { VisualizationPages } from './visualization-pages'
 import { AgentPreviewPages } from './agent-preview-pages'
 import { PluginPageBundles } from './plugin-page-bundles'
-import { putWebFiles, rendererFolder } from './web-files'
+import { rendererFolder } from './web-files'
 import { WallpaperStore } from './wallpaper-store'
 import { WALLPAPER_DIALOG_EXTENSIONS, WALLPAPER_SCHEME, MAX_WALLPAPER_BYTES } from '../shared/wallpaper'
 import { VoiceApiKeySaveRequest, VoiceApiPreset, VoiceDownloadRequest, VoiceQuotaQueryRequest, VoiceTestApiRequest, VoiceTranscribeRequest } from '../shared/voice'
 import { VoiceService, isMainVoicePermissionAllowed } from './voice/voice-service'
-import { trashNativeRuleFile } from './native-rule-trash'
 
 // The built-in browser: its tabs live here, in main, so a window closing or its renderer going
 // never touches a page an agent is on. The slot puts the one on show into the window that asked.
@@ -60,16 +61,17 @@ let mainWindow: BrowserWindow | null = null
 let mainRendererReady = false
 // The interface language the renderer chose: any language with a catalog file.
 let uiLanguage = 'en'
-function broadcastCoreReady(endpoint: CoreEndpoint): void {
+function broadcast(channel: string, ...payload: unknown[]): void {
   for (const win of BrowserWindow.getAllWindows()) {
-    if (!win.isDestroyed() && !win.webContents.isDestroyed()) {
-      win.webContents.send('antumi:core-ready', endpoint)
-    }
+    if (!win.isDestroyed() && !win.webContents.isDestroyed()) win.webContents.send(channel, ...payload)
   }
 }
+const broadcastCoreReady = (host: HostKey, endpoint: CoreEndpoint) => broadcast('antumi:core-ready', host, endpoint)
+const localCoreReady = (endpoint: CoreEndpoint) => broadcastCoreReady('local', endpoint)
 
 // Daemon and core, on this machine, in a WSL distro or on an SSH host: asked here for where core is
-// and how a path of its reads on this machine.
+// and how a path of its reads on this machine. What a window asks names the host, and is answered only
+// for one the app is on.
 const backend = new AppBackend({
   locationFile: join(app.getPath('userData'), 'backend.json'),
   serversFile: join(app.getPath('userData'), 'backend-servers.json'),
@@ -78,12 +80,13 @@ const backend = new AppBackend({
   platform: process.platform,
   resources: process.resourcesPath,
   nodeCache: join(app.getPath('userData'), 'linux-node'),
-  onSshStartup: (progress) => {
+  onSshStartup: (startup) => {
     if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isDestroyed()) {
-      mainWindow.webContents.send('antumi:ssh-startup', progress)
+      mainWindow.webContents.send('antumi:ssh-startup', startup)
     }
   },
   onCoreReady: broadcastCoreReady,
+  onHostsChanged: (hosts) => broadcast('antumi:hosts-changed', hosts),
   // From source: pack-linux-backend's and pack-mac-backend's output, to try a backend in WSL or on a server.
   ...(process.env.ANTUMI_LINUX_BACKEND ? { linuxBackendFolder: process.env.ANTUMI_LINUX_BACKEND } : {}),
   ...(process.env.ANTUMI_SSH_CONFIG ? { sshConfig: process.env.ANTUMI_SSH_CONFIG } : {})
@@ -213,9 +216,7 @@ ipcMain.handle('antumi:close-confirm-response', async (event, response: unknown)
   if (parsed.success) await closeController.resolveConfirm(parsed.data)
 })
 
-// Files an agent wrote, served to the preview frames in the chat: antumi-preview://file/<path>.
-// Registered before the app is ready, as a standard scheme so relative links inside a page resolve.
-const PREVIEW_SCHEME = 'antumi-preview'
+// Registered before the app is ready, as standard schemes so relative links inside a page resolve.
 protocol.registerSchemesAsPrivileged([
   { scheme: PREVIEW_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } },
   { scheme: AGENT_PREVIEW_SCHEME, privileges: { standard: true, secure: true, stream: true } },
@@ -252,38 +253,6 @@ const voiceService = new VoiceService({
     }
   }
 })
-
-function previewResponse(real: string, body: Buffer, source = `${PREVIEW_SCHEME}:`): Response {
-  const type = PREVIEW_TYPES[extname(real).toLowerCase()] ?? 'application/octet-stream'
-  const content = type.startsWith('text/html') ? previewHtml(body.toString('utf8')) : body
-  return new Response(content, { headers: { 'content-type': type, 'content-security-policy': previewPolicy(source), 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } })
-}
-
-async function servePreview(request: Request): Promise<Response> {
-  const named = decodePreviewRequestPath(request.url, false)
-  if (!named) return new Response('not found', { status: 404 })
-  // A file of a backend this machine has no path to is read through its way there.
-  const remote = backend.files()?.read(named, PREVIEW_MAX_BYTES)
-  if (remote) {
-    const found = await remote
-    return found.kind === 'file' ? previewResponse(found.real, found.bytes) : new Response('not found', { status: 404 })
-  }
-  // A Windows path comes as /C:/x (see urlPath in the renderer).
-  const spelled = decodePreviewRequestPath(request.url, process.platform === 'win32')
-  if (!spelled) return new Response('not found', { status: 404 })
-  // A file of a backend in WSL is read where this machine reaches it.
-  const path = backend.fromBackendPath(spelled)
-  if (!path || !isAbsolute(path)) return new Response('not found', { status: 404 })
-  try {
-    // The path as it really is: a link may not lead the frame somewhere else under a page's name.
-    const real = await realpath(path)
-    const info = await stat(real)
-    if (!info.isFile() || info.size > PREVIEW_MAX_BYTES) return new Response('not found', { status: 404 })
-    return previewResponse(real, await readFile(real))
-  } catch {
-    return new Response('not found', { status: 404 })
-  }
-}
 
 // Main stays thin: tasks, git and PTYs live in core/daemon, so the window
 // can close or crash without touching running agents. Browser tabs are the one exception, and
@@ -359,7 +328,7 @@ function loadRenderer(win: BrowserWindow, hash?: string): void {
   const framed = [PREVIEW_SCHEME, AGENT_PREVIEW_SCHEME, VISUALIZATION_SCHEME, PLUGIN_PAGE_SCHEME].map((scheme) => `${scheme}:`)
   win.webContents.on('will-frame-navigate', (event) => {
     const from = event.frame?.url ?? ''
-    if (!event.isMainFrame && (from.startsWith(`${AGENT_PREVIEW_SCHEME}:`) || from.startsWith(`${VISUALIZATION_SCHEME}:`) || from.startsWith(`${PLUGIN_PAGE_SCHEME}:`) || !framed.some((scheme) => event.url.startsWith(scheme)) && event.url !== 'about:blank')) event.preventDefault()
+    if (!event.isMainFrame && (from.startsWith(`${AGENT_PREVIEW_SCHEME}:`) || from.startsWith(`${VISUALIZATION_SCHEME}:`) || from.startsWith(`${PLUGIN_PAGE_SCHEME}:`) || !framed.some((scheme) => event.url.startsWith(scheme)) && event.url !== 'about:blank' || leavesPreviewHost(from, event.url))) event.preventDefault()
   })
   const release = () => { visualizationPages.remove(owner); agentPreviewPages.remove(owner); pluginPages.removeOwner(owner) }
   win.webContents.on('destroyed', release)
@@ -402,10 +371,10 @@ function sendWhenLoaded(win: BrowserWindow, channel: string, payload: unknown): 
   else win.webContents.send(channel, payload)
 }
 
-// Brings the main window up, on a page the renderer is told of when there is one.
-function revealMainWindow(target?: unknown): void {
+// Brings the main window up, on a page of a host's the renderer is told of when there is one.
+function revealMainWindow(click?: { host: HostKey; target: unknown }): void {
   const win = bringMainWindowUp()
-  if (win && target !== undefined) sendWhenLoaded(win, 'antumi:notification-click', target)
+  if (win && click && click.target !== undefined) sendWhenLoaded(win, 'antumi:notification-click', click)
 }
 
 // A notification from the backend left behind: the window confirms the switch, as the picker does.
@@ -430,7 +399,7 @@ async function switchBackend(location: BackendLocation, target?: NoticeTarget): 
   try {
     const current = await backend.runningLocation()
     if (sameLocation(current, location)) {
-      if (target) revealMainWindow(target)
+      if (target) revealMainWindow({ host: hostKey(location), target })
       return true
     }
     await writeWatchedBackend(watchedFile, current)
@@ -642,12 +611,15 @@ ipcMain.handle('antumi:visualization-create', (event, document: unknown) => {
 ipcMain.handle('antumi:visualization-remove', (event, url: unknown) => {
   if (event.senderFrame === event.sender.mainFrame && typeof url === 'string') visualizationPages.remove(event.sender.id, url)
 })
-ipcMain.handle('antumi:agent-preview-create', (event, reference: unknown) => {
+ipcMain.handle('antumi:agent-preview-create', async (event, named: unknown, reference: unknown) => {
   if (event.senderFrame !== event.sender.mainFrame) throw new Error('Invalid preview owner')
-  return agentPreviewPages.create(event.sender.id, AgentPreviewRef.parse(reference))
+  const owner = event.sender.id
+  const host = await backend.settled(named)
+  if (!host) throw new Error('Not a host this app is on')
+  return agentPreviewPages.create(owner, host, AgentPreviewRef.parse(reference))
 })
-ipcMain.handle('antumi:agent-preview-remove', (event, host: unknown) => {
-  if (event.senderFrame === event.sender.mainFrame && typeof host === 'string') agentPreviewPages.remove(event.sender.id, host)
+ipcMain.handle('antumi:agent-preview-remove', (event, page: unknown) => {
+  if (event.senderFrame === event.sender.mainFrame && typeof page === 'string') agentPreviewPages.remove(event.sender.id, page)
 })
 ipcMain.handle('antumi:plugin-page-create', (event, files: unknown) => {
   if (event.senderFrame !== event.sender.mainFrame) throw new Error('Invalid plugin page owner')
@@ -767,22 +739,17 @@ ipcMain.handle('antumi:open-checkin-app', async (event, agent: unknown) => {
   return await openRegisteredApp(url, { openExternal: (target) => shell.openExternal(target) })
 })
 
-ipcMain.handle('antumi:core-endpoint', () => {
-  // Not while an update stops core to replace its files.
-  if (updater?.current().status !== 'installing') backend.restoreCore()
-  return backend.coreEndpoint()
-})
+// The hosts the app is on, or is getting to: what a window shows, and names in all it asks of one.
+ipcMain.handle('antumi:hosts', () => backend.hosts())
+// Not restored while an update stops core to replace its files.
+ipcMain.handle('antumi:core-endpoint', (_event, host: unknown) => hostCalls.coreEndpoint(host, updater?.current().status !== 'installing'))
 
 // Where the backend runs, and the choice of it for the next start: the app talks to one backend
 // for as long as it runs, so a new choice restarts it.
 ipcMain.handle('antumi:backend-location', () => backend.state())
-ipcMain.handle('antumi:ssh-startup', () => backend.sshStartup())
-// Where the backend runs and whether its files are reached here, without listing WSL distros:
-// asked as each window opens, and each time a folder is picked.
-ipcMain.handle('antumi:backend-access', async () => {
-  await backend.start()
-  return backend.access()
-})
+ipcMain.handle('antumi:ssh-startup', () => backend.sessions.sshStartups())
+// Whether a host's files are reached here, asked each time a folder is picked.
+ipcMain.handle('antumi:backend-access', (_event, host: unknown) => hostCalls.access(host))
 ipcMain.handle('antumi:backend-location-set', async (_event, location: unknown, target: unknown) => {
   const parsed = BackendLocation.safeParse(location)
   if (!parsed.success) return false
@@ -800,47 +767,25 @@ ipcMain.handle('antumi:backend-server-saved', async (_event, request: unknown) =
     return null
   }
 })
-// A file or folder dropped on the window, put where the backend runs for core to read there: its
-// path there, or what went wrong as { error }. Refused where core reads this machine's files itself.
-ipcMain.handle('antumi:put-dropped', async (_event, local: unknown) => {
-  if (typeof local !== 'string' || !isAbsolute(local)) return { error: uiText('Native.invalidFilePath') }
-  const files = backend.files()
-  if (!files) return { error: uiText('Native.readsFilesItself') }
-  const done = await files.put(local, 'drops')
-  if (done.kind === 'ok') return { path: done.path }
-  if (done.kind === 'too-large') return { error: uiText('Native.tooLargeToPut') }
-  return { error: uiText('Native.couldNotPut', { detail: done.detail }) }
+ipcMain.handle('antumi:put-dropped', (_event, host: unknown, local: unknown) => hostCalls.putDropped(host, local))
+ipcMain.handle('antumi:web-files-put', (event, host: unknown) => fromMain(event.sender) ? hostCalls.putWebFiles(host, interfaceFolder()) : null)
+// Synchronous, as a drop's handler is.
+ipcMain.on('antumi:backend-path', (event, host: unknown, path: unknown) => {
+  event.returnValue = hostCalls.backendPath(host, path)
 })
 
-// The interface files of this app for a backend elsewhere to serve to browsers: their path there, what
-// went wrong as { error }, or null where the backend has its own.
-ipcMain.handle('antumi:web-files-put', async (event) => {
-  if (!mainWindow || event.sender !== mainWindow.webContents) return null
-  await backend.start()
-  const done = await putWebFiles(backend, interfaceFolder())
-  if (!done) return null
-  if (done.kind === 'ok') return { path: done.path }
-  return { error: done.kind === 'too-large' ? uiText('Native.tooLargeToPut') : uiText('Native.couldNotPut', { detail: done.detail }) }
-})
-
-// A file dropped on the window, named as core reads it. Synchronous, as the drop's handler is.
-ipcMain.on('antumi:backend-path', (event, path: unknown) => {
-  event.returnValue = typeof path === 'string' ? backend.toBackendPath(path) : null
-})
-
-// A folder or file the user picked, as core names it. One a backend in WSL cannot reach (another
-// distro's, a network share), or any on this machine for a backend that has no path to them (a
-// server), is said so rather than handed over as a path that leads nowhere.
-function picked(window: BrowserWindow | null, path: string | undefined): string | null {
-  if (!path) return null
-  const named = backend.toBackendPath(path)
-  if (named) return named
-  const message = backend.files()
-    ? uiText('Native.otherMachineCannotReach')
-    : uiText('Native.wslCannotReach')
-  const options = { type: 'warning' as const, message, detail: path }
-  if (window && !window.isDestroyed()) dialog.showMessageBoxSync(window, options)
-  else dialog.showMessageBoxSync(options)
+// Something of this machine picked for a host's core, by its name there; said so where it has none.
+async function pickFor(sender: WebContents, host: unknown, options: OpenDialogOptions): Promise<string | null> {
+  const window = BrowserWindow.fromWebContents(sender)
+  const picked = await hostCalls.pick(host, async () => {
+    const result = window ? await dialog.showOpenDialog(window, options) : await dialog.showOpenDialog(options)
+    return result.canceled ? undefined : result.filePaths[0]
+  })
+  if (!picked) return null
+  if ('path' in picked) return picked.path
+  const warning = { type: 'warning' as const, message: picked.unreachable, detail: picked.local }
+  if (window && !window.isDestroyed()) dialog.showMessageBoxSync(window, warning)
+  else dialog.showMessageBoxSync(warning)
   return null
 }
 
@@ -875,47 +820,28 @@ function confirmLeavePage(): boolean {
   return (window && !window.isDestroyed() ? dialog.showMessageBoxSync(window, options) : dialog.showMessageBoxSync(options)) === 0
 }
 
-ipcMain.handle('antumi:pick-plugin', async (event, kind: unknown) => {
+ipcMain.handle('antumi:pick-plugin', (event, host: unknown, kind: unknown) => {
   if (kind !== 'directory' && kind !== 'zip') return null
-  const options: OpenDialogOptions = kind === 'directory'
+  return pickFor(event.sender, host, kind === 'directory'
     ? { title: uiText('Native.choosePluginDirectory'), properties: ['openDirectory'] }
-    : { title: uiText('Native.choosePluginZip'), properties: ['openFile'], filters: [{ name: uiText('Native.pluginZip'), extensions: ['zip'] }] }
-  const window = BrowserWindow.fromWebContents(event.sender)
-  const result = window ? await dialog.showOpenDialog(window, options) : await dialog.showOpenDialog(options)
-  return result.canceled ? null : picked(window, result.filePaths[0])
+    : { title: uiText('Native.choosePluginZip'), properties: ['openFile'], filters: [{ name: uiText('Native.pluginZip'), extensions: ['zip'] }] })
 })
 
-ipcMain.handle('antumi:pick-pet', async (event, kind: unknown) => {
+ipcMain.handle('antumi:pick-pet', (event, host: unknown, kind: unknown) => {
   if (kind !== 'directory' && kind !== 'zip') return null
-  const options: OpenDialogOptions = kind === 'directory'
+  return pickFor(event.sender, host, kind === 'directory'
     ? { title: uiText('Native.choosePetFolder'), properties: ['openDirectory'] }
-    : { title: uiText('Native.choosePetZip'), properties: ['openFile'], filters: [{ name: uiText('Native.petZip'), extensions: ['zip'] }] }
-  const window = BrowserWindow.fromWebContents(event.sender)
-  const result = window ? await dialog.showOpenDialog(window, options) : await dialog.showOpenDialog(options)
-  return result.canceled ? null : picked(window, result.filePaths[0])
+    : { title: uiText('Native.choosePetZip'), properties: ['openFile'], filters: [{ name: uiText('Native.petZip'), extensions: ['zip'] }] })
 })
 
-ipcMain.handle('antumi:pick-folder', async (event, defaultPath: unknown, title: unknown) => {
-  const options: OpenDialogOptions = {
-    title: typeof title === 'string' && title ? title : uiText('Native.chooseRepository'),
-    properties: ['openDirectory'],
-    // The renderer names a place as core does.
-    defaultPath: (typeof defaultPath === 'string' ? backend.fromBackendPath(defaultPath) : null) ?? backend.dialogStart()
-  }
-  const window = BrowserWindow.fromWebContents(event.sender)
-  const result = window ? await dialog.showOpenDialog(window, options) : await dialog.showOpenDialog(options)
-  return result.canceled ? null : picked(window, result.filePaths[0])
-})
+ipcMain.handle('antumi:pick-folder', async (event, host: unknown, start: unknown, title: unknown) => pickFor(event.sender, host, {
+  title: typeof title === 'string' && title ? title : uiText('Native.chooseRepository'),
+  properties: ['openDirectory'],
+  defaultPath: await hostCalls.folderStart(host, start)
+}))
 
 // Bookmarks to bring into the built-in browser: from another browser's profile on this machine, or
 // from a page of them a browser exported. Read here, where the user's files are; core keeps them.
-// A path the renderer named, which is core's, as this machine opens it. `~` is core's home: a
-// backend in WSL has put the distro's there already, one on this machine has this machine's.
-function hereOf(path: string): string | null {
-  const here = backend.fromBackendPath(path)
-  return here !== null && (here === '~' || /^~[\\/]/.test(here)) ? join(homedir(), here.slice(1)) : here
-}
-
 const bookmarkPlaces = (): BookmarkPlaces => ({ platform: process.platform, home: homedir(), env: process.env })
 ipcMain.handle('antumi:browser-homepage', async () => {
   try { return await defaultBrowserHomepage(app.getApplicationNameForProtocol('https://'), bookmarkPlaces()) } catch { return null }
@@ -937,67 +863,16 @@ ipcMain.handle('antumi:bookmark-pick-html', async (event) => {
   return htmlBookmarks(await readFile(file, 'utf8'))
 })
 
-// Shows a file a reply names in the system's file manager: the first of the paths the renderer
-// resolved it to that exists. Showing never opens or runs it, so a path an agent wrote cannot start
-// anything.
-ipcMain.handle('antumi:reveal-file', async (_event, candidates: unknown) => {
-  // Files this machine has no path to are in no file manager here.
-  if (!Array.isArray(candidates) || backend.files()) return null
-  for (const candidate of candidates.slice(0, 20)) {
-    if (typeof candidate !== 'string') continue
-    const path = hereOf(candidate)
-    if (!path || !isAbsolute(path)) continue
-    try {
-      await stat(path)
-    } catch {
-      continue
-    }
-    shell.showItemInFolder(path)
-    return path
-  }
-  return null
-})
-
-// A file of a backend this machine has no path to, opened here: a copy in this machine's temporary
-// folder, as VS Code's remote windows open one, so the default app shows it. Changes stay here.
-const SERVER_COPY_MAX_BYTES = 100 * 1024 * 1024
-async function openServerFile(named: string, read: Promise<BackendFileRead>): Promise<string> {
-  const found = await read
-  if (found.kind === 'not-a-file') return uiText('Native.serverFolderCannotOpen')
-  if (found.kind === 'too-large') return uiText('Native.serverFileTooLarge')
-  if (found.kind !== 'file') return uiText('Native.cannotOpenFile', { file: named })
-  const folder = join(app.getPath('temp'), 'antumi-server-files', createHash('sha256').update(found.real).digest('hex').slice(0, 16))
-  await mkdir(folder, { recursive: true })
-  const copy = join(folder, basename(found.real))
-  await writeFile(copy, found.bytes)
-  return shell.openPath(copy)
-}
-
-ipcMain.handle('antumi:open-file', async (_event, named: unknown) => {
-  const remote = typeof named === 'string' ? backend.files()?.read(named, SERVER_COPY_MAX_BYTES) : undefined
-  if (remote && typeof named === 'string') return openServerFile(named, remote).catch(() => uiText('Native.cannotOpenFile', { file: named }))
-  const file = typeof named === 'string' ? backend.fromBackendPath(named) : null
-  if (!file || !isAbsolute(file) || file.includes('\0')) return uiText('Native.invalidFilePath')
-  try {
-    const info = await stat(file)
-    if (!info.isFile() && !info.isDirectory()) return uiText('Native.fileCannotBeOpened')
-    return await shell.openPath(file)
-  } catch {
-    return uiText('Native.cannotOpenFile', { file })
-  }
-})
+ipcMain.handle('antumi:reveal-file', (_event, host: unknown, candidates: unknown) => hostCalls.revealFile(host, candidates))
+ipcMain.handle('antumi:open-file', (_event, host: unknown, path: unknown) => hostCalls.openFile(host, path))
 
 // Moves a core-verified native agent rule file to the local OS Recycle Bin / Trash on explicit user
 // request from Settings -> Coding Rules. Refuses subframes, remote/WSL backends, and arbitrary paths.
-ipcMain.handle('antumi:trash-native-rule-file', (event, payload: unknown) => {
+ipcMain.handle('antumi:trash-native-rule-file', (event, host: unknown, payload: unknown) => {
   if (!fromMain(event.sender) || event.senderFrame !== event.sender.mainFrame) {
     return { ok: false, reason: 'invalid-sender' }
   }
-  return trashNativeRuleFile(payload, {
-    isLocalBackend: () => backend.access().where === null,
-    getCoreEndpoint: () => backend.coreEndpoint(),
-    trashItem: (filePath) => shell.trashItem(filePath)
-  })
+  return hostCalls.trashNativeRuleFile(host, payload)
 })
 
 // The editors and terminals installed here, looked for once a run: apps come and go rarely, and a
@@ -1006,61 +881,29 @@ let apps: Promise<InstalledApp[]> | null = null
 const exists = (path: string) => stat(path).then(() => true, () => false)
 const foundApps = () => (apps ??= installedApps(process.platform, homedir(), exists))
 
+const hostCalls = new HostCalls(backend, { text: uiText, shell, home: homedir(), temp: app.getPath('temp'), apps: foundApps, openWith })
+
 // Each with its own icon, read from the app itself, so nothing of a brand is bundled here. As the
 // Finder shows it: getFileIcon goes by the extension on macOS, so every .app gets the same one.
-// Where this machine has no path to the backend's files, only those that open them there themselves.
-ipcMain.handle('antumi:open-with-apps', async () => Promise.all((await foundApps()).filter((entry) => backend.files()?.editors.includes(entry.id) ?? true).map(async ({ path, ...entry }) => {
+ipcMain.handle('antumi:open-with-apps', async (_event, host: unknown) => Promise.all((await hostCalls.openWithApps(host)).map(async ({ path, ...entry }) => {
   const icon = await nativeImage.createThumbnailFromPath(path, { width: 64, height: 64 }).then((image) => image.toDataURL(), () => null)
   return { ...entry, icon }
 })))
+ipcMain.handle('antumi:open-with', (_event, host: unknown, path: unknown, id: unknown) => hostCalls.openWith(host, path, id))
 
-// A file opened in one of those apps, named by its id: the renderer never names what runs.
-ipcMain.handle('antumi:open-with', async (_event, named: unknown, id: unknown) => {
-  // Where this machine has no path to the file, only an editor that reaches it itself, by its URL.
-  const files = backend.files()
-  if (files) {
-    if (typeof named !== 'string' || !named.startsWith('/') || named.includes('\0')) return uiText('Native.invalidFilePath')
-    const url = typeof id === 'string' ? files.editorUrl(id, named, (await files.isDirectory(named)) === false) : null
-    if (!url) return uiText('Native.appCannotOpenServerFiles')
-    try {
-      await shell.openExternal(url)
-      return ''
-    } catch {
-      return uiText('Native.cannotOpenOnServer', { file: named })
-    }
-  }
-  const file = typeof named === 'string' ? backend.fromBackendPath(named) : null
-  if (!file || !isAbsolute(file) || file.includes('\0')) return uiText('Native.invalidFilePath')
-  const chosen = (await foundApps()).find((entry) => entry.id === id)
-  if (!chosen) return uiText('Native.appNotFound')
-  try {
-    await openWith(chosen, file)
-    return ''
-  } catch {
-    return uiText('Native.cannotOpenWith', { app: chosen.name, file })
-  }
-})
-
-// What the renderer says and where a click leads; the target is handed back as it came. A notice
-// from the backend left behind also carries its location: the window confirms that switch.
-const Notice = z.object({ title: z.string().max(200), body: z.string().max(1000), target: z.unknown(), watched: BackendLocation.optional() })
-
-// A system notification from the renderer, which decides what is worth one; clicking it brings
-// the window up and tells the renderer where to go. Main only relays: what is said is the
-// renderer's, so an older or newer renderer changes nothing here.
-ipcMain.handle('antumi:notify', (event, notice: unknown) => {
-  if (event.sender !== mainWindow?.webContents) return false
-  const parsed = Notice.safeParse(notice)
-  if (!Notification.isSupported() || !parsed.success) return false
-  const { title, body, target, watched } = parsed.data
+// A system notification from the renderer, which decides what is worth one and names the host it is
+// of; clicking it brings the window up and tells the renderer where to go. Main only relays: what is
+// said is the renderer's, so an older or newer renderer changes nothing here.
+ipcMain.handle('antumi:notify', (event, host: unknown, said: unknown) => {
+  if (event.sender !== mainWindow?.webContents || !Notification.isSupported()) return false
+  const notice = readNotice(host, said, (named) => backend.connected(named))
+  if (!notice) return false
+  const { title, body, click } = notice
   const notification = new Notification({ title, body })
   notification.on('click', () => {
-    if (!watched) {
-      revealMainWindow(target)
-      return
-    }
-    const wanted = NoticeTarget.safeParse(target)
-    if (wanted.success) revealWatchedNotification(watched, wanted.data)
+    if (!click) return
+    if ('location' in click) revealWatchedNotification(click.location, click.target)
+    else revealMainWindow(click)
   })
   notification.show()
   return true
@@ -1126,10 +969,11 @@ ipcMain.on('antumi:request-popup-composing', (event, composing: unknown) => {
   requestPopup.setComposing(composing)
 })
 // The target goes to the main window as a notification's would, which checks it the same way.
-ipcMain.handle('antumi:request-popup-open', (event, target: unknown) => {
+ipcMain.handle('antumi:request-popup-open', (event, named: unknown, target: unknown) => {
   if (!requestPopup.owns(event.sender)) return
   requestPopup.want(false)
-  revealMainWindow(target)
+  const host = backend.connected(named)
+  revealMainWindow(host ? { host, target } : undefined)
 })
 
 ipcMain.on('antumi:desktop-pet-supported', (event) => {
@@ -1230,7 +1074,7 @@ const updater = app.isPackaged || updateApi ? new AppUpdater({
     const staged = await stageFromDmg(installer, bundle, version)
     await replaceMacBundle({
       stop: () => stopBackendForInstall(confirmed),
-      restore: () => ensureBackend(broadcastCoreReady),
+      restore: () => ensureBackend(localCoreReady),
       replaceBundle: () => swapInto(bundle, staged)
     })
     try {
@@ -1254,7 +1098,7 @@ async function installOnWindows(installer: string, confirmed?: readonly string[]
   if (!backend.stopped) {
     if (backend.blockers) throw new InstallBlocked(backend.blockers)
     // Part of it may have gone before the rest would not: bring back what is missing.
-    void ensureBackend(broadcastCoreReady)
+    void ensureBackend(localCoreReady)
     throw new Error(backend.process === 'core' ? 'core-unresponsive' : 'daemon-unresponsive')
   }
   const child = spawn(installer, ['/S', '--updated', '--force-run'], { detached: true, stdio: 'ignore', windowsHide: true })
@@ -1265,7 +1109,7 @@ async function installOnWindows(installer: string, confirmed?: readonly string[]
     })
   } catch (error) {
     // Nothing replaced the app: bring back what was stopped for it.
-    void ensureBackend(broadcastCoreReady)
+    void ensureBackend(localCoreReady)
     throw error
   }
   child.unref()
@@ -1337,9 +1181,9 @@ app.on('second-instance', () => {
 
 void app.whenReady().then(async () => {
   if (!primary) return
-  protocol.handle(PREVIEW_SCHEME, servePreview)
-  protocol.handle(AGENT_PREVIEW_SCHEME, (request) => agentPreviewPages.serve(request, async ({ conversationId, path }, resource, origin) => {
-    const endpoint = await backend.coreEndpoint()
+  protocol.handle(PREVIEW_SCHEME, (request) => servePreview(request, backend))
+  protocol.handle(AGENT_PREVIEW_SCHEME, (request) => agentPreviewPages.serve(request, async ({ host, conversationId, path }, resource, origin) => {
+    const endpoint = backend.connected(host) && await backend.sessions.endpoint(host)
     if (!endpoint) return new Response('not found', { status: 404 })
     const rpc = await connectRpc(coreUrl(endpoint))
     try {

@@ -123,7 +123,7 @@ describe('popupQueue', () => {
       const tasks = byId([{ ...pending, dependsOn }, task('dep', { status })])
       const [entry] = popupQueue({ tasks, conversations: byId([chat]) }, new Set())
       if (!entry) throw new Error('missing plan request')
-      const value = popupSurface(entry, chat, tasks, squads)
+      const value = popupSurface('local', entry, chat, tasks, squads)
       return renderToStaticMarkup(createElement(ChatSurfaceContext.Provider, { value },
         createElement(ChatPlanCard, { conversationId: chat.id, modes: [], item: {
           id: 'p', stageId: 's', revision: 1, at: 0, kind: 'approval', requestId: 'plan', tool: 'ExitPlanMode',

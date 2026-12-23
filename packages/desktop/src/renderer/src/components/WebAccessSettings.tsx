@@ -54,8 +54,9 @@ export function webStateText(status: WebAccessStatus, sending: boolean): string 
 
 export function WebAccessPanel({ status, onStatus }: { status: WebAccessStatus; onStatus: SetStatus }) {
   const perform = usePerform()
+  const host = useHostKey()
   const [where, setWhere] = useState<RemoteBackend | null>(null)
-  useEffect(() => { void backendAccess().then((access) => setWhere(access.where)) }, [])
+  useEffect(() => { void backendAccess(host).then((access) => setWhere(access.where)) }, [host])
   return (
     <>
       <SettingsGroup title={t('WebAccess.title')} icon={<GlobeIcon />}>

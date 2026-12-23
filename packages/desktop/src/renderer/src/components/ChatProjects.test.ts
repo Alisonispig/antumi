@@ -41,6 +41,7 @@ vi.mock('react', async (load) => {
   }
 })
 vi.mock('../core-store', () => ({
+  useHostKey: () => 'local',
   useCore: (selector: (state: typeof hooks.state) => unknown) => selector(hooks.state),
   usePerform: () => async (action: (rpc: RpcConnection) => Promise<unknown>) => {
     if (!hooks.state.rpc) throw new Error('missing connection')

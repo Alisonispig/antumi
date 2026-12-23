@@ -122,6 +122,7 @@ export function ChatPreviewSet({ conversationId, name, status, title, files, lay
   files: readonly PreviewSetFile[]
   layout: PreviewLayout | null
 }) {
+  const host = useHostKey()
   const shorten = useContext(ChatPaths)
   const host = useHostKey()
   const browserSupported = useBrowserSupported()
@@ -224,8 +225,8 @@ export function ChatPreviewSet({ conversationId, name, status, title, files, lay
           {page && !refused(page) && page.status !== 'running' && pageAccess?.status === 'ready' && !pageAccess.external && browserSupported && (
             <button type="button" className="link-button" data-tooltip={t('ChatPreviewCard.openAtFullSizeInTheBuiltIn')} data-tooltip-side="top-end" onClick={() => void openFileInBrowser(host, page.path, conversationId)}>{t('ChatPreviewCard.openInBrowser')}</button>
           )}
-          {canRevealFile() && (
-            <button type="button" className="link-button" onClick={() => void revealFile(view === 'tabs' && current ? [current.path] : files.map((file) => file.path))}>{t('ChatPreviewCard.showFile')}</button>
+          {canRevealFile(host) && (
+            <button type="button" className="link-button" onClick={() => void revealFile(host, view === 'tabs' && current ? [current.path] : files.map((file) => file.path))}>{t('ChatPreviewCard.showFile')}</button>
           )}
         </span>
       </div>

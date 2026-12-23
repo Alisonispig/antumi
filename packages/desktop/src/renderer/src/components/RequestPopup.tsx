@@ -5,7 +5,8 @@ import { create } from 'zustand'
 import type { AgentKind, ChatItem, Conversation, Squad, Task } from '@antumi/protocol'
 import { pathShortener } from '../chat-state'
 import { useWatchedChat } from '../chat-watch'
-import { useCore } from '../core-store'
+import { useCore, useHostKey } from '../core-store'
+import type { HostKey } from '../../../shared/backend-location'
 import { dismissError, useWindow } from '../window-store'
 import { layoutRequestPopup, onRequestPopupAttention, onRequestPopupGeometry, onRequestPopupWanted, openFromRequestPopup, setRequestPopupComposing, setRequestPopupInteractive, type PopupGeometry } from '../desktop-bridge'
 import type { ActionableTarget } from '../attention'
@@ -58,8 +59,8 @@ export function followRequestPopup(): void {
 }
 
 // The card's chat does what the card cannot in the main window, where the whole of it is.
-export function popupSurface(entry: PopupEntry, conversation: Conversation | undefined, tasks: Record<string, Task>, squads: Record<string, Squad>): ChatSurface {
-  const open = () => openFromRequestPopup(entry.target)
+export function popupSurface(host: HostKey, entry: PopupEntry, conversation: Conversation | undefined, tasks: Record<string, Task>, squads: Record<string, Squad>): ChatSurface {
+  const open = () => openFromRequestPopup(host, entry.target)
   const { target } = entry
   const task = target.kind === 'task' ? tasks[target.id] : undefined
   return {
@@ -87,6 +88,7 @@ export function popupSurface(entry: PopupEntry, conversation: Conversation | und
 // one side and what waits on the other, and opens under the pointer: on the card when something
 // waits, else on the agents at work.
 export function RequestPopup() {
+  const host = useHostKey()
   useLocale((state) => state.language)
   const wanted = useWanted()
   const island = useGeometry((s) => s.island)
@@ -122,7 +124,7 @@ export function RequestPopup() {
     [conversation, getLanguage()]
   )
   const shorten = useMemo(() => pathShortener(roots), [roots, getLanguage()])
-  const surface = useMemo(() => (entry ? popupSurface(entry, conversation, tasks, squads) : null), [entry, conversation, tasks, squads, getLanguage()])
+  const surface = useMemo(() => (entry ? popupSurface(host, entry, conversation, tasks, squads) : null), [host, entry, conversation, tasks, squads, getLanguage()])
 
   useEffect(() => (error ? scheduleErrorToastDismiss(dismissError).cancel : undefined), [error])
 
@@ -247,7 +249,7 @@ export function RequestPopup() {
   }
   const open = (target: ActionableTarget) => {
     collapse()
-    openFromRequestPopup(target)
+    openFromRequestPopup(host, target)
   }
   const step = (by: number) => setPicked(queue[(at + by + queue.length) % queue.length]?.conversationId ?? null)
   return (
@@ -294,6 +296,7 @@ export function RequestPopup() {
 // the user, else the replies not looked at, else how many are at work. With nothing to say it
 // is the notch's size, and shows as nothing until pointed at.
 function Compact({ waiting, activity, agents }: { waiting: number; activity: readonly ActivityEntry[]; agents: readonly AgentKind[] }) {
+  const host = useHostKey()
   const notch = useGeometry((s) => s.notch)
   const replied = activity.filter((entry) => entry.state === 'replied').length
   const running = activity.length - replied
@@ -318,7 +321,7 @@ function Compact({ waiting, activity, agents }: { waiting: number; activity: rea
       </span>
   </>
   return idle
-    ? <button type="button" className="island-compact" data-idle aria-label={t('RequestPopup.openInAntumi')} title={t('RequestPopup.openInAntumi')} onClick={() => openFromRequestPopup()}>{ears}</button>
+    ? <button type="button" className="island-compact" data-idle aria-label={t('RequestPopup.openInAntumi')} title={t('RequestPopup.openInAntumi')} onClick={() => openFromRequestPopup(host)}>{ears}</button>
     : <div className="island-compact" data-idle={false}>{ears}</div>
 }
 

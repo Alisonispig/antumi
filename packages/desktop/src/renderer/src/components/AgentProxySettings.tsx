@@ -328,7 +328,7 @@ export function AgentProxySettings() {
 
   return (
     <div className="proxy-settings">
-      {!filesHere() && <p className="settings-note">{t('AgentProxy.onServer')}</p>}
+      {!filesHere(host) && <p className="settings-note">{t('AgentProxy.onServer')}</p>}
 
       <SettingsGroup title={t('AgentProxy.globalTitle')} icon={<ProxyIcon />}>
         <SettingsRow

@@ -47,7 +47,7 @@ export function KnowledgeBaseSettings() {
     void setChatSettings(host, { knowledgeBase: { path, write: chosen?.write ?? true, ...(kindsSupported ? { kind: 'obsidian' } : {}) } })
   }
   const browse = async () => {
-    const picked = await pickFolder(chosenPath ?? undefined, kind === 'obsidian' ? t('KnowledgeBaseSettings.chooseObsidianVault') : t('KnowledgeBaseSettings.chooseMarkdownFolder'))
+    const picked = await pickFolder(host, chosenPath ?? undefined, kind === 'obsidian' ? t('KnowledgeBaseSettings.chooseObsidianVault') : t('KnowledgeBaseSettings.chooseMarkdownFolder'))
     if (!picked) return
     void setChatSettings(host, { knowledgeBase: { path: picked, write: chosen?.write ?? true, ...(kindsSupported ? { kind } : {}) } })
   }
