@@ -26,11 +26,12 @@ const nameField = () => {
 }
 const submits = () => elements(page, (each) => each.nodeName === 'BUTTON' && each.getAttribute('type') === 'submit')
 const typed = () => Reflect.get(nameField(), 'value')
+const sections = () => elements(page, (each) => each.nodeName === 'NAV').map((each) => each.textContent).join()
 const connect = () => connected(BOX, { rpc: box.rpc, agentProfiles: byId(profile) })
 
 beforeEach(async () => {
   setLocale('en')
-  box = fakeCore({}, ['agent-profiles', 'squads'])
+  box = fakeCore({}, ['agent-profiles', 'squads', 'agent-home', 'agent-work', 'routine-profiles'])
   connected(HERE, { rpc: fakeCore({}, ['agent-profiles', 'squads']).rpc })
   connect()
   tellHosts(told(HERE), told(BOX))
@@ -54,10 +55,14 @@ it('keeps what is typed as the editor\'s computer goes away, and saves it only o
   expect(typed()).toBe('Night reviewer')
   expect(submits().some((each) => Reflect.get(each, 'disabled') === true || each.getAttribute('disabled') !== null)).toBe(false)
 
+  const before = sections()
+  expect(before).toContain('Work')
+
   await act(async () => { outOfReach(BOX); tellHosts(told(HERE), told(BOX, 'interrupted')) })
   // The same field, not another drawn in its place.
   expect(nameField()).toBe(field)
   expect(typed()).toBe('Night reviewer')
+  expect(sections()).toBe(before)
   expect(page.textContent).toContain('box can’t be reached. What you typed stays here')
   expect(submits().length).toBeGreaterThan(0)
   expect(submits().every((each) => each.getAttribute('disabled') !== null)).toBe(true)

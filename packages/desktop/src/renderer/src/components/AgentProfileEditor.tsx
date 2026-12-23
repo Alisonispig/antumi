@@ -312,7 +312,7 @@ export function AgentProfileEditor({ profile, seed, template, copyFrom, imported
   const memoryCount = !remembering ? t('ProfileEditor.afterSaving') : !memory ? '' : !memory.enabled ? t('ProfileEditor.memoryOff')
     : waiting > 0 ? t('ProfileEditor.memoryCountWaiting', { count: memory.memories.length - waiting, waiting }) : t('ProfileEditor.memoryCount', { count: memory.memories.length })
   // What it has on its hands is read from what is saved, so an agent being made has none to show.
-  const workSupported = useAgentWorkSupported()
+  const workSupported = useLastReached(useAgentWorkSupported())
   const working = workSupported ? profile : null
   // Read while the page is open: its work, its routines' runs and its threads on chat platforms.
   const work = useAgentWork(working?.id ?? null, true)
@@ -327,7 +327,7 @@ export function AgentProfileEditor({ profile, seed, template, copyFrom, imported
   const mode = agentMode(fields)
   const direct = savesMemoryDirectly(fields)
   // What this core has come to read beyond the mode and the memory: offered once there is an entry that reads it.
-  const routineProfiles = useCore((state) => state.rpc?.features.includes('routine-profiles') ?? false)
+  const routineProfiles = useLastReached(useCore((state) => state.rpc?.features.includes('routine-profiles') ?? false))
   const offers = { unattendedDelegation: routineProfiles && antumiMcp }
   const delegating = delegatesUnattended(fields)
   // How it works, for a developing agent of the user's own: doing the work too, or coordinating only.
@@ -410,7 +410,7 @@ export function AgentProfileEditor({ profile, seed, template, copyFrom, imported
   const setCapability = (value: 'readOnly' | 'develop') => { if (value !== capability) setFields(withCapability(fields, value, permissionsSupported)) }
   // Drafting again from the same words: asked of the agent and provider the form is on now first.
   const rpc = useCore((state) => state.rpc)
-  const draftSupported = useCore((state) => state.rpc?.features.includes('agent-profile-draft') ?? false)
+  const draftSupported = useLastReached(useCore((state) => state.rpc?.features.includes('agent-profile-draft') ?? false))
   const quickModels = useHostPreferences((state) => state.quickModels)
   const lastDraft = useRef(drafted && seed ? draftedText(seed) : null)
   const [redrafting, setRedrafting] = useState<{ asking: boolean; failure: DraftFailure | null }>({ asking: false, failure: null })
@@ -590,7 +590,7 @@ export function AgentProfileEditor({ profile, seed, template, copyFrom, imported
         <textarea id={`${formId}-instructions`} className="input" rows={6} maxLength={20000} value={fields.instructions ?? ''} onChange={(event) => setFields({ ...fields, instructions: event.target.value })} />
         {drafted && <div className="profile-editor-origin">
           <span title={drafted}>{t('ProfileEditor.fromDescription', { text: drafted })}</span>
-          {draftSupported && <button type="button" className="button ghost" disabled={redrafting.asking} onClick={() => void redraft()}>{redrafting.asking ? <><Spinner />{t('ProfileEditor.redrafting')}</> : <><RefreshIcon />{t('ProfileEditor.redraft')}</>}</button>}
+          {draftSupported && <button type="button" className="button ghost" disabled={redrafting.asking || away} onClick={() => void redraft()}>{redrafting.asking ? <><Spinner />{t('ProfileEditor.redrafting')}</> : <><RefreshIcon />{t('ProfileEditor.redraft')}</>}</button>}
         </div>}
         {redrafting.failure && <p className="modal-error" role="alert">{redrafting.failure.unsupported ? t('AgentDraft.unsupported', at) : t('AgentDraft.failed', { detail: redrafting.failure.detail })}</p>}
         {template && <p className="profile-editor-origin">{t('ProfileEditor.fromTemplate', { name: template.name })}</p>}

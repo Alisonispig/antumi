@@ -11,6 +11,7 @@
 .editor-away { flex-shrink: 0; margin-bottom: 12px; padding: 8px 12px; border-radius: var(--radius); }
 .plugin-page-host { display: flex; flex-shrink: 0; padding: 4px 8px; border-bottom: 1px solid var(--border); }
 .worktrees-page > .host-away { margin-bottom: 16px; }
+.host-away .settings-row-control { display: flex; flex-shrink: 0; align-items: center; gap: 12px; }
 .new-work-host { margin-top: 24px; }
 .host-changed { min-width: 0; max-width: 220px; overflow: hidden; color: var(--warning-text); font-size: 12px; line-height: 24px; text-overflow: ellipsis; white-space: nowrap; }
 .discussion-draft-changed { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--text-muted); font-size: 12px; }
