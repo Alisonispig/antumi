@@ -335,7 +335,8 @@ describe('ChannelService', () => {
     await deliverAll()
     expect(sent('deliver').map(({ op, place, thread, target, text, emoji }) => ({ op, place, thread, target, text, emoji }))).toEqual([
       { op: 'react', place: 'C1', thread: null, target: asked.messageId, text: null, emoji: 'eyes' },
-      { op: 'post', place: 'C1', thread: asked.messageId, target: null, text: 'echo: 登录在哪实现的？', emoji: null }
+      { op: 'post', place: 'C1', thread: asked.messageId, target: null, text: 'echo: 登录在哪实现的？', emoji: null },
+      { op: 'react', place: 'C1', thread: null, target: asked.messageId, text: null, emoji: 'done' }
     ])
     const [request] = channels.requests(channel.id, null, 10).items
     expect(request).toMatchObject({ asker: 'U1', place: 'C1', direct: false, text: '登录在哪实现的？', state: 'answered', refusal: null })

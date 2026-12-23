@@ -1033,7 +1033,14 @@ export class ChannelService {
     }
     if (!conversationId) {
       const title = `${queued.asker}：${queued.text || '（图片）'}`.replace(/\s+/g, ' ').slice(0, TITLE_CHARS)
-      const where = { channelId: channel.id, platform: channel.platform, asker: queued.asker, place: queued.place }
+      const where = {
+        channelId: channel.id,
+        platform: channel.platform,
+        asker: queued.asker,
+        place: queued.place,
+        ...(thread.replyThread ? { thread: thread.replyThread } : {}),
+        ...(queued.messageId ? { messageId: queued.messageId } : {})
+      }
       const opening = { deferStart: true, title, modelProvider: profile.modelProvider ?? undefined, model: profile.model ?? undefined, effort: profile.effort ?? undefined }
       let created: Conversation
       // As the connection is set now: a thread begun before it was changed goes on as it began.
@@ -1213,7 +1220,14 @@ export class ChannelService {
     this.store.updateRequest(request.id, { state, refusal: say === SAY.restarted ? 'restarted' : null, error: detail ? redact(detail).text.slice(0, 4000) : say, errorReason, endedAt: this.now(), ...(totalTokens === null ? {} : { totalTokens }) })
     const channel = this.store.channel(request.channelId)
     const thread = this.store.threadById(request.threadId)
-    if (channel && thread) this.queuePost(channel, request.id, this.replyTo(request, thread), say, false, true)
+    if (channel && thread) {
+      this.queuePost(channel, request.id, this.replyTo(request, thread), say, false, true)
+      if (channelPlatform(channel.platform).features.reactions) {
+        this.store.addOutbox({ id: randomUUID(), channelId: channel.id, requestId: request.id, op: 'react', payload: {
+          place: request.place, thread: null, target: request.messageId, text: null, emoji: 'failed'
+        } }, this.now())
+      }
+    }
   }
 
   private timedOut(requestId: string): void {
@@ -1361,6 +1375,16 @@ export class ChannelService {
     if (ok) {
       this.store.outboxSent(outboxId, platformId)
       if (row.op === 'card' && row.payload.cardId) this.store.updateCard(row.payload.cardId, { messageId: platformId }, this.now())
+      if (row.op === 'post' && row.requestId) {
+        const request = this.store.request(row.requestId)
+        const channel = this.store.channel(row.channelId)
+        const morePosts = this.store.pendingOutbox().some((each) => each.requestId === row.requestId && each.op === 'post')
+        if (request && channel && request.state === 'answered' && !morePosts && channelPlatform(channel.platform).features.reactions) {
+          this.store.addOutbox({ id: randomUUID(), channelId: channel.id, requestId: request.id, op: 'react', payload: {
+            place: request.place, thread: null, target: request.messageId, text: null, emoji: 'done'
+          } }, this.now())
+        }
+      }
     } else {
       const outcome = failure ?? 'unknown'
       if (outcome === 'retry' && row.op !== 'react' && row.attempts + 1 < OUTBOX_ATTEMPTS) {

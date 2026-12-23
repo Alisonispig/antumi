@@ -24,6 +24,7 @@ const UNACCEPTED_MS = 30_000
 const KNOWN_FILES = 500
 // The token is wrong or gone: trying again changes nothing until the user gives another.
 const FATAL = new Set(['invalid_auth', 'not_authed', 'account_inactive', 'token_revoked', 'token_expired', 'missing_scope', 'not_allowed_token_type', 'invalid_token'])
+const SLACK_EMOJI: Record<string, string> = { done: 'white_check_mark', failed: 'x' }
 
 const Reply = z.object({ ok: z.boolean(), error: z.string().optional() }).loose()
 const AuthTest = Reply.extend({ team_id: z.string().optional(), team: z.string().optional(), user_id: z.string().optional() })
@@ -222,7 +223,7 @@ export function slackConnector(channel: GatewayChannel, emit: ConnectorEmit, opt
       if (job.op === 'card' || job.op === 'update') return deliveryFailed('permanent', 'channel-delivery-refused')
       try {
         const { reply, retryAfterMs, status } = job.op === 'react'
-          ? await call('reactions.add', botToken, { channel: job.place, timestamp: job.target, name: job.emoji }, Posted)
+          ? await call('reactions.add', botToken, { channel: job.place, timestamp: job.target, name: SLACK_EMOJI[job.emoji ?? ''] ?? job.emoji }, Posted)
           : await call('chat.postMessage', botToken, { channel: job.place, text: `${job.mention ? `<@${job.mention}> ` : ''}${job.text ?? ''}`, ...(job.thread ? { thread_ts: job.thread } : {}), mrkdwn: true, unfurl_links: false, unfurl_media: false }, Posted)
         if (retryAfterMs !== null) return deliveryFailed('retry', 'channel-delivery-rate-limited', retryAfterMs)
         if (reply?.ok || reply?.error === 'already_reacted') return { ok: true, platformId: reply.ts ?? null, retryAfterMs: null, error: null }
