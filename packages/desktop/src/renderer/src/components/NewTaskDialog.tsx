@@ -5,13 +5,13 @@ import { t, tr } from '../i18n'
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { AgentKind, IMAGE_MIME_TYPES, type RpcParams, type TaskImage } from '@antumi/protocol'
 import { selectTask, useCore, useHostKey, usePerform } from '../core-store'
-import { dismissError, closeNewTask, useWindow } from '../window-store'
+import { dismissError, closeNewTask, openNewTask, showError, useWindow } from '../window-store'
 import { defaultAgent } from '../default-agent'
 import { useInstalledAgents } from '../installed-agents'
 import { isShortcut, useShortcutLabel } from '../keyboard-shortcuts'
 import { AgentQuotaHint, useRecommendation } from './AgentQuota'
 import { DependencyPicker } from './DependencyPicker'
-import { ProjectPicker } from './ProjectPicker'
+import { ProjectPicker, projectNames } from './ProjectPicker'
 import { ImageStrip } from './ImageStrip'
 import { ImageViewer } from './ImageViewer'
 import { imageFilesOf, uploadImageFiles } from '../attachment-images'
@@ -24,6 +24,13 @@ import { SourceLink } from './SourceLink'
 import { useOccludesBrowser } from '../browser-occlusion'
 import { taskGitCheck, useGitMissing, useNonGitProjects } from '../git-requirement'
 import { coreOf } from '../hosts'
+import type { HostKey } from '../../../shared/backend-location'
+import { executorThere, moveProjects, moveTaskImages, routeThere } from '../host-change'
+import { hostName } from '../host-links'
+import { agentLabel } from '../labels'
+import { createdOn } from '../new-work-host'
+import { ChangedHint, ProjectsHint } from './ChangedHint'
+import { HostPicker } from './HostPicker'
 
 function PaperclipIcon() {
   return (
@@ -54,7 +61,8 @@ export function NewTaskDialog() {
   const [agent, setAgent] = useState<AgentKind | null>(() => (draft ? draft.agent : defaultAgent(host, tasks, coreOf(host).getState().conversations)))
   const providersSupported = useCore((state) => state.rpc?.features.includes('provider-selection-v2') ?? false)
   const defaults = useHostPreferences((state) => state.defaultProviders)
-  const [providerOverrides, setProviderOverrides] = useState<Partial<Record<AgentKind, string | null>>>({})
+  const moved = draft?.moved
+  const [providerOverrides, setProviderOverrides] = useState<Partial<Record<AgentKind, string | null>>>(() => moved && draft.agent ? { [draft.agent]: moved.provider } : {})
   const defaultProvider = agent ? defaults[agent] ?? null : null
   const draftProvider = proposal && agent === proposal.agent ? proposal.modelProvider ?? null : defaultProvider
   const providerOverride = agent ? providerOverrides[agent] : undefined
@@ -62,6 +70,7 @@ export function NewTaskDialog() {
   const installed = useInstalledAgents()
   const recommended = useRecommendation(installed)?.agent ?? null
   const squads = useCore((state) => state.squads)
+  const providers = useCore((state) => state.modelProviders)
   const [squadId, setSquadId] = useState<string | null>(draft?.squadId ?? null)
   // A tracker's issue keeps to the agent its draft proposed; a saved agent is for the user's own tasks.
   const offered = useTaskProfiles()
@@ -71,12 +80,15 @@ export function NewTaskDialog() {
   const [details, setDetails] = useState(proposal?.details ?? draft?.details ?? '')
   // The details editor holds its own text; a new key starts it empty for the next task.
   const [detailsKey, setDetailsKey] = useState(0)
-  const [images, setImages] = useState<TaskImage[]>([])
+  const [images, setImages] = useState<TaskImage[]>(() => [...(moved?.images ?? [])])
   const [uploading, setUploading] = useState(0)
   const [viewing, setViewing] = useState<number | null>(null)
   const [moreOpen, setMoreOpen] = useState(false)
-  const [expanded, setExpanded] = useState(false)
-  const [createMore, setCreateMore] = useState(false)
+  const [expanded, setExpanded] = useState(moved?.expanded ?? false)
+  const [createMore, setCreateMore] = useState(moved?.createMore ?? false)
+  // What the change of host is still told of, until each is touched.
+  const [told, setTold] = useState({ projects: true, executor: true, provider: true, dependencies: true })
+  const touch = (part: keyof typeof told) => setTold((current) => current[part] ? { ...current, [part]: false } : current)
   const [lastCreated, setLastCreated] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   // State lags a render behind; the ref stops a double press from creating twice.
@@ -110,6 +122,35 @@ export function NewTaskDialog() {
 
   const close = () => closeNewTask()
 
+  // The task set to another host: what is chosen looked up there, the images put there.
+  const setHost = async (next: HostKey) => {
+    if (busy || sourceDraft || uploading > 0) return
+    setBusy(true)
+    try {
+      const [projects, movedImages] = await Promise.all([moveProjects(host, next, repos), moveTaskImages(host, next, images)])
+      if (useWindow.getState().newTaskDraft !== draft || !useWindow.getState().newTaskOpen) return
+      if (!movedImages) return showError(t('HostChoice.imagesNotMoved', { host: hostName(next) }))
+      const there = coreOf(next).getState()
+      const to = executorThere(host, next, { agent, squadId, profileId }, defaultAgent(next, there.tasks, there.conversations))
+      const route = routeThere(host, next, { agent: to.agent, profile: null, provider: agent === to.agent ? providerId : null }, () => false, null)
+      const providerShown = providersSupported && agent && !squadId && !profileId && agent === to.agent
+      openNewTask(next, {
+        title, details, repos: projects.paths, agent: to.agent, squadId: to.squadId, profileId: to.profileId,
+        moved: {
+          images: movedImages, provider: route.provider, expanded, createMore,
+          projects: projects.missing.length > 0 ? projectNames(host, projects.missing) : null,
+          executor: to.was,
+          providerWas: providerShown && route.changed ? coreOf(host).getState().modelProviders.find(({ id }) => id === providerId)?.name ?? '' : null,
+          dependencies: dependsOn.length > 0
+        }
+      })
+    } catch (failure) {
+      showError(failure instanceof Error ? failure.message : String(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function submit() {
     if (!canSubmit || submitting.current) {
       return
@@ -138,6 +179,7 @@ export function NewTaskDialog() {
     if (!task) {
       return
     }
+    createdOn(host)
     if (createMore) {
       // Keep repos and agent: a batch of tasks usually shares them.
       setTitle('')
@@ -253,11 +295,13 @@ export function NewTaskDialog() {
         )}
 
         <div className="new-task-properties">
+          <HostPicker value={host} onChange={(next) => { if (next) void setHost(next) }} label={t('BackendLocation.title')} upOnly size="large" disabled={busy || uploading > 0 || Boolean(sourceDraft)} title={sourceDraft ? t('HostChoice.fixedByIssue') : undefined} />
           <ProjectPicker
             projects={repos.map((repoPath) => ({ path: repoPath, worktreePath: null }))}
-            onChange={setRepos}
+            onChange={(paths) => { touch('projects'); setRepos(paths) }}
             compact
           />
+          {moved?.projects && told.projects && <ProjectsHint was={moved.projects} all={repos.length === 0} />}
           <span className="new-task-agent-chip">
             <ChatPicker
               label={t('NewTaskDialog.assignee')}
@@ -268,6 +312,8 @@ export function NewTaskDialog() {
               placement="below"
               onChange={(value) => {
                 const picked = pickedExecutor(value)
+                touch('executor')
+                touch('provider')
                 setSquadId(picked.kind === 'squad' ? picked.id : null)
                 setProfileId(picked.kind === 'profile' ? picked.id : null)
                 if (picked.kind === 'squad') return
@@ -278,9 +324,12 @@ export function NewTaskDialog() {
               }}
             />
           </span>
+          {moved && moved.executor !== null && told.executor && <ChangedHint now={agent ? agentLabel(agent) : t('HostChoice.later')} was={moved.executor} />}
           {providersSupported && agent && !squadId && !profileId && <ProviderPicker agent={agent} value={providerId} remember={!sourceDraft} onChange={(provider) => {
-            if (sourceDraft) setProviderOverrides((known) => ({ ...known, [agent]: provider }))
+            touch('provider')
+            if (sourceDraft || moved) setProviderOverrides((known) => ({ ...known, [agent]: provider }))
           }} size="large" placement="below" />}
+          {moved && moved.providerWas !== null && told.provider && agent && !squadId && !profileId && <ChangedHint now={providers.find(({ id }) => id === providerId)?.name ?? t('ProviderPicker.ownAccount')} was={moved.providerWas} />}
           <span className="menu-anchor">
             <button type="button" className="new-task-property-chip" aria-label={t('NewTaskDialog.moreOptions')} aria-haspopup="dialog" aria-expanded={moreOpen} onClick={() => setMoreOpen((open) => !open)}>
               <MoreIcon />
@@ -289,13 +338,14 @@ export function NewTaskDialog() {
               <Popover label={t('NewTaskDialog.moreTaskOptions')} onClose={() => setMoreOpen(false)}>
                 <div className="new-task-more-content">
                   <span className="modal-label">{t('NewTaskDialog.dependencies')}</span>
-                  <DependencyPicker taskId={null} dependsOn={dependsOn} onChange={setDependsOn} />
+                  <DependencyPicker taskId={null} dependsOn={dependsOn} onChange={(ids) => { touch('dependencies'); setDependsOn(ids) }} />
                   {agent && <AgentQuotaHint agent={agent} />}
                 </div>
               </Popover>
             )}
           </span>
           {dependsOn.length > 0 && <span className="new-task-dependency-count">{tr('NewTaskDialog.dependencies_1266', { value1: dependsOn.length })}</span>}
+          {moved?.dependencies && told.dependencies && <p className="task-launch-note" role="status">{t('HostChoice.dependenciesGone', { host: hostName(host) })}</p>}
           {gitNote && <p className="task-launch-note">{gitNote}</p>}
         </div>
         {viewing !== null && images.length > 0 && (

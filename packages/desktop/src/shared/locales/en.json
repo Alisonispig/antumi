@@ -8738,6 +8738,22 @@
     "webhooksDescription": "Send word to a chat or your phone when an agent needs you.",
     "aboutDescription": "Versions and updates.",
     "newWorkOn": "Start new work on",
-    "newWorkOnDescription": "Where new conversations, tasks and group chats start. Automatic uses the computer you last created something on. One that isn’t connected is passed over."
+    "newWorkOnDescription": "Where new conversations, tasks and group chats start. Automatic uses the computer you last created something on. One that isn’t connected is passed over.",
+    "changedTo": "Changed to {value}",
+    "changedBecause": "{host} doesn’t have {was}, so this changed to {value}.",
+    "chooseProject": "Choose a project",
+    "projectGone": "{was} isn’t on {host}. Choose a project there.",
+    "projectsPartly": "Without {was}",
+    "defaultAccount": "the default account",
+    "defaultEffort": "default effort",
+    "defaultSpeed": "default speed",
+    "defaultRules": "the rules there",
+    "currentBranch": "the current branch",
+    "later": "choose later",
+    "theseRules": "these rules",
+    "dependenciesGone": "Dependencies were cleared: those tasks aren’t on {host}.",
+    "left": "{names} isn’t on {host}, so only the name stays in the text.",
+    "imagesNotMoved": "Your attachments couldn’t be sent to {host}, so nothing changed. Try again, or remove them first.",
+    "fixedByIssue": "This issue is worked on where its source is set up."
   }
 }

@@ -1,3 +1,4 @@
+import type { MovedDiscussion, MovedPicks, MovedTask } from './host-change'
 import { create } from 'zustand'
 import type { AgentKind, ConversationConfiguration, Discussion, DiscussionFormat, DiscussionPreset, SourceTaskDraft, SourceUpdateTarget, SquadPlanRef, TaskSource } from '@antumi/protocol'
 import type { HostKey } from '../../shared/backend-location'
@@ -590,7 +591,7 @@ export type DraftIssue = { provider: string; instance: string; key: string; titl
 
 export type DraftMode = 'single' | 'group'
 // format: the group chat format the page is to start set to, where one is asked for.
-export type DraftCarry = { text: string; projects: readonly string[]; agent: AgentKind | null; modelProvider?: string | null; model: string | null; format?: DiscussionFormat; productHelp?: true }
+export type DraftCarry = { text: string; projects: readonly string[]; agent: AgentKind | null; modelProvider?: string | null; model: string | null; format?: DiscussionFormat; productHelp?: true; moved?: MovedPicks; movedGroup?: MovedDiscussion }
 
 // The new page switching between one agent and a group chat, taking along what was written.
 export function switchDraftMode(mode: DraftMode, carry: DraftCarry): void {
@@ -603,7 +604,7 @@ export function conversationDraftKey(draftProfileId: string | null, from: Window
 
 // --- Dialogs, search, the overview and messages ---
 
-export type NewTaskDraft = { title: string; details?: string; repos: readonly string[]; agent: AgentKind | null; squadId?: string | null; profileId?: string | null; sourceDraft?: { conversationId: string; source: TaskSource; draft: SourceTaskDraft } }
+export type NewTaskDraft = { title: string; details?: string; repos: readonly string[]; agent: AgentKind | null; squadId?: string | null; profileId?: string | null; sourceDraft?: { conversationId: string; source: TaskSource; draft: SourceTaskDraft }; moved?: MovedTask }
 
 export function openNewTask(host: HostKey | null, draft: NewTaskDraft | null = null): void {
   useWindow.setState({ newTaskOpen: true, newTaskHost: host, newTaskDraft: draft })

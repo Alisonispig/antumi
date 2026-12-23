@@ -8738,6 +8738,22 @@
     "webhooksDescription": "智能体需要你时，发到群聊或手机。",
     "aboutDescription": "版本与更新。",
     "newWorkOn": "新建默认在",
-    "newWorkOnDescription": "新会话、任务和群聊默认在哪台电脑上运行。「自动」用上次新建的那台；选定的那台没连上时也按自动。"
+    "newWorkOnDescription": "新会话、任务和群聊默认在哪台电脑上运行。「自动」用上次新建的那台；选定的那台没连上时也按自动。",
+    "changedTo": "已改为{value}",
+    "changedBecause": "{host} 上没有{was}，已改为{value}。",
+    "chooseProject": "请重新选择项目",
+    "projectGone": "{host} 上没有 {was}，请重新选择项目。",
+    "projectsPartly": "已去掉 {was}",
+    "defaultAccount": "默认账号",
+    "defaultEffort": "默认思考强度",
+    "defaultSpeed": "默认速度",
+    "defaultRules": "那边的规范",
+    "currentBranch": "当前分支",
+    "later": "稍后选择",
+    "theseRules": "这些规范",
+    "dependenciesGone": "依赖已清空：那些任务不在 {host} 上。",
+    "left": "{host} 上没有 {names}，正文里只留下了名字。",
+    "imagesNotMoved": "附件没能传到 {host}，运行位置没有改。请重试，或先移除附件。",
+    "fixedByIssue": "这个议题在配置了它的来源的那台电脑上处理。"
   }
 }

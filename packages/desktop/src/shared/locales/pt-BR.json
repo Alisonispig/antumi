@@ -8738,6 +8738,22 @@
     "webhooksDescription": "Avise um chat ou seu telefone quando um agente precisar de você.",
     "aboutDescription": "Versões e atualizações.",
     "newWorkOn": "Iniciar trabalho novo em",
-    "newWorkOnDescription": "Onde novas conversas, tarefas e grupos começam. Automático usa o computador em que você criou algo por último. Um que não esteja conectado é ignorado."
+    "newWorkOnDescription": "Onde novas conversas, tarefas e grupos começam. Automático usa o computador em que você criou algo por último. Um que não esteja conectado é ignorado.",
+    "changedTo": "Alterado para {value}",
+    "changedBecause": "{host} não tem {was}, então mudou para {value}.",
+    "chooseProject": "Escolha um projeto",
+    "projectGone": "{was} não está em {host}. Escolha um projeto lá.",
+    "projectsPartly": "Sem {was}",
+    "defaultAccount": "a conta padrão",
+    "defaultEffort": "esforço padrão",
+    "defaultSpeed": "velocidade padrão",
+    "defaultRules": "as regras de lá",
+    "currentBranch": "o branch atual",
+    "later": "escolher depois",
+    "theseRules": "estas regras",
+    "dependenciesGone": "As dependências foram removidas: essas tarefas não estão em {host}.",
+    "left": "{names} não está em {host}; só o nome ficou no texto.",
+    "imagesNotMoved": "Não foi possível enviar os anexos para {host}, então nada mudou. Tente de novo ou remova-os antes.",
+    "fixedByIssue": "Esta issue é tratada onde a origem dela está configurada."
   }
 }

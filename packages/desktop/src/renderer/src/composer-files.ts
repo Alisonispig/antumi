@@ -8,6 +8,7 @@ import { useWindow } from './window-store'
 import { canPathFiles, pathForFile, putDropped } from './desktop-bridge'
 import { t } from './i18n'
 import { coreOf, hostOf } from './hosts'
+import type { HostKey } from '../../shared/backend-location'
 
 // Past this many characters a paste goes to the agent as a file it reads rather than in the
 // message: an agent takes only so much in one message, and the input stays readable.
@@ -83,6 +84,22 @@ export async function keepHeldPastes(conversationId: string, value: MentionedTex
   return { text: text + value.text.slice(at), mentions }
 }
 
+// The files dropped or picked here, by where each host found or was given them: a draft set to another
+// host puts them there too. Only while the window is open, as a file cannot be asked for again.
+const taken = new Map<string, { file: File; directory: boolean }>()
+const takenKey = (host: HostKey, path: string) => `${host}\0${path}`
+
+// Where the other host has a file this one has from the window; null for one it cannot be given.
+export async function putAgain(from: HostKey, to: HostKey, path: string): Promise<string | null> {
+  const entry = taken.get(takenKey(from, path))
+  if (!entry) return null
+  const direct = pathForFile(to, entry.file)
+  const answer = direct ? { path: direct } : await putDropped(to, entry.file, entry.directory)
+  if (!answer || !('path' in answer)) return null
+  taken.set(takenKey(to, answer.path), entry)
+  return answer.path
+}
+
 const isImage = (file: File) => IMAGE_MIME_TYPES.some((type) => type === file.type)
 
 // Files pasted or dropped on the composer and long pastes. Images go to `addImages` where the agent takes
@@ -137,9 +154,14 @@ export function useComposerFiles({ conversationId, cwd, input, setValue, addImag
       const kind = entry.directory ? 'directory' : 'file'
       const path = pathForFile(host, entry.file)
       const put = path ? null : putDropped(host, entry.file, entry.directory)
-      if (path) targets.push(pathTarget(path, kind, cwd))
-      else if (put) puts.push(put.then((answer) => {
-        if ('path' in answer) return pathTarget(answer.path, kind, cwd)
+      if (path) {
+        taken.set(takenKey(host, path), entry)
+        targets.push(pathTarget(path, kind, cwd))
+      } else if (put) puts.push(put.then((answer) => {
+        if ('path' in answer) {
+          taken.set(takenKey(host, answer.path), entry)
+          return pathTarget(answer.path, kind, cwd)
+        }
         if (input.current) useWindow.setState({ error: answer.error })
         return null
       }))

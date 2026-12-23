@@ -8034,4 +8034,20 @@ export interface MessageValues {
   "HostChoice.aboutDescription": NoValues
   "HostChoice.newWorkOn": NoValues
   "HostChoice.newWorkOnDescription": NoValues
+  "HostChoice.changedTo": { value: unknown }
+  "HostChoice.changedBecause": { host: unknown; was: unknown; value: unknown }
+  "HostChoice.chooseProject": NoValues
+  "HostChoice.projectGone": { was: unknown; host: unknown }
+  "HostChoice.projectsPartly": { was: unknown }
+  "HostChoice.defaultAccount": NoValues
+  "HostChoice.defaultEffort": NoValues
+  "HostChoice.defaultSpeed": NoValues
+  "HostChoice.defaultRules": NoValues
+  "HostChoice.currentBranch": NoValues
+  "HostChoice.later": NoValues
+  "HostChoice.theseRules": NoValues
+  "HostChoice.dependenciesGone": { host: unknown }
+  "HostChoice.left": { names: unknown; host: unknown }
+  "HostChoice.imagesNotMoved": { host: unknown }
+  "HostChoice.fixedByIssue": NoValues
 }
