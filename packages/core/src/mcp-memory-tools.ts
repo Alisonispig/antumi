@@ -57,7 +57,10 @@ export function memoryWriteText(write: MemoryWrite, replaces?: string): string {
     : outcome === 'replace-refused' ? `${named}照常生效，用户接受 id ${memory.id} 时也不会删掉它。${REFUSED}`
     : takes
   const next = waiting ? `\n${WAITING}` : outcome === 'folded' || outcome === 'replace-refused' ? '' : '下次开始工作时会在指令里看到它。'
-  return `${describeMemoryWrite(write)}${detail}${next}`
+  const room = write.usage
+    ? `\n本处已用 ${write.usage.used} / ${write.usage.capacity} 字，还剩 ${write.usage.capacity - write.usage.used} 字${write.usage.pending > 0 ? `；当前待确认共 ${write.usage.pending} 条` : ''}。`
+    : ''
+  return `${describeMemoryWrite(write)}${detail}${room}${next}`
 }
 
 // The same for an entry a caller left with an agent it may call.
