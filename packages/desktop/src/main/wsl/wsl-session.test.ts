@@ -108,6 +108,24 @@ describe('WslSession', () => {
     expect(session.dialogStart()).toBe('\\\\wsl.localhost\\Ubuntu\\home\\me')
   })
 
+  it('has ended, once stopped, only when what it was doing is over', async () => {
+    let finish: (start: WslBackendStart) => void = () => {}
+    let stop: AbortSignal | null = null
+    const { made, seen } = parts({ ensure: (_options, signal) => { stop = signal; return new Promise((resolve) => { finish = resolve }) } })
+    const session = new WslSession(OPTIONS, made)
+    const started = session.start()
+    session.stop()
+    expect(stop).toMatchObject({ aborted: true })
+    let over = false
+    const ended = session.ended().then(() => { over = true })
+    await new Promise((resolve) => setImmediate(resolve))
+    expect(over).toBe(false)
+    finish({ ok: true, place: PLACE, endpoint: core(4100) })
+    await ended
+    expect(await started).toBeNull()
+    expect(seen.joined).toEqual([])
+  })
+
   it('lets go of the tunnel when stopped, and stays so', async () => {
     const { made, seen } = parts()
     const session = new WslSession(OPTIONS, made)

@@ -30,11 +30,11 @@ export type SshSessionParts = BackendSessionParts<SshSessionOptions, SshBackendP
 
 function realParts({ host, reportTunnelError, reportLink }: SshSessionOptions): SshSessionParts {
   return {
-    async ensure(options) {
-      const result = await ensureSshBackend(options).catch((error: unknown) => ({
+    async ensure(options, stop) {
+      const result = await ensureSshBackend({ ...options, stop }).catch((error: unknown) => ({
         ok: false as const, problem: { kind: 'start' as const, detail: String(error) }
       }))
-      if (!result.ok) options.reportProblem?.(result.problem)
+      if (!result.ok && !stop.aborted) options.reportProblem?.(result.problem)
       return result
     },
     coreEndpoint: (place) => sshCoreEndpoint(host, place),

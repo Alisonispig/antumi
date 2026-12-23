@@ -14,6 +14,7 @@ import {
 import type { LinuxResult, LinuxTarget } from '../linux-backend/linux-target'
 import type { FetchNode } from '../linux-backend/managed-node'
 import { installPhoneHelper } from '../linux-backend/phone-helper'
+import { untilStopped } from '../linux-backend/stoppable-target'
 import { runOverSsh, spawnOverSsh, sshExecutable, type SshHost } from './ssh-command'
 
 // Daemon and core on a server reached over SSH (docs/REMOTE.md): what the connection and the server
@@ -36,6 +37,8 @@ export type SshBackendOptions = {
   allowSharedStorage?: boolean
   startWaitMs?: number
   exitGraceMs?: number
+  // Once aborted, what runs on the server finishes and no further step is begun.
+  stop?: AbortSignal
   report?: (stage: SshStartupStage) => void
 }
 
@@ -139,7 +142,7 @@ export async function findSshBackendPlace(options: SshBackendOptions): Promise<{
   const problem = (found: SshBackendProblem) => ({ ok: false as const, problem: found })
   options.report?.('probe')
   if (!sshExecutable(options.host)) return problem({ kind: 'ssh-unavailable' })
-  const target = sshTarget(options.host, options.destination)
+  const target = untilStopped(sshTarget(options.host, options.destination), options.stop)
   const probed = await target.run(['/bin/sh', '-c', PROBE_SCRIPT])
   if (probed.code === 255 || probed.code === null) return problem(connectionProblem(probed))
   const probe = parseProbe(probed.stdout)
@@ -152,7 +155,7 @@ export async function findSshBackendPlace(options: SshBackendOptions): Promise<{
   if (!platform || !archive) return problem({ kind: 'arch', arch: probe.arch })
   if (probe.endsSessions) return problem({ kind: 'linger' })
   options.report?.('node')
-  const found = await findLinuxBackendPlace(target, backendFolder(options.version, archive), { platform, fetchNode: options.fetchNode ?? null, ...(options.report ? { report: options.report } : {}) })
+  const found = await findLinuxBackendPlace(target, backendFolder(options.version, archive), { platform, fetchNode: options.fetchNode ?? null, ...(options.stop ? { stop: options.stop } : {}), ...(options.report ? { report: options.report } : {}) })
   if (!found.ok) return found
   return { ok: true, place: { ...found.place, destination: options.destination }, archive }
 }
@@ -171,7 +174,7 @@ export async function ensureSshBackend(options: SshBackendOptions): Promise<SshB
   const found = await findSshBackendPlace(options)
   if (!found.ok) return found
   const { place, archive } = found
-  const target = sshTarget(options.host, place.destination)
+  const target = untilStopped(sshTarget(options.host, place.destination), options.stop)
   const started = await ensureLinuxBackend({
     target,
     place,

@@ -269,6 +269,30 @@ describe('one host', () => {
     expect(open).toHaveBeenCalledTimes(2)
     expect(sessions.connected('ssh:a')).toBe(true)
   })
+
+  it('waits, when started again, for the session before it to have ended', async () => {
+    const { a, open, sessions } = setup()
+    const ending = deferred<void>()
+    let over = false
+    void ending.promise.then(() => { over = true })
+    const first = { ...a.session, start: vi.fn(async () => null), ended: () => ending.promise }
+    const second = { ...a.session, start: vi.fn(async () => { expect(over).toBe(true); return null }) }
+    open.mockResolvedValueOnce(first).mockResolvedValueOnce(second)
+    await sessions.start(at('a'))
+    sessions.stop('ssh:a')
+    // Off and on once more in the meantime: the last one waits for the first too.
+    void sessions.start(at('a'))
+    sessions.stop('ssh:a')
+    const again = sessions.start(at('a'))
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    expect(open).toHaveBeenCalledOnce()
+    expect(sessions.state('ssh:a')).toBe('starting')
+    ending.resolve()
+    await again
+    expect(open).toHaveBeenCalledTimes(2)
+    expect(second.start).toHaveBeenCalledOnce()
+    expect(sessions.connected('ssh:a')).toBe(true)
+  })
 })
 
 describe('this machine', () => {

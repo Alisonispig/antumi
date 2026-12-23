@@ -19,6 +19,8 @@ export type HostSession = Omit<BackendElsewhere, 'where'> & {
   // this app's own binary.
   daemonBuild?(): Promise<DaemonBuildState>
   replaceStaleDaemon?(confirmed?: readonly string[]): Promise<BackendStop>
+  // Once stopped: when what it was doing there is over, for a session that installs and starts one.
+  ended?(): Promise<void>
 }
 
 // What a session on a server says while it starts.
@@ -59,6 +61,8 @@ type HostEntry = {
   core: CoreEndpoint | null
   lost: boolean
   stopped: boolean
+  // The end of the session before it at this host, whose last step may still be running there.
+  before: Promise<unknown> | null
   problem: BackendProblem | null
   connecting: Promise<BackendProblem | null> | null
   started: Promise<BackendProblem | null> | null
@@ -77,7 +81,7 @@ export class BackendSessions {
     this.entries.set('local', this.newEntry('local'))
   }
 
-  private newEntry(host: HostKey): HostEntry {
+  private newEntry(host: HostKey, before: HostEntry | null = null): HostEntry {
     const here = host === 'local'
     const entry: HostEntry = {
       session: here ? this.parts.local : null,
@@ -85,6 +89,7 @@ export class BackendSessions {
       core: null,
       lost: false,
       stopped: false,
+      before: before && Promise.allSettled([before.before, before.connecting]).then(() => before.session?.ended?.()),
       problem: null,
       connecting: here ? Promise.resolve(null) : null,
       started: null,
@@ -99,7 +104,7 @@ export class BackendSessions {
   private entryFor(host: HostKey): HostEntry {
     const known = this.entries.get(host)
     if (known && !known.stopped) return known
-    const entry = this.newEntry(host)
+    const entry = this.newEntry(host, known ?? null)
     this.entries.set(host, entry)
     return entry
   }
@@ -130,6 +135,9 @@ export class BackendSessions {
   }
 
   private async join(host: HostKey, entry: HostEntry, location: BackendLocation): Promise<BackendProblem | null> {
+    // Two installs at once would remove each other's files.
+    if (entry.before) await entry.before
+    if (entry.stopped) return null
     const session = await this.parts.open(location, {
       stage: (destination, stage) => entry.startup.stage(destination, stage),
       problem: (problem) => entry.startup.failed(problem),
