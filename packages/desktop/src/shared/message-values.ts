@@ -4635,6 +4635,7 @@ export interface MessageValues {
   "FileEditor.source": NoValues
   "FileEditor.selectAFileOnTheLeft": NoValues
   "FileEditor.openTheFileTreeToSelectAFile": NoValues
+  "FileEditor.openWith": NoValues
   "FileImage.imagePreview": NoValues
   "FileImage.cannotPreviewImageItMayHaveBeenMoved": NoValues
   "FileImage.viewFullImage": { name: unknown }
@@ -4660,6 +4661,10 @@ export interface MessageValues {
   "FileSource.renderingMarkdown": NoValues
   "FileSource.fileContent": NoValues
   "FileSource.copyAllContent": NoValues
+  "FileViewer.tooLarge": NoValues
+  "FileViewer.changing": NoValues
+  "FileViewer.install": { name: unknown }
+  "FileViewer.noBackend": NoValues
   "FileTree.filterOrTypeToSearchTheEntireProject": NoValues
   "FileTree.filterFiles": NoValues
   "FileTree.projectFiles": NoValues
@@ -7643,6 +7648,7 @@ export interface MessageValues {
   "PluginMarket.title": NoValues
   "PluginMarket.kindSources": NoValues
   "PluginMarket.kindPages": NoValues
+  "PluginMarket.kindFileViewers": NoValues
   "PluginMarket.kindSkills": NoValues
   "PluginMarket.kindChatCommands": NoValues
   "PluginMarket.kindMcpServers": NoValues
