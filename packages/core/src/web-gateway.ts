@@ -103,7 +103,7 @@ export class WebGateway {
     await this.files.build()
     await new Promise<void>((resolve, reject) => {
       this.server.once('error', reject)
-      this.server.listen(this.options.port, '127.0.0.1', () => {
+      this.server.listen(this.options.port, this.options.lanProxy ? '0.0.0.0' : '127.0.0.1', () => {
         this.server.off('error', reject)
         resolve()
       })
@@ -160,11 +160,13 @@ export class WebGateway {
 
   // The origin this request was made to, from its Host: this machine's names on any port (an SSH
   // tunnel may end on another), or an address the user registered. Anything else is a name some
-  // site pointed at this machine.
+  // site pointed at this machine. From another machine only a registered address will do: that is
+  // its proxy, while this machine's names would be a page over plain http.
   private originOf(request: IncomingMessage): string | null {
     const host = request.headers.host?.toLowerCase()
     if (!host) return null
     if (this.origins.has(`https://${host}`)) return `https://${host}`
+    if (!request.socket.remoteAddress?.startsWith('127.')) return null
     return /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$/.test(host) ? `http://${host}` : null
   }
 

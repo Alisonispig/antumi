@@ -7947,6 +7947,9 @@ export interface MessageValues {
   "WebAccess.originsDescription": NoValues
   "WebAccess.originInvalid": { address: unknown }
   "WebAccess.originsTooMany": { max: unknown }
+  "WebAccess.lanProxy": NoValues
+  "WebAccess.lanProxyDescription": NoValues
+  "WebAccess.lanProxyWarning": NoValues
   "WebAccess.browsers": NoValues
   "WebAccess.noBrowsers": NoValues
   "WebAccess.addBrowser": NoValues

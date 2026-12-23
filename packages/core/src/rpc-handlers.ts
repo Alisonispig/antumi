@@ -922,6 +922,7 @@ export function createRpcHandlers(
     'web.setEnabled': ({ enabled }) => webService().setEnabled(enabled),
     'web.setPort': ({ port }) => webService().setPort(port),
     'web.setOrigins': ({ origins }) => webService().setOrigins(origins),
+    'web.setLanProxy': ({ enabled }) => webService().setLanProxy(enabled),
     'web.beginSignIn': () => webService().beginSignIn(),
     'web.scanRequest': ({ code }) => webService().scanRequest(code),
     'web.answerScan': async ({ code, allow }, connection) => {

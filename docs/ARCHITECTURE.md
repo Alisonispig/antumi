@@ -72,7 +72,7 @@
 
 ### 网页访问
 
-浏览器里用的是桌面端的同一份界面，也不直接连 core。用户在 设置 → 网页访问 打开后，core 启动子进程「网页网关」（`core/src/web-gateway-main.ts`，打包后是 `web-gateway.mjs`），只监听 `127.0.0.1`（默认 7840），提供界面文件、登录、预览页，并把 WebSocket 转发到 core。能调用什么由 core 按 `webMayCall`（protocol）在处理函数之前检查：除了改「谁能连进来」，和桌面端一样。渲染进程多一个入口 `web.html`，先装好浏览器版的 `window.antumi`（`renderer/src/web/bridge.ts`），再加载同一个 `main.tsx`；界面文件打包在 `Resources/renderer`，桌面窗口和网关读同一份。设计、登录和隔离见 [WEB.md](WEB.md)。
+浏览器里用的是桌面端的同一份界面，也不直接连 core。用户在 设置 → 网页访问 打开后，core 启动子进程「网页网关」（`core/src/web-gateway-main.ts`，打包后是 `web-gateway.mjs`），默认只监听 `127.0.0.1`（端口 7840，用户可允许局域网内的代理连接），提供界面文件、登录、预览页，并把 WebSocket 转发到 core。能调用什么由 core 按 `webMayCall`（protocol）在处理函数之前检查：除了改「谁能连进来」，和桌面端一样。渲染进程多一个入口 `web.html`，先装好浏览器版的 `window.antumi`（`renderer/src/web/bridge.ts`），再加载同一个 `main.tsx`；界面文件打包在 `Resources/renderer`，桌面窗口和网关读同一份。设计、登录和隔离见 [WEB.md](WEB.md)。
 
 ## 2. 任务模型
 

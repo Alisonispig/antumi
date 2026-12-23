@@ -91,7 +91,7 @@ describe('WebAccessService', () => {
   it('costs nothing while off: no program, no file', async () => {
     const service = make()
     await service.start('ws://core')
-    expect(service.status()).toEqual({ enabled: false, port: 7840, state: 'off', error: null, origins: [], devices: [] })
+    expect(service.status()).toEqual({ enabled: false, port: 7840, state: 'off', error: null, origins: [], lanProxy: false, devices: [] })
     expect(launched).toHaveLength(0)
     expect(readdirSync(home)).toEqual(['built'])
   })
@@ -276,6 +276,17 @@ describe('WebAccessService', () => {
     expect(launched).toHaveLength(3)
     await service.setPort(7841)
     expect(launched).toHaveLength(4)
+  })
+
+  it('listens to the local network only once asked, and remembers it', async () => {
+    const service = await running()
+    expect(launched[0]!.sent[0]).toMatchObject({ config: { lanProxy: false } })
+    expect((await service.setLanProxy(true)).lanProxy).toBe(true)
+    expect(launched[0]!.stopped).toBe(true)
+    expect(launched[1]!.sent[0]).toMatchObject({ config: { lanProxy: true } })
+    await service.setLanProxy(true)
+    expect(launched).toHaveLength(2)
+    expect(make().status().lanProxy).toBe(true)
   })
 
   it('stays up over settings it cannot read, and sets the file aside before writing its own', async () => {

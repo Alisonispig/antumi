@@ -96,7 +96,7 @@ export class WebAccessService {
   private error: string | null = null
   private coreUrl: string | null = null
   private stopped = false
-  private link: { gateway: WebGatewayLink; port: number; files: string } | null = null
+  private link: { gateway: WebGatewayLink; port: number; lanProxy: boolean; files: string } | null = null
   private settling: Promise<void> = Promise.resolve()
   private attempts = 0
   private listeningSince: number | null = null
@@ -136,6 +136,7 @@ export class WebAccessService {
       state: this.state,
       error: this.error,
       origins: this.settings.origins,
+      lanProxy: this.settings.lanProxy,
       devices: this.settings.devices.filter((device) => !this.expired(device, online))
         .map(({ id, name, signedInAt, lastSeenAt, approvedBy }) => ({ id, name, signedInAt, lastSeenAt, online: online.has(id), ...(approvedBy ? { approvedBy } : {}) }))
     }
@@ -159,6 +160,13 @@ export class WebAccessService {
     await this.save({ origins: [...new Set(origins)] })
     this.link?.gateway.send({ type: 'origins', origins: this.settings.origins })
     return this.notify()
+  }
+
+  async setLanProxy(lanProxy: boolean): Promise<WebAccessStatus> {
+    await this.save({ lanProxy })
+    this.attempts = 0
+    await this.settle()
+    return this.status()
   }
 
   beginSignIn(): WebSignIn {
@@ -338,7 +346,7 @@ export class WebAccessService {
     this.restartTimer = null
     const wanted = this.settings.enabled && !this.stopped && this.coreUrl !== null
     const files = wanted ? await this.findFiles() : null
-    if (files && this.link?.files === files && this.link.port === this.settings.port) return
+    if (files && this.link?.files === files && this.link.port === this.settings.port && this.link.lanProxy === this.settings.lanProxy) return
     await this.closeLink()
     if (files && this.coreUrl) this.open(files, this.coreUrl)
     else {
@@ -350,7 +358,7 @@ export class WebAccessService {
 
   private open(files: string, coreUrl: string): void {
     this.checkSeen()
-    const { port, origins } = this.settings
+    const { port, origins, lanProxy } = this.settings
     this.state = 'starting'
     this.error = null
     const launch = this.options.launch ?? forkWebGateway
@@ -359,8 +367,8 @@ export class WebAccessService {
     }, () => {
       if (this.link?.gateway === gateway) this.exited()
     })
-    this.link = { gateway, port, files }
-    gateway.send({ type: 'start', config: { port, coreUrl, files, drops: path.join(this.options.home, 'drops'), origins, devices: this.gatewayDevices() } })
+    this.link = { gateway, port, lanProxy, files }
+    gateway.send({ type: 'start', config: { port, lanProxy, coreUrl, files, drops: path.join(this.options.home, 'drops'), origins, devices: this.gatewayDevices() } })
     this.seenTimer = setInterval(() => this.checkSeen(), SEEN_CHECK_MS)
     this.seenTimer.unref()
   }

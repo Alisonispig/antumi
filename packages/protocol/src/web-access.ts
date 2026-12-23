@@ -48,6 +48,9 @@ export const WebAccessStatus = z.object({
   // Why it failed: port-in-use, or the program's own words.
   error: z.string().nullable(),
   origins: z.array(z.string()),
+  // Whether a proxy on another machine of the local network may connect. Absent from a core that
+  // has no web.setLanProxy.
+  lanProxy: z.boolean().optional(),
   devices: z.array(WebDevice)
 })
 export type WebAccessStatus = z.infer<typeof WebAccessStatus>

@@ -425,7 +425,7 @@ From another computer, use one of these (Antumi never opens itself to the local 
 
 - **An SSH tunnel:** on the other computer, run `ssh -N -L 7840:127.0.0.1:7840 user@host`, keep it running, then open the sign-in link.
 - **Tailscale:** on the machine running Antumi, run `tailscale serve --bg 7840`, put the `https://….ts.net` address it gives under **External addresses**, then create a link.
-- **Your own reverse proxy:** forward an HTTPS domain to `127.0.0.1:7840`, with WebSocket support and the `Host` header kept, and put the domain under **External addresses** too.
+- **Your own reverse proxy:** forward an HTTPS domain to `127.0.0.1:7840`, with WebSocket support and the `Host` header kept, and put the domain under **External addresses** too. If the proxy or tunnel runs on another machine of the local network, also turn on **Allow a proxy on the local network** and forward to this machine's local address, such as `192.168.1.3:7840`. That stretch is not encrypted, so use it only on a network you trust.
 
 Do not put it on the public internet, with `tailscale funnel` for example.
 

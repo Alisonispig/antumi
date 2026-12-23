@@ -30,6 +30,7 @@ export const WebAccessSettings = z.object({
   enabled: z.boolean().catch(false),
   port: WebPort.catch(WEB_DEFAULT_PORT),
   origins: each(WebOrigin).transform((origins) => origins.slice(0, WEB_ORIGINS_MAX)),
+  lanProxy: z.boolean().catch(false),
   // The interface files an app last put on this machine (web.provideFiles).
   files: z.string().nullable().catch(null),
   // Makes the addresses pictures are served under, which so outlive a restart (web-access-service).

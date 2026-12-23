@@ -1406,6 +1406,8 @@ export const rpcMethods = {
   'web.setEnabled': { params: z.object({ enabled: z.boolean() }), result: WebAccessStatus },
   'web.setPort': { params: z.object({ port: WebPort }), result: WebAccessStatus },
   'web.setOrigins': { params: z.object({ origins: z.array(WebOrigin).max(WEB_ORIGINS_MAX) }), result: WebAccessStatus },
+  // Only where WebAccessStatus has lanProxy.
+  'web.setLanProxy': { params: z.object({ enabled: z.boolean() }), result: WebAccessStatus },
   // A one-time code good for five minutes; asking again withdraws the one before.
   'web.beginSignIn': { params: z.object({}), result: WebSignIn },
   // Signing a browser in with a phone, by the code its page shows. Needs web-scan-sign-in. Refused

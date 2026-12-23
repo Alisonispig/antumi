@@ -19,6 +19,8 @@ export type WebGatewayDevice = z.infer<typeof WebGatewayDevice>
 
 export const WebGatewayConfig = z.object({
   port: WebPort,
+  // Listen to the local network too, for a proxy on another machine.
+  lanProxy: z.boolean(),
   coreUrl: z.string(),
   // The interface files' folder.
   files: z.string(),

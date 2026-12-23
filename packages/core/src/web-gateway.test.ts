@@ -44,8 +44,8 @@ describe('WebGateway', () => {
 
   const local = () => `localhost:${port}`
 
-  const ask = (method: string, url: string, options: { headers?: http.OutgoingHttpHeaders; body?: string | Buffer } = {}): Promise<Answer> => new Promise((resolve, reject) => {
-    const request = http.request({ host: '127.0.0.1', port, method, path: url, agent: false, headers: { host: local(), ...options.headers } }, (response) => {
+  const ask = (method: string, url: string, options: { headers?: http.OutgoingHttpHeaders; body?: string | Buffer; to?: string } = {}): Promise<Answer> => new Promise((resolve, reject) => {
+    const request = http.request({ host: options.to ?? '127.0.0.1', port, method, path: url, agent: false, headers: { host: local(), ...options.headers } }, (response) => {
       const chunks: Buffer[] = []
       response.on('data', (chunk: Buffer) => chunks.push(chunk))
       response.on('end', () => {
@@ -201,6 +201,31 @@ describe('WebGateway', () => {
       await service.setOrigins([])
       expect(await live.closed).toBe(1008)
       expect((await get('/', { host })).status).toBe(403)
+    })
+
+    // Reached by its own network address, this machine is to the gateway as another one would be.
+    const network = Object.values(os.networkInterfaces()).flat().find((each) => each?.family === 'IPv4' && !each.internal)?.address
+    it.skipIf(!network)('lets a proxy on the local network in when allowed, by a registered address alone', async () => {
+      const to = network!
+      const host = 'antumi.example.com'
+      await service.setOrigins([OUTSIDE])
+      await expect(ask('GET', '/', { to, headers: { host } })).rejects.toThrow()
+      await service.setLanProxy(true)
+      await until(() => service.status().state === 'running' || undefined)
+      expect((await ask('GET', '/', { to, headers: { host } })).status).toBe(200)
+      for (const other of [local(), `127.0.0.1:${port}`, `${to}:${port}`]) {
+        expect((await ask('GET', '/', { to, headers: { host: other } })).status, other).toBe(403)
+      }
+      expect((await get('/')).status).toBe(200)
+      const { token } = await signIn()
+      const dialled = (named: string, origin: string) => {
+        const socket = new WebSocket(`ws://${to}:${port}/rpc`, ['antumi-web', `antumi-token.${token}`, `antumi-page.${randomUUID()}`], { headers: { host: named, origin } })
+        socket.on('error', () => {})
+        open.push(socket)
+        return socket
+      }
+      expect(await refusal(dialled(host, OUTSIDE))).toBe(101)
+      expect(await refusal(dialled(local(), `http://${local()}`))).toBe(403)
     })
 
     it('refuses a page of another port on this machine, and one that does not say where it is from', async () => {

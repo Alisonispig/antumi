@@ -22,6 +22,12 @@ it('says plainly what a signed-in browser may do, before and after it is on', ()
   }
 })
 
+it('offers the local network to a proxy only where core can', () => {
+  const html = (lanProxy?: boolean) => renderToStaticMarkup(createElement(WebAccessPanel, { status: { ...status, ...(lanProxy === undefined ? {} : { lanProxy }) }, onStatus: () => {} }))
+  expect(html()).not.toContain('局域网内的代理')
+  expect(html(false)).toContain('局域网内的代理')
+})
+
 it('says which phone let a browser in', () => {
   const [one, two] = status.devices
   const html = renderToStaticMarkup(createElement(WebAccessPanel, { status: { ...status, devices: [{ ...one!, approvedBy: 'Pixel 9' }, two!] }, onStatus: () => {} }))

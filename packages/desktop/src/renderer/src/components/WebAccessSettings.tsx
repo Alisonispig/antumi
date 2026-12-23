@@ -64,6 +64,13 @@ export function WebAccessPanel({ status, onStatus }: { status: WebAccessStatus; 
         {status.enabled && <StateRow status={status} elsewhere={where !== null} />}
         <PortRow status={status} onStatus={onStatus} />
         <OriginsRow saved={status.origins} onStatus={onStatus} />
+        {status.lanProxy !== undefined && (
+          <SettingsRow
+            label={t('WebAccess.lanProxy')}
+            description={<>{t('WebAccess.lanProxyDescription')}<span className="web-access-warning">{t('WebAccess.lanProxyWarning')}</span></>}
+            control={(labelId) => <Toggle labelId={labelId} checked={status.lanProxy === true} onChange={(enabled) => void perform((rpc) => rpc.call('web.setLanProxy', { enabled })).then(onStatus)} />}
+          />
+        )}
       </SettingsGroup>
       {status.enabled && (
         <SettingsGroup title={t('WebAccess.browsers')} icon={<MonitorIcon />}>
