@@ -6477,6 +6477,30 @@ export interface MessageValues {
   "SessionImportSettings.importing": NoValues
   "SessionImportSettings.importSelected": { count: unknown }
   "SessionImportSettings.imported": { count: number | string }
+  "WorkbenchImport.title": NoValues
+  "WorkbenchImport.description": NoValues
+  "WorkbenchImport.back": NoValues
+  "WorkbenchImport.note": NoValues
+  "WorkbenchImport.none": NoValues
+  "WorkbenchImport.read": NoValues
+  "WorkbenchImport.readAgain": NoValues
+  "WorkbenchImport.unread": { name: unknown; files: unknown }
+  "WorkbenchImport.remote": { count: number }
+  "WorkbenchImport.noProjects": { name: unknown }
+  "WorkbenchImport.summary": { name: unknown; projects: number; sessions: number }
+  "WorkbenchImport.selectAllSessions": NoValues
+  "WorkbenchImport.allSessions": NoValues
+  "WorkbenchImport.selectProject": { name: unknown }
+  "WorkbenchImport.selectSetup": { name: unknown }
+  "WorkbenchImport.added": NoValues
+  "WorkbenchImport.setup": NoValues
+  "WorkbenchImport.setupHint": NoValues
+  "WorkbenchImport.setupVariables": { names: unknown }
+  "WorkbenchImport.selected": { projects: number; setups: number; sessions: number }
+  "WorkbenchImport.done": { projects: number; setups: number; sessions: number }
+  "WorkbenchImport.import": NoValues
+  "WorkbenchImport.setupProblem.configured": NoValues
+  "WorkbenchImport.setupProblem.too-long": NoValues
   "UsageRings.tokenMix": NoValues
   "UsageRings.requests": { count: number | string }
   "UsageRings.total": NoValues

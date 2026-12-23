@@ -748,6 +748,17 @@ Core 从原工作目录查找 Git 主检出目录，以可选的 `projectGroupPa
 
 恢复沿用现有 `startStage`：有可用原生 id 时恢复；无原生 id、Gemini 不支持原生恢复、模型路由变化或明确报告原会话丢失时，使用可见消息构建移交文件。登录、权限、额度等其他错误仍按原错误处理，不当作会话丢失吞掉。
 
+### 从其他工具导入
+
+设置 → 项目右上的「从其他工具导入」把 Orca 和 T3 Code 里的项目、新建 worktree 时跑的 setup 命令和会话带过来（feature `workbench-import`，`workbench-imports.ts`）。只读对方文件，不写、不启动它的程序；账号、密钥、界面设置、定时任务不导入；worktree 留在原地，不归 Antumi 自动清理。
+
+- **检测**（`workbenchImports.detect`）只看数据目录在不在，用户点「读取」才打开里面的文件。目录按 core 所在的机器算，后端在远程时找的是那台机器。
+- **读取**（`workbenchImports.preview`）：每个工具一个读取器（`workbench-sources.ts`），给出项目路径、名称、最近使用时间和 setup。对方的格式随时会变，认不出的条目跳过，整个文件读不出时列进 `unread` 由界面说明，不猜。在其他机器上的项目只计数。SQLite 以 WAL 模式保存时，哪怕只读打开也会在旁边生成 `-wal`、`-shm`，所以没有 `-wal` 时按 `immutable` 打开，不留任何文件；有 `-wal` 说明对方正开着，照常只读打开，才能读到还没合并的内容。
+- **会话**不从对方的库里读，仍由 `SessionImports` 读 Agent 自己的记录：`listWithin` 列出在这些项目和它们的 worktree（`git worktree list`）里跑过的会话，不限 30 天，也不区分是哪个工具启动的；导入走 `sessionImports.import`。项目只是仓库里的子目录时，不把整个仓库的会话算给它。对方在一个线程里换过 Agent 的，按 Agent 分成几个会话，因为每个 Agent 只记着自己那一段。Agent 换过数据目录的（例如按账号分开的 `CODEX_HOME`）找不到。
+- **导入**（`workbenchImports.import`）重新读一遍，只接受对方确实有的路径。项目按在那边最近使用的时间排进最近项目，不挤掉正在用的。setup 写进项目的 `.antumi/project.json`，已有 setup 的不覆盖，其余配置保留；和表单里自己填的不同，它不记为已允许，第一次要运行时照常请用户确认。用到对方专有变量（如 `ORCA_ROOT_PATH`）的会在预览里指出来，不自动改写。
+
+加一个工具：在 `workbenchSources` 里加一个读取器。名称随检测结果一起给出，界面不用改（没找到任何工具时的提示列了支持哪些，要补上）。这几个方法不对手机开放。
+
 ### 待办
 
 每条会话（任务的聊天也一样）有一份**待办**，在检查器的「待办」里：一组一个标题，下面是具体几项，每项标明「需要你」还是「Agent 可做」。勾组的框就是整组完成或全部取消，部分完成时显示半选；全部做完的组折进「已完成」。可以自己添加、改标题和内容、删除，一项上的「交给 Agent」把它作为引用放进输入框。
@@ -1149,7 +1160,7 @@ Codex 隔离阶段的 `CODEX_HOME` 和 `CODEX_SQLITE_HOME` 都在 `<ANTUMI_HOME>
 
 命令来自仓库，不一定是用户写的，所以第一次运行前要用户确认：core 在 `~/.antumi/project-trust.json` 里按仓库记下 setup 和 check 的哈希，哈希对不上时拒绝启动或提交（`project-config-untrusted`）。桌面端随后显示这些命令，用户允许后再试一次。只改 `copy` 不需要重新确认。文件格式有误时同样拒绝（`project-config-invalid`），不会悄悄跳过 setup。
 
-这个文件也可以在应用里填：设置 → 项目，每个最近用过的项目一行，显示配置了哪几项，「项目配置」打开表单（复制的文件每行一个，setup 和 check 各一个文本框）。保存由 core 写回项目里的 `.antumi/project.json`（`projects.writeConfig`，格式化后写，空项不写，全部清空则删除文件；原文件损坏也直接覆盖），并把写入的命令记为已允许：是用户自己填的，不必再确认。不是 Git 仓库的目录用不到 worktree，拒绝写入。表单上的「按项目填入建议」请 core 看项目根目录（`projects.suggestConfig`）：已有给 Superset（`.superset/config.json`）或 Conductor（`conductor.json`）写的 setup 就沿用；否则按清单文件认项目类型——Node 按锁文件选 pnpm、yarn、bun 或 npm，check 用 package.json 里的 typecheck 和 test 脚本；Go、Cargo、uv / Poetry / pip、Maven / Gradle、Bundler、Composer 各有一套命令，认出几种就依次串起来；根目录下的 `.env`、`.env.local` 这类本地文件列进复制。只填表单里还空着的项，不改用户已经写的；只看根目录，子目录里的项目（如 `server/go.mod`）认不出来。
+这个文件也可以在应用里填：设置 → 项目，每个最近用过的项目一行，显示配置了哪几项，「项目配置」打开表单（复制的文件每行一个，setup 和 check 各一个文本框）。保存由 core 写回项目里的 `.antumi/project.json`（`projects.writeConfig`，格式化后写，空项不写，全部清空则删除文件；原文件损坏也直接覆盖），并把写入的命令记为已允许：是用户自己填的，不必再确认。不是 Git 仓库的目录用不到 worktree，拒绝写入。表单上的「按项目填入建议」请 core 看项目根目录（`projects.suggestConfig`）：已有给 Superset（`.superset/config.json`）、Conductor（`conductor.json`）、Orca（`orca.yaml`）或 T3 Code（`t3.json`）写的 setup 就沿用；否则按清单文件认项目类型——Node 按锁文件选 pnpm、yarn、bun 或 npm，check 用 package.json 里的 typecheck 和 test 脚本；Go、Cargo、uv / Poetry / pip、Maven / Gradle、Bundler、Composer 各有一套命令，认出几种就依次串起来；根目录下的 `.env`、`.env.local` 这类本地文件列进复制。只填表单里还空着的项，不改用户已经写的；只看根目录，子目录里的项目（如 `server/go.mod`）认不出来。
 
 第一版不做服务启动编排、拆除和端口自动分配，这些和端口面板、浏览器的职责重叠。
 
