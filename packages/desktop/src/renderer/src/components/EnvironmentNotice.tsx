@@ -3,6 +3,7 @@ import { blocksEverything, environmentProblems } from '@antumi/protocol'
 import { useCore, useHostKey } from '../core-store'
 import { openHostSettings } from '../front-host'
 import { problemText } from '../environment-text'
+import { HostMark } from './HostMark'
 import { PulseIcon } from './icons'
 import { useHostPreferences } from '../host-preferences'
 
@@ -21,6 +22,7 @@ export function EnvironmentNotice() {
     <button type="button" className="environment-notice" onClick={() => openHostSettings(host, blocking[0]!.code === 'git-missing' ? 'git' : 'agents')}>
       <PulseIcon />
       <span>{problemText(blocking[0]!)}</span>
+      <HostMark host={host} />
       <span className="environment-notice-action">{t('EnvironmentNotice.view')}</span>
     </button>
   )

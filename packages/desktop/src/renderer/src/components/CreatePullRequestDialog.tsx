@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { supportsDraftPullRequest, type PullRequestEligibility, type Task } from '@antumi/protocol'
 import { useOccludesBrowser } from '../browser-occlusion'
 import { useCore, useHostKey, usePerform } from '../core-store'
+import { useHostPlace } from '../host-place'
 import { t } from '../i18n'
 import { pullRequestBlockerText } from '../labels'
 import { openPullRequest, receivePullRequests } from '../pull-requests'
@@ -19,6 +20,7 @@ type Section = { eligibility: PullRequestEligibility; draft: Draft; branches: st
 // why. A start branch missing from the remote falls back to the default branch, said as much.
 export function CreatePullRequestDialog({ task, close }: { task: Task; close: () => void }) {
   const host = useHostKey()
+  const at = useHostPlace()
   const perform = usePerform()
   useOccludesBrowser()
   const rpc = useCore((s) => s.rpc)
@@ -114,12 +116,12 @@ export function CreatePullRequestDialog({ task, close }: { task: Task; close: ()
           <section key={eligibility.repoPath} className="pr-section">
             {sections.length > 1 && <h3>{projectName(host, eligibility.repoPath)}</h3>}
             {eligibility.blocker === 'existing-pr' && eligibility.existing ? (
-              <p className="pr-note">{pullRequestBlockerText(eligibility, { gitlab, cnb })}{' '}<button type="button" className="link-button" onClick={() => eligibility.existing && openPullRequest(eligibility.existing)}>{eligibility.existing.repo.host === 'gitlab' ? t('PullRequest.viewNumberMr', { number: eligibility.existing.number }) : t('PullRequest.viewNumber', { number: eligibility.existing.number })}</button></p>
+              <p className="pr-note">{pullRequestBlockerText(eligibility, { gitlab, cnb, at })}{' '}<button type="button" className="link-button" onClick={() => eligibility.existing && openPullRequest(eligibility.existing)}>{eligibility.existing.repo.host === 'gitlab' ? t('PullRequest.viewNumberMr', { number: eligibility.existing.number }) : t('PullRequest.viewNumber', { number: eligibility.existing.number })}</button></p>
             ) : blocked ? (
-              <p className="pr-note" role="alert">{pullRequestBlockerText(eligibility, { gitlab, cnb })}</p>
+              <p className="pr-note" role="alert">{pullRequestBlockerText(eligibility, { gitlab, cnb, at })}</p>
             ) : (
               <>
-                {eligibility.blocker === 'base-missing' && <p className="pr-note">{pullRequestBlockerText(eligibility, { gitlab, cnb })}</p>}
+                {eligibility.blocker === 'base-missing' && <p className="pr-note">{pullRequestBlockerText(eligibility, { gitlab, cnb, at })}</p>}
                 <div className="pr-route">
                   <span className="mono">{eligibility.headBranch}</span>
                   <span className="muted" aria-hidden="true">→</span>

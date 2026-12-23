@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, expect, it } from 'vitest'
+import { accountName, shownAccountName } from './agent-accounts'
 import { providerOptions } from './components/ProviderPicker'
 import { hostPlace, inShort } from './host-place'
 import { hostKeys, removeHost } from './hosts'
 import { setLocale } from './i18n'
+import { pullRequestBlockerText } from './labels'
 import { tellHosts, told } from './test-hosts-told'
 import { BOX, connected, HERE } from './test-two-hosts'
 
@@ -36,4 +38,16 @@ it('shortens a long name where there is room for few words', () => {
   const at = { place: 'there' as const, host: 'The very long build machine name' }
   expect(providerOptions('claude', [], null, at)[0]?.label).toBe('The very long bui…’s configuration')
   expect(inShort({ ...at, host: 'Build box' }).host).toBe('Build box')
+})
+
+it('does not call another computer\'s account, or what is missing there, this one\'s', () => {
+  setLocale('zh-CN')
+  const own = { id: 'default', agent: 'claude' as const, label: null, email: null, plan: null, signedIn: true, createdAt: 0 }
+  const accounts = { accounts: [own, { ...own, id: 'work', label: '工作' }], active: {}, autoSwitch: false }
+  expect(accountName(own, hostPlace(HERE))).toBe('本机账号')
+  expect(accountName(own, hostPlace(BOX))).toBe('默认账号')
+  expect(shownAccountName(accounts, 'claude', 'default', hostPlace(BOX))).toBe('默认账号')
+  const blocked = (host: typeof HERE) => pullRequestBlockerText({ blocker: 'auth', base: null, baseFallback: null }, { at: hostPlace(host) })
+  expect(blocked(HERE)).toMatch(/^这台电脑上没有/)
+  expect(blocked(BOX)).toMatch(/^box 上没有/)
 })

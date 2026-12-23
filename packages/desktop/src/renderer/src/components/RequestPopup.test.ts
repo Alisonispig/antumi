@@ -2,6 +2,8 @@ import { createElement } from 'react'
 import type { StateCreator } from 'zustand'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Squad, SquadRun, Task, type Conversation } from '@antumi/protocol'
+import type { PopupGeometry } from '../desktop-bridge'
+import { usePreferences } from '../preferences'
 import { useWindow } from '../window-store'
 import { setLocale } from '../i18n'
 import { RequestPopup, followRequestPopup } from './RequestPopup'
@@ -10,7 +12,8 @@ import { hostKeys, removeHost } from '../hosts'
 import { BOX, byId, chat, connected, HERE } from '../test-two-hosts'
 
 const bridge = vi.hoisted(() => ({
-  wanted: (_wanted: boolean) => {}
+  wanted: (_wanted: boolean) => {},
+  geometry: (_geometry: PopupGeometry) => {}
 }))
 
 vi.hoisted(() => {
@@ -32,7 +35,10 @@ vi.mock('zustand', async (load) => {
 vi.mock('../desktop-bridge', () => ({
   layoutRequestPopup: vi.fn(),
   onRequestPopupAttention: () => () => {},
-  onRequestPopupGeometry: () => () => {},
+  onRequestPopupGeometry: (listener: (geometry: PopupGeometry) => void) => {
+    bridge.geometry = listener
+    return () => {}
+  },
   onRequestPopupWanted: (listener: (wanted: boolean) => void) => {
     bridge.wanted = listener
     return () => {}
@@ -117,6 +123,25 @@ describe('RequestPopup on several computers', () => {
     connected(HERE, { conversations: byId(chat(1, 'Here', { sessionId: 's', chat: { turn: 'awaiting', request } })) })
     connected(BOX, { conversations: {} })
     expect(renderToStaticMarkup(createElement(RequestPopup))).not.toContain('host-mark')
+    for (const host of hostKeys()) if (host !== HERE) removeHost(host)
+  })
+
+  it('says whose requests the folded island counts', () => {
+    vi.stubGlobal('document', { documentElement: { dataset: {}, style: { setProperty() {} } } })
+    bridge.wanted(false)
+    usePreferences.setState({ island: 'always' })
+    bridge.geometry({ island: true, notch: { width: 180, height: 32 }, maxHeight: 600 })
+    const request = { requestId: 'r', kind: 'approval' as const, tool: 'Bash', title: 'rm -r build', decisions: ['allow' as const, 'deny' as const], open: 1 }
+    const asks = (n: number) => byId(chat(n, 'Asks', { sessionId: 's', chat: { turn: 'awaiting', request } }))
+    const folded = () => renderToStaticMarkup(createElement(RequestPopup))
+    connected(HERE, { conversations: {} })
+    connected(BOX, { conversations: asks(2) })
+    expect(folded()).toMatch(/等你 1<\/span><span class="host-mark"[^>]*title="box"/)
+    connected(HERE, { conversations: asks(1) })
+    expect(folded()).toMatch(/等你 2<\/span><span class="host-mark" role="img" aria-label="[^"]*box"/)
+    connected(BOX, { conversations: {} })
+    expect(folded()).toContain('等你 1')
+    expect(folded()).not.toContain('host-mark')
     for (const host of hostKeys()) if (host !== HERE) removeHost(host)
   })
 })

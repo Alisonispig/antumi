@@ -7,6 +7,7 @@ import { setPreference } from '../preferences'
 import { formatBadgeLabel } from './PetDetailModal'
 import { DownloadIcon, FolderIcon, SearchIcon } from './icons'
 import { useHostKey } from '../core-store'
+import { useHostPlace } from '../host-place'
 
 export function describePetImportError(error: unknown): string {
   if (error instanceof RpcError) {
@@ -35,6 +36,7 @@ export function PetLocalImportPanel({ ecosystemSupported, onImported }: {
   onImported?: (result: PetImportResult) => void
 }) {
   const host = useHostKey()
+  const at = useHostPlace()
   const [scanning, setScanning] = useState(false)
   const [scannedOnce, setScannedOnce] = useState(false)
   const [candidates, setCandidates] = useState<PetLocalScanCandidate[]>([])
@@ -152,7 +154,7 @@ export function PetLocalImportPanel({ ecosystemSupported, onImported }: {
             onClick={() => void handleScan()}
           >
             <SearchIcon />
-            {scanning ? t('Pet.scanningCodex') : t('Pet.scanCodex')}
+            {scanning ? t('Pet.scanningCodex') : t('Pet.scanCodex', at)}
           </button>
         </div>
       </div>
@@ -200,10 +202,10 @@ export function PetLocalImportPanel({ ecosystemSupported, onImported }: {
       {scannedOnce && (
         <div className="pet-scan-results">
           {candidates.length === 0 ? (
-            <p className="settings-note">{t('Pet.scanEmpty')}</p>
+            <p className="settings-note">{t('Pet.scanEmpty', at)}</p>
           ) : (
             <>
-              <div className="pet-scan-summary">{t('Pet.scanFoundCount', { count: candidates.length })}</div>
+              <div className="pet-scan-summary">{t('Pet.scanFoundCount', { ...at, count: candidates.length })}</div>
               <div className="pet-scan-list">
                 {candidates.map((candidate) => {
                   const busy = importingKey === candidate.sourcePath

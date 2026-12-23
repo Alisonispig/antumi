@@ -2,6 +2,7 @@ import { getLanguage, t, tr } from '../i18n'
 import { useState } from 'react'
 import { quotaVerdict, type AgentKind, type ChatItem, type Conversation } from '@antumi/protocol'
 import { accountName, accountsOf } from '../agent-accounts'
+import { useHostPlace } from '../host-place'
 import { useInstalledAgents } from '../installed-agents'
 import { selectTask, useCore, useUsageLimitSupported, usePerform } from '../core-store'
 import { setSchedulesOpen, useWindow } from '../window-store'
@@ -20,8 +21,9 @@ export function usageLimitOpen(item: UsageLimitItem, now: number): boolean {
 // The name of the account core moved the agent to, to go on at once; null where it did not.
 function useSwitchedTo(item: UsageLimitItem, agent: AgentKind | undefined): string | null {
   const accounts = useCore((s) => s.accounts)
+  const at = useHostPlace()
   const account = agent && item.switchedTo ? accountsOf(accounts, agent).find((each) => each.id === item.switchedTo) : undefined
-  return account ? accountName(account) : null
+  return account ? accountName(account, at) : null
 }
 
 // What became of a turn the usage limit stopped, in the conversation's flow: one line, as a

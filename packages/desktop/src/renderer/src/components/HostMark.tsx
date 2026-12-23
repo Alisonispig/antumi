@@ -38,6 +38,13 @@ export function RowHostMark({ host }: { host?: HostKey }) {
   return <Mark host={shown} mark={mark} interrupted={interrupted} />
 }
 
+// The computers something counted is on: the one by the lists' rule, or a dot for each of several.
+export function CountHostMark({ hosts }: { hosts: readonly HostKey[] }) {
+  const [first, ...others] = new Set(hosts)
+  if (!first) return null
+  return others.length === 0 ? <RowHostMark host={first} /> : <Mark hosts={[first, ...others]} mark="hosts" />
+}
+
 // The computer the bars speak of. That it is out of reach the connection's own line says.
 export function BarHostMark() {
   const shown = useHostKey()

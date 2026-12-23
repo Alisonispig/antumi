@@ -22,7 +22,7 @@ import { ChatRoots } from './ChatMarkdown'
 import type { RequestItem } from './ChatRequestCards'
 import { ChatPaths } from './ChatToolCard'
 import { scheduleErrorToastDismiss } from './ErrorToast'
-import { RowHostMark } from './HostMark'
+import { CountHostMark, RowHostMark } from './HostMark'
 import { AgentIcon, ChevronRightIcon, CloseIcon, DocumentIcon, HelpIcon, LockIcon, PopInIcon } from './icons'
 import { ProfileAvatar } from './AgentAvatar'
 import { AntHead, AntMoodMark, antMood } from './AntHead'
@@ -294,7 +294,7 @@ export function RequestPopup() {
         )}
         {present && !active && (expanded
           ? <Activity entries={activity} onOpen={open} />
-          : <Compact host={host} waiting={queue.length} activity={activity} agents={marks} />)}
+          : <Compact host={host} waiting={queue} activity={activity} agents={marks} />)}
       </div>
     </div>
   )
@@ -303,12 +303,13 @@ export function RequestPopup() {
 // The island folded: the agents' marks on one side of the notch, and on the other what waits on
 // the user, else the replies not looked at, else how many are at work. With nothing to say it
 // is the notch's size, and shows as nothing until pointed at.
-function Compact({ host, waiting, activity, agents }: { host: HostKey; waiting: number; activity: readonly ActivityEntry[]; agents: readonly AgentKind[] }) {
+function Compact({ host, waiting, activity, agents }: { host: HostKey; waiting: readonly PopupEntry[]; activity: readonly ActivityEntry[]; agents: readonly AgentKind[] }) {
   const notch = useGeometry((s) => s.notch)
-  const replied = activity.filter((entry) => entry.state === 'replied').length
-  const running = activity.length - replied
+  const replied = activity.filter((entry) => entry.state === 'replied')
+  const running = activity.length - replied.length
+  const counted = waiting.length > 0 ? waiting : replied.length > 0 ? replied : activity
   // At rest the ant keeps the notch company, with a mood that turns with the hour.
-  const idle = waiting === 0 && activity.length === 0
+  const idle = waiting.length === 0 && activity.length === 0
   const mood = antMood(new Date().getHours())
   const ears = <>
       <span className="island-ear island-ear-leading">
@@ -318,13 +319,14 @@ function Compact({ host, waiting, activity, agents }: { host: HostKey; waiting: 
       </span>
       {notch && <span className="island-notch" aria-hidden="true" />}
       <span className="island-ear island-ear-trailing">
-        {waiting > 0
-          ? <span className="island-badge" data-tone="accent">{t('RequestPopup.waitingOnYou', { count: waiting })}</span>
-          : replied > 0
-            ? <span className="island-badge" data-tone="accent">{t('RequestPopup.newReplies', { count: replied })}</span>
+        {waiting.length > 0
+          ? <span className="island-badge" data-tone="accent">{t('RequestPopup.waitingOnYou', { count: waiting.length })}</span>
+          : replied.length > 0
+            ? <span className="island-badge" data-tone="accent">{t('RequestPopup.newReplies', { count: replied.length })}</span>
             : running > 0
               ? <span className="island-badge">{t('RequestPopup.agentsWorking', { count: running })}</span>
               : idle && <AntMoodMark mood={mood} />}
+        <CountHostMark hosts={counted.flatMap((entry) => hostOf(entry.conversationId) ?? [])} />
       </span>
   </>
   return idle
@@ -341,6 +343,7 @@ function Activity({ entries, onOpen }: { entries: readonly ActivityEntry[]; onOp
         <button key={entry.conversationId} type="button" className="island-row" onClick={() => onOpen(entry.target)}>
           <span className="island-mark"><AgentIcon agent={entry.agent} /></span>
           <span className="island-row-title">{entry.title}</span>
+          <RowHostMark host={hostOf(entry.conversationId) ?? undefined} />
           <span className="island-row-state" data-state={entry.state}>{entry.state === 'replied' ? t('RequestPopup.replied') : t('TaskActivity.running')}</span>
         </button>
       ))}

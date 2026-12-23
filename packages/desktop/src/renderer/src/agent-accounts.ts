@@ -12,8 +12,8 @@ export function accountsOf(accounts: AgentAccounts | null, agent: AgentKind): Ag
 }
 
 // An account's name where the agent has more than one to tell apart; null where it has just one.
-export function shownAccountName(accounts: AgentAccounts | null, agent: AgentKind, id: string | null | undefined): string | null {
+export function shownAccountName(accounts: AgentAccounts | null, agent: AgentKind, id: string | null | undefined, at = HERE): string | null {
   const own = accountsOf(accounts, agent)
   const account = own.length > 1 && id ? own.find((each) => each.id === id) : undefined
-  return account ? accountName(account) : null
+  return account ? accountName(account, at) : null
 }

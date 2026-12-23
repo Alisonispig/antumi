@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 
 import type { HostKey } from '../../shared/backend-location'
 import { shallow } from 'zustand/shallow'
 import { onHost } from './host-links'
+import { hostPlace } from './host-place'
 import { inOrder } from './merged-hosts'
 import { subscribeCores, useCore, useHostKey, useHosts, useWindowAndCore, useWorkedOut } from './host-scope'
 import { coreOf, hostKeys, hostOf, isOthers, onIdsFreed } from './hosts'
@@ -2099,7 +2100,7 @@ export function startHostConnection(host: HostKey, scope: 'app' | 'requests' | '
         // other account's name, since the new one is gone from the list before anyone could read a mark on it.
         if (full) rpc.on('accounts.notice', ({ agent, same }) => {
           const other = coreOf(host).getState().accounts?.accounts.find((each) => each.agent === agent && each.id === same)
-          showError(t('AgentAccounts.duplicate', { value1: other ? accountName(other) : same, value2: agentLabel(agent) }))
+          showError(t('AgentAccounts.duplicate', { value1: other ? accountName(other, hostPlace(host)) : same, value2: agentLabel(agent) }))
         })
         if (full) rpc.on('sources.listChanged', ({ sources }) => {
           if (readingSources) {

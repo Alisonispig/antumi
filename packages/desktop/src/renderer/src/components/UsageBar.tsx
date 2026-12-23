@@ -34,6 +34,7 @@ import { openHostSettings } from '../front-host'
 import { accountName, accountsOf } from '../agent-accounts'
 import { useInstalledAgents } from '../installed-agents'
 import { agentLabel } from '../labels'
+import { useHostPlace } from '../host-place'
 import { useHostPreferences } from '../host-preferences'
 import { usePreferences, type Preferences } from '../preferences'
 import { adviceText, alternativeAgent, lighterWorkStep, paceText, spacedText } from '../quota-advice-text'
@@ -292,6 +293,7 @@ export function UsageWindowRow({ window, now, display, showPace, forecast, advic
 // account the agent's next process starts on.
 function AccountList({ accounts, active, now }: { accounts: readonly AgentAccount[]; active: string; now: number }) {
   const host = useHostKey()
+  const at = useHostPlace()
   const readings = useCore((s) => s.accountUsage)
   const display = usePreferences((s) => s.usageDisplay)
   return (
@@ -315,11 +317,11 @@ function AccountList({ accounts, active, now }: { accounts: readonly AgentAccoun
               aria-checked={chosen}
               className="usage-card-account"
               disabled={!account.signedIn}
-              title={chosen ? undefined : t('AgentAccounts.switchTo', { value1: accountName(account) })}
+              title={chosen ? undefined : t('AgentAccounts.switchTo', { value1: accountName(account, at) })}
               onClick={() => { if (!chosen) void activateAccount(host, account.agent, account.id) }}
             >
               <span className="usage-card-account-check" aria-hidden="true">{chosen && <CheckIcon />}</span>
-              <span className="usage-card-account-name">{accountName(account)}</span>
+              <span className="usage-card-account-name">{accountName(account, at)}</span>
               {!account.signedIn ? <span className="usage-card-account-value">{t(authState === 'checking' ? 'InstalledAgentsSettings.signInChecking' : authState === 'failed' ? 'InstalledAgentsSettings.signInCheckFailed' : 'InstalledAgentsSettings.notSignedIn')}</span> : tightest ? (
                 <>
                   <span className="usage-meter" data-level={usageLevel(tightest.usedPercent)} aria-hidden="true">
@@ -592,7 +594,8 @@ function UsageSegment({ usage, now }: { usage: AgentUsage; now: number }) {
   const allAccounts = useCore((s) => s.accounts)
   const accounts = accountsOf(allAccounts, usage.agent)
   const shownAccount = accounts.length > 1 ? accounts.find((account) => account.id === usageAccount(usage)) : undefined
-  const accountLabel = shownAccount ? accountName(shownAccount) : null
+  const at = useHostPlace()
+  const accountLabel = shownAccount ? accountName(shownAccount, at) : null
   const advice = adviceOn ? agentAdvice(usage, now) : []
   const usages = AGENT_KINDS.map((agent) => allUsage?.[agent]).filter((entry) => entry !== undefined)
   const alternative = advice.length > 0 ? alternativeAgent(usage.agent, usages, installed, now) : null

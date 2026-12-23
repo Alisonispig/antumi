@@ -83,6 +83,7 @@
 .task-board-lanes th .host-mark { margin-inline-start: 6px; color: var(--text-3); font-size: 12px; vertical-align: middle; }
 /* Under the project's name, and as many lines as it takes: the lane's cards leave it to this one. */
 .task-board-lanes th .host-mark:has(> .host-mark-of > .host-mark-name) { display: flex; height: auto; margin: 2px 0 0 26px; }
+:is(.island-ear, .island-row, .environment-notice) .host-mark { flex-shrink: 0; color: var(--text-3); font-size: 12px; }
 .statusbar > .host-mark { flex-shrink: 0; margin-inline: 8px 4px; }
 .terminal-panel-header .host-mark { flex-shrink: 0; color: var(--text-3); font-size: 12px; font-weight: 400; }
 .terminal-panel-header > .host-mark { margin-inline: 6px 2px; }
