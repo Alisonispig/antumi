@@ -18,11 +18,21 @@ export const BackendLocation = z.discriminatedUnion('kind', [
 ])
 export type BackendLocation = z.infer<typeof BackendLocation>
 
+// One place a backend runs, as main and the renderer name it at run time. It comes from the location
+// alone, so it is there before any connection, and a consent given later does not change it.
+export type HostKey = 'local' | `wsl:${string}` | `ssh:${string}`
+
+export function hostKey(location: BackendLocation): HostKey {
+  switch (location.kind) {
+    case 'local': return 'local'
+    case 'wsl': return `wsl:${location.distro}`
+    case 'ssh': return `ssh:${location.host}`
+  }
+}
+
 // Two names of the same place: this machine, one distro, or one ssh destination.
 export function sameLocation(a: BackendLocation, b: BackendLocation): boolean {
-  if (a.kind === 'local' || b.kind === 'local') return a.kind === b.kind
-  if (a.kind === 'ssh' || b.kind === 'ssh') return a.kind === 'ssh' && b.kind === 'ssh' && a.host === b.host
-  return a.distro === b.distro
+  return hostKey(a) === hostKey(b)
 }
 
 // A server the user kept in the runtime location picker, with the shared-storage consent it was
