@@ -2041,6 +2041,7 @@ describe('squad execution', () => {
     const planning = chats.get(conversationId).sessionId!
     const brief = JSON.stringify(daemon.written(planning))
     expect(brief).toContain('你是队长')
+    expect(brief).toContain('可以联网查阅资料，但不要修改任何远程数据')
     expect(brief).toContain('Second build')
     const planningArgs = daemon.spawns.at(-1)!.args
     const providerSession = planningArgs[planningArgs.indexOf('--session-id') + 1]
