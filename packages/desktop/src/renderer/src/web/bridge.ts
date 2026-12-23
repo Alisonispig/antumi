@@ -1,4 +1,5 @@
 import { PROTOCOL_VERSION, type AgentPreviewRef, type PluginPageFiles } from '@antumi/protocol'
+import type { HostKey } from '../../../shared/backend-location'
 import type { BackendAccess } from '../../../shared/backend-location'
 import type { GatewayApi } from './gateway-api'
 import type { NotificationAccess, WebClient } from './web-client'
@@ -78,7 +79,7 @@ export function createWebBridge(api: GatewayApi, ui: WebPageUi, build: string | 
     pickFolder: () => Promise.resolve(null),
     setTheme: () => Promise.resolve(),
 
-    agentPreviewCreate: async (reference: AgentPreviewRef) => (await api.createFrame({ kind: 'preview', ...reference }))?.id ?? null,
+    agentPreviewCreate: async (_host: HostKey, reference: AgentPreviewRef) => (await api.createFrame({ kind: 'preview', ...reference }))?.id ?? null,
     agentPreviewRemove: api.removeFrame,
     visualizationCreate: async (document: string) => (await api.createFrame({ kind: 'document', document }))?.url ?? null,
     visualizationRemove: api.removeFrame,

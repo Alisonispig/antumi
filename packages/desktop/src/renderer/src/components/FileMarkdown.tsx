@@ -226,13 +226,14 @@ const components: Components = {
   summary: ({ node: _node, children, ...props }) => <summary {...props}>{restricted(children)}</summary>,
   picture: ({ node: _node, children, ...props }) => <picture {...props}>{restricted(children)}</picture>,
   img: ({ node, src, alt, width, height }) => {
+    const host = useHostKey()
     const context = useContext(FileMarkdownContext)
     const inside = useContext(InsideRestrictedImageParent)
     const fileSrc = typeof node?.properties.dataFileSrc === 'string' ? node.properties.dataFileSrc : undefined
     const rawSrc = (typeof src === 'string' && src) || fileSrc
     const reference = context && rawSrc ? markdownFileReference(rawSrc, context.file.path) : null
     if (reference && isSafePreviewImagePath(reference.path)) {
-      const url = previewUrl(reference.path)
+      const url = previewUrl(host, reference.path)
       return inside
         ? <img src={url} alt={alt ?? ''} width={width} height={height} loading="lazy" draggable={false} />
         : <FileMarkdownImage path={reference.path} src={url} alt={alt} width={width} height={height} />

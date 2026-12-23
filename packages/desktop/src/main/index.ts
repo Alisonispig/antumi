@@ -1,15 +1,17 @@
 import { DesktopPetWindow, desktopPetWindowOptions, supportsDesktopPetPlatform } from './desktop-pet'
 import { DesktopPetAction, PetDragEvent, PetEdge, PetOverlayRequest, PetWindowConfig } from '../shared/desktop-pet'
 import { existsSync } from 'node:fs'
-import { readFile, realpath, stat } from 'node:fs/promises'
+import { readFile, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { spawn } from 'node:child_process'
-import { dirname, extname, isAbsolute, join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, net, Notification, protocol, safeStorage, screen, session, shell, systemPreferences, Tray, type OpenDialogOptions, type WebContents } from 'electron'
 import { z } from 'zod'
-import { agentDescriptor, AgentPreviewRef, connectRpc, coreUrl, decodePreviewRequestPath, PLUGIN_PAGE_SCHEME, PluginPageFiles, PREVIEW_MAX_BYTES, PREVIEW_TYPES, previewHtml, previewPolicy, isAgentKind, VISUALIZATION_SCHEME, type CoreEndpoint } from '@antumi/protocol'
+import { agentDescriptor, AgentPreviewRef, connectRpc, coreUrl, PLUGIN_PAGE_SCHEME, PluginPageFiles, isAgentKind, VISUALIZATION_SCHEME, type CoreEndpoint } from '@antumi/protocol'
 import { antumiPaths } from '@antumi/protocol/node'
 import { AGENT_PREVIEW_SCHEME } from '../shared/agent-preview'
+import { leavesPreviewHost, PREVIEW_SCHEME } from '../shared/file-preview'
+import { previewResponse, servePreview } from './file-preview'
 import { CloseBehavior, CloseConfirmResponse, DEFAULT_CLOSE_BEHAVIOR, supportsSystemTray } from '../shared/close-behavior'
 import { readCloseBehavior, writeCloseBehavior } from './close-behavior-store'
 import { launchesAtLogin, supportsLoginItem, type LoginItemState } from '../shared/login-item'
@@ -213,9 +215,7 @@ ipcMain.handle('antumi:close-confirm-response', async (event, response: unknown)
   if (parsed.success) await closeController.resolveConfirm(parsed.data)
 })
 
-// Files an agent wrote, served to the preview frames in the chat: antumi-preview://file/<path>.
-// Registered before the app is ready, as a standard scheme so relative links inside a page resolve.
-const PREVIEW_SCHEME = 'antumi-preview'
+// Registered before the app is ready, as standard schemes so relative links inside a page resolve.
 protocol.registerSchemesAsPrivileged([
   { scheme: PREVIEW_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } },
   { scheme: AGENT_PREVIEW_SCHEME, privileges: { standard: true, secure: true, stream: true } },
@@ -252,38 +252,6 @@ const voiceService = new VoiceService({
     }
   }
 })
-
-function previewResponse(real: string, body: Buffer, source = `${PREVIEW_SCHEME}:`): Response {
-  const type = PREVIEW_TYPES[extname(real).toLowerCase()] ?? 'application/octet-stream'
-  const content = type.startsWith('text/html') ? previewHtml(body.toString('utf8')) : body
-  return new Response(content, { headers: { 'content-type': type, 'content-security-policy': previewPolicy(source), 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } })
-}
-
-async function servePreview(request: Request): Promise<Response> {
-  const named = decodePreviewRequestPath(request.url, false)
-  if (!named) return new Response('not found', { status: 404 })
-  // A file of a backend this machine has no path to is read through its way there.
-  const remote = backend.files()?.read(named, PREVIEW_MAX_BYTES)
-  if (remote) {
-    const found = await remote
-    return found.kind === 'file' ? previewResponse(found.real, found.bytes) : new Response('not found', { status: 404 })
-  }
-  // A Windows path comes as /C:/x (see urlPath in the renderer).
-  const spelled = decodePreviewRequestPath(request.url, process.platform === 'win32')
-  if (!spelled) return new Response('not found', { status: 404 })
-  // A file of a backend in WSL is read where this machine reaches it.
-  const path = backend.fromBackendPath(spelled)
-  if (!path || !isAbsolute(path)) return new Response('not found', { status: 404 })
-  try {
-    // The path as it really is: a link may not lead the frame somewhere else under a page's name.
-    const real = await realpath(path)
-    const info = await stat(real)
-    if (!info.isFile() || info.size > PREVIEW_MAX_BYTES) return new Response('not found', { status: 404 })
-    return previewResponse(real, await readFile(real))
-  } catch {
-    return new Response('not found', { status: 404 })
-  }
-}
 
 // Main stays thin: tasks, git and PTYs live in core/daemon, so the window
 // can close or crash without touching running agents. Browser tabs are the one exception, and
@@ -359,7 +327,7 @@ function loadRenderer(win: BrowserWindow, hash?: string): void {
   const framed = [PREVIEW_SCHEME, AGENT_PREVIEW_SCHEME, VISUALIZATION_SCHEME, PLUGIN_PAGE_SCHEME].map((scheme) => `${scheme}:`)
   win.webContents.on('will-frame-navigate', (event) => {
     const from = event.frame?.url ?? ''
-    if (!event.isMainFrame && (from.startsWith(`${AGENT_PREVIEW_SCHEME}:`) || from.startsWith(`${VISUALIZATION_SCHEME}:`) || from.startsWith(`${PLUGIN_PAGE_SCHEME}:`) || !framed.some((scheme) => event.url.startsWith(scheme)) && event.url !== 'about:blank')) event.preventDefault()
+    if (!event.isMainFrame && (from.startsWith(`${AGENT_PREVIEW_SCHEME}:`) || from.startsWith(`${VISUALIZATION_SCHEME}:`) || from.startsWith(`${PLUGIN_PAGE_SCHEME}:`) || !framed.some((scheme) => event.url.startsWith(scheme)) && event.url !== 'about:blank' || leavesPreviewHost(from, event.url))) event.preventDefault()
   })
   const release = () => { visualizationPages.remove(owner); agentPreviewPages.remove(owner); pluginPages.removeOwner(owner) }
   win.webContents.on('destroyed', release)
@@ -642,12 +610,15 @@ ipcMain.handle('antumi:visualization-create', (event, document: unknown) => {
 ipcMain.handle('antumi:visualization-remove', (event, url: unknown) => {
   if (event.senderFrame === event.sender.mainFrame && typeof url === 'string') visualizationPages.remove(event.sender.id, url)
 })
-ipcMain.handle('antumi:agent-preview-create', (event, reference: unknown) => {
+ipcMain.handle('antumi:agent-preview-create', async (event, named: unknown, reference: unknown) => {
   if (event.senderFrame !== event.sender.mainFrame) throw new Error('Invalid preview owner')
-  return agentPreviewPages.create(event.sender.id, AgentPreviewRef.parse(reference))
+  const owner = event.sender.id
+  const host = await backend.settled(named)
+  if (!host) throw new Error('Not a host this app is on')
+  return agentPreviewPages.create(owner, host, AgentPreviewRef.parse(reference))
 })
-ipcMain.handle('antumi:agent-preview-remove', (event, host: unknown) => {
-  if (event.senderFrame === event.sender.mainFrame && typeof host === 'string') agentPreviewPages.remove(event.sender.id, host)
+ipcMain.handle('antumi:agent-preview-remove', (event, page: unknown) => {
+  if (event.senderFrame === event.sender.mainFrame && typeof page === 'string') agentPreviewPages.remove(event.sender.id, page)
 })
 ipcMain.handle('antumi:plugin-page-create', (event, files: unknown) => {
   if (event.senderFrame !== event.sender.mainFrame) throw new Error('Invalid plugin page owner')
@@ -1215,10 +1186,9 @@ app.on('second-instance', () => {
 
 void app.whenReady().then(async () => {
   if (!primary) return
-  protocol.handle(PREVIEW_SCHEME, servePreview)
-  protocol.handle(AGENT_PREVIEW_SCHEME, (request) => agentPreviewPages.serve(request, async ({ conversationId, path }, resource, origin) => {
-    const { host } = await backend.currentHost()
-    const endpoint = await backend.sessions.endpoint(host)
+  protocol.handle(PREVIEW_SCHEME, (request) => servePreview(request, backend))
+  protocol.handle(AGENT_PREVIEW_SCHEME, (request) => agentPreviewPages.serve(request, async ({ host, conversationId, path }, resource, origin) => {
+    const endpoint = backend.connected(host) && await backend.sessions.endpoint(host)
     if (!endpoint) return new Response('not found', { status: 404 })
     const rpc = await connectRpc(coreUrl(endpoint))
     try {

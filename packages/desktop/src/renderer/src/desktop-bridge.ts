@@ -61,8 +61,8 @@ declare global {
       wallpaperClear?(): Promise<unknown>
       visualizationCreate?(document: string): Promise<unknown>
       visualizationRemove?(url: string): Promise<unknown>
-      agentPreviewCreate?(reference: AgentPreviewRef): Promise<unknown>
-      agentPreviewRemove?(host: string): Promise<unknown>
+      agentPreviewCreate?(host: HostKey, reference: AgentPreviewRef): Promise<unknown>
+      agentPreviewRemove?(page: string): Promise<unknown>
       // A plugin page's files, served to its frame as antumi-plugin://<id>/<entry>; absent from an older main.
       pluginPageCreate?(files: PluginPageFiles): Promise<unknown>
       pluginPageRemove?(url: string): Promise<unknown>

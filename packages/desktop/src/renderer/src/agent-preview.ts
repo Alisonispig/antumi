@@ -2,13 +2,13 @@ import { useEffect, useState } from 'react'
 import { RpcError, type AgentPreviewRef, type RpcConnection } from '@antumi/protocol'
 import { AGENT_PREVIEW_SCHEME } from '../../shared/agent-preview'
 import { askConfirm } from './confirm-dialog'
-import { perform, useCore } from './core-store'
+import { perform, useCore, useHostKey } from './core-store'
 import { previewUrl, urlPath } from './file-links'
 import { t } from './i18n'
 import { coreOf, hostOf } from './hosts'
 
 const OUTSIDE = 'visualization-outside-workspace'
-const HOST = /^[a-f0-9-]{36}$/
+const PAGE = /^[a-f0-9-]{36}$/
 
 export const previewOutside = (error: unknown): boolean => error instanceof RpcError && error.reason === OUTSIDE
 
@@ -22,6 +22,7 @@ export async function authorizePreview(reference: AgentPreviewRef): Promise<bool
 export type PreviewAccess = { status: 'checking' } | { status: 'blocked' } | { status: 'unavailable' } | { status: 'ready'; url: string; external: boolean }
 
 export function useAgentPreviews(conversationId: string, paths: string[], generation: number) {
+  const host = useHostKey()
   const rpc = useCore((state) => state.rpc)
   const scoped = rpc?.features.includes('scoped-agent-previews') ?? false
   const key = JSON.stringify([conversationId, generation, paths])
@@ -29,19 +30,19 @@ export function useAgentPreviews(conversationId: string, paths: string[], genera
   useEffect(() => {
     if (!scoped || !rpc) return
     const [id, , files]: [string, number, string[]] = JSON.parse(key)
-    const hosts = new Set<string>()
+    const pages = new Set<string>()
     let canceled = false
-    const close = (host: string) => { void window.antumi?.agentPreviewRemove?.(host).catch(() => {}) }
+    const close = (page: string) => { void window.antumi?.agentPreviewRemove?.(page).catch(() => {}) }
     void Promise.all(files.map(async (path): Promise<[string, PreviewAccess]> => {
       const reference = { conversationId: id, path }
       try {
         const { external } = await rpc.call('previews.check', reference)
         if (canceled) return [path, { status: 'unavailable' }]
-        const host = await window.antumi?.agentPreviewCreate?.(reference)
-        if (typeof host !== 'string' || !HOST.test(host)) return [path, { status: 'unavailable' }]
-        if (canceled) close(host)
-        else hosts.add(host)
-        const url = window.antumi?.web ? window.antumi.web.frameUrl(host) : `${AGENT_PREVIEW_SCHEME}://${host}${urlPath(path)}`
+        const page = await window.antumi?.agentPreviewCreate?.(host, reference)
+        if (typeof page !== 'string' || !PAGE.test(page)) return [path, { status: 'unavailable' }]
+        if (canceled) close(page)
+        else pages.add(page)
+        const url = window.antumi?.web ? window.antumi.web.frameUrl(page) : `${AGENT_PREVIEW_SCHEME}://${page}${urlPath(path)}`
         return [path, url ? { status: 'ready', url, external } : { status: 'unavailable' }]
       } catch (error) {
         return [path, { status: previewOutside(error) ? 'blocked' : 'unavailable' }]
@@ -49,12 +50,12 @@ export function useAgentPreviews(conversationId: string, paths: string[], genera
     })).then((files) => { if (!canceled) setResult({ key, rpc, files: new Map(files) }) })
     return () => {
       canceled = true
-      hosts.forEach(close)
+      pages.forEach(close)
     }
-  }, [key, rpc, scoped])
+  }, [host, key, rpc, scoped])
   return (path: string): PreviewAccess => {
     if (!rpc) return { status: 'checking' }
-    if (!scoped) return { status: 'ready', url: `${previewUrl(path)}?v=${generation}`, external: false }
+    if (!scoped) return { status: 'ready', url: `${previewUrl(host, path)}?v=${generation}`, external: false }
     return (result?.rpc === rpc && result.key === key ? result.files.get(path) : undefined) ?? { status: 'checking' }
   }
 }

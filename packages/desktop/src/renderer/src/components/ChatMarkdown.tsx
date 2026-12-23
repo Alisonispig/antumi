@@ -75,7 +75,7 @@ export type LocalImage = { path: string; src: string }
 function localImage(host: HostKey, target: LinkTarget | null, roots: readonly string[]): LocalImage | null {
   if (target?.kind !== 'file' || !isImagePath(target.path) || !canShowFileImages(host)) return null
   const [path] = fileCandidates(target.path, roots)
-  return path && isAbsolutePath(path) ? { path, src: previewUrl(path) } : null
+  return path && isAbsolutePath(path) ? { path, src: previewUrl(host, path) } : null
 }
 
 function viewerImage(image: LocalImage): ViewerImage {

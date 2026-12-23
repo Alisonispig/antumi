@@ -1,10 +1,9 @@
 import { compareVersions, type CoreEndpoint } from '@antumi/protocol'
-import { hostKey, hostLocation, type BackendAccess, type BackendLocation, type BackendLocationState, type ConnectedHost, type HostKey, type HostStartup, type SaveBackendServer, type SavedSshServer } from '../shared/backend-location'
+import { hostKey, hostLocation, type BackendLocation, type BackendLocationState, type ConnectedHost, type HostKey, type HostStartup, type SaveBackendServer, type SavedSshServer } from '../shared/backend-location'
 import { readBackendLocation, writeBackendLocation } from './backend-location'
 import { readSavedServers, SAVED_SERVER_LIMIT, writeSavedServers } from './backend-servers'
 import { BackendSessions, type BackendSessionsParts } from './backend-sessions'
 import type { CurrentHost } from './browser/browser-partitions'
-import { backendAccess, type BackendFiles } from './linux-backend/backend-elsewhere'
 import { LocalSession } from './local-session'
 import { SessionOpener, type SessionOpenerOptions } from './session-opener'
 import type { WatchedBackend } from './watched-backends'
@@ -149,33 +148,6 @@ export class AppBackend {
   async joinBrowser(browser: Parameters<BackendSessions['joinBrowser']>[1]): Promise<void> {
     await this.decide()
     await Promise.all(this.connectedHosts().map((host) => this.sessions.joinBrowser(host, browser)))
-  }
-
-  // Where the backend runs, and whether this machine reaches its files, for the renderer.
-  access(): BackendAccess {
-    return this.sessions.access(this.on ?? 'local') ?? backendAccess(null)
-  }
-
-  // A path chosen on this machine as core names it; null for one core cannot reach.
-  toBackendPath(path: string): string | null {
-    return this.sessions.toBackendPath(this.on ?? 'local', path)
-  }
-
-  // A path core named as this machine opens it; null for one with no spelling here.
-  fromBackendPath(path: string): string | null {
-    return this.sessions.fromBackendPath(this.on ?? 'local', path)
-  }
-
-  // Where a folder dialog opens when the renderer names no place; the system's own choice when
-  // undefined.
-  dialogStart(): string | undefined {
-    return this.sessions.dialogStart(this.on ?? 'local')
-  }
-
-  // The backend's files where this machine has no path to them, read and put through its way
-  // there; null where it opens them by path (this machine, WSL).
-  files(): BackendFiles | null {
-    return this.sessions.files(this.on ?? 'local')
   }
 
   async state(): Promise<BackendLocationState> {
