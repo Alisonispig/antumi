@@ -23,6 +23,7 @@ function fakeSession() {
   let listener: Parameters<GatedSession['webRequest']['onBeforeRequest']>[1] | null = null
   let installs = 0
   const session: GatedSession = {
+    resolveHost: async () => ({ endpoints: [] }),
     webRequest: {
       onBeforeRequest(_filter, next) {
         installs++

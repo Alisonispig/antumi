@@ -688,7 +688,7 @@ export async function startBrowserHost(slot: WindowSlot, hostFile: string, parti
       // Said here, as a sign-in page opens after the answer is out.
       if (host !== 'local' && (request.action === 'open' || request.action === 'request')) {
         const target = request.action === 'request' ? request.origin ?? site.origin : site.origin
-        if (refusedFromElsewhere(target)) throw new HostError('plugin-site-denied', REFUSED_ADDRESS)
+        if (refusedFromElsewhere(target) || await gate.leadsHere(target, current)) throw new HostError('plugin-site-denied', REFUSED_ADDRESS)
       }
       if (request.action === 'open') {
         const existing = pluginTabs()[0]
