@@ -8,7 +8,7 @@ import {
   type DanmakuStatus
 } from '@antumi/protocol'
 import { useProviderCatalog } from '../agent-models'
-import { loadDanmakuStatus, useCore, useDanmakuSupported, useWindowAndCore } from '../core-store'
+import { loadDanmakuStatus, useCore, useDanmakuSupported, useWindowAndCore, useHostKey } from '../core-store'
 import type { DanmakuPreferences, DanmakuSource } from '../danmaku-preferences'
 import { t, useLocale } from '../i18n'
 import { detectedAgents } from '../installed-agents'
@@ -37,6 +37,7 @@ function usageText(usage: DanmakuStatus['usage'] | null): string {
 
 // Whether a model writes lines, which one, how often it may, and what it has cost.
 export function DanmakuAiSettings({ prefs, patch }: { prefs: DanmakuPreferences; patch: DanmakuPatch }) {
+  const host = useHostKey()
   const language = useLocale((s) => s.language)
   const aiSupported = useDanmakuSupported()
   const modelProviders = useCore((s) => s.modelProviders)
@@ -53,14 +54,14 @@ export function DanmakuAiSettings({ prefs, patch }: { prefs: DanmakuPreferences;
     if (!aiSupported) return
     setStatusBusy(true)
     const current = usePreferences.getState().danmaku
-    const info = await loadDanmakuStatus({
+    const info = await loadDanmakuStatus(host, {
       ...(current.providerId ? { providerId: current.providerId } : {}),
       ...(current.agent ? { agent: current.agent } : {}),
       ...(!current.providerId && !current.agent && activeConversationId ? { conversationId: activeConversationId } : {})
     })
     if (info) setStatus(info)
     setStatusBusy(false)
-  }, [activeConversationId, aiSupported])
+  }, [activeConversationId, aiSupported, host])
 
   useEffect(() => {
     void refreshStatus()

@@ -1,6 +1,7 @@
 import { localized, t, tr, useLocale } from '../i18n'
 import { useEffect, useId, useRef, useState } from 'react'
-import { openConversationDraft, setAwakeMode, toggleTerminalPanel, useAwakeSupported, useFilesScope, useBrowserSupported, useCore, useDashboardSupported, useSchedulesSupported, useWorktreesSupported, useProductHelpEnabled, type ConnectionState } from '../core-store'
+import { openConversationDraft, setAwakeMode, toggleTerminalPanel, useAwakeSupported, useFilesScope, useBrowserSupported, useCore, useDashboardSupported, useSchedulesSupported, useWorktreesSupported, useProductHelpEnabled, useHostKey } from '../core-store'
+import type { ConnectionState } from '../host-store'
 import { openGuide, openStats, setOverviewView, setSchedulesOpen, setSettingsOpen, setWorktreesOpen, toggleBrowserPanel, toggleFilesPanel, toggleGitPanel, togglePluginPanel, togglePortsPanel, useSchedulesOpen, useStatsOpen, useWindow } from '../window-store'
 import { ALL_TABS, useBrowserTabs } from '../browser-state'
 import { formatBytes, worktreeRows, worktreeSummary } from '../worktree-groups'
@@ -115,6 +116,7 @@ function StatsButton() {
 }
 
 function HelpButton() {
+  const host = useHostKey()
   const helpSupported = useProductHelpEnabled()
   const helpAgent = useInstalledAgents().find(supportsProductHelp)
   const trigger = useRef<HTMLButtonElement>(null)
@@ -141,10 +143,10 @@ function HelpButton() {
       </button>
       {at && <ContextMenu at={at} above trigger={trigger.current} label={t('StatusBar.help')} onClose={() => setAt(null)}>
         {helpSupported && helpAgent && <MenuItem icon={<ChatIcon />} label={t('ProductHelp.ask')} onSelect={() => select(() => {
-          openConversationDraft([], null, null, null, { text: '', projects: [], agent: helpAgent, model: null, productHelp: true })
+          openConversationDraft(host, [], null, null, null, { text: '', projects: [], agent: helpAgent, model: null, productHelp: true })
         })} />}
         <MenuItem icon={<BookIcon />} label={t('GuideView.guide')} onSelect={() => select(openGuide)} />
-        <MenuItem icon={<SparkIcon />} label={t('FeatureTour.title')} onSelect={() => select(startFeatureTour)} />
+        <MenuItem icon={<SparkIcon />} label={t('FeatureTour.title')} onSelect={() => select(() => startFeatureTour(host))} />
         <MenuItem icon={<PulseIcon />} label={t('SetupGuide.title')} onSelect={() => select(openSetup)} />
         <MenuItem icon={<BoltIcon />} label={t('KeyboardShortcuts.title')} onSelect={() => select(() => setSettingsOpen(true, 'keyboard-shortcuts'))} />
         <div className="menu-separator" role="separator" />
@@ -308,6 +310,7 @@ function GitButton({ side }: { side?: TooltipSide }) {
 }
 
 function TerminalButton({ side }: { side?: TooltipSide }) {
+  const host = useHostKey()
   const shortcut = usePanelShortcut('toggle-terminal')
   const open = useWindow((s) => s.terminalPanelOpen || s.panelWindows.includes('terminal'))
   const count = useCore((s) => s.terminals.length)
@@ -322,7 +325,7 @@ function TerminalButton({ side }: { side?: TooltipSide }) {
       data-active={running}
       data-tooltip={[open ? t('TerminalPanel.hideTerminal') : t('SettingsPage.terminal'), shortcut].filter(Boolean).join(' ')}
       data-tooltip-side={side}
-      onClick={() => void toggleTerminalPanel()}
+      onClick={() => void toggleTerminalPanel(host)}
     >
       <TerminalIcon />
       <span className="statusbar-label">{t('SettingsPage.terminal')}</span>
@@ -357,13 +360,16 @@ function PortsButton({ side }: { side?: TooltipSide }) {
 
 // One switch per panel a plugin's view declares, after the built-in ones.
 function PluginPanelButtons({ side }: { side?: TooltipSide }) {
+  const host = useHostKey()
   const supported = useCore((s) => s.rpc?.features.includes(PLUGIN_VIEWS_FEATURE) ?? false)
   const plugins = useCore((s) => s.plugins)
   const order = useWindow((s) => s.utilityPanelOrder)
+  const panelHosts = useWindow((s) => s.pluginPanelHosts)
   const language = useLocale((s) => s.language)
   if (!supported) return null
   return <>{pluginViewEntries(plugins, 'panel', language).map((entry) => {
-    const open = order.includes(pluginPanelKind(entry.plugin, entry.view.id))
+    const kind = pluginPanelKind(entry.plugin, entry.view.id)
+    const open = order.includes(kind) && panelHosts[kind] === host
     const owner = pluginOwnerName(plugins, entry.plugin)
     return <button
       key={`${entry.plugin}/${entry.view.id}`}
@@ -373,7 +379,7 @@ function PluginPanelButtons({ side }: { side?: TooltipSide }) {
       aria-pressed={open}
       data-tooltip={`${open ? t('PluginView.hidePanel', { title: entry.title }) : entry.title} · ${owner}`}
       data-tooltip-side={side}
-      onClick={() => togglePluginPanel(entry.plugin, entry.view.id)}
+      onClick={() => togglePluginPanel(host, entry.plugin, entry.view.id)}
     >
       <span className="statusbar-plugin-mark" aria-hidden="true">{viewMark(entry.title)}</span>
       <span className="statusbar-label">{entry.title}</span>
@@ -403,6 +409,7 @@ export function UtilityPanelButtons({ side }: { side?: TooltipSide }) {
 const AWAKE_LABEL = localized(() => ({ on: t('SettingsPage.always'), auto: t('SettingsPage.whileAgentsWorkOrSchedulesArePending'), off: t('BackdropPicker.close') } as const))
 
 function AwakeButton() {
+  const host = useHostKey()
   const supported = useAwakeSupported()
   const status = useCore((s) => s.awake)
   const [open, setOpen] = useState(false)
@@ -436,7 +443,7 @@ function AwakeButton() {
         <Popover label={t('SettingsPage.keepComputerAwake')} onClose={() => setOpen(false)}>
           <div className="menu-label">{t('SettingsPage.keepComputerAwake')}</div>
           {(['on', 'auto', 'off'] as const).map((mode) => (
-            <button key={mode} type="button" className="menu-item" onClick={() => { void setAwakeMode(mode); setOpen(false) }}>
+            <button key={mode} type="button" className="menu-item" onClick={() => { void setAwakeMode(host, mode); setOpen(false) }}>
               <span>{AWAKE_LABEL[mode]}</span>
               <span className="menu-check">{status.mode === mode && <CheckIcon />}</span>
             </button>

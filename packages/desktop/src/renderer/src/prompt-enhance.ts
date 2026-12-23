@@ -4,10 +4,11 @@ import { MAX_ENHANCE_NOTE, MAX_ENHANCE_QUOTE, MAX_ENHANCE_QUOTES, MAX_ENHANCE_TE
 import { draftAskers, draftFailure } from './agent-profile-drafting'
 import { mentionLabel, type Mention, type MentionedText } from './chat-mentions'
 import type { ChatQuote } from './chat-quotes'
-import { useCore } from './core-store'
+import { useCore, useHostKey } from './core-store'
 import { t } from './i18n'
 import { useInstalledAgents } from './installed-agents'
 import { usePreferences } from './preferences'
+import { coreOf } from './hosts'
 
 // What of the input is rewritten: a slash command it opens with stays as typed, and each mention
 // goes as a numbered mark, to be put back where the model leaves it.
@@ -84,6 +85,7 @@ export function usePromptEnhance({ value, setValue, input, agent, modelProvider,
   quotes?: readonly ChatQuote[]
   disabled: boolean
 }) {
+  const host = useHostKey()
   const shown = usePreferences((state) => state.promptEnhance)
   const visible = usePromptEnhanceSupported() && shown && agent !== null
   const installed = useInstalledAgents()
@@ -114,7 +116,7 @@ export function usePromptEnhance({ value, setValue, input, agent, modelProvider,
     })
   }
   const enhance = async () => {
-    const { rpc } = useCore.getState()
+    const { rpc } = coreOf(host).getState()
     const source = enhanceSource(value)
     const requirements = usePreferences.getState().promptEnhanceRequirements.trim()
     if (!rpc || !agent || !source || disabled || asked !== null) return

@@ -2,7 +2,7 @@ import { SupportActions } from './ContactAuthor'
 import { getLocale, t, tr } from '../i18n'
 import { useEffect, useId, useRef, useState, type DragEvent, type ReactNode } from 'react'
 import { AGENT_KINDS, type ChatSettings, AUTO_BACKEND, agentDescriptor, agentReadiness, backendChoice, backendChoices, type AgentCliInstallation, type AgentKind, type AgentReadiness, type DetectedAgent, type EnvironmentCheck } from '@antumi/protocol'
-import { refreshAgentCli, upgradeAgentCli, cancelAgentCliUpgrade, selectConversation, installAgentCli, refreshEnvironment, setChatSettings, useCore } from '../core-store'
+import { refreshAgentCli, upgradeAgentCli, cancelAgentCliUpgrade, selectConversation, installAgentCli, refreshEnvironment, setChatSettings, useCore, useHostKey } from '../core-store'
 import { showTerminal } from '../window-store'
 import { agentsInOrder, reorderAgents } from '../installed-agents'
 import { cliStatusText, cliErrorText, cliBackendOutdated, cliChannelText, cliCompatibilityText } from '../agent-cli-text'
@@ -102,6 +102,7 @@ function preferredBackend(kind: AgentKind, settings: ChatSettings, runtime?: Env
 }
 
 function BackendControl({ kind, runtime }: { kind: AgentKind; runtime?: EnvironmentCheck['runtime'] }) {
+  const host = useHostKey()
   const labelId = useId()
   const settings = useCore((s) => s.chatSettings)
   // An older core keeps no choice.
@@ -118,7 +119,7 @@ function BackendControl({ kind, runtime }: { kind: AgentKind; runtime?: Environm
           labelId={labelId}
           value={backendChoice(settings, kind) ?? AUTO_BACKEND}
           options={choices.map((value) => ({ value, label: name(value) }))}
-          onChange={(next) => void setChatSettings({ agentBackends: { [kind]: next } })}
+          onChange={(next) => void setChatSettings(host, { agentBackends: { [kind]: next } })}
         />
       </div>
       <p className="settings-row-description">
@@ -149,6 +150,7 @@ export function clearDraftModelChoice(kind: AgentKind): void {
 // Default model Antumi starts an external agent on when no conversation, profile or delegation
 // picks one explicitly; unset follows the agent's own default and shows it by name.
 function DefaultModelControl({ kind, fetchCatalog }: { kind: AgentKind; fetchCatalog: boolean }) {
+  const host = useHostKey()
   const settings = useCore((s) => s.chatSettings)
   const catalog = useAgentCatalog(kind, fetchCatalog)
   if (!settings?.agentDefaultModels) return null
@@ -170,8 +172,8 @@ function DefaultModelControl({ kind, fetchCatalog }: { kind: AgentKind; fetchCat
           onChange={(next) => {
             const model = next.model ?? resolved
             clearDraftModelChoice(kind)
-            if (!next.model && !next.effort) void setChatSettings({ agentDefaultModels: { [kind]: null } })
-            else if (model) void setChatSettings({ agentDefaultModels: { [kind]: { model, ...(next.effort ? { effort: next.effort } : {}) } } })
+            if (!next.model && !next.effort) void setChatSettings(host, { agentDefaultModels: { [kind]: null } })
+            else if (model) void setChatSettings(host, { agentDefaultModels: { [kind]: { model, ...(next.effort ? { effort: next.effort } : {}) } } })
           }} />
         {!saved && nativeDefault && <span className="settings-row-description">{t('InstalledAgentsSettings.defaultModelFollow')}</span>}
       </div>
@@ -187,6 +189,7 @@ function withInlineCode(text: string): ReactNode[] {
 
 // An installed CLI's update state, read once for the row's header and its expanded part.
 function useCliMaintenance(kind: AgentKind, check: EnvironmentCheck) {
+  const host = useHostKey()
   const supported = useCore((s) => s.rpc?.features.includes('agent-cli-maintenance') ?? false)
   const status = useCore((s) => supported ? s.agentCli[kind] : undefined)
   const conversations = useCore((s) => s.conversations)
@@ -196,7 +199,7 @@ function useCliMaintenance(kind: AgentKind, check: EnvironmentCheck) {
   const upgrade = async () => {
     if (opening) return
     setOpening(true)
-    try { await upgradeAgentCli(kind) } finally { setOpening(false) }
+    try { await upgradeAgentCli(host, kind) } finally { setOpening(false) }
   }
   const backendOutdated = cliBackendOutdated(status?.error ?? null)
   const operationVisible = Boolean(status && status.phase !== 'idle' && !backendOutdated)
@@ -218,6 +221,7 @@ type CliMaintenanceState = ReturnType<typeof useCliMaintenance>
 
 // updateShown: the row's header already names the update.
 function CliMaintenance({ kind, check, cli, updateShown }: { kind: AgentKind; check: EnvironmentCheck; cli: CliMaintenanceState; updateShown: boolean }) {
+  const host = useHostKey()
   const terminals = useCore((s) => s.terminals)
   const { supported, status, busy, running, operationVisible, updateAvailable, error, canUpgradeInApp, upgradeCommand, manualUpdate, backendOutdated, path } = cli
   const terminal = terminals.find((each) => each.id === status?.terminalId)
@@ -276,7 +280,7 @@ function CliMaintenance({ kind, check, cli, updateShown }: { kind: AgentKind; ch
           <>
             <div className="agent-install-actions">
               {!running && checkUpgradeButton}
-              <button type="button" className="button ghost" disabled={busy} onClick={() => void refreshAgentCli(kind, true)}>
+              <button type="button" className="button ghost" disabled={busy} onClick={() => void refreshAgentCli(host, kind, true)}>
                 {t('agentCli.check')}
               </button>
               {status.availability === 'managed' && (
@@ -297,7 +301,7 @@ function CliMaintenance({ kind, check, cli, updateShown }: { kind: AgentKind; ch
             )}
             {!backendOutdated && (
               <div className="agent-install-actions">
-                <button type="button" className="button ghost" disabled={busy} onClick={() => void refreshAgentCli(kind, true)}>
+                <button type="button" className="button ghost" disabled={busy} onClick={() => void refreshAgentCli(host, kind, true)}>
                   {t('agentCli.check')}
                 </button>
               </div>
@@ -369,6 +373,7 @@ type AgentDragHandlers = {
 }
 
 function AgentRow({ kind, check, enabled, last, drag }: { kind: AgentKind; check: EnvironmentCheck; enabled: boolean; last: boolean; drag: AgentDragHandlers }) {
+  const host = useHostKey()
   const labelId = useId()
   const bodyId = useId()
   const environment = useCore((s) => s.environment)
@@ -422,7 +427,7 @@ function AgentRow({ kind, check, enabled, last, drag }: { kind: AgentKind; check
   const toggle = () => setExpanded(!open)
   // The row's one action: stopping what runs, else the update, else the check its state asks for.
   const action = cli.running ? (
-    <button type="button" className="button" onClick={() => void cancelAgentCliUpgrade(kind)}>{t('agentCli.cancel')}</button>
+    <button type="button" className="button" onClick={() => void cancelAgentCliUpgrade(host, kind)}>{t('agentCli.cancel')}</button>
   ) : cli.canUpgradeInApp && cli.updateAvailable ? (
     <button type="button" className="button" disabled={cli.busy} onClick={() => void cli.upgrade()}>
       {cli.opening ? t('agentCli.starting') : t('agentCli.upgrade')}
@@ -542,6 +547,7 @@ function AgentRow({ kind, check, enabled, last, drag }: { kind: AgentKind; check
 
 // One Antumi can run but this machine does not have: a card with what it is and how to install it.
 function MissingAgentCard({ kind, installation }: { kind: AgentKind; installation?: AgentCliInstallation }) {
+  const host = useHostKey()
   const environment = agentDescriptor(kind, getLocale()).environment
   const windows = useCore((s) => s.rpc?.home?.windows)
   // An installation is offered without the application too, for a runtime Antumi downloads itself.
@@ -554,7 +560,7 @@ function MissingAgentCard({ kind, installation }: { kind: AgentKind; installatio
     if (opening) return
     if (running) { showTerminal(terminal.id); return }
     setOpening(true)
-    try { await installAgentCli(kind) } finally { setOpening(false) }
+    try { await installAgentCli(host, kind) } finally { setOpening(false) }
   }
   // Every card here is not installed; only a status that says more earns a pill.
   const pill = environment.missing?.status ?? (appFound ? t('InstalledAgentsSettings.cliNotFound') : null)
@@ -651,11 +657,12 @@ function Group({ title, count, note, collapsible = false, children }: { title: s
 // ones it runs that are not installed, with how to install them; and others it found but cannot
 // run yet. Git, which is not an agent, is under 关于.
 export function InstalledAgentsSettings() {
+  const host = useHostKey()
   const environment = useCore((s) => s.environment)
   const installationSupported = useCore((s) => s.rpc?.features.includes('agent-cli-installation') ?? false)
   const maintenanceSupported = useCore((s) => s.rpc?.features.includes('agent-cli-maintenance') ?? false)
   const cliStatuses = useCore((s) => s.agentCli)
-  useEffect(() => { if (maintenanceSupported) void refreshAgentCli() }, [maintenanceSupported])
+  useEffect(() => { if (maintenanceSupported) void refreshAgentCli(host) }, [maintenanceSupported, host])
   const disabled = usePreferences((s) => s.disabledAgents)
   const savedOrder = usePreferences((s) => s.agentOrder)
   const [checking, setChecking] = useState(false)
@@ -708,7 +715,7 @@ export function InstalledAgentsSettings() {
   const recheck = async () => {
     setChecking(true)
     try {
-      await Promise.all([refreshEnvironment(), ...(maintenanceSupported ? [refreshAgentCli(undefined, true)] : [])])
+      await Promise.all([refreshEnvironment(host), ...(maintenanceSupported ? [refreshAgentCli(host, undefined, true)] : [])])
     } finally {
       setChecking(false)
     }

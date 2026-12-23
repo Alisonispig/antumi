@@ -1,15 +1,17 @@
 import { t, tr } from '../i18n'
 import { useCallback, useState } from 'react'
 import type { ScheduledRun } from '@antumi/protocol'
-import { selectConversation, selectTask, setAwakeMode, showView, useCore } from '../core-store'
+import { selectConversation, selectTask, setAwakeMode, showView, useCore, useHostKey } from '../core-store'
 import { agentLabel } from '../labels'
 import { cancelSchedule, clearSchedules, openQueueRuns, reorderSchedules, rescheduleRun, runAction, runScheduleNow, scheduleState, TARGET_LABEL, UNATTENDED_LABEL, waitingForRunDependencies } from '../schedules'
 import { AgentIcon, ArrowDownIcon, ArrowUpIcon, ClockIcon, CloseIcon, PlayIcon } from './icons'
 import { AgentsPageHeader } from './AgentsPageHeader'
 import { SchedulePicker, useSettingsLink } from './SchedulePicker'
+import { coreOf } from '../hosts'
+import type { HostKey } from '../../../shared/backend-location'
 
 // A task's chat is reached through its task, which the list of free conversations does not hold.
-function openTarget(run: ScheduledRun): void {
+function openTarget(host: HostKey, run: ScheduledRun): void {
   const { target } = run
   if (target.kind === 'task') {
     selectTask(target.taskId)
@@ -18,7 +20,7 @@ function openTarget(run: ScheduledRun): void {
   // A routine's run has a conversation only once it has started.
   const conversationId = target.kind === 'routine' ? run.conversationId : target.conversationId
   if (!conversationId) return
-  const { conversations, tasks } = useCore.getState()
+  const { conversations, tasks } = coreOf(host).getState()
   const owner = Object.values(tasks).find((task) => task.conversationId === conversationId)
   if (owner) {
     selectTask(owner.id)
@@ -29,6 +31,7 @@ function openTarget(run: ScheduledRun): void {
 }
 
 function Reschedule({ run }: { run: ScheduledRun }) {
+  const host = useHostKey()
   const [open, setOpen] = useState(false)
   const close = useCallback(() => setOpen(false), [])
   return (
@@ -41,7 +44,7 @@ function Reschedule({ run }: { run: ScheduledRun }) {
           title={t('OverviewView.changeScheduledTime')}
           initial={run.notBefore}
           submitLabel={t('FileEditor.save')}
-          onSchedule={async (notBefore) => (await rescheduleRun(run.id, notBefore)) !== null}
+          onSchedule={async (notBefore) => (await rescheduleRun(host, run.id, notBefore)) !== null}
           onClose={close}
         />
       )}
@@ -55,6 +58,7 @@ function ScheduleAgent({ run }: { run: ScheduledRun }) {
 }
 
 function OpenRow({ run, index, count, now, onMove }: { run: ScheduledRun; index: number; count: number; now: number; onMove: (from: number, to: number) => void }) {
+  const host = useHostKey()
   const waiting = run.status === 'waiting'
   const tasks = useCore((state) => state.tasks)
   const waitingDependencies = waitingForRunDependencies(run, tasks)
@@ -62,7 +66,7 @@ function OpenRow({ run, index, count, now, onMove }: { run: ScheduledRun; index:
     <li className="schedule-row">
       <span className="schedule-index">{index + 1}</span>
       <span className="schedule-main">
-        <button type="button" className="schedule-title" onClick={() => openTarget(run)}>{run.title}</button>
+        <button type="button" className="schedule-title" onClick={() => openTarget(host, run)}>{run.title}</button>
         <span className="schedule-meta" title={runAction(run)}><ScheduleAgent run={run} />{TARGET_LABEL[run.target.kind]} · {runAction(run)}</span>
       </span>
       <span className="schedule-state">{scheduleState(run, now, tasks)}</span>
@@ -77,13 +81,13 @@ function OpenRow({ run, index, count, now, onMove }: { run: ScheduledRun; index:
             aria-label={t('SchedulesPanel.startNow')}
             data-tooltip={waitingDependencies ? t('TaskBoard.waitingForDependencies') : t('SchedulesPanel.startNowIgnoringTimeAndQuota')}
             disabled={waitingDependencies}
-            onClick={() => void runScheduleNow(run.id)}
+            onClick={() => void runScheduleNow(host, run.id)}
           >
             <PlayIcon />
           </button>
         )}
         {waiting && (
-          <button type="button" className="tool-button" aria-label={t('ChatDock.cancelSchedule')} data-tooltip={t('ChatDock.cancelSchedule')} onClick={() => void cancelSchedule(run.id)}>
+          <button type="button" className="tool-button" aria-label={t('ChatDock.cancelSchedule')} data-tooltip={t('ChatDock.cancelSchedule')} onClick={() => void cancelSchedule(host, run.id)}>
             <CloseIcon />
           </button>
         )}
@@ -93,11 +97,12 @@ function OpenRow({ run, index, count, now, onMove }: { run: ScheduledRun; index:
 }
 
 function SettledRow({ run, now }: { run: ScheduledRun; now: number }) {
+  const host = useHostKey()
   return (
     <li className="schedule-row" data-status={run.status}>
       <span className="schedule-index" />
       <span className="schedule-main">
-        <button type="button" className="schedule-title" onClick={() => openTarget(run)}>{run.title}</button>
+        <button type="button" className="schedule-title" onClick={() => openTarget(host, run)}>{run.title}</button>
         <span className="schedule-meta" title={runAction(run)}><ScheduleAgent run={run} />{TARGET_LABEL[run.target.kind]} · {runAction(run)}</span>
       </span>
       <span className="schedule-state" data-warn={run.status === 'failed' || undefined}>{scheduleState(run, now)}</span>
@@ -109,6 +114,7 @@ function SettledRow({ run, now }: { run: ScheduledRun; now: number }) {
 // The 预约 tab of the routines' page: every run scheduled to start once later, in the order they
 // go, then what became of the recent ones.
 export function SchedulesPanel() {
+  const host = useHostKey()
   const runs = useCore((s) => s.schedules)
   const mode = useCore((s) => s.chatSettings?.unattendedMode ?? 'acceptEdits')
   const settingsLink = useSettingsLink()
@@ -122,13 +128,13 @@ export function SchedulesPanel() {
     const [moved] = ids.splice(from, 1)
     if (moved === undefined) return
     ids.splice(to, 0, moved)
-    reorderSchedules(ids)
+    reorderSchedules(host, ids)
   }
   return (
     <>
       <AgentsPageHeader title={t('OverviewView.schedules')} description={tr('SchedulesPanel.runASpecifiedTaskOrConversationOnceStarts', { value1: UNATTENDED_LABEL[mode], ...settingsLink })} />
       {awake?.mode === 'off' && open.length > 0 && (
-        <p className="routines-notice" role="note">{tr('SchedulesPanel.keepComputerAwakeIsOffSchedulesWillNot', { link: (children) => <button type="button" className="link-button" onClick={() => void setAwakeMode('auto')}>{children}</button> })}</p>
+        <p className="routines-notice" role="note">{tr('SchedulesPanel.keepComputerAwakeIsOffSchedulesWillNot', { link: (children) => <button type="button" className="link-button" onClick={() => void setAwakeMode(host, 'auto')}>{children}</button> })}</p>
       )}
       <section className="worktree-group" aria-label={t('SchedulesPanel.waiting')}>
         <h3 className="worktree-group-title">{tr('SchedulesPanel.waiting_1507', { value1: open.length })}</h3>
@@ -138,7 +144,7 @@ export function SchedulesPanel() {
       </section>
       {settled.length > 0 && (
         <section className="worktree-group" aria-label={t('SchedulesPanel.recent')}>
-          <h3 className="worktree-group-title">{tr('SchedulesPanel.recent_1510', { value1: settled.length, value2: <button type="button" className="link-button" onClick={clearSchedules}>{t('SchedulesPanel.clearHistory')}</button> })}</h3>
+          <h3 className="worktree-group-title">{tr('SchedulesPanel.recent_1510', { value1: settled.length, value2: <button type="button" className="link-button" onClick={() => clearSchedules(host)}>{t('SchedulesPanel.clearHistory')}</button> })}</h3>
           <ul className="worktree-list">{settled.map((run) => <SettledRow key={run.id} run={run} now={now} />)}</ul>
         </section>
       )}

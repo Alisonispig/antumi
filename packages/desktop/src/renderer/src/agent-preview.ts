@@ -5,6 +5,7 @@ import { askConfirm } from './confirm-dialog'
 import { perform, useCore } from './core-store'
 import { previewUrl, urlPath } from './file-links'
 import { t } from './i18n'
+import { coreOf, hostOf } from './hosts'
 
 const OUTSIDE = 'visualization-outside-workspace'
 const HOST = /^[a-f0-9-]{36}$/
@@ -12,9 +13,10 @@ const HOST = /^[a-f0-9-]{36}$/
 export const previewOutside = (error: unknown): boolean => error instanceof RpcError && error.reason === OUTSIDE
 
 export async function authorizePreview(reference: AgentPreviewRef): Promise<boolean> {
-  const connection = useCore.getState().rpc
+  const host = hostOf(reference.conversationId)
+  const connection = coreOf(host).getState().rpc
   const accepted = await askConfirm({ message: t('ChatPreview.confirmFile', { path: reference.path }), confirm: t('ChatPreview.allowFile') })
-  return accepted && connection === useCore.getState().rpc && Boolean(await perform((rpc) => rpc.call('previews.grant', reference)))
+  return accepted && connection === coreOf(host).getState().rpc && Boolean(await perform(host, (rpc) => rpc.call('previews.grant', reference)))
 }
 
 export type PreviewAccess = { status: 'checking' } | { status: 'blocked' } | { status: 'unavailable' } | { status: 'ready'; url: string; external: boolean }

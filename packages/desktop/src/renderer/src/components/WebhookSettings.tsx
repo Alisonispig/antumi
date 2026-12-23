@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { MAX_WEBHOOKS, WebhookContent, WebhookKind, WebhookPlatform, WebhookSave, type Webhook } from '@antumi/protocol'
 import { useOccludesBrowser } from '../browser-occlusion'
 import { askConfirm } from '../confirm-dialog'
-import { perform, useCore } from '../core-store'
+import { useCore, usePerform } from '../core-store'
 import { t } from '../i18n'
 import { dayAndTime } from '../labels'
 import { PushRow, useMobileStatus } from './MobileSettings'
@@ -10,6 +10,7 @@ import { SettingsGroup, SettingsRow, Toggle } from './SettingsControls'
 import { BellIcon, CloseIcon, PlusIcon } from './icons'
 
 export function WebhookSettings() {
+  const perform = usePerform()
   const rpc = useCore((s) => s.rpc)
   const [list, setList] = useState<Webhook[]>([])
   const [editing, setEditing] = useState<Webhook | 'new' | null>(null)
@@ -20,7 +21,7 @@ export function WebhookSettings() {
     const off = rpc.on('webhooks.changed', ({ webhooks }) => { initial = false; setList(webhooks) })
     void perform((client) => client.call('webhooks.list', {})).then((hooks) => { if (initial && hooks) setList(hooks) })
     return () => { initial = false; off() }
-  }, [rpc])
+  }, [rpc, perform])
 
   return <>
     <SettingsGroup>
@@ -38,6 +39,7 @@ export function WebhookSettings() {
 }
 
 function WebhookRow({ hook, edit }: { hook: Webhook; edit: () => void }) {
+  const perform = usePerform()
   const { id, name, platform, paused, last } = hook
   const [testing, setTesting] = useState(false)
 
@@ -68,6 +70,7 @@ function WebhookRow({ hook, edit }: { hook: Webhook; edit: () => void }) {
 }
 
 function WebhookDialog({ hook, close }: { hook?: Webhook; close: () => void }) {
+  const perform = usePerform()
   useOccludesBrowser()
   const dialog = useRef<HTMLDialogElement>(null)
   const titleId = useId()

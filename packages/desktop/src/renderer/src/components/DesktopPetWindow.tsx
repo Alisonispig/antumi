@@ -34,6 +34,7 @@ import { PetPermissionBubble } from './PetPermissionBubble'
 import { usePetSkin } from './PetSprite'
 import { PetStatusBadge } from './PetStatusBadge'
 import './desktop-pet.css'
+import { coreOf, hostKeys } from '../hosts'
 
 const useDesktopPetGeometry = create<DesktopPetGeometry | null>()(() => null)
 const useDesktopPetUnseen = create<Readonly<Record<string, true>>>()(() => ({}))
@@ -47,7 +48,7 @@ export function followDesktopPet(): () => void {
     for (const id of ids) next[id] = true
     useDesktopPetUnseen.setState(next, true)
     // Authoritative unseen state from the main window supersedes any local fallback accumulated while main was closed.
-    useCore.setState({ unseen: {} })
+    for (const host of hostKeys()) coreOf(host).setState({ unseen: {} })
   })
   const unsubViewing = onDesktopPetViewing((ids) => useDesktopPetViewing.setState(new Set(ids), true))
   const unsubMainState = onDesktopPetMainState((alive) => {

@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { AgentProfile, Conversation } from '@antumi/protocol'
-import { useCore } from './core-store'
 import { useWindow } from './window-store'
 import { usePreferences } from './preferences'
 import { agentConversation, newAgentConversation, openPinnedAgent, pinAgent, pinnedAgents } from './pinned-agents'
+import { TEST_HOST, testCore } from './test-host'
 
 const id = (n: number) => `${String(n).padStart(8, '0')}-0000-4000-8000-000000000000`
 const agent = AgentProfile.parse({ id: id(1), name: '代码审查', agent: 'claude', archivedAt: null, createdAt: 1, updatedAt: 1 })
@@ -13,9 +13,9 @@ const chat = (n: number, profile = agent) => Conversation.parse({
 })
 
 beforeEach(() => {
-  useCore.setState(useCore.getInitialState(), true)
+  testCore.setState(testCore.getInitialState(), true)
   useWindow.setState(useWindow.getInitialState(), true)
-  useCore.setState({ agentProfiles: { [agent.id]: agent } })
+  testCore.setState({ agentProfiles: { [agent.id]: agent } })
   usePreferences.setState({ pinnedAgentIds: [] })
 })
 
@@ -29,13 +29,13 @@ describe('pinned agents', () => {
 
   it('pins an agent once and unpins it without changing its conversations', () => {
     const conversation = chat(10)
-    useCore.setState({ conversations: { [conversation.id]: conversation } })
+    testCore.setState({ conversations: { [conversation.id]: conversation } })
     pinAgent(agent.id, true)
     pinAgent(agent.id, true)
     expect(usePreferences.getState().pinnedAgentIds).toEqual([agent.id])
     pinAgent(agent.id, false)
     expect(usePreferences.getState().pinnedAgentIds).toEqual([])
-    expect(useCore.getState().conversations[conversation.id]).toEqual(conversation)
+    expect(testCore.getState().conversations[conversation.id]).toEqual(conversation)
   })
 
   it('continues the latest ordinary chat, ignoring tasks, delegated, routine, chat platform and archived chats', () => {
@@ -51,31 +51,31 @@ describe('pinned agents', () => {
     ]
     expect(agentConversation(agent.id, [older, ...excluded, latest], null)).toEqual(latest)
     expect(agentConversation(agent.id, [older, latest], older.id)).toEqual(older)
-    useCore.setState({ conversations: { [older.id]: older, [latest.id]: latest } })
-    openPinnedAgent(agent.id)
+    testCore.setState({ conversations: { [older.id]: older, [latest.id]: latest } })
+    openPinnedAgent(TEST_HOST, agent.id)
     expect(useWindow.getState()).toMatchObject({ section: 'conversations', selectedConversationId: latest.id, overviewOpen: false, conversationDraft: false })
   })
 
   it('opens an agent draft when no ordinary chat exists and preserves an existing draft', () => {
-    openPinnedAgent(agent.id)
+    openPinnedAgent(TEST_HOST, agent.id)
     expect(useWindow.getState()).toMatchObject({ section: 'conversations', conversationDraft: true, selectedConversationId: null, draftProfileId: agent.id })
     const carry = { text: '还没发送的内容', projects: ['/project'], agent: null, model: null }
     useWindow.setState({ worktreesOpen: true, conversationDraftCarry: carry })
-    openPinnedAgent(agent.id)
+    openPinnedAgent(TEST_HOST, agent.id)
     expect(useWindow.getState().conversationDraftCarry).toEqual(carry)
     expect(useWindow.getState()).toMatchObject({ conversationDraft: true, worktreesOpen: false, draftProfileId: agent.id })
   })
 
   it('can explicitly start another chat and does nothing for a missing or archived agent', () => {
     const conversation = chat(10)
-    useCore.setState({ conversations: { [conversation.id]: conversation } })
-    openPinnedAgent(agent.id)
-    newAgentConversation(agent.id)
+    testCore.setState({ conversations: { [conversation.id]: conversation } })
+    openPinnedAgent(TEST_HOST, agent.id)
+    newAgentConversation(TEST_HOST, agent.id)
     expect(useWindow.getState()).toMatchObject({ conversationDraft: true, selectedConversationId: null, draftProfileId: agent.id })
-    useCore.setState({ agentProfiles: { [agent.id]: { ...agent, archivedAt: 20 } } })
+    testCore.setState({ agentProfiles: { [agent.id]: { ...agent, archivedAt: 20 } } })
     useWindow.setState({ overviewOpen: true })
-    openPinnedAgent(agent.id)
-    openPinnedAgent(id(99))
+    openPinnedAgent(TEST_HOST, agent.id)
+    openPinnedAgent(TEST_HOST, id(99))
     expect(useWindow.getState().overviewOpen).toBe(true)
   })
 })

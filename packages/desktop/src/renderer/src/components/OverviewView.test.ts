@@ -1,15 +1,14 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { Conversation, Task, createRpcClient, type Routine, type RpcConnection, type ScheduledRun } from '@antumi/protocol'
-import { useCore } from '../core-store'
 import { useWindow } from '../window-store'
 import { useQuotes } from '../chat-quotes'
 import { receiveTodos, useAllTodos } from '../conversation-todos'
 import { OverviewEntry } from './OverviewEntry'
 import { OverviewView } from './OverviewView'
 import { SchedulePicker } from './SchedulePicker'
+import { testCore, renderToStaticMarkup } from '../test-host'
 
 // Keep the existing SSR markup checks; capture handlers to exercise the same RPC and navigation paths.
 const captured = vi.hoisted(() => {
@@ -75,11 +74,11 @@ function connect() {
   const sent: Array<{ id: number; method: string; params: unknown }> = []
   const client = createRpcClient((frame) => sent.push(JSON.parse(frame)))
   const rpc: RpcConnection = { ...client, features: [], close: () => {}, closed: new Promise(() => {}) }
-  useCore.setState({ rpc, connection: 'connected', attentionSummaryMode: 'complete', attentionSummaryLoading: false })
+  testCore.setState({ rpc, connection: 'connected', attentionSummaryMode: 'complete', attentionSummaryLoading: false })
   return { sent, rpc }
 }
 beforeEach(() => {
-  useCore.setState(useCore.getInitialState(), true)
+  testCore.setState(testCore.getInitialState(), true)
   useWindow.setState(useWindow.getInitialState(), true)
   captured.values.clear()
   captured.cursor = 0
@@ -93,7 +92,7 @@ describe('overview page', () => {
     ['/w/antumi-agents']
   ])('shows only the primary project in row metadata (%j)', (...projectPaths) => {
     connect()
-    useCore.setState({
+    testCore.setState({
       tasks: { task: task({ repos: projectPaths.map((path) => ({ path, worktreePath: null, branch: null })) }) },
       conversations: { [id(1)]: chat({ projectPaths }) }, unseen: { [id(1)]: true },
       schedules: [run()], routines: [routine({ target: { kind: 'new', agent: 'auto', projectPaths, text: '巡检' } })]
@@ -108,26 +107,26 @@ describe('overview page', () => {
   })
 
   it('omits project metadata when no project is attached', () => {
-    useCore.setState({ tasks: { task: task() } })
+    testCore.setState({ tasks: { task: task() } })
     expect(render()).not.toContain('class="overview-project"')
   })
 
   it('shows the empty message only after a successful connected snapshot', () => {
     expect(render()).not.toContain('暂时没有进行中的工作')
     expect(render()).toContain('尚未连接到 core')
-    useCore.setState({ connection: 'connected', attentionSummaryMode: 'complete' })
+    testCore.setState({ connection: 'connected', attentionSummaryMode: 'complete' })
     expect(render()).toContain('正在读取待处理事项')
     expect(render()).not.toContain('暂时没有进行中的工作')
-    useCore.setState({ attentionSummaryLoading: false })
+    testCore.setState({ attentionSummaryLoading: false })
     expect(render()).toContain('暂时没有进行中的工作')
-    useCore.setState({ attentionSummaryError: 'snapshot failed' })
+    testCore.setState({ attentionSummaryError: 'snapshot failed' })
     expect(render()).toContain('聊天摘要加载失败')
     expect(render()).toContain('重试')
     expect(render()).not.toContain('暂时没有进行中的工作')
   })
 
   it('shows limited-core and disconnection notices without hiding known items', () => {
-    useCore.setState({ tasks: { task: task({ status: 'review', title: '验收登录修复' }) }, attentionSummaryMode: 'limited', attentionSummaryLoading: false })
+    testCore.setState({ tasks: { task: task({ status: 'review', title: '验收登录修复' }) }, attentionSummaryMode: 'limited', attentionSummaryLoading: false })
     expect(render()).toContain('当前 core 的任务聊天详情不完整')
     expect(render()).toContain('以下为最近收到的信息')
     expect(render()).toContain('验收登录修复')
@@ -137,7 +136,7 @@ describe('overview page', () => {
   it('offers allow and deny for a plain approval, and only the chat for a plan', async () => {
     const { sent, rpc } = connect()
     const bash = { requestId: 'r1', kind: 'approval', tool: 'Bash', title: 'git commit -m fix', decisions: ['allow', 'deny'], open: 2 }
-    useCore.setState({ conversations: { [id(1)]: chat({ chat: { turn: 'awaiting', request: bash } }) } })
+    testCore.setState({ conversations: { [id(1)]: chat({ chat: { turn: 'awaiting', request: bash } }) } })
     const plain = render()
     expect(plain).toContain('git commit -m fix')
     expect(plain).toContain('还有 1 项')
@@ -149,7 +148,7 @@ describe('overview page', () => {
     render()
     click('拒绝：git commit -m fix')
     expect(sent[1]).toMatchObject({ method: 'conversations.respond', params: { decision: 'deny' } })
-    useCore.setState({ conversations: { [id(1)]: chat({ chat: { turn: 'awaiting', request: { ...bash, tool: 'ExitPlanMode', title: '计划', open: 1 } } }) } })
+    testCore.setState({ conversations: { [id(1)]: chat({ chat: { turn: 'awaiting', request: { ...bash, tool: 'ExitPlanMode', title: '计划', open: 1 } } }) } })
     expect(render()).not.toContain('允许一次')
     expect(render()).toContain('去处理')
   })
@@ -158,14 +157,14 @@ describe('overview page', () => {
     const empty = renderToStaticMarkup(createElement(OverviewEntry))
     expect(empty).toContain('总览')
     expect(empty).not.toContain('inbox-entry-count')
-    useCore.setState({ tasks: { task: task({ awaitingInput: true }) } })
+    testCore.setState({ tasks: { task: task({ awaitingInput: true }) } })
     expect(renderToStaticMarkup(createElement(OverviewEntry))).toContain('总览，1 项等你处理')
     expect(render()).toContain('等我 1')
   })
 
   it('toggles each range and returns to all without losing navigation scroll', () => {
     connect()
-    useCore.setState({ tasks: { task: task(), review: task({ id: 'review', status: 'review', title: '待验收' }) }, schedules: [run()], conversations: { [id(1)]: chat() }, unseen: { [id(1)]: true } })
+    testCore.setState({ tasks: { task: task(), review: task({ id: 'review', status: 'review', title: '待验收' }) }, schedules: [run()], conversations: { [id(1)]: chat() }, unseen: { [id(1)]: true } })
     expect(render()).toContain('aria-label="未读"')
     for (const [label, range, section] of [['等我 1', 'mine', '需要我'], ['在跑 1', 'running', '进行中'], ['接下来 1', 'next', '接下来'], ['未读 1', 'unread', '未读']] as const) {
       render()
@@ -188,7 +187,7 @@ describe('overview page', () => {
 
   it('says in the head what waits, who works and what comes next', () => {
     connect()
-    useCore.setState({
+    testCore.setState({
       tasks: { review: task({ id: 'review', status: 'review', title: '待验收' }) },
       conversations: { [id(1)]: chat({ chat: { turn: 'running', doing: { tool: 'Bash', title: 'pnpm test' } } }) },
       schedules: [run({ notBefore: now + 3600_000 })]
@@ -203,7 +202,7 @@ describe('overview page', () => {
 
   it('gathers what is left to do, checks an item off and hands an agent\'s one to it', () => {
     const { sent, rpc } = connect()
-    useCore.setState({ rpc: { ...rpc, features: ['todo-overview'] }, conversations: { [id(1)]: chat() } })
+    testCore.setState({ rpc: { ...rpc, features: ['todo-overview'] }, conversations: { [id(1)]: chat() } })
     receiveTodos(id(1), [{ id: 'g', title: '上线前', note: '周五前', createdAt: now, updatedAt: now, items: [
       { id: 'a', text: '通知运营', owner: 'user', done: false, createdAt: now, doneAt: null },
       { id: 'b', text: '补测试', owner: 'agent', done: false, createdAt: now, doneAt: null },
@@ -234,7 +233,7 @@ describe('overview page', () => {
         { id: 'a', text: `事项${n}`, owner: 'user', done: false, createdAt: now - n, doneAt: null }
       ] }])
     }
-    useCore.setState({ rpc: { ...rpc, features: ['todo-overview'] }, conversations })
+    testCore.setState({ rpc: { ...rpc, features: ['todo-overview'] }, conversations })
     const folded = render()
     for (let n = 1; n <= 6; n++) expect(folded).toContain(`会话${n}`)
     expect(folded).not.toContain('会话7')
@@ -250,7 +249,7 @@ describe('overview page', () => {
 
   it('leaves to-dos out of the overview on a core that cannot gather them', () => {
     connect()
-    useCore.setState({ conversations: { [id(1)]: chat() } })
+    testCore.setState({ conversations: { [id(1)]: chat() } })
     receiveTodos(id(1), [{ id: 'g', title: 't', note: null, createdAt: now, updatedAt: now, items: [{ id: 'a', text: '通知运营', owner: 'user', done: false, createdAt: now, doneAt: null }] }])
     expect(render()).not.toContain('待办')
   })
@@ -267,7 +266,7 @@ describe('overview page', () => {
   })
 
   it('resets the page and saved scroll when switching ranges in either direction', () => {
-    useCore.setState({ tasks: { task: task({ status: 'review' }) } })
+    testCore.setState({ tasks: { task: task({ status: 'review' }) } })
     useWindow.setState({ overviewScroll: 420 })
     for (const expectedFilter of ['mine', null] as const) {
       render()
@@ -284,7 +283,7 @@ describe('overview page', () => {
 
   it('opens the management pages for failed appointments and routines', () => {
     connect()
-    useCore.setState({ schedules: [run({ status: 'failed' })], routines: [routine({ unread: 1, lastRun: run({ status: 'failed' }) })] })
+    testCore.setState({ schedules: [run({ status: 'failed' })], routines: [routine({ unread: 1, lastRun: run({ status: 'failed' }) })] })
     const markup = render()
     expect(markup.match(/data-reason="crashed"/g)).toHaveLength(2)
     expect(markup).toContain('role="img" aria-label="预约 · Codex"')
@@ -297,7 +296,7 @@ describe('overview page', () => {
   })
 
   it('opens a running task from the row by keyboard', () => {
-    useCore.setState({ tasks: { task: task() } })
+    testCore.setState({ tasks: { task: task() } })
     render()
     const row = node('div', (props) => props.role === 'button')
     expect(row.tabIndex).toBe(0)
@@ -309,7 +308,7 @@ describe('overview page', () => {
   })
 
   it('collapses tomorrow and later, then expands and collapses on click', () => {
-    useCore.setState({ schedules: [run({ notBefore: now + 86400_000, title: '明晚工作' })] })
+    testCore.setState({ schedules: [run({ notBefore: now + 86400_000, title: '明晚工作' })] })
     expect(render()).toContain('明天及以后 1 项')
     expect(render()).not.toContain('明晚工作')
     click('明天及以后 1 项')
@@ -321,26 +320,26 @@ describe('overview page', () => {
 
   it('marks a conversation and a routine read through their respective sources', () => {
     const { sent } = connect()
-    useCore.setState({ conversations: { [id(1)]: chat() }, unseen: { [id(1)]: true }, routines: [routine({ unread: 2 })] })
+    testCore.setState({ conversations: { [id(1)]: chat() }, unseen: { [id(1)]: true }, routines: [routine({ unread: 2 })] })
     render()
     click('标为已读：提交修复')
-    expect(useCore.getState().unseen).toEqual({})
+    expect(testCore.getState().unseen).toEqual({})
     click('标为已读：定时巡检')
     expect(sent[0]).toMatchObject({ method: 'routines.markAllSeen', params: { routineId: id(3) } })
   })
 
   it('clears every unread conversation behind a single task row', () => {
-    useCore.setState({ tasks: { task: task({ status: 'done' }) }, conversations: { [id(1)]: chat({ taskId: 'task' }), [id(4)]: chat({ id: id(4), taskId: 'task' }) }, unseen: { [id(1)]: true, [id(4)]: true } })
+    testCore.setState({ tasks: { task: task({ status: 'done' }) }, conversations: { [id(1)]: chat({ taskId: 'task' }), [id(4)]: chat({ id: id(4), taskId: 'task' }) }, unseen: { [id(1)]: true, [id(4)]: true } })
     render()
     click('标为已读：运行任务')
-    expect(useCore.getState().unseen).toEqual({})
+    expect(testCore.getState().unseen).toEqual({})
     expect(render()).not.toContain('aria-label="未读"')
   })
 
   it('reschedules appointments and immediately runs appointments and routines', async () => {
     const { sent, rpc } = connect()
     const scheduled = run()
-    useCore.setState({ schedules: [scheduled], routines: [routine()] })
+    testCore.setState({ schedules: [scheduled], routines: [routine()] })
     render()
     click('改期：预约工作')
     render()
@@ -358,7 +357,7 @@ describe('overview page', () => {
 
   it.each(['schedule', 'routine'] as const)('disables %s run-now until the RPC settles and allows retry after failure', async (kind) => {
     const { sent, rpc } = connect()
-    useCore.setState(kind === 'schedule' ? { schedules: [run()] } : { routines: [routine()] })
+    testCore.setState(kind === 'schedule' ? { schedules: [run()] } : { routines: [routine()] })
     const label = `立即运行：${kind === 'schedule' ? '预约工作' : '定时巡检'}`
     render()
     click(label)
@@ -383,7 +382,7 @@ describe('overview page', () => {
     const c1 = id(21)
     const c2 = id(22)
     const c3 = id(23)
-    useCore.setState({
+    testCore.setState({
       rpc: { ...rpc, features: ['todo-overview'] },
       conversations: {
         [c1]: chat({ id: c1, title: '方案设计', projectPaths: ['/w/antumi'] }),
@@ -439,7 +438,7 @@ describe('overview page', () => {
     const { sent, rpc } = connect()
     const c1 = id(31)
     const c2 = id(32)
-    useCore.setState({
+    testCore.setState({
       rpc: { ...rpc, features: ['todo-overview'] },
       conversations: {
         [c1]: chat({ id: c1, title: '会话一', projectPaths: ['/w/antumi'] }),
@@ -527,7 +526,7 @@ describe('overview page', () => {
     const { sent, rpc } = connect()
     const c1 = id(41)
     const c2 = id(42)
-    useCore.setState({
+    testCore.setState({
       rpc: { ...rpc, features: ['todo-overview'] },
       conversations: {
         [c1]: chat({ id: c1, title: '会话甲', projectPaths: ['/w/antumi'] }),
@@ -579,7 +578,7 @@ describe('overview page', () => {
     const c1 = id(51)
     const c2 = id(52)
     const c3 = id(53)
-    useCore.setState({
+    testCore.setState({
       rpc: { ...rpc, features: ['todo-overview', 'todo-batch-check'] },
       conversations: {
         [c1]: chat({ id: c1, title: '主会话', projectPaths: ['/w/antumi'] }),
@@ -671,7 +670,7 @@ describe('overview page', () => {
     const { sent, rpc } = connect()
     const c1 = id(61)
     const c2 = id(62)
-    useCore.setState({
+    testCore.setState({
       rpc: { ...rpc, features: ['todo-overview', 'todo-batch-check'] },
       conversations: {
         [c1]: chat({ id: c1, title: '会话一', projectPaths: ['/w/antumi'] }),
@@ -737,7 +736,7 @@ describe('overview page', () => {
   it('reports unavailable items on older cores without todo-batch-check when todos.check returns todo-not-found', async () => {
     const { sent, rpc } = connect()
     const c1 = id(71)
-    useCore.setState({
+    testCore.setState({
       rpc: { ...rpc, features: ['todo-overview'] },
       conversations: { [c1]: chat({ id: c1, title: '旧核会话', projectPaths: ['/w/antumi'] }) }
     })

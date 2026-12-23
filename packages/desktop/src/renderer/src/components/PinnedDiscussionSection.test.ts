@@ -1,13 +1,12 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { Discussion } from '@antumi/protocol'
-import { useCore } from '../core-store'
 import { useWindow } from '../window-store'
 import { usePreferences } from '../preferences'
 import { avatarRows } from './DiscussionAvatar'
 import { PinnedDiscussionSection } from './PinnedDiscussionSection'
+import { testCore, renderToStaticMarkup } from '../test-host'
 
 vi.mock('zustand', async (original) => {
   const zustand = await original<typeof import('zustand')>()
@@ -29,7 +28,7 @@ const render = (props: { discussions?: Discussion[]; searching?: boolean; curren
 }))
 
 beforeEach(() => {
-  useCore.setState(useCore.getInitialState(), true)
+  testCore.setState(testCore.getInitialState(), true)
   useWindow.setState(useWindow.getInitialState(), true)
   usePreferences.setState(usePreferences.getInitialState(), true)
 })

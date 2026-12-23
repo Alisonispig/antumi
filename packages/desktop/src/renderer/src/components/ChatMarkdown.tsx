@@ -7,7 +7,7 @@ import rehypeRaw from 'rehype-raw'
 import { rehypeMath, remarkChatHtml, remarkMathSyntax, remarkPlugins } from '../markdown-syntax'
 import { codeBlockOf, type HastElement } from '../markdown-code-block'
 import { remarkChatLinks } from '../markdown-links'
-import { perform, useCore, useFindFileSupported } from '../core-store'
+import { useCore, useFindFileSupported, useHostKey, usePerform } from '../core-store'
 import { setSettingsOpen, showError } from '../window-store'
 import { canRevealFile, canShowFileImages, revealFile } from '../desktop-bridge'
 import { chatSettingsSection } from '../guide-page'
@@ -34,6 +34,8 @@ export const ChatRoots = createContext<readonly string[]>([])
 
 // Files open in the chat inspector; outside a chat, or on older cores, they are revealed.
 function FileLink({ reference, code = true, children }: { reference: FileReference; code?: boolean; children: ReactNode }) {
+  const host = useHostKey()
+  const perform = usePerform()
   const roots = useContext(ChatRoots)
   const searchable = useFindFileSupported()
   const scope = useChatFiles()
@@ -43,7 +45,7 @@ function FileLink({ reference, code = true, children }: { reference: FileReferen
   // A reply from a former workspace must keep resolving relative paths there.
   const target = scope && roots !== scope.roots && candidates.length === 1 ? { ...reference, path: candidates[0]! } : reference
   const reveal = async () => {
-    if (scope) return showChatFile(scope, target)
+    if (scope) return showChatFile(host, scope, target)
     if (await revealFile(candidates)) return
     const found = searchable && roots.length > 0 && !isAbsolutePath(reference.path)
       ? await perform((rpc) => rpc.call('projects.findFile', { roots: [...roots], path: reference.path }))
@@ -124,6 +126,7 @@ function ImageLink({ image, children }: { image: LocalImage; children: ReactNode
 
 // Web links open in the browser, text files in the inspector, images in the viewer.
 function ChatLink({ href, title, className, children }: { href?: string; title?: string; className?: string; children: ReactNode }) {
+  const host = useHostKey()
   const roots = useContext(ChatRoots)
   const conversationId = href ? conversationReferenceId(href) : null
   if (conversationId) return <ConversationReferenceLink id={conversationId}>{children}</ConversationReferenceLink>
@@ -140,7 +143,7 @@ function ChatLink({ href, title, className, children }: { href?: string; title?:
   // The Harmony shell hosts its own browser, so a page opens in the app's own tab instead of a window.
   // Only a page: an obsidian link, a mailto or an anchor keeps the scheme the reply wrote.
   const page = typeof window !== 'undefined' && window.antumi?.platform === 'ohos' && target?.kind === 'web' ? target.href : null
-  return <a href={href} title={title ?? href} className={className} target="_blank" rel="noreferrer" onClick={page ? (event) => { event.preventDefault(); void openWebPage(page) } : undefined}>{standalone ? <><span className="chat-web-link-label">{children}</span><ExternalIcon /></> : children}</a>
+  return <a href={href} title={title ?? href} className={className} target="_blank" rel="noreferrer" onClick={page ? (event) => { event.preventDefault(); void openWebPage(host, page) } : undefined}>{standalone ? <><span className="chat-web-link-label">{children}</span><ExternalIcon /></> : children}</a>
 }
 
 // An image a reply embeds. One on this machine is shown; one on the web is not fetched, which would

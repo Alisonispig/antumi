@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { UsageAutomationPolicy, agentDescriptor, type AgentAccount, type UsageAutomationState } from '@antumi/protocol'
 import { accountName } from '../agent-accounts'
-import { perform, useAccountsSupported, useCore } from '../core-store'
+import { useAccountsSupported, useCore, usePerform } from '../core-store'
 import { setSettingsOpen } from '../window-store'
 import { getLanguage, t } from '../i18n'
 import { agentLabel } from '../labels'
@@ -9,6 +9,7 @@ import { SettingsGroup, SettingsRow, Toggle } from './SettingsControls'
 import { BoltIcon } from './icons'
 
 function PolicyForm({ account, policy, saved }: { account: AgentAccount; policy?: UsageAutomationState['policies'][number]; saved(state: UsageAutomationState): void }) {
+  const perform = usePerform()
   const [daily, setDaily] = useState(policy?.daily.join(', ') ?? '')
   const [zone, setZone] = useState(policy?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone)
   const [reset, setReset] = useState(policy?.afterReset ?? false)
@@ -42,6 +43,7 @@ function PolicyForm({ account, policy, saved }: { account: AgentAccount; policy?
 }
 
 export function UsageAutomationSettings({ embedded = false }: { embedded?: boolean }) {
+  const perform = usePerform()
   const rpc = useCore((state) => state.rpc)
   const accounts = useCore((state) => state.accounts)
   const [state, setState] = useState<UsageAutomationState | null>(null)

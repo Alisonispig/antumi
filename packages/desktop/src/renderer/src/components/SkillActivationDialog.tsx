@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { AGENT_KINDS, activatedSkillNames, agentDescriptor, skillNameConflicts, type AgentKind, type SkillActivation, type SkillRef, type SkillRepo } from '@antumi/protocol'
 import { useOccludesBrowser } from '../browser-occlusion'
-import { perform, useCore } from '../core-store'
+import { useCore, usePerform } from '../core-store'
 import { t } from '../i18n'
 import { agentLabel } from '../labels'
 import { pluginOwnerName } from '../plugin-owner-name'
@@ -11,6 +11,7 @@ import { Segmented, SettingsRow } from './SettingsControls'
 const takers = AGENT_KINDS.filter((kind) => agentDescriptor(kind).capabilities.skills)
 
 export function SkillActivationDialog({ repo, repos, fallback, onClose, onManage }: { repo: SkillRepo; repos: readonly SkillRepo[]; fallback: readonly SkillRef[]; onClose: () => void; onManage: (id: string) => void }) {
+  const perform = usePerform()
   useOccludesBrowser()
   const dialog = useRef<HTMLDialogElement>(null)
   const titleId = useId()

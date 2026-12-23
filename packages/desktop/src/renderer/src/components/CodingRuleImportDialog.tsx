@@ -14,7 +14,7 @@ import {
   type ImportedCodingRule
 } from '../coding-rule-import'
 import { useOccludesBrowser } from '../browser-occlusion'
-import { saveCodingRule } from '../core-store'
+import { saveCodingRule, useHostKey } from '../core-store'
 import { precedenceLabel } from '../coding-rules-presentation'
 import { t } from '../i18n'
 import { projectName } from './ProjectPicker'
@@ -88,6 +88,7 @@ export function CodingRuleImportDialog({
   onImported: () => void
   onClose: () => void
 }) {
+  const host = useHostKey()
   useOccludesBrowser()
   const dialog = useRef<HTMLDialogElement>(null)
   const fileInput = useRef<HTMLInputElement>(null)
@@ -191,7 +192,7 @@ export function CodingRuleImportDialog({
     setSaving(true)
     let savedAny = false
     for (const entry of selected) {
-      const saved = await saveCodingRule({
+      const saved = await saveCodingRule(host, {
         name: entry.rule.name,
         description: entry.rule.description,
         content: entry.rule.content,

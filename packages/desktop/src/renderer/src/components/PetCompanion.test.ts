@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { Task } from '@antumi/protocol'
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { visibleConversationIds } from '../core-store'
 import { mergeDesktopPetUnseen, type CompanionSummary } from '../pet-companion-state'
@@ -12,6 +11,7 @@ import { PetEventToast } from './PetEventToast'
 import { PetHud } from './PetHud'
 import { PetSettings } from './PetSettings'
 import { PetStatusBadge } from './PetStatusBadge'
+import { renderToStaticMarkup } from '../test-host'
 
 const baseSummary = (patch: Partial<CompanionSummary> = {}): CompanionSummary => ({
   state: 'idle',

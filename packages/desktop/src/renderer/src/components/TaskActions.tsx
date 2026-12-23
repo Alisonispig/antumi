@@ -23,7 +23,7 @@ import {
   type Task,
   type TaskStatus
 } from '@antumi/protocol'
-import { openChatWhileStarting, perform, selectTask, showView, updateTask, useChatOptionsSupported, useCodingRulesEnabled, useConversationRuleSnapshots, useCore, useSchedulesSupported, useTaskCancelSupported, useTaskLaunchSupported, useTaskRedoInPlace, useTaskRowsSupported, useWireLogShown, useWorktreesSupported } from '../core-store'
+import { openChatWhileStarting, perform, selectTask, showView, updateTask, useChatOptionsSupported, useCodingRulesEnabled, useConversationRuleSnapshots, useCore, useSchedulesSupported, useTaskCancelSupported, useTaskLaunchSupported, useTaskRedoInPlace, useTaskRowsSupported, useWireLogShown, useWorktreesSupported, usePerform, useHostKey } from '../core-store'
 import { type TaskView, setInspectorOpen, setSchedulesOpen, showTaskChanges, useWindow } from '../window-store'
 import { readTaskChatMarkdown } from '../task-chat-markdown'
 import { downloadMarkdown } from '../download-markdown'
@@ -60,6 +60,7 @@ import { askConfirm } from '../confirm-dialog'
 import { Spinner } from './Spinner'
 import { useSourceUpdateSummary } from '../source-updates'
 import { labelValue } from '../text-punctuation'
+import { coreOf, hostOf } from '../hosts'
 
 function blockerText(blocker: string, waitingOn: readonly Task[]): string {
   if (blocker === 'blocked' && waitingOn.length > 0) {
@@ -78,7 +79,8 @@ function moveAction(from: TaskStatus, to: TaskStatus): MoveAction | null {
 }
 
 export async function moveTask(taskId: string, status: TaskStatus): Promise<void> {
-  await perform((rpc) => rpc.call('tasks.move', { id: taskId, status }))
+  const host = hostOf(taskId)
+  await perform(host, (rpc) => rpc.call('tasks.move', { id: taskId, status }))
 }
 
 function moveBlocker(task: Task, status: TaskStatus): string | null {
@@ -163,12 +165,14 @@ function bypassOption(bypassable: boolean): { allowBypass?: boolean } {
 // A task's agent with its quota used up would stall at once; the user decides. One on a model
 // provider spends the provider's plan instead.
 async function quotaAllows(taskId: string): Promise<boolean> {
-  const task = useCore.getState().tasks[taskId]
-  return !task?.agent || onProvider(task) || confirmQuota(task.agent)
+  const host = hostOf(taskId)
+  const task = coreOf(host).getState().tasks[taskId]
+  return !task?.agent || onProvider(task) || confirmQuota(host, task.agent)
 }
 
 function onProvider(task: Task): boolean {
-  const state = useCore.getState()
+  const host = hostOf(task.id)
+  const state = coreOf(host).getState()
   const conversation = task.conversationId ? state.conversations[task.conversationId] : undefined
   return conversation ? Boolean(conversation.modelProvider) : Boolean(taskRunsOn(task.launch, taskProfile(task, state.agentProfiles)).modelProvider)
 }
@@ -179,7 +183,8 @@ async function startTask(taskId: string): Promise<void> {
 }
 
 async function submitTask(taskId: string): Promise<void> {
-  if (await perform((rpc) => rpc.call('tasks.submit', { id: taskId }))) {
+  const host = hostOf(taskId)
+  if (await perform(host, (rpc) => rpc.call('tasks.submit', { id: taskId }))) {
     showTaskChanges()
   }
 }
@@ -227,21 +232,24 @@ export function cardAction(task: Task, dependencies: readonly Task[], turn: Chat
 
 // Deleting stops a live agent, so it asks first. Worktrees stay on disk either way.
 async function deleteTask(task: Task): Promise<void> {
+  const host = hostOf(task.id)
   if (await askConfirm({ message: t(task.status === 'running' ? 'TaskActions.deleteRunningTaskExistingWorktreesAreKept' : 'TaskActions.deleteTaskExistingWorktreesAreKept', { value1: task.title }), confirm: t('ChatCommandSettings.delete'), danger: true })) {
-    await perform((rpc) => rpc.call('tasks.delete', { id: task.id }))
+    await perform(host, (rpc) => rpc.call('tasks.delete', { id: task.id }))
   }
 }
 
 // Cancelling stops the agent and keeps the rest, so it asks first, saying what stays.
 async function cancelTask(task: Task): Promise<void> {
+  const host = hostOf(task.id)
   const stops = task.status === 'running' ? t('TaskActions.agentWillStop') : ''
   if (await askConfirm({ message: t('TaskActions.cancelTaskChatHistoryAndWorktreesAreKept', { value1: task.title, stops: stops }), confirm: t('TaskActions.cancelTask'), cancel: t('ConfirmDialog.back') })) {
-    await perform((rpc) => rpc.call('tasks.cancel', { id: task.id }))
+    await perform(host, (rpc) => rpc.call('tasks.cancel', { id: task.id }))
   }
 }
 
 export function reopenTask(task: Task): Promise<Task | null> {
-  return perform((rpc) => rpc.call('tasks.reopen', { id: task.id }))
+  const host = hostOf(task.id)
+  return perform(host, (rpc) => rpc.call('tasks.reopen', { id: task.id }))
 }
 
 // What the task menus offer for giving a task up or bringing it back, where core takes them.
@@ -268,6 +276,7 @@ function unfinished(dependencies: readonly Task[]): Task[] {
 // Redoing gives up this attempt, so it asks first, and takes the reason along to the next one.
 // An older core redoes it as a new task, which is then the one to show.
 function RedoButton({ task, labelled }: { task: Task; labelled: boolean }) {
+  const perform = usePerform()
   const [open, setOpen] = useState(false)
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
@@ -359,6 +368,7 @@ function StartButton({ task, dependencies, labelled }: { task: Task; dependencie
 // Carrying the task out later, unattended: once its time comes and its agent has quota again.
 // Once scheduled, the button says when and leads to the page of scheduled runs.
 export function ScheduleButton({ task, dependencies, labelled }: { task: Task; dependencies: readonly Task[]; labelled: boolean }) {
+  const host = useHostKey()
   const supported = useSchedulesSupported() && (task.agent === null || agentDescriptor(task.agent).capabilities.unattended)
   const scheduled = useCore((s) => openRunForTask(s.schedules, task.id))
   const tasks = useCore((s) => s.tasks)
@@ -413,7 +423,7 @@ export function ScheduleButton({ task, dependencies, labelled }: { task: Task; d
         <SchedulePicker
           title={t('TaskActions.scheduleExecution')}
           note={`${task.plan ? t('TaskActions.implementTheSavedPlanWhenDueWithoutPlanning') : t('TaskActions.implementTaskDetailsWhenDueWithoutPlanningAgain')}${runsIn}`}
-          onSchedule={async (notBefore) => (await createSchedule({ kind: 'task', taskId: task.id }, notBefore)) !== null}
+          onSchedule={async (notBefore) => (await createSchedule(host, { kind: 'task', taskId: task.id }, notBefore)) !== null}
           onClose={close}
         />
       ))}
@@ -423,9 +433,10 @@ export function ScheduleButton({ task, dependencies, labelled }: { task: Task; d
 
 // Started from the details as the task keeps its launch, so the dialog is not needed there.
 async function startNow(task: Task, launch: TaskLaunch): Promise<void> {
-  if (!task.agent || (!onProvider(task) && !await confirmQuota(task.agent, modelText(launch.model)))) return
-  const bypass = useCore.getState().rpc?.features.includes('chat-options') ? { allowBypass: true } : {}
-  await openChatWhileStarting(task.id, () => performStart(() => useCore.getState().tasks[task.id]?.conversationId, (rpc) => rpc.call('tasks.start', { id: task.id, ...bypass, ...launchOptions(launch) })))
+  const host = hostOf(task.id)
+  if (!task.agent || (!onProvider(task) && !await confirmQuota(host, task.agent, modelText(launch.model)))) return
+  const bypass = coreOf(host).getState().rpc?.features.includes('chat-options') ? { allowBypass: true } : {}
+  await openChatWhileStarting(task.id, () => performStart(host, () => coreOf(host).getState().tasks[task.id]?.conversationId, (rpc) => rpc.call('tasks.start', { id: task.id, ...bypass, ...launchOptions(launch) })))
 }
 
 function startLabel(mode: ChatPermissionMode): string {
@@ -542,15 +553,17 @@ function MoveButton({ task, to, labelled }: { task: Task; to: TaskStatus; labell
 // A finished task's worktrees can go: their commits stay on the branch, and going on lays them out
 // again. Core checks each as it stands; an older core has nothing to clean with.
 function useWorktreeCleaning(task: Task): (() => void) | null {
+  const host = useHostKey()
   const supported = useWorktreesSupported()
   const paths = task.repos.flatMap((repo) => (repo.worktreePath ? [repo.worktreePath] : []))
   if (!supported || paths.length === 0 || (task.status !== 'done' && task.status !== 'abandoned')) return null
-  return () => void cleanWithConfirm(paths, paths.length > 1 ? t('TaskActions.thisTaskSWorktrees', { value1: paths.length }) : t('TaskActions.thisTaskSWorktree'))
+  return () => void cleanWithConfirm(host, paths, paths.length > 1 ? t('TaskActions.thisTaskSWorktrees', { value1: paths.length }) : t('TaskActions.thisTaskSWorktree'))
 }
 
 type TaskChatExport = Pick<Conversation, 'id' | 'title'>
 
 function MoreMenu({ task, chat }: { task: Task; chat: TaskChatExport | null }) {
+  const perform = usePerform()
   const [open, setOpen] = useState(false)
   const close = useCallback(() => setOpen(false), [])
   const [exporting, setExporting] = useState(false)

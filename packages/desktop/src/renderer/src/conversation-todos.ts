@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { create } from 'zustand'
 import { openTodoCount, type TodoGroup } from '@antumi/protocol'
-import { perform, useCore } from './core-store'
+import { useCore, usePerform } from './core-store'
 
 // Each conversation's to-dos as core last told: read once a conversation's panel wants them, then
 // kept current by todos.changed.
@@ -40,6 +40,7 @@ export function useOpenTodoCount(conversationId: string | null): number {
 // The conversation's to-dos, read from core the first time they are wanted; empty until then and
 // on a core that keeps none.
 export function useConversationTodos(conversationId: string | null): readonly TodoGroup[] {
+  const perform = usePerform()
   const shown = useTodosShown()
   const known = useTodoStore((s) => (conversationId ? s[conversationId] : undefined))
   useEffect(() => {
@@ -47,6 +48,6 @@ export function useConversationTodos(conversationId: string | null): readonly To
     void perform((rpc) => rpc.call('todos.list', { id: conversationId })).then((groups) => {
       if (groups) receiveTodos(conversationId, groups)
     })
-  }, [shown, conversationId, known])
+  }, [shown, conversationId, known, perform])
   return known ?? NONE
 }

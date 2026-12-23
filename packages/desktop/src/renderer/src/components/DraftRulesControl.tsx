@@ -4,7 +4,8 @@ import {
   previewCodingRules,
   useCodingRulesEnabled,
   useCore,
-  watchCodingRules
+  watchCodingRules,
+  useHostKey
 } from '../core-store'
 import { openCodingRulesSettings } from '../window-store'
 import { deliveryLabel, precedenceLabel, scopeLabel } from '../coding-rules-presentation'
@@ -42,6 +43,7 @@ export function DraftRulesControl({
   selection: DraftCodingRulesSelection
   onChange: (next: DraftCodingRulesSelection) => void
 }) {
+  const host = useHostKey()
   const enabled = useCodingRulesEnabled()
   const rules = useCore((s) => s.codingRules)
   const [open, setOpen] = useState(false)
@@ -54,8 +56,8 @@ export function DraftRulesControl({
   const ruleIdsKey = selection.ruleIds ? selection.ruleIds.join('\0') : null
 
   useEffect(() => {
-    if (enabled) watchCodingRules()
-  }, [enabled])
+    if (enabled) watchCodingRules(host)
+  }, [enabled, host])
 
   useEffect(() => {
     if (!enabled || !agent || profileOptedOut) {
@@ -63,11 +65,11 @@ export function DraftRulesControl({
       return
     }
     let active = true
-    void previewCodingRules({ agent, projectPaths: [...projectPaths], workMode }).then((result) => {
+    void previewCodingRules(host, { agent, projectPaths: [...projectPaths], workMode }).then((result) => {
       if (active) setBaselinePreview(result)
     })
     return () => { active = false }
-  }, [enabled, agent, projectKey, workMode, profileOptedOut, rules])
+  }, [enabled, agent, projectKey, workMode, profileOptedOut, rules, host])
 
   useEffect(() => {
     if (!enabled || !agent || profileOptedOut || selection.ruleIds === null) {
@@ -75,7 +77,7 @@ export function DraftRulesControl({
       return
     }
     let active = true
-    void previewCodingRules({
+    void previewCodingRules(host, {
       agent,
       projectPaths: [...projectPaths],
       workMode,
@@ -84,7 +86,7 @@ export function DraftRulesControl({
       if (active) setCustomPreview(result)
     })
     return () => { active = false }
-  }, [enabled, agent, projectKey, workMode, profileOptedOut, ruleIdsKey, rules])
+  }, [enabled, agent, projectKey, workMode, profileOptedOut, ruleIdsKey, rules, host])
 
   const defaultMatchedIds = useMemo(() => {
     if (!baselinePreview) return []

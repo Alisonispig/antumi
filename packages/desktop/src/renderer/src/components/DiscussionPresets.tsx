@@ -18,7 +18,8 @@ import {
   useDiscussionFreeSupported,
   useDiscussionModelProvidersSupported,
   useDiscussionProfilesSupported,
-  useDiscussionRequirementsSupported
+  useDiscussionRequirementsSupported,
+  useHostKey
 } from '../core-store'
 import { dismissError, openDiscussionDraftPreset, useWindow } from '../window-store'
 import { timeAgo } from '../conversation-state'
@@ -111,6 +112,7 @@ export function PresetEditor({
   onCancel: () => void
   onSaved: (saved: DiscussionPreset) => void
 }) {
+  const host = useHostKey()
   const installed = useInstalledAgents()
   const formatsSupported = useDiscussionFormatsSupported()
   const providersSupported = useDiscussionModelProvidersSupported()
@@ -274,7 +276,7 @@ export function PresetEditor({
     onBusyChange?.(true)
     setError(null)
     setServerError(false)
-    const saved = await saveDiscussionPreset(parsed.data, preset?.id)
+    const saved = await saveDiscussionPreset(host, parsed.data, preset?.id)
     saving.current = false
     if (!form.current) return
     setBusy(false)
@@ -443,6 +445,7 @@ export function presetEditorHeaderBack(
 }
 
 export function DiscussionPresetsView({ editorBusy, onBusyChange }: { editorBusy: boolean; onBusyChange: (busy: boolean) => void }) {
+  const host = useHostKey()
   const presets = useCore((state) => state.discussionPresets)
   const [view, setView] = useState<'list' | 'editor'>('list')
   const [editingPreset, setEditingPreset] = useState<DiscussionPreset | null>(null)
@@ -496,7 +499,7 @@ export function DiscussionPresetsView({ editorBusy, onBusyChange }: { editorBusy
       danger: true
     })) return
     setBusyId(preset.id)
-    await deleteDiscussionPreset(preset.id)
+    await deleteDiscussionPreset(host, preset.id)
     setBusyId((current) => (current === preset.id ? null : current))
   }
 
@@ -594,7 +597,7 @@ export function DiscussionPresetsView({ editorBusy, onBusyChange }: { editorBusy
                         <button
                           type="button"
                           className="button"
-                          onClick={() => openDiscussionDraftPreset(preset)}
+                          onClick={() => openDiscussionDraftPreset(host, preset)}
                         >
                           {t('DiscussionPresets.start')}
                         </button>

@@ -6,6 +6,7 @@ import { perform, selectConversation, useCore } from './core-store'
 import { useWindow } from './window-store'
 import { agentQuestionCallIds, agentResultCallIds } from './delegation-delivery'
 import { doingText } from './squad-progress'
+import { coreOf, hostOf } from './hosts'
 
 // What a running delegated agent is working on right now, with its own worktree and project paths
 // shortened and line breaks folded so the summary stays compact.
@@ -21,9 +22,10 @@ export function callDoingText(
 }
 
 export async function openAgentCall(call: AgentCall): Promise<void> {
-  const child = await perform((rpc) => rpc.call('conversations.get', { id: call.conversationId }))
+  const host = hostOf(call.parentId)
+  const child = await perform(host, (rpc) => rpc.call('conversations.get', { id: call.conversationId }))
   if (!child) return
-  useCore.setState((state) => ({ conversations: { ...state.conversations, [child.id]: child } }))
+  coreOf(host).setState((state) => ({ conversations: { ...state.conversations, [child.id]: child } }))
   selectConversation(child.id)
 }
 

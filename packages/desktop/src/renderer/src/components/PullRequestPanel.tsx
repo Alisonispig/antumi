@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { mergeMethodsFor, type PullRequestCheck, type PullRequestComment, type PullRequestLink, type PullRequestMergeMethod, type PullRequestReview, type Task } from '@antumi/protocol'
 import { askConfirm } from '../confirm-dialog'
 import { timeAgo } from '../conversation-state'
-import { perform, useCore } from '../core-store'
+import { useCore, usePerform } from '../core-store'
 import { t } from '../i18n'
 import { pullRequestProblemText } from '../labels'
 import { checksSummary, openPullRequest, pullRequestState, refreshPullRequests, usePullRequests } from '../pull-requests'
@@ -36,6 +36,7 @@ export function PullRequestPanel({ task }: { task: Task }) {
 }
 
 function LinkSection({ task, link, named }: { task: Task; link: PullRequestLink; named: boolean }) {
+  const perform = usePerform()
   const [chosenChecks, setChosenChecks] = useState<Set<string>>(new Set())
   const [chosenReviews, setChosenReviews] = useState<Set<string>>(new Set())
   const [busy, setBusy] = useState(false)
@@ -123,6 +124,7 @@ function LinkSection({ task, link, named }: { task: Task; link: PullRequestLink;
 // The branch has commits its pull request does not, as after the agent fixed what was handed to
 // it: pushing them is what updates the pull request, so the step is offered here.
 function PushRow({ task, link }: { task: Task; link: PullRequestLink }) {
+  const perform = usePerform()
   const rpc = useCore((state) => state.rpc)
   const gitRevision = useCore((state) => state.gitRevision)
   const [ahead, setAhead] = useState<{ count: number; branch: string } | null>(null)
@@ -160,6 +162,7 @@ const METHOD_LABEL: Record<PullRequestMergeMethod, () => string> = {
 // Merging on the host, by the method chosen from those it has (protocol's mergeMethodsFor), squash first. What the host would refuse is said
 // beside the button rather than found out by pressing it; the host still has the last word.
 function MergeRow({ task, link }: { task: Task; link: PullRequestLink }) {
+  const perform = usePerform()
   const [method, setMethod] = useState<PullRequestMergeMethod>('squash')
   const [busy, setBusy] = useState(false)
   const status = link.status

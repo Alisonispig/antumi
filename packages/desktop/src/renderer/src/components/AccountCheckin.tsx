@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { AccountCheckin, AgentAccount, AgentKind } from '@antumi/protocol'
 import { t } from '../i18n'
-import { accountCheckinStatus, claimAccountCheckin, nativeAccountCheckinStatus, refreshUsage, useCore } from '../core-store'
+import { accountCheckinStatus, claimAccountCheckin, nativeAccountCheckinStatus, refreshUsage, useCore, useHostKey } from '../core-store'
 import { showError } from '../window-store'
 import { canClaimCheckin, canRetryCheckin, checkinDayChanged, checkinOutcomeText, checkinStatusText } from '../account-checkin'
 import { canOpenCheckinApp, openCheckinApp } from '../desktop-bridge'
@@ -10,6 +10,7 @@ import { useNow } from '../usage-format'
 import { SettingsRow } from './SettingsControls'
 
 export function AccountCheckinRow({ account }: { account: AgentAccount }) {
+  const host = useHostKey()
   const { agent, id } = account
   const [status, setStatus] = useState<AccountCheckin | null>()
   const [claiming, setClaiming] = useState(false)
@@ -37,16 +38,16 @@ export function AccountCheckinRow({ account }: { account: AgentAccount }) {
     const signal = lifetime.current
     const before = updates.current
     setFeedback('')
-    void accountCheckinStatus(agent, id).then((result) => {
+    void accountCheckinStatus(host, agent, id).then((result) => {
       if (!signal?.aborted && updates.current === before) setStatus(result)
     })
-  }, [agent, id, reading, claiming])
+  }, [agent, id, reading, claiming, host])
 
   const claim = async () => {
     const signal = lifetime.current
     setClaiming(true)
     setFeedback('')
-    const result = await claimAccountCheckin(agent, id)
+    const result = await claimAccountCheckin(host, agent, id)
     if (signal?.aborted) return
     if (result && result.outcome !== 'failed') setStatus(result.status)
     setFeedback(checkinOutcomeText(result, agent))
@@ -75,6 +76,7 @@ export function AccountCheckinRow({ account }: { account: AgentAccount }) {
 // Today's check-in of a single-account agent (Doubao): read only, never claimed here. When the day is
 // open the user opens the app and checks in there.
 export function NativeAccountCheckinRow({ agent }: { agent: AgentKind }) {
+  const host = useHostKey()
   const [status, setStatus] = useState<AccountCheckin | null>()
   const [opening, setOpening] = useState(false)
   const now = useNow(60_000)
@@ -89,10 +91,10 @@ export function NativeAccountCheckinRow({ agent }: { agent: AgentKind }) {
   useEffect(() => {
     if (!reading) return
     const signal = lifetime.current
-    void nativeAccountCheckinStatus(agent).then((result) => {
+    void nativeAccountCheckinStatus(host, agent).then((result) => {
       if (!signal?.aborted) setStatus(result)
     })
-  }, [agent, reading])
+  }, [agent, reading, host])
 
   // The day is checked in, or the app installed, outside Antumi: asked again when the user comes back to the window, the
   // balance with it once the day is done.
@@ -104,16 +106,16 @@ export function NativeAccountCheckinRow({ agent }: { agent: AgentKind }) {
     const again = () => {
       if (asking) return
       asking = true
-      void nativeAccountCheckinStatus(agent).then((result) => {
+      void nativeAccountCheckinStatus(host, agent).then((result) => {
         asking = false
         if (signal?.aborted || !result || result.state === 'error') return
         setStatus(result)
-        if (result.state === 'checked-in') void refreshUsage()
+        if (result.state === 'checked-in') void refreshUsage(host)
       })
     }
     window.addEventListener('focus', again)
     return () => window.removeEventListener('focus', again)
-  }, [agent, awaiting])
+  }, [agent, awaiting, host])
 
   if (status?.state === 'unsupported' && status.blocked !== 'device-missing') return null
 

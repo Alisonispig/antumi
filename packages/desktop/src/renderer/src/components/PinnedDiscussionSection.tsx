@@ -12,6 +12,7 @@ import { DiscussionAvatar } from './DiscussionAvatar'
 import { DiscussionContextMenu, discussionTone } from './DiscussionActions'
 import { TitleEditor } from './TitleEditor'
 import { ChevronDownIcon, GroupChatIcon, PlusIcon } from './icons'
+import { useHostKey } from '../core-store'
 import './pinned-discussion-section.css'
 
 // Its fold is kept beside the groups', whatever they are grouped by.
@@ -28,6 +29,7 @@ export function PinnedDiscussionSection({ discussions, searching, current, now }
   current: string | null
   now: number
 }) {
+  const host = useHostKey()
   const groups = usePreferences((p) => p.foldedConversationGroups)
   const [menu, setMenu] = useState<{ discussion: Discussion; at: MenuPoint } | null>(null)
   const [renaming, setRenaming] = useState<string | null>(null)
@@ -49,7 +51,7 @@ export function PinnedDiscussionSection({ discussions, searching, current, now }
         {folded && <ConversationGroupActivity items={discussions.map(discussionItem)} />}
         <ChevronDownIcon />
       </button>
-      <button type="button" className="icon-button conversation-group-new sidebar-add" aria-label={t('DiscussionDraft.newGroupChat')} title={t('DiscussionDraft.newGroupChat')} onClick={() => openDiscussionDraft()}><PlusIcon /></button>
+      <button type="button" className="icon-button conversation-group-new sidebar-add" aria-label={t('DiscussionDraft.newGroupChat')} title={t('DiscussionDraft.newGroupChat')} onClick={() => openDiscussionDraft(host)}><PlusIcon /></button>
     </h3>
     {!folded && <ul>
       {discussions.map((discussion) => <PinnedDiscussionRow key={discussion.id} discussion={discussion} now={now} active={current === discussion.id}

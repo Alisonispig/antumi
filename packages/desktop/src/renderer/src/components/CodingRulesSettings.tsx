@@ -15,15 +15,16 @@ import {
 } from '@antumi/protocol'
 import {
   deleteCodingRule,
-  perform,
-  previewCodingRules,
+    previewCodingRules,
   readNativeCodingRuleFile,
   reorderCodingRules,
   saveCodingRule,
   setChatSettings,
   useCodingRulesEnabled,
   useCore,
-  watchCodingRules
+  watchCodingRules,
+  useHostKey,
+  usePerform
 } from '../core-store'
 import { showError } from '../window-store'
 import {
@@ -134,6 +135,7 @@ function knownAgentLabel(kind: string): string {
 }
 
 function RuleForm({ draft, projects, onDone }: { draft: RuleDraft; projects: readonly string[]; onDone: () => void }) {
+  const host = useHostKey()
   const submitKey = useShortcutLabel('submit-form')
   const fileInput = useRef<HTMLInputElement>(null)
   const importSeq = useRef(0)
@@ -234,7 +236,7 @@ function RuleForm({ draft, projects, onDone }: { draft: RuleDraft; projects: rea
     event?.preventDefault()
     if (!valid || saving) return
     setSaving(true)
-    const saved = await saveCodingRule({ ...(draft.id ? { id: draft.id } : {}), ...fields })
+    const saved = await saveCodingRule(host, { ...(draft.id ? { id: draft.id } : {}), ...fields })
     setSaving(false)
     if (saved) onDone()
   }
@@ -479,6 +481,7 @@ function RuleRow({
   onToggle: (next: boolean) => void
   onEdit: () => void
 }) {
+  const host = useHostKey()
   const [removing, setRemoving] = useState(false)
   const toggleId = useId()
   const agentTag = rule.agents === null
@@ -540,7 +543,7 @@ function RuleRow({
       {removing && (
         <div className="account-remove-confirm">
           <p>{t('CodingRules.deleteNamed', { name: rule.name })}</p>
-          <button type="button" className="button" onClick={() => void deleteCodingRule(rule.id)}>{t('McpSettingsSection.confirmDeletion')}</button>
+          <button type="button" className="button" onClick={() => void deleteCodingRule(host, rule.id)}>{t('McpSettingsSection.confirmDeletion')}</button>
           <button type="button" className="button ghost" onClick={() => setRemoving(false)}>{t('ChatCommandSettings.cancel')}</button>
         </div>
       )}
@@ -574,6 +577,7 @@ function RulePreviewSection({
   initialProjectPath: string | null
   onImportNative: (file: NativeRuleFile, selectedProject: string | null) => Promise<void>
 }) {
+  const host = useHostKey()
   const installed = useInstalledAgents()
   const [projectPath, setProjectPath] = useState(initialProjectPath ?? '')
   const [agent, setAgent] = useState<AgentKind>(() => installed[0] ?? 'claude')
@@ -609,7 +613,7 @@ function RulePreviewSection({
   useEffect(() => {
     let active = true
     setLoading(true)
-    void previewCodingRules({
+    void previewCodingRules(host, {
       agent,
       projectPaths: projectPath ? [projectPath] : [],
       workMode,
@@ -620,7 +624,7 @@ function RulePreviewSection({
       setLoading(false)
     })
     return () => { active = false }
-  }, [agent, projectPath, workMode, rules, nativeRefreshKey])
+  }, [agent, projectPath, workMode, rules, nativeRefreshKey, host])
 
   const allNative = preview?.nativeFiles ?? []
   const currentNative = allNative.filter((file) => file.agents.includes(agent))
@@ -862,6 +866,8 @@ function RulePreviewSection({
 }
 
 export function CodingRulesSettings({ initialProjectPath = null }: { initialProjectPath?: string | null }) {
+  const host = useHostKey()
+  const perform = usePerform()
   const connected = useCore((s) => s.connection === 'connected')
   const enabled = useCodingRulesEnabled()
   const rules = useCore((s) => s.codingRules)
@@ -876,14 +882,14 @@ export function CodingRulesSettings({ initialProjectPath = null }: { initialProj
 
   useEffect(() => {
     if (!connected) return
-    watchCodingRules()
+    watchCodingRules(host)
     void perform((rpc) => rpc.call('projects.recent', {})).then((recent) => setProjects(recent ?? []))
-  }, [connected])
+  }, [connected, perform, host])
 
   const setMaster = async (next: boolean) => {
     if (togglingMaster) return
     setTogglingMaster(true)
-    await setChatSettings({ codingRulesEnabled: next })
+    await setChatSettings(host, { codingRulesEnabled: next })
     setTogglingMaster(false)
   }
 
@@ -912,11 +918,11 @@ export function CodingRulesSettings({ initialProjectPath = null }: { initialProj
     const [moved] = next.splice(index, 1)
     if (!moved) return
     next.splice(target, 0, moved)
-    void reorderCodingRules(next.map((each) => each.id))
+    void reorderCodingRules(host, next.map((each) => each.id))
   }
 
   const toggleRule = (rule: CodingRule, next: boolean) => {
-    void saveCodingRule({
+    void saveCodingRule(host, {
       id: rule.id,
       name: rule.name,
       description: rule.description,
@@ -932,7 +938,7 @@ export function CodingRulesSettings({ initialProjectPath = null }: { initialProj
   }
 
   const importNativeFile = async (file: NativeRuleFile, selectedProject: string | null) => {
-    const read = await readNativeCodingRuleFile(file.path, selectedProject ? [selectedProject] : [])
+    const read = await readNativeCodingRuleFile(host, file.path, selectedProject ? [selectedProject] : [])
     if (!read) return
     const parsed = importCodingRulesFromText(read.content, read.displayPath)
     if (!parsed.ok) {

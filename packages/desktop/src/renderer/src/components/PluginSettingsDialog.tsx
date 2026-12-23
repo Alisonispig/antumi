@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { PluginInfo, PluginSettingField, PluginSettingsState } from '@antumi/protocol'
 import { useOccludesBrowser } from '../browser-occlusion'
-import { perform } from '../core-store'
+import { usePerform } from '../core-store'
 import { getLanguage, t } from '../i18n'
 import { pluginName } from '../plugin-name'
 import { errorField, initialForm, localizedField, settingsChange, settingsDirty, settingsErrors, type PluginSettingsParts, type SettingsForm } from '../plugin-settings-form'
@@ -14,6 +14,7 @@ import { PluginPageView } from './PluginPageView'
 // when it has one, in the frame a sidebar page gets; it saves through its own backend calls, and
 // closing the dialog unloads it.
 export function PluginSettingsDialog({ plugin, parts, onClose }: { plugin: PluginInfo; parts: PluginSettingsParts; onClose: () => void }) {
+  const perform = usePerform()
   useOccludesBrowser()
   const dialog = useRef<HTMLDialogElement>(null)
   const ids = useId()
@@ -35,7 +36,7 @@ export function PluginSettingsDialog({ plugin, parts, onClose }: { plugin: Plugi
       setForm(initialForm(loaded))
     })
     return () => { current = false }
-  }, [plugin.id, parts.fields])
+  }, [plugin.id, parts.fields, perform])
 
   const fields = state?.fields ?? []
   const dirty = state !== null && form !== null && settingsDirty(state, form)

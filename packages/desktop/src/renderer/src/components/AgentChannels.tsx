@@ -7,7 +7,7 @@ import {
 import { setChannels, useChannelFollowUpsSupported, useChannelOpenSupported, useChannelOwnerSupported, useChannelPlatformToolsSupported, useChannelReadiness, useChannels, useChannelsSupported, useChannelTaskCardsSupported, useChannelTaskProfileSupported, useChannelTaskReportsSupported, useChannelTasksSupported } from '../channels'
 import { askConfirm } from '../confirm-dialog'
 import { timeAgo } from '../conversation-state'
-import { perform, selectConversation, useCore } from '../core-store'
+import { selectConversation, useCore, usePerform, useHostKey } from '../core-store'
 import { useWindow } from '../window-store'
 import { t, useLocale } from '../i18n'
 import { agentLabel, channelBlockerText, channelProblemText } from '../labels'
@@ -48,6 +48,8 @@ export function channelStateText(channel: Pick<Channel, 'state' | 'error' | 'ten
 // this core reads it. how: how it runs on a connection the user opened, in words. connects: whether
 // the agent is set to answer on platforms; onUse sets it so with its first connection, and back with its last gone.
 export function AgentChannels({ profileId, connects, onUse, agent, capability, hasProvider, blocker, how }: { profileId: string | null; connects: boolean; onUse: (audience: 'user' | 'both') => Promise<boolean>; agent: AgentKind; capability: Capability; hasProvider: boolean; blocker: ChannelProfileBlocker | null; how: string }) {
+  const host = useHostKey()
+  const perform = usePerform()
   const supported = useChannelsSupported()
   const openSupported = useChannelOpenSupported()
   const ownerSupported = useChannelOwnerSupported()
@@ -62,13 +64,13 @@ export function AgentChannels({ profileId, connects, onUse, agent, capability, h
     const left = await perform((rpc) => rpc.call('channels.remove', { id: channel.id }))
     setOpen(null)
     if (!left) return
-    setChannels(left)
+    setChannels(host, left)
     if (!left.some((each) => each.profileId === profileId)) await onUse('user')
   }
   const toggle = async (channel: Channel, enabled: boolean) => {
     const { id, profileId: owner, platform, projectPaths, allowedUsers, allowedPlaces, allowDirect, allowTaskCreation, dailyPerUser, dailyTotal, maxConcurrent, turnTimeoutSec } = channel
     const saved = await perform((rpc) => rpc.call('channels.save', { id, profileId: owner, platform, enabled, projectPaths, allowedUsers, allowedPlaces, allowDirect, allowTaskCreation, dailyPerUser, dailyTotal, maxConcurrent, turnTimeoutSec }))
-    if (saved) setChannels(all.map((each) => (each.id === saved.id ? saved : each)))
+    if (saved) setChannels(host, all.map((each) => (each.id === saved.id ? saved : each)))
   }
   const missing = CHANNEL_PLATFORMS.filter((platform) => !channels.some((each) => each.platform === platform))
   return <section className="agent-card agent-channels" aria-label={t('ProfileEditor.channels')}>
@@ -205,6 +207,8 @@ function openTimeoutDraft(seconds: number | null | undefined): Pick<Draft, 'open
 // Its own view, with its own save: a channel is kept apart from the agent's form.
 // connect: sets the agent to answer on platforms, before its first connection is saved; null when it is.
 function ChannelDialog({ profileId, platform, channel, agent, capability, hasProvider, how, connect, onClose }: { profileId: string; platform: ChannelPlatform; channel: Channel | null; agent: AgentKind; capability: Capability; hasProvider: boolean; how: string; connect: ((audience: 'user' | 'both') => Promise<boolean>) | null; onClose: () => void }) {
+  const host = useHostKey()
+  const perform = usePerform()
   useOccludesBrowser()
   const dialog = useRef<HTMLDialogElement>(null)
   const titleId = useId()
@@ -250,7 +254,7 @@ function ChannelDialog({ profileId, platform, channel, agent, capability, hasPro
   }))
   useEffect(() => {
     void perform((rpc) => rpc.call('projects.recent', {})).then((recent) => setProjects(recent ?? []))
-  }, [])
+  }, [perform])
   const [filter, setFilter] = useState('')
   // One it was given and is no longer recent still shows, so it can be seen and taken off. Ordered by what
   // it had on opening, so a project ticked now does not jump to the top.
@@ -304,7 +308,7 @@ function ChannelDialog({ profileId, platform, channel, agent, capability, hasPro
       setBusy(false); setError(problem); return
     }
     setBusy(false)
-    setChannels(all.some((each) => each.id === saved.id) ? all.map((each) => (each.id === saved.id ? saved : each)) : [...all, saved])
+    setChannels(host, all.some((each) => each.id === saved.id) ? all.map((each) => (each.id === saved.id ? saved : each)) : [...all, saved])
     onClose()
   }
   // Enter in a field here saves the channel, not the agent's form around it.
@@ -520,6 +524,7 @@ function ChannelDialog({ profileId, platform, channel, agent, capability, hasPro
 const PAGE = 30
 
 export function ChannelRequests({ channel }: { channel: Channel }) {
+  const perform = usePerform()
   const [items, setItems] = useState<ChannelRequest[] | null>(null)
   const [before, setBefore] = useState<number | null>(null)
   const [opened, setOpened] = useState<string | null>(null)

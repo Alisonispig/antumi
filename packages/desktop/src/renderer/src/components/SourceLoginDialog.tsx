@@ -3,11 +3,12 @@ import { t, tr, translated } from '../i18n'
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import type { LoginPrompt } from '@antumi/protocol'
 import { useOccludesBrowser } from '../browser-occlusion'
-import { answerLogin, closeLogin, useCore } from '../core-store'
+import { answerLogin, closeLogin, useCore, useHostKey } from '../core-store'
 import { sourceProblemText } from '../labels'
 
 // One question of a sign-in flow. Keyed by prompt id, so each question starts empty.
 function PromptForm({ prompt }: { prompt: LoginPrompt }) {
+  const host = useHostKey()
   prompt = translated(prompt)
   const ids = useId()
   const input = useRef<HTMLInputElement & HTMLSelectElement>(null)
@@ -19,7 +20,7 @@ function PromptForm({ prompt }: { prompt: LoginPrompt }) {
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    void answerLogin(value)
+    void answerLogin(host, value)
   }
 
   return (
@@ -67,7 +68,7 @@ function PromptForm({ prompt }: { prompt: LoginPrompt }) {
         </p>
       )}
       <footer className="modal-footer">
-        <button type="button" className="button ghost" onClick={closeLogin}>{t('ChatCommandSettings.cancel')}</button>
+        <button type="button" className="button ghost" onClick={() => closeLogin(host)}>{t('ChatCommandSettings.cancel')}</button>
         <button type="submit" className="button primary" disabled={value.trim() === ''}>{t('DiscussionView.continue')}</button>
       </footer>
     </form>
@@ -76,6 +77,7 @@ function PromptForm({ prompt }: { prompt: LoginPrompt }) {
 
 // Renders whatever a source's sign-in flow asks, in the vocabulary every client shares.
 export function SourceLoginDialog() {
+  const host = useHostKey()
   useOccludesBrowser()
   const login = useCore((s) => s.login)
   const dialog = useRef<HTMLDialogElement>(null)
@@ -101,13 +103,13 @@ export function SourceLoginDialog() {
       aria-labelledby={`${ids}-heading`}
       onCancel={(event) => {
         event.preventDefault()
-        closeLogin()
+        closeLogin(host)
       }}
     >
       <div className="modal-body">
         <header className="modal-header">
           <h2 id={`${ids}-heading`}>{tr('SourceLoginDialog.signInTo', { value1: login.name })}</h2>
-          <button type="button" className="icon-button modal-close" aria-label={t('BackdropPicker.close')} onClick={closeLogin}>
+          <button type="button" className="icon-button modal-close" aria-label={t('BackdropPicker.close')} onClick={() => closeLogin(host)}>
             ×
           </button>
         </header>
@@ -135,7 +137,7 @@ export function SourceLoginDialog() {
               {result.problem ? t('SourceLoginDialog.signInFailed', { value1: sourceProblemText(result.problem) }) : t('SourceLoginDialog.signedIn', { value1: result.account ?? '' })}{result.problem && <SupportActions error={sourceProblemText(result.problem)} />}
             </p>
             <footer className="modal-footer">
-              <button type="button" className="button primary" onClick={closeLogin}>{t('ChatSubagents.done')}</button>
+              <button type="button" className="button primary" onClick={() => closeLogin(host)}>{t('ChatSubagents.done')}</button>
             </footer>
           </>
         ) : prompt ? (
@@ -144,7 +146,7 @@ export function SourceLoginDialog() {
           <>
             <p className="muted" role="status">{t('SourceLoginDialog.connecting')}</p>
             <footer className="modal-footer">
-              <button type="button" className="button ghost" onClick={closeLogin}>{t('ChatCommandSettings.cancel')}</button>
+              <button type="button" className="button ghost" onClick={() => closeLogin(host)}>{t('ChatCommandSettings.cancel')}</button>
             </footer>
           </>
         )}

@@ -1,7 +1,7 @@
 import { SupportActions } from './ContactAuthor'
 import { useState } from 'react'
 import { AgentKind, type ProviderImportPreview, type ProviderImportResult } from '@antumi/protocol'
-import { perform } from '../core-store'
+import { usePerform } from '../core-store'
 import { t } from '../i18n'
 import { agentLabel } from '../labels'
 import { ArrowLeftIcon } from './icons'
@@ -12,6 +12,7 @@ function appLabel(app: string): string {
 }
 
 export function CcSwitchImportSettings({ onDone }: { onDone: () => void }) {
+  const perform = usePerform()
   const [directory, setDirectory] = useState('')
   const [preview, setPreview] = useState<ProviderImportPreview | null>(null)
   const [selected, setSelected] = useState<Set<string>>(new Set())

@@ -4,6 +4,7 @@ import { installUpdate as installUpdateNow, updateOffered, useUpdate } from './u
 import { releaseIdleChats } from './core-store'
 import { useBackendLocation } from './backend-location-state'
 import { UpdateState } from '../../shared/app-update'
+import { TEST_HOST } from './test-host'
 
 describe('downloaded updates', () => {
   it('keeps a downloaded update visible until skipped and defaults automatic updates on', () => {
@@ -26,7 +27,7 @@ describe('installing', () => {
     const installUpdate = vi.fn(async () => state({}))
     vi.stubGlobal('window', { antumi: { platform, installUpdate } })
     useBackendLocation.setState({ state: { wsl: false, ssh: false, chosen: { kind: 'local' }, running: 'local', distros: null, problem: null } })
-    expect(await installUpdateNow()).toEqual([{ sessionId: 'chat' }])
+    expect(await installUpdateNow(TEST_HOST)).toEqual([{ sessionId: 'chat' }])
     expect(releaseIdleChats).toHaveBeenCalledOnce()
     expect(useUpdate.getState().state?.error).toBe('agents-running')
   })
@@ -34,14 +35,14 @@ describe('installing', () => {
   it('does not release chats again for a confirmed install', async () => {
     const installUpdate = vi.fn(async () => state({ status: 'installing', error: null, blockers: [] }))
     vi.stubGlobal('window', { antumi: { platform: 'darwin', installUpdate } })
-    expect(await installUpdateNow(['chat'])).toEqual([])
+    expect(await installUpdateNow(TEST_HOST, ['chat'])).toEqual([])
     expect(installUpdate).toHaveBeenCalledWith(['chat'])
     expect(releaseIdleChats).not.toHaveBeenCalled()
   })
 
   it('answers no blockers from a main that returns nothing', async () => {
     vi.stubGlobal('window', { antumi: { platform: 'linux', installUpdate: vi.fn(async () => undefined) } })
-    expect(await installUpdateNow()).toEqual([])
+    expect(await installUpdateNow(TEST_HOST)).toEqual([])
     expect(releaseIdleChats).not.toHaveBeenCalled()
   })
 })

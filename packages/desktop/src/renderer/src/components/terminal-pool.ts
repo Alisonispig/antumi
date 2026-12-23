@@ -1,7 +1,6 @@
 import type { RpcConnection } from '@antumi/protocol'
 import type { FitAddon } from '@xterm/addon-fit'
 import type { Terminal } from '@xterm/xterm'
-import { useCore } from '../core-store'
 import { createTerminalSessionState, type TerminalSessionState } from './terminal-session'
 import {
   attachWebglRenderer,
@@ -11,6 +10,8 @@ import {
   unregisterShownTerminal,
   type WebglHandle
 } from './terminal-surface'
+import { coreOf, perHost } from '../hosts'
+import type { HostKey } from '../../../shared/backend-location'
 
 // Keeps recently used terminals warm across panel hides and tab switches so reopening is instant.
 const MAX_POOLED_TERMINALS = 12
@@ -26,6 +27,7 @@ type SavedScroll = {
 
 export type PooledTerminal = {
   readonly sessionId: string
+  readonly hostKey: HostKey
   readonly rpc: RpcConnection
   readonly host: HTMLDivElement
   readonly term: Terminal
@@ -55,9 +57,9 @@ export type AcquiredTerminal = {
 }
 
 const pool = new Map<string, PooledTerminal>()
-let poolRpc: RpcConnection | null = null
+// The connection each host's terminals are on.
+const poolRpcs = new Map<HostKey, RpcConnection | null>()
 let useSeq = 0
-let stopStoreWatcher: (() => void) | null = null
 
 function disposeEntry(entry: PooledTerminal): void {
   if (pool.get(entry.sessionId) === entry) pool.delete(entry.sessionId)
@@ -98,29 +100,24 @@ function trimPoolSize(): void {
   }
 }
 
-function ensureStoreWatcher(): void {
-  if (stopStoreWatcher) return
-  stopStoreWatcher = useCore.subscribe((next, previous) => {
-    if (next.rpc !== previous.rpc && next.rpc !== poolRpc) {
-      retireAll()
-      poolRpc = next.rpc
-      return
-    }
-    if (next.terminals !== previous.terminals && pool.size > 0) {
-      const live = new Set(next.terminals.map((terminal) => terminal.sessionId))
-      for (const entry of [...pool.values()]) {
-        if (live.has(entry.sessionId)) continue
-        if (entry.active) entry.evicted = true
-        else disposeEntry(entry)
-      }
-    }
-  })
-}
+// Follows a host from its first terminal on.
+const watchHost = perHost((hostKey) => coreOf(hostKey).subscribe((next, previous) => {
+  if (next.rpc !== previous.rpc && next.rpc !== poolRpcs.get(hostKey)) {
+    retire(hostKey)
+    poolRpcs.set(hostKey, next.rpc)
+    return
+  }
+  if (next.terminals !== previous.terminals && pool.size > 0) {
+    const live = new Set(next.terminals.map((terminal) => terminal.sessionId))
+    retire(hostKey, (entry) => !live.has(entry.sessionId))
+  }
+}))
 
 // A terminal still on screen goes when it is released: disposing it now would leave its
 // SessionTerminal cleaning up a dead xterm.
-function retireAll(): void {
+function retire(hostKey: HostKey, which: (entry: PooledTerminal) => boolean = () => true): void {
   for (const entry of [...pool.values()]) {
+    if (entry.hostKey !== hostKey || !which(entry)) continue
     if (entry.active) entry.evicted = true
     else disposeEntry(entry)
   }
@@ -130,18 +127,18 @@ export function disposeAllPooledTerminals(): void {
   for (const entry of [...pool.values()]) {
     disposeEntry(entry)
   }
-  poolRpc = null
+  poolRpcs.clear()
 }
 
 export function pooledTerminalCount(): number {
   return pool.size
 }
 
-export function acquirePooledTerminal(rpc: RpcConnection, sessionId: string, slot: Pick<HTMLElement, 'replaceChildren'>): AcquiredTerminal {
-  ensureStoreWatcher()
-  if (poolRpc !== rpc) {
-    retireAll()
-    poolRpc = rpc
+export function acquirePooledTerminal(hostKey: HostKey, rpc: RpcConnection, sessionId: string, slot: Pick<HTMLElement, 'replaceChildren'>): AcquiredTerminal {
+  watchHost(hostKey)
+  if (poolRpcs.get(hostKey) !== rpc) {
+    retire(hostKey)
+    poolRpcs.set(hostKey, rpc)
   }
 
   const existing = pool.get(sessionId)
@@ -168,6 +165,7 @@ export function acquirePooledTerminal(rpc: RpcConnection, sessionId: string, slo
     const webgl = attachWebglRenderer(term)
     const created: PooledTerminal = {
       sessionId,
+      hostKey,
       rpc,
       host,
       term,

@@ -6,7 +6,7 @@ import { RouteBadge } from './RouteBadge'
 import { useHelper, useHelperSupported } from '../helper-conversations'
 import { useCallback, useEffect, useState, type DragEvent } from 'react'
 import { usePlans } from '../chat-state'
-import { markRoutineRunSeen, openBeside, selectConversation, useCodingRulesEnabled, useConversationRuleSnapshots, useCore, useWireLogShown } from '../core-store'
+import { markRoutineRunSeen, openBeside, selectConversation, useCodingRulesEnabled, useConversationRuleSnapshots, useCore, useWireLogShown, useHostKey } from '../core-store'
 import { openOverview, selectDiscussion, setConversationInspectorOpen, setRoutinesOpen, showConversationRules, useWindow } from '../window-store'
 import { summarizeConversationRules } from '../coding-rules-presentation'
 import { ChatRulesChip } from './ChatRulesChip'
@@ -31,6 +31,7 @@ import { CONVERSATION_DRAG_TYPE, draggedConversation } from '../conversation-dra
 import type { ConversationPane } from './conversation-pane'
 import { canReuseConversation, type AgentKind, type Conversation } from '@antumi/protocol'
 import { PluginBadges } from './PluginBadges'
+import { coreOf } from '../hosts'
 
 // Where a fork came from: a way back while the source is still here.
 function ForkOrigin({ id }: { id: string }) {
@@ -69,15 +70,16 @@ export function useConversationPanel(conversation: Conversation | undefined) {
 // One conversation: the whole pane, or, in a split, one of its two columns (pane), whose header
 // says which and closes the column rather than the conversation. A split's inspector is its own.
 export function ConversationView({ id, pane }: { id: string; pane?: ConversationPane & { onClose: () => void } }) {
+  const host = useHostKey()
   const paneKey = useShortcutLabel(pane?.index === 1 ? 'focus-right' : 'focus-left')
   const conversation = useCore((state) => state.conversations[id])
   const helperSupported = useHelperSupported(conversation)
   const helper = useHelper(helperSupported ? id : null)
   // Stable, so the chat's surface is not rebuilt on every render.
   const openHandoff = useCallback((agent?: AgentKind) => {
-    const current = useCore.getState().conversations[id]
+    const current = coreOf(host).getState().conversations[id]
     if (current) beginHandoff(current, agent)
-  }, [id])
+  }, [id, host])
   const [renaming, setRenaming] = useState(false)
   const [busy, setBusy] = useState(false)
   const [handoffOpen, setHandoffOpen] = useState(false)

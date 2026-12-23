@@ -1,12 +1,11 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import type { StateCreator } from 'zustand'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRpcClient, type PluginInfo, type RpcConnection } from '@antumi/protocol'
-import { useCore } from '../core-store'
-import { commandKey, usePluginCommandRuns } from '../plugin-command-run'
+import { runningKey, usePluginCommandRuns } from '../plugin-command-run'
 import { usePreferences } from '../preferences'
 import { PluginButtons } from './PluginButtons'
+import { TEST_HOST, testCore, renderToStaticMarkup } from '../test-host'
 
 vi.mock('zustand', async (load) => {
   const zustand = await load<typeof import('zustand')>()
@@ -22,7 +21,7 @@ const plugin = (id: string, commands: string[]): PluginInfo => ({
 })
 const show = (plugins: PluginInfo[], features = ['plugin-commands']) => {
   const rpc: RpcConnection = { ...createRpcClient(() => {}), features, close() {}, closed: new Promise(() => {}) }
-  useCore.setState({ rpc, plugins })
+  testCore.setState({ rpc, plugins })
   return renderToStaticMarkup(createElement(PluginButtons, { place: 'titlebar' }))
 }
 
@@ -52,7 +51,7 @@ describe('PluginButtons', () => {
   })
 
   it('shows a running command as busy', () => {
-    usePluginCommandRuns.setState({ running: { [commandKey('a', 'sync')]: 'sync' } })
+    usePluginCommandRuns.setState({ running: { [runningKey(TEST_HOST, 'a', 'sync')]: 'sync' } })
     const html = show([plugin('a', ['sync'])])
     expect(html).toContain('aria-busy="true"')
     expect(html).toContain('chat-spinner')

@@ -1,7 +1,7 @@
 import { t } from '../i18n'
 import { useCallback, useEffect, useState, type KeyboardEvent } from 'react'
 import type { ProjectBranches } from '@antumi/protocol'
-import { useCore } from '../core-store'
+import { useCore, useHostKey } from '../core-store'
 import { shortRef } from '../task-starts'
 import { BranchIcon, CheckIcon, ChevronDownIcon, WarningIcon } from './icons'
 import { heldBranchText, holderLabel } from './BranchHolder'
@@ -36,6 +36,7 @@ export function DraftBranchPicker({ options, picked, worktree, locked, onOpen, o
   onOpen: () => void
   onPick: (ref: string | null) => void
 }) {
+  const host = useHostKey()
   const note = worktree ? null : switchNote(options, picked)
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -96,7 +97,7 @@ export function DraftBranchPicker({ options, picked, worktree, locked, onOpen, o
             {refs.map((ref) => {
               const holder = options.elsewhere[ref]
               return (
-                <li key={ref} className="menu-row" title={holder && !pickable(ref) ? heldBranchText(shortRef(ref), holder, options.holders?.[ref]) : undefined}>
+                <li key={ref} className="menu-row" title={holder && !pickable(ref) ? heldBranchText(host, shortRef(ref), holder, options.holders?.[ref]) : undefined}>
                   <button type="button" className="menu-item" disabled={!pickable(ref)} onClick={() => pick(ref)}>
                     <span className="menu-item-title mono">{shortRef(ref)}</span>
                     {ref === current && <span className="menu-item-path">{t('DraftBranchPicker.current')}</span>}

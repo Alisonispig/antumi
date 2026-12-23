@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { AGENT_KINDS, agentDescriptor, agentReadiness, agentSetupIdentity, isAgentKind } from '@antumi/protocol'
 import { agentReadinessText } from '../agent-readiness-text'
-import { refreshEnvironment, useCore } from '../core-store'
+import { refreshEnvironment, useCore, useHostKey } from '../core-store'
 import { setSettingsOpen, useWindow } from '../window-store'
 import { getLocale, t, useLocale } from '../i18n'
 import { agentLabel, sourceProblemText } from '../labels'
@@ -22,6 +22,7 @@ import { AgentIcon } from './icons'
 import './setup-guide.css'
 
 export function SetupGuide() {
+  const host = useHostKey()
   useLocale((state) => state.language)
   const progress = usePreferences((state) => state.setup)
   const disabled = usePreferences((state) => state.disabledAgents)
@@ -71,7 +72,7 @@ export function SetupGuide() {
   const confirm = () => { if (agent) updateSetup({ confirmed: agentSetupIdentity(agent, environment) }) }
   const refresh = async () => {
     setRefreshing(true)
-    try { await refreshEnvironment() } finally { setRefreshing(false) }
+    try { await refreshEnvironment(host) } finally { setRefreshing(false) }
   }
   const provider = readiness?.state === 'ready' && readiness.via === 'provider' ? readiness.provider : null
   const probe = provider && probes[provider.id]?.revision === provider.revision ? probes[provider.id]?.result : null

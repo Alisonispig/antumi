@@ -6,7 +6,7 @@ import { SourceCommentBadge } from './SourceUpdatesPanel'
 import { getLanguage, t, tr } from '../i18n'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import type { SourceInbox, SourceIssue, Task } from '@antumi/protocol'
-import { openConversationDraft, perform, selectConversation, selectTask, setInboxOpen, useCore, useSourceInvestigateSupported } from '../core-store'
+import { openConversationDraft, selectConversation, selectTask, setInboxOpen, useCore, useSourceInvestigateSupported, useHostKey, usePerform } from '../core-store'
 import { setInboxTab, setSettingsOpen, useWindow } from '../window-store'
 import { defaultAgent } from '../default-agent'
 import { sourceProblemText } from '../labels'
@@ -63,10 +63,11 @@ function IssueRow({ issue, name, busy, investigating = false, selected = false, 
 // One tab per inbox. What waits behind the others is out of sight, so each tab carries its count
 // and whether its last sync failed.
 function InboxTabs({ active, selected }: { active: readonly ActiveInbox[]; selected: string }) {
+  const host = useHostKey()
   return (
     <div className="inbox-tabs" role="tablist" aria-label={t('SourceInboxView.taskSources')}>
       {active.map(({ key, inbox, name }) => (
-        <button key={key} type="button" role="tab" aria-selected={key === selected} onClick={() => setInboxTab(key)}>
+        <button key={key} type="button" role="tab" aria-selected={key === selected} onClick={() => setInboxTab(host, key)}>
           {name}
           {inbox.problem && <span className="inbox-tab-alert" role="img" aria-label={t('SourceInboxView.syncFailed')} />}
           {inbox.items.length > 0 && <span className="count">{inbox.items.length}</span>}
@@ -105,6 +106,8 @@ function InboxSection({
   tabs?: ReactNode
   onImported: (task: Task) => void
 }) {
+  const host = useHostKey()
+  const perform = usePerform()
   const tasks = useCore((s) => s.tasks)
   const conversations = useCore((s) => s.conversations)
   const investigateSupported = useSourceInvestigateSupported()
@@ -151,14 +154,14 @@ function InboxSection({
   }
   const importIssue = (key: string) =>
     act(key, async () => {
-      const task = await perform((rpc) => rpc.call('sources.import', { ...target, key, agent: defaultAgent(tasks, conversations) }))
+      const task = await perform((rpc) => rpc.call('sources.import', { ...target, key, agent: defaultAgent(host, tasks, conversations) }))
       if (task) {
         setSelectedKey((selected) => selected === key ? null : selected)
         onImported(task)
       }
     })
   // The new-conversation page, with the issue on it: the agent, projects and mode are picked there.
-  const investigate = (issue: SourceIssue) => openConversationDraft(investigationProjects(inboxKey(inbox)),
+  const investigate = (issue: SourceIssue) => openConversationDraft(host, investigationProjects(inboxKey(inbox)),
     { provider: inbox.provider, instance: inbox.instance, key: issue.key, title: issue.title, url: issue.url, source: name })
   // The conversation looking into it, while it is still here to open.
   const lookedInto = (issue: SourceIssue) => (issue.conversationId && conversations[issue.conversationId] ? issue.conversationId : null)
@@ -284,9 +287,10 @@ function InboxHeader() {
 }
 
 export function SourceInboxView() {
+  const host = useHostKey()
   const sources = useCore((s) => s.sources)
   const inboxes = useCore((s) => s.inboxes)
-  const wanted = useWindow((s) => s.inboxTab)
+  const wanted = useWindow((s) => s.inboxTab?.host === host ? s.inboxTab.key : null)
   const pluginsSupported = useCore((s) => s.rpc?.features.includes('plugins') ?? false)
   const automationSupported = useCore((s) => s.rpc?.features.includes('source-auto-investigation') ?? false)
   const [imported, setImported] = useState<Task | null>(null)
@@ -301,9 +305,9 @@ export function SourceInboxView() {
   // Pin the tab once it is shown, so importing its last issue does not switch to another source.
   useEffect(() => {
     if (selected !== null && selected !== wanted) {
-      setInboxTab(selected)
+      setInboxTab(host, selected)
     }
-  }, [selected, wanted])
+  }, [selected, wanted, host])
 
   if (active.length === 0) {
     const first = sources?.[0]

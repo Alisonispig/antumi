@@ -8,7 +8,7 @@ import { servingProviders } from '../model-provider-choice'
 import { useProviderCatalog } from '../agent-models'
 import { AGENT_KINDS, ANTUMI_TOOL_COUNTS, ANTUMI_TOOL_GROUPS, agentDescriptor, antumiToolsOn, isManagementToolGroup, MANAGEMENT_TOOL_GROUPS, DEFAULT_AGENT_CONCURRENCY, HISTORY_TOOLS, LANGUAGE_NAMES, PROTOCOL_VERSION, quickModel, TODO_TOOLS, TRANSLATE_LANGUAGES, UNATTENDED_MODES, type AgentKind, type AntumiToolGroup, type SourceDescriptor, type UnattendedMode } from '@antumi/protocol'
 import packageJson from '../../../../package.json'
-import { perform, setAwakeMode, setChatSettings, useAwakeSupported, useCore, useBrowserSupported, useChatCommandsSupported, useCodingRulesSupported, useConfigTransferSupported, useConversationArchiveSupported, useKnowledgeBaseSupported, useMcpServersSupported, useModelProvidersSupported, useSessionImportSupported, useWorkbenchImportSupported, useAccountsSupported, useAgentProxySupported, useProjectConfigEditSupported, useSkillsSupported, useTranslateSupported, useWireLogSupported } from '../core-store'
+import { setAwakeMode, setChatSettings, useAwakeSupported, useCore, useBrowserSupported, useChatCommandsSupported, useCodingRulesSupported, useConfigTransferSupported, useConversationArchiveSupported, useKnowledgeBaseSupported, useMcpServersSupported, useModelProvidersSupported, useSessionImportSupported, useWorkbenchImportSupported, useAccountsSupported, useAgentProxySupported, useProjectConfigEditSupported, useSkillsSupported, useTranslateSupported, useWireLogSupported, useHostKey, usePerform } from '../core-store'
 import { openProjectCodingRules, setSettingsOpen, useWindow } from '../window-store'
 import { MAX_PROJECT_NAME, setPreference, usePreferences, type Preferences } from '../preferences'
 import { renameProject } from '../project-names'
@@ -97,6 +97,8 @@ import { PetSettings } from './PetSettings'
 import { AppearanceSettings } from './AppearanceSettings'
 import { KeyboardShortcutSettings } from './KeyboardShortcutSettings'
 import './settings-page.css'
+import { coreOf } from '../hosts'
+import type { HostKey } from '../../../shared/backend-location'
 
 function NativeNotificationRows() {
   const notifications = usePreferences((s) => s.notifications)
@@ -195,6 +197,8 @@ function GeneralSettings() {
 // The model one agent does small jobs with: its cheapest by default, which the first option names, or
 // one the user picked from its catalog.
 function QuickModelPicker({ agent }: { agent: AgentKind }) {
+  const host = useHostKey()
+  const perform = usePerform()
   const [providerId, setProviderId] = useState<string | null>(null)
   const providers = servingProviders(useCore((state) => state.modelProviders), agent)
   const provider = useCore((state) => state.modelProviders.find((item) => item.id === providerId))
@@ -222,8 +226,8 @@ function QuickModelPicker({ agent }: { agent: AgentKind }) {
     }
     const { [agent]: _gone, ...rest } = usePreferences.getState().quickModels
     setPreference('quickModels', value ? { ...rest, [agent]: value } : rest)
-    if (useCore.getState().chatSettings?.titleModels !== undefined) {
-      void setChatSettings({ titleModels: usePreferences.getState().quickModels })
+    if (coreOf(host).getState().chatSettings?.titleModels !== undefined) {
+      void setChatSettings(host, { titleModels: usePreferences.getState().quickModels })
     }
   }
   // The provider only picks whose small model shows here, so it is not remembered as a chat's is;
@@ -316,13 +320,14 @@ function BrowserRows() {
 
 // The sites agents open in every conversation without asking, each to be taken back here.
 function AlwaysAllowedSites() {
+  const perform = usePerform()
   const rpc = useCore((s) => s.rpc)
   const supported = rpc?.features.includes('browser-sites') ?? false
   const [sites, setSites] = useState<BrowserSite[] | null>(null)
   useEffect(() => {
     if (!supported) return
     void perform((rpc) => rpc.call('browser.sites', {})).then((list) => list && setSites(list))
-  }, [rpc, supported])
+  }, [rpc, supported, perform])
   if (!supported) return null
   const forget = async (host: string) => {
     if (await perform((rpc) => rpc.call('browser.forgetSite', { host }))) setSites((current) => current?.filter((site) => site.host !== host) ?? null)
@@ -368,6 +373,7 @@ function usePermissionSettingsShown(): boolean {
 }
 
 function RunSettings() {
+  const host = useHostKey()
   const awakeSupported = useAwakeSupported()
   const awake = useCore((s) => s.awake)
   const chatSettings = useCore((s) => s.chatSettings)
@@ -382,7 +388,7 @@ function RunSettings() {
           label={t('SettingsPage.maximumConcurrentAgents')}
           description={t('SettingsPage.atTheLimitNewConversationsMustWaitAnd')}
           control={(labelId) => (
-            <Stepper labelId={labelId} value={chatSettings.maxConcurrentAgents ?? 20} min={1} max={50} unit={t('SettingsPage.items')} onChange={(maxConcurrentAgents) => void setChatSettings({ maxConcurrentAgents })} />
+            <Stepper labelId={labelId} value={chatSettings.maxConcurrentAgents ?? 20} min={1} max={50} unit={t('SettingsPage.items')} onChange={(maxConcurrentAgents) => void setChatSettings(host, { maxConcurrentAgents })} />
           )}
         />
       )}
@@ -403,7 +409,7 @@ function RunSettings() {
           key={agent}
           label={t('SettingsPage.concurrency', { value1: agentLabel(agent) })}
           control={(labelId) => (
-            <Stepper labelId={labelId} value={concurrency[agent] ?? DEFAULT_AGENT_CONCURRENCY} min={1} max={50} unit={t('SettingsPage.items')} onChange={(count) => void setChatSettings({ agentConcurrency: { [agent]: count } })} />
+            <Stepper labelId={labelId} value={concurrency[agent] ?? DEFAULT_AGENT_CONCURRENCY} min={1} max={50} unit={t('SettingsPage.items')} onChange={(count) => void setChatSettings(host, { agentConcurrency: { [agent]: count } })} />
           )}
         />
       ))}
@@ -415,7 +421,7 @@ function RunSettings() {
             <Segmented
               labelId={labelId}
               value={awake.mode}
-              onChange={(mode) => void setAwakeMode(mode)}
+              onChange={(mode) => void setAwakeMode(host, mode)}
               options={[
                 { value: 'on', label: t('SettingsPage.always') },
                 { value: 'auto', label: t('SettingsPage.whileAgentsWorkOrSchedulesArePending') },
@@ -430,13 +436,14 @@ function RunSettings() {
 }
 
 // Allowing everything is said out loud once more before it takes effect.
-async function chooseUnattendedMode(unattendedMode: UnattendedMode): Promise<void> {
+async function chooseUnattendedMode(host: HostKey, unattendedMode: UnattendedMode): Promise<void> {
   if (unattendedMode === 'bypass' && !await askConfirm({ message: t('SettingsPage.confirmUnattendedBypass'), confirm: t('ChatPlan.allowEverything') })) return
-  await setChatSettings({ unattendedMode })
+  await setChatSettings(host, { unattendedMode })
 }
 
 // What an agent may do while nobody answers it, and what of the user's it may reach.
 function PermissionSettings() {
+  const host = useHostKey()
   const chatSettings = useCore((s) => s.chatSettings)
   // A core that allows every such run everything has nothing left to choose here.
   const allowed = useCore((s) => s.rpc?.features.includes('unattended-allowed') ?? false)
@@ -461,7 +468,7 @@ function PermissionSettings() {
             <Segmented
               labelId={labelId}
               value={chatSettings.unattendedMode ?? 'acceptEdits'}
-              onChange={(unattendedMode) => void chooseUnattendedMode(unattendedMode)}
+              onChange={(unattendedMode) => void chooseUnattendedMode(host, unattendedMode)}
               options={UNATTENDED_MODES.map((value) => ({ value, label: UNATTENDED_LABEL[value] }))}
             />
           )}
@@ -495,19 +502,21 @@ const TOOL_GROUP_TEXT: Record<AntumiToolGroup, ToolGroupText> = {
 const withCount = (count: number, description: string) => `${t('AntumiToolSettings.count', { count })} · ${description}`
 
 function ToolGroupRow({ group, on }: { group: AntumiToolGroup; on: boolean }) {
+  const host = useHostKey()
   const text = TOOL_GROUP_TEXT[group]()
   return (
     <SettingsRow
       label={text.label}
       description={withCount(ANTUMI_TOOL_COUNTS[group], text.description)}
       control={(labelId) => (
-        <Toggle labelId={labelId} checked={on} onChange={(next) => void setChatSettings({ antumiTools: { [group]: next } })} />
+        <Toggle labelId={labelId} checked={on} onChange={(next) => void setChatSettings(host, { antumiTools: { [group]: next } })} />
       )}
     />
   )
 }
 
 function AntumiToolSettings() {
+  const host = useHostKey()
   const chatSettings = useCore((s) => s.chatSettings)
   const groups = chatSettings?.antumiTools
   const on = antumiToolsOn(groups)
@@ -522,7 +531,7 @@ function AntumiToolSettings() {
           label={t('AntumiToolSettings.todos')}
           description={withCount(TODO_TOOLS.length, t('AntumiToolSettings.todosDescription'))}
           control={(labelId) => (
-            <Toggle labelId={labelId} checked={chatSettings.userTodos ?? true} onChange={(next) => void setChatSettings({ userTodos: next })} />
+            <Toggle labelId={labelId} checked={chatSettings.userTodos ?? true} onChange={(next) => void setChatSettings(host, { userTodos: next })} />
           )}
         />
       )}
@@ -531,7 +540,7 @@ function AntumiToolSettings() {
           label={t('AntumiToolSettings.fast')}
           description={t('AntumiToolSettings.fastDescription')}
           control={(labelId) => (
-            <Toggle labelId={labelId} checked={chatSettings.allowAgentFast ?? false} onChange={(next) => void setChatSettings({ allowAgentFast: next })} />
+            <Toggle labelId={labelId} checked={chatSettings.allowAgentFast ?? false} onChange={(next) => void setChatSettings(host, { allowAgentFast: next })} />
           )}
         />
       )}
@@ -540,7 +549,7 @@ function AntumiToolSettings() {
           label={t('AntumiToolSettings.history')}
           description={withCount(HISTORY_TOOLS.length, t('AntumiToolSettings.historyDescription'))}
           control={(labelId) => (
-            <Toggle labelId={labelId} checked={chatSettings.readHistory ?? true} onChange={(next) => void setChatSettings({ readHistory: next })} />
+            <Toggle labelId={labelId} checked={chatSettings.readHistory ?? true} onChange={(next) => void setChatSettings(host, { readHistory: next })} />
           )}
         />
       )}
@@ -578,6 +587,7 @@ function useHistoryIsolationShown(): boolean {
 }
 
 function ConversationIsolationSettings() {
+  const host = useHostKey()
   const isolation = useCore((s) => s.chatSettings?.isolatedHistoryByAgent)
   const codexIsolation = useCore((s) => s.chatSettings?.isolatedHistory)
   return (
@@ -593,7 +603,7 @@ function ConversationIsolationSettings() {
             <Toggle
               labelId={labelId}
               checked={isolation?.[agent] ?? (agent === 'codex' && (codexIsolation ?? false))}
-              onChange={(enabled) => void setChatSettings(isolation === undefined ? { isolatedHistory: enabled } : { isolatedHistoryByAgent: { [agent]: enabled } })}
+              onChange={(enabled) => void setChatSettings(host, isolation === undefined ? { isolatedHistory: enabled } : { isolatedHistoryByAgent: { [agent]: enabled } })}
             />
           )}
         />
@@ -628,6 +638,7 @@ function ConversationGeneralSettings() {
 }
 
 function ProjectSettings() {
+  const perform = usePerform()
   const connected = useCore((s) => s.connection === 'connected')
   const [projects, setProjects] = useState<string[] | null>(null)
 
@@ -635,7 +646,7 @@ function ProjectSettings() {
     if (connected) {
       void perform((rpc) => rpc.call('projects.recent', {})).then((recent) => setProjects(recent ?? []))
     }
-  }, [connected])
+  }, [connected, perform])
 
   const forget = async (projectPath: string) => {
     if (await perform((rpc) => rpc.call('projects.forget', { path: projectPath }))) {
@@ -676,6 +687,7 @@ function ProjectIconStyleRow() {
 
 // What a project's config holds, in a few words; asked of core when the row shows and after a save.
 function ProjectRow({ projectPath, onForget }: { projectPath: string; onForget: () => void }) {
+  const host = useHostKey()
   const editable = useProjectConfigEditSupported()
   const codingRules = useCodingRulesSupported()
   const rpc = useCore((s) => s.rpc)
@@ -705,7 +717,7 @@ function ProjectRow({ projectPath, onForget }: { projectPath: string; onForget: 
       <ProjectColorPicker path={projectPath} />
       <span className="settings-project-actions">
         <button type="button" className="tool-button" aria-label={t('ConversationActions.rename')} data-tooltip={t('ConversationActions.rename')} onClick={() => setRenaming(true)}><PenLineIcon /></button>
-        {codingRules && !editable && <button type="button" className="tool-button" aria-label={t('CodingRules.title')} data-tooltip={t('CodingRules.title')} onClick={() => openProjectCodingRules(projectPath)}><RulesIcon /></button>}
+        {codingRules && !editable && <button type="button" className="tool-button" aria-label={t('CodingRules.title')} data-tooltip={t('CodingRules.title')} onClick={() => openProjectCodingRules(host, projectPath)}><RulesIcon /></button>}
         {editable && <button type="button" className="tool-button" aria-label={t('ProjectConfigDialog.projectConfiguration')} data-tooltip={t('ProjectConfigDialog.projectConfiguration')} onClick={() => setEditing(true)}><NutIcon /></button>}
         <button type="button" className="tool-button" aria-label={t('ChatQuoteCards.remove')} data-tooltip={t('ChatQuoteCards.remove')} data-tooltip-side="top-end" onClick={onForget}><CloseCircleIcon /></button>
       </span>
@@ -716,6 +728,8 @@ function ProjectRow({ projectPath, onForget }: { projectPath: string; onForget: 
 
 // Read when the section opens and after each change: the wire log grows while agents run.
 function DebugSettings() {
+  const host = useHostKey()
+  const perform = usePerform()
   const rpc = useCore((s) => s.rpc)
   const wireLog = useCore((s) => s.chatSettings?.wireLog ?? false)
   const [usage, setUsage] = useState<WireUsage | null>(null)
@@ -738,7 +752,7 @@ function DebugSettings() {
       <SettingsRow
         label={t('SettingsPage.recordRawAgentTraffic')}
         description={t('SettingsPage.recordEveryIncomingAndOutgoingLineIncludingStderr')}
-        control={(labelId) => <Toggle labelId={labelId} checked={wireLog} onChange={(next) => void setChatSettings({ wireLog: next })} />}
+        control={(labelId) => <Toggle labelId={labelId} checked={wireLog} onChange={(next) => void setChatSettings(host, { wireLog: next })} />}
       />
       <SettingsRow
         label={t('SettingsPage.alreadyRecorded')}
@@ -1075,7 +1089,8 @@ const CHAT_COMMANDS_PANEL: SettingsPanel = localized(() => ({
 }))
 
 function ProjectCodingRulesSettings() {
-  const projectPath = useWindow((state) => state.settingsCodingRulesProject)
+  const host = useHostKey()
+  const projectPath = useWindow((state) => state.settingsCodingRulesProject?.host === host ? state.settingsCodingRulesProject.path : null)
   return <CodingRulesSettings key={projectPath} initialProjectPath={projectPath} />
 }
 

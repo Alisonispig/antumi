@@ -2,7 +2,7 @@ import type { AutoInvestigationRun } from '@antumi/protocol'
 import { quotaAlertText } from '@antumi/protocol'
 import { getLocale, t } from './i18n'
 import { attentionCount, newSquadQuestions, noticesBetween, unseenConversations, type Notice } from './attention'
-import { openConversationTarget, selectTask, setInboxOpen, useCore } from './core-store'
+import { openConversationTarget, selectTask, setInboxOpen, type CoreState } from './core-store'
 import { openUsageCard, setInboxTab, setInspectorOpen, setRoutinesOpen, setSettingsOpen, setTaskInspectorTab } from './window-store'
 import { pluginNotice } from './plugin-notification'
 import { prNoticesBetween } from './pr-notices'
@@ -19,32 +19,34 @@ import { scheduleNoticesBetween } from './schedules'
 import { activeInboxes } from './source-inboxes'
 import { REWORK_TOLD_MAX, untoldReworkNotices, type ReworkTold } from './source-automation'
 import { expiredQuestion, noticeTarget, runNotice, runStopNotice } from './source-run-stop'
+import { coreOf } from './hosts'
+import type { HostKey } from '../../shared/backend-location'
 
 // Tells the user what happened while they were away: a system notification when the window is
 // not in front, and the count of what waits on them on the dock icon; an agent held up on them,
 // on the card at the top of the screen (request-popup.ts) when that is on. Reads the store from
 // outside React, so a change is told of once however many views show it.
-export function startNotifications(): void {
-  startRequestPopup()
+export function startNotifications(host: HostKey): void {
+  startRequestPopup(host)
   // Where a notification click leads. A notification from a backend this window was not on hands
   // its target over when the window gets there, so the same opening serves both.
   const openTarget = (target: Notice['target']): void => {
     if (target.kind === 'none') return
     // A task from a backend the window was not on may have gone by the time it gets there.
-    if (target.kind === 'task' && !useCore.getState().tasks[target.id]) return
+    if (target.kind === 'task' && !coreOf(host).getState().tasks[target.id]) return
     if (target.kind === 'task') selectTask(target.id)
     else if (target.kind === 'pullRequest') { selectTask(target.taskId); setInspectorOpen(true); setTaskInspectorTab('pullRequest') }
     else if (target.kind === 'conversation') openConversationTarget(target.id)
     else if (target.kind === 'providers') setSettingsOpen(true, 'model-providers')
-    else if (target.kind === 'usage') openUsageCard(target.agent)
+    else if (target.kind === 'usage') openUsageCard(host, target.agent)
     else if (target.kind === 'inbox') {
       setInboxOpen(true)
-      setInboxTab(target.key)
+      setInboxTab(host, target.key)
     } else setRoutinesOpen(true, 'routines')
   }
   // The switch already restarted the app; the target is waiting in main once core answers.
   let pendingTaken = false
-  useCore.subscribe((next) => {
+  coreOf(host).subscribe((next) => {
     if (pendingTaken || next.connection !== 'connected') return
     pendingTaken = true
     void takePendingOpen().then((target) => { if (target) openTarget(target) })
@@ -53,9 +55,9 @@ export function startNotifications(): void {
   const toldTurns = new Set<string>()
   const toldFailures = new Set<string>()
   const toldStops = new Set<string>()
-  let prev = useCore.getState()
+  let prev = coreOf(host).getState()
   let badge = -1
-  useCore.subscribe((next) => {
+  coreOf(host).subscribe((next) => {
     if (next.conversations !== prev.conversations || next.tasks !== prev.tasks || next.unseen !== prev.unseen || next.routines !== prev.routines || next.squadRuns !== prev.squadRuns) {
       const count = attentionCount(next)
       if (count !== badge) {
@@ -116,7 +118,7 @@ export function startNotifications(): void {
     }
     // Advice seen while the window is in front counts as told: the usage bar shows it there.
     if (next.usage !== prev.usage && usePreferences.getState().quotaAdvice) {
-      const notices = quotaNoticesBetween(next.rpc?.features.includes('quota-alerts') ? null : prev.usage, next.usage, Date.now(), sentAdvice, currentInstalledAgents())
+      const notices = quotaNoticesBetween(next.rpc?.features.includes('quota-alerts') ? null : prev.usage, next.usage, Date.now(), sentAdvice, currentInstalledAgents(host))
       saveSentAdvice()
       if (away) notices.forEach(notify)
     }
@@ -198,7 +200,7 @@ function tellRework(runs: readonly AutoInvestigationRun[]): void {
 
 // The latest runs of every source with automation on, read again after a reconnect; a source that
 // cannot be read is left for the next time.
-async function catchUpRework(state: ReturnType<typeof useCore.getState>): Promise<void> {
+async function catchUpRework(state: CoreState): Promise<void> {
   const rpc = state.rpc
   if (!rpc) return
   const instances = (state.sources ?? []).flatMap((source) => source.instances.filter((entry) => entry.autoInvestigation?.config.enabled).map((entry) => ({ provider: source.provider, instance: entry.instance })))
@@ -219,7 +221,7 @@ export function desktopPetHandlesPermissions(): boolean {
 // setting is turned off; main puts it away when the window is back in front. Kept always, main
 // holds the island up by itself and the card only expands it; the island hears from here which
 // replies the user has not looked at, since only this window knows what it showed them.
-function startRequestPopup(): void {
+function startRequestPopup(host: HostKey): void {
   if (!canShowRequestPopup()) return
   const tell = (island: Preferences['island']) => setRequestPopupMode(island === 'always' ? 'always' : 'requests')
   tell(usePreferences.getState().island)
@@ -231,8 +233,8 @@ function startRequestPopup(): void {
     told = key
     tellRequestPopupAttention(unseen)
   }
-  tellUnseen(useCore.getState())
-  useCore.subscribe((next, prev) => {
+  tellUnseen(coreOf(host).getState())
+  coreOf(host).subscribe((next, prev) => {
     if ((next.conversations !== prev.conversations || next.squadRuns !== prev.squadRuns) && popupOn() && !document.hasFocus()
       && (newlyWaiting(prev.conversations, next.conversations) || newSquadQuestions(prev, next).length > 0)) {
       if (!desktopPetHandlesPermissions()) wantRequestPopup(true)

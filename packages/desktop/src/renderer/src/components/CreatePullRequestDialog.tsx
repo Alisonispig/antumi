@@ -2,7 +2,7 @@ import { SupportActions } from './ContactAuthor'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { supportsDraftPullRequest, type PullRequestEligibility, type Task } from '@antumi/protocol'
 import { useOccludesBrowser } from '../browser-occlusion'
-import { perform, useCore } from '../core-store'
+import { useCore, useHostKey, usePerform } from '../core-store'
 import { t } from '../i18n'
 import { pullRequestBlockerText } from '../labels'
 import { openPullRequest, receivePullRequests } from '../pull-requests'
@@ -18,6 +18,8 @@ type Section = { eligibility: PullRequestEligibility; draft: Draft; branches: st
 // pull request gets a title and description drafted, which the user edits; one that cannot says
 // why. A start branch missing from the remote falls back to the default branch, said as much.
 export function CreatePullRequestDialog({ task, close }: { task: Task; close: () => void }) {
+  const host = useHostKey()
+  const perform = usePerform()
   useOccludesBrowser()
   const rpc = useCore((s) => s.rpc)
   const dialog = useRef<HTMLDialogElement>(null)
@@ -95,7 +97,7 @@ export function CreatePullRequestDialog({ task, close }: { task: Task; close: ()
       const link = await perform((rpc) => rpc.call('pullRequests.create', { taskId: task.id, repoPath: eligibility.repoPath, base: draft.base.trim(), title: draft.title.trim(), body: draft.body, draft: draftPr && draftsSupported, from }))
       if (!link) break
       created += 1
-      receivePullRequests(task.id, (await perform((rpc) => rpc.call('pullRequests.list', { taskId: task.id }))) ?? [link])
+      receivePullRequests(host, task.id, (await perform((rpc) => rpc.call('pullRequests.list', { taskId: task.id }))) ?? [link])
       if (creatable.length === 1) openPullRequest(link)
     }
     setBusy(false)

@@ -6,9 +6,9 @@ import {
   loadDanmakuCorpus,
   openConversationTarget,
   selectTask,
-  useCore,
   useDanmakuSupported,
-  type CoreState
+  type CoreState,
+  useHostKey
 } from '../core-store'
 import { selectDiscussion, useWindow, type WindowState } from '../window-store'
 import { danmakuBacklogSummary, holdDanmakuEvents, releaseDanmakuBacklog } from '../danmaku-backlog'
@@ -19,14 +19,16 @@ import { hideReason } from '../pet-yield'
 import { usePreferences } from '../preferences'
 import { useReducedMotion } from '../reduced-motion'
 import { DanmakuStage, type DanmakuStageHandle } from './DanmakuStage'
+import { coreOf } from '../hosts'
+import type { HostKey } from '../../../shared/backend-location'
 
 const DRAIN_MS = 300
 // Every conversations.changed would otherwise walk every task, chat and squad run again.
 const OBSERVE_MS = 400
 
-function navigateToTarget(target: DanmakuJumpTarget): void {
+function navigateToTarget(host: HostKey, target: DanmakuJumpTarget): void {
   if (target.kind === 'task') {
-    const task = useCore.getState().tasks[target.id]
+    const task = coreOf(host).getState().tasks[target.id]
     selectTask(target.id, task?.conversationId ? 'chat' : 'detail')
     return
   }
@@ -51,6 +53,7 @@ const movedOn = (next: WindowState, prev: WindowState): boolean =>
 
 // Loaded only once danmaku is on, so none of it weighs on the app's first load.
 export function ActiveDanmaku({ settingsOpen }: { settingsOpen: boolean }) {
+  const host = useHostKey()
   const prefs = usePreferences((s) => s.danmaku)
   const locale = useLocale((s) => s.locale)
   const aiSupported = useDanmakuSupported()
@@ -75,7 +78,7 @@ export function ActiveDanmaku({ settingsOpen }: { settingsOpen: boolean }) {
   const schedulerRef = useRef<DanmakuScheduler | null>(null)
   if (!schedulerRef.current) {
     schedulerRef.current = new DanmakuScheduler({
-      requestAi: (params) => generateDanmaku(params),
+      requestAi: (params) => generateDanmaku(host, params),
       aiSupported: () => aiSupportedRef.current,
       onQueued: () => kickRef.current()
     })
@@ -163,7 +166,7 @@ export function ActiveDanmaku({ settingsOpen }: { settingsOpen: boolean }) {
   kickRef.current = kick
 
   const observe = useCallback(() => {
-    const core = useCore.getState()
+    const core = coreOf(host).getState()
     const w = useWindow.getState()
     const { events, running, activities } = trackerRef.current.observe({
       section: w.section,
@@ -186,12 +189,12 @@ export function ActiveDanmaku({ settingsOpen }: { settingsOpen: boolean }) {
       if (events.length > 0) applyStageEffect(scheduler.handleEvents(events, running, ctxRef.current))
     }
     if (events.length > 0 || running.length > 0 || scheduler.pendingCount() > 0) kick()
-  }, [applyStageEffect, kick, scheduler, suspended])
+  }, [applyStageEffect, kick, scheduler, suspended, host])
 
   const handleJump = useCallback((target: DanmakuJumpTarget, awaitingKey?: string) => {
     if (awaitingKey) scheduler.markAwaitingJumped(awaitingKey)
-    navigateToTarget(target)
-  }, [scheduler])
+    navigateToTarget(host, target)
+  }, [scheduler, host])
 
   const handleDismiss = useCallback((awaitingKey: string) => {
     applyStageEffect(scheduler.dismissAwaiting(awaitingKey, ctxRef.current))
@@ -209,7 +212,7 @@ export function ActiveDanmaku({ settingsOpen }: { settingsOpen: boolean }) {
       }, OBSERVE_MS)
     }
     observe()
-    const offCore = useCore.subscribe((next, prev) => {
+    const offCore = coreOf(host).subscribe((next, prev) => {
       if (saidMore(next, prev)) later()
     })
     const offWindow = useWindow.subscribe((next, prev) => {
@@ -229,7 +232,7 @@ export function ActiveDanmaku({ settingsOpen }: { settingsOpen: boolean }) {
       if (pending !== null) clearTimeout(pending)
       stop()
     }
-  }, [kick, observe, stop])
+  }, [kick, observe, stop, host])
 
   // Back from settings or a pause: tell what happened meanwhile.
   useEffect(() => {
@@ -269,7 +272,7 @@ export function ActiveDanmaku({ settingsOpen }: { settingsOpen: boolean }) {
     }
     let alive = true
     const timer = setTimeout(() => {
-      void loadDanmakuCorpus({ tone: prefs.tone, ...(persona ? { persona } : {}), limit: MAX_DANMAKU_CORPUS_LINES }).then((info) => {
+      void loadDanmakuCorpus(host, { tone: prefs.tone, ...(persona ? { persona } : {}), limit: MAX_DANMAKU_CORPUS_LINES }).then((info) => {
         if (alive && info) scheduler.hydrateCorpus(info.entries, true)
       })
     }, prefs.tone === 'custom' ? 800 : 0)
@@ -277,7 +280,7 @@ export function ActiveDanmaku({ settingsOpen }: { settingsOpen: boolean }) {
       alive = false
       clearTimeout(timer)
     }
-  }, [aiSupported, persona, prefs.tone, scheduler])
+  }, [aiSupported, persona, prefs.tone, scheduler, host])
 
   return (
     <DanmakuStage

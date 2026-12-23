@@ -6,7 +6,7 @@ import { getLanguage, localized, t, tr } from '../i18n'
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { agentDescriptor, agentMode, AgentKind, checkRoutineProfile, HOURLY_EVERY, MAX_CRON_LENGTH, nextOccurrence, routineProfileRun, routineReads, RoutineAgent, type CronPreview, type Routine, type RoutineConversationMode, type RoutineFields, type RoutineHandoff, type RoutineSchedule } from '@antumi/protocol'
 import type { RoutineTemplate } from '../routine-templates'
-import { useChatOptionsSupported, useCore } from '../core-store'
+import { useChatOptionsSupported, useCore, useHostKey } from '../core-store'
 import { dismissError, useWindow } from '../window-store'
 import { useInstalledAgents } from '../installed-agents'
 import { agentLabel } from '../labels'
@@ -62,6 +62,7 @@ function scheduleFrom(kind: Kind, time: string, days: readonly number[], every: 
 // unattended in the mode the settings give every scheduled run. A new one may start from a
 // template, or from another routine's fields when it is copied, all to change at will.
 export function RoutineEditor({ routine, seed = null, template = null, onClose }: { routine: Routine | null; seed?: RoutineFields | null; template?: RoutineTemplate | null; onClose: () => void }) {
+  const host = useHostKey()
   const submitKey = useShortcutLabel('submit-form')
   useOccludesBrowser()
   const dialog = useRef<HTMLDialogElement>(null)
@@ -231,7 +232,7 @@ export function RoutineEditor({ routine, seed = null, template = null, onClose }
         ...(agent !== 'auto' && chosenEffort ? { effort: chosenEffort } : {})
       }
     }
-    const saved = routine ? await updateRoutine(routine.id, fields) : await createRoutine(fields)
+    const saved = routine ? await updateRoutine(host, routine.id, fields) : await createRoutine(host, fields)
     submitting.current = false
     setBusy(false)
     if (saved) onClose()

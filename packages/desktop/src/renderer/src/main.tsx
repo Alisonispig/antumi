@@ -11,7 +11,7 @@ import { startCodeFont } from './code-font'
 import { startCloseBehavior } from './close-behavior'
 import { followDesktopPet, DesktopPetWindow } from './components/DesktopPetWindow'
 import { followRequestPopup, RequestPopup } from './components/RequestPopup'
-import { startCoreConnection } from './core-store'
+import { startHostConnection } from './core-store'
 import { useWindow } from './window-store'
 import { startDesktopPetHost } from './desktop-pet-host'
 import { startPanelWindowHost } from './panel-window-host'
@@ -35,6 +35,7 @@ import { followDismissedPetFailures } from './pet-dismissed-failures'
 import { startUnsavedEditRetries } from './unsaved-edits'
 import { startUiLanguage } from './language'
 import { languageReady } from './i18n'
+import { startWindowHost, WindowHostScope } from './window-host'
 import { startWebFiles } from './web-files'
 import { startWorktreeUpdates } from './worktree-store'
 
@@ -53,9 +54,13 @@ startUiLanguage()
 followPreferences()
 followDismissedPetFailures()
 
+// Everything that is of a host starts once it is known which one: at once on this machine, and on a
+// server when the connection to it is, before which there is nothing to show of it.
+const known = startWindowHost()
+
 // Outside React so StrictMode's double-mount can't start two loops.
 if (playground) {
-  if (new URLSearchParams(location.search).has('port')) startCoreConnection('requests')
+  if (new URLSearchParams(location.search).has('port')) void known.then((host) => startHostConnection(host, 'requests'))
   startAppearance()
   startBackgroundRest()
   startCodeFont()
@@ -63,40 +68,42 @@ if (playground) {
   document.documentElement.dataset.window = 'desktop-pet'
   const stopDesktopPet = followDesktopPet()
   window.addEventListener('beforeunload', stopDesktopPet, { once: true })
-  startCoreConnection('pet')
+  void known.then((host) => startHostConnection(host, 'pet'))
   startAppearance()
   startCodeFont()
 } else if (popup) {
   document.documentElement.dataset.window = 'request-popup'
   followRequestPopup()
-  startCoreConnection('requests')
+  void known.then((host) => startHostConnection(host, 'requests'))
   startAppearance()
   startCodeFont()
 } else if (panelKind) {
-  startPanelWindowPage()
-  startCoreConnection()
+  startPanelWindowPage(known)
+  void known.then((host) => startHostConnection(host))
   startAppearance()
   startBackgroundRest()
   startCodeFont()
 } else {
-  startCoreConnection()
   startAppearance()
   startBackgroundRest()
   startCodeFont()
   applyTitleBar()
-  startUnsavedEditRetries()
-  startWorktreeUpdates()
-  startWebFiles()
-  startNotifications()
   startWatchedNotifications()
-  const stopDesktopPetHost = startDesktopPetHost()
-  window.addEventListener('beforeunload', stopDesktopPetHost, { once: true })
-  startInboxSeen()
-  startDisabledAgentsMirror()
-  startUnattendedWidenedNotice()
-  startProjectColorsMirror()
-  startPanelWindowHost()
   startCloseBehavior()
+  void known.then((host) => {
+    startHostConnection(host)
+    startUnsavedEditRetries(host)
+    startWorktreeUpdates(host)
+    startWebFiles(host)
+    startNotifications(host)
+    const stopDesktopPetHost = startDesktopPetHost(host)
+    window.addEventListener('beforeunload', stopDesktopPetHost, { once: true })
+    startInboxSeen(host)
+    startDisabledAgentsMirror(host)
+    startUnattendedWidenedNotice(host)
+    startProjectColorsMirror(host)
+    startPanelWindowHost(host)
+  })
 }
 
 const root = document.getElementById('root')
@@ -107,16 +114,18 @@ if (!root) {
 void languageReady().then(() => createRoot(root).render(
   <StrictMode>
     <WindowErrorBoundary>
-      {desktopPet
-        ? <DesktopPetWindow />
-        : (
-          <>
-            {settingsPreview ? <div className="app"><SettingsPage /></div> : playground ? <PetPlayground /> : popup ? <RequestPopup /> : panelKind ? <PanelWindow kind={panelKind} /> : <App />}
-            <ConfirmDialog />
-            <CloseConfirmDialog />
-            <ServerFolderDialog />
-          </>
-        )}
+      <WindowHostScope>
+        {desktopPet
+          ? <DesktopPetWindow />
+          : (
+            <>
+              {settingsPreview ? <div className="app"><SettingsPage /></div> : playground ? <PetPlayground /> : popup ? <RequestPopup /> : panelKind ? <PanelWindow kind={panelKind} /> : <App />}
+              <ConfirmDialog />
+              <CloseConfirmDialog />
+              <ServerFolderDialog />
+            </>
+          )}
+      </WindowHostScope>
     </WindowErrorBoundary>
     {!desktopPet && <ContactAuthorDialog />}
   </StrictMode>

@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { AgentKind, RpcError, type Conversation, type RpcConnection, type RpcParams, type Routine } from '@antumi/protocol'
 import { t } from '../i18n'
 import { reasonText } from '../labels'
-import { perform, selectTask } from '../core-store'
+import { selectTask, usePerform } from '../core-store'
 import { useWindow } from '../window-store'
 import { useChat } from '../chat-state'
 import { isShortcut, useShortcutLabel } from '../keyboard-shortcuts'
@@ -82,6 +82,7 @@ export function ConversationHandoffDialog({ conversation, routine, onClose }: {
   routine: Pick<Routine, 'id' | 'title'>
   onClose: () => void
 }) {
+  const perform = usePerform()
   const ids = useId()
   const dialog = useRef<HTMLDialogElement>(null)
   const submitKey = useShortcutLabel('submit-form')

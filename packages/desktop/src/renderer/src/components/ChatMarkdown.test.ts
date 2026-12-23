@@ -1,5 +1,4 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createRpcClient, Task, type RpcConnection } from '@antumi/protocol'
 import { ChatMarkdown, ChatRoots } from './ChatMarkdown'
@@ -7,9 +6,9 @@ import { parseSvgDimensions } from './ChatDiagram'
 import { TaskPlanCard } from './TaskPlanCard'
 import { FileMarkdown } from './FileMarkdown'
 import { usePreferences } from '../preferences'
-import { useCore } from '../core-store'
 import { MARKDOWN_THEMES } from '../markdown-themes'
 import { MarkdownThemePack } from '../markdown-theme-packs'
+import { testCore, renderToStaticMarkup } from '../test-host'
 
 vi.hoisted(() => {
   vi.stubGlobal('window', { antumi: undefined, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) })
@@ -24,8 +23,8 @@ vi.mock('../preferences', async (load) => {
 })
 vi.mock('../core-store', async (load) => {
   const actual = await load<typeof import('../core-store')>()
-  const useLiveCore = <T>(select: (state: ReturnType<typeof actual.useCore.getState>) => T) => select(actual.useCore.getState())
-  return { ...actual, useCore: Object.assign(useLiveCore, actual.useCore) }
+  const { coreOf } = await import('../hosts')
+  return { ...actual, useCore: <T>(select: (state: import('../core-store').CoreState) => T) => select(coreOf('local').getState()) }
 })
 
 const originalPreferences = usePreferences.getState()
@@ -194,7 +193,7 @@ describe('chat link presentation', () => {
       ...createRpcClient(() => {}), home: { path: windows ? 'D:/Users/me' : '/home/me', windows },
       features: ['file-preview'], closed: Promise.resolve(), close: () => {}
     }
-    useCore.setState({ rpc })
+    testCore.setState({ rpc })
     const desktop = window.antumi
     Object.assign(window, { antumi: { platform: windows ? 'darwin' : 'win32', revealFile: vi.fn() } })
     try {
@@ -210,7 +209,7 @@ describe('chat link presentation', () => {
       expect(html).toContain('data-file-path="Dockerfile" data-file-line="12"')
     } finally {
       Object.assign(window, { antumi: desktop })
-      useCore.setState({ rpc: null })
+      testCore.setState({ rpc: null })
     }
   })
 

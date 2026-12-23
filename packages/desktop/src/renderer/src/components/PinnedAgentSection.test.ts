@@ -1,14 +1,13 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { AgentProfile, Conversation, Task } from '@antumi/protocol'
 import { conversationItem, type ListItem } from '../conversation-list-items'
-import { useCore } from '../core-store'
 import { useWindow } from '../window-store'
 import type { PinnedAgentEntry } from '../pinned-agent-items'
 import { usePreferences } from '../preferences'
 import { PinnedAgentSection } from './PinnedAgentSection'
+import { testCore, renderToStaticMarkup } from '../test-host'
 
 vi.mock('zustand', async (original) => {
   const zustand = await original<typeof import('zustand')>()
@@ -32,11 +31,11 @@ const render = (props: { items?: ListItem[]; homes?: Map<string, Conversation>; 
 }
 
 beforeEach(() => {
-  useCore.setState(useCore.getInitialState(), true)
+  testCore.setState(testCore.getInitialState(), true)
   useWindow.setState(useWindow.getInitialState(), true)
   usePreferences.setState(usePreferences.getInitialState(), true)
   usePreferences.setState({ pinnedAgentIds: [id] })
-  useCore.setState({ agentProfiles: { [id]: profile }, conversations: { [conversation.id]: conversation, [home.id]: home } })
+  testCore.setState({ agentProfiles: { [id]: profile }, conversations: { [conversation.id]: conversation, [home.id]: home } })
 })
 
 it('heads the list with the agents, each with its face, how it stands, and what runs as it', () => {
@@ -79,16 +78,16 @@ it('folds an agent\'s rows, or the whole section, and a search opens both', () =
 
 it('rings the agent by all it has going, waiting first, and marks what is unread', () => {
   const idle = { ...conversation, chat: { turn: 'idle' as const } }
-  useCore.setState({ conversations: { [idle.id]: idle } })
+  testCore.setState({ conversations: { [idle.id]: idle } })
   expect(render()).toContain('data-glyph="idle"')
   expect(render()).toContain('空闲')
   expect(render()).not.toContain('pinned-agent-unread')
   // A task given to it that waits for a reply, though its last chat is idle.
-  useCore.setState({ tasks: { t1: Task.parse({ id: 't1', title: '修登录', details: '', status: 'running', repos: [], dependsOn: [], agent: 'claude', profileId: id, awaitingInput: true, createdAt: 0, updatedAt: 0 }) } })
+  testCore.setState({ tasks: { t1: Task.parse({ id: 't1', title: '修登录', details: '', status: 'running', repos: [], dependsOn: [], agent: 'claude', profileId: id, awaitingInput: true, createdAt: 0, updatedAt: 0 }) } })
   expect(render()).toContain('data-glyph="awaiting"')
   expect(render()).toContain('aria-label="在等你"')
   expect(render()).toContain('等你回答 · 修登录')
-  useCore.setState({ unseen: { [idle.id]: true } })
+  testCore.setState({ unseen: { [idle.id]: true } })
   expect(render()).toContain('pinned-agent-unread')
   expect(render()).toContain('aria-label="在等你 · 有未读"')
 })

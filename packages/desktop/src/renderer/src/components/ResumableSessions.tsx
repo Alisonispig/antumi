@@ -7,6 +7,7 @@ import { sessionProjectPath } from '../resumable-sessions'
 import { AgentIcon } from './icons'
 import { projectName } from './ProjectPicker'
 import './resumable-sessions.css'
+import { useHostKey } from '../core-store'
 
 export function resumableSummary(count: number, agents: readonly AgentKind[]): string {
   const labels = agents.map((agent) => agentLabel(agent))
@@ -17,11 +18,12 @@ export function resumableSummary(count: number, agents: readonly AgentKind[]): s
 
 // Sessions run in a terminal, each one click from going on as a conversation here.
 export function ResumableSessionList({ sessions, onResumed }: { sessions: readonly ExternalSession[]; onResumed?: () => void }) {
+  const host = useHostKey()
   const [busy, setBusy] = useState<string | null>(null)
   const resume = async (session: ExternalSession) => {
     setBusy(session.sessionId)
     try {
-      if (await resumeSession(session)) onResumed?.()
+      if (await resumeSession(host, session)) onResumed?.()
     } finally {
       setBusy(null)
     }

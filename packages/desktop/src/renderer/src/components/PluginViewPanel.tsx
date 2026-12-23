@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import type { PluginViewTarget } from '@antumi/protocol'
-import { useCore, useWindowAndCore } from '../core-store'
+import { useCore, useWindowAndCore, useHostKey } from '../core-store'
 import { setPluginPanelMaximized, togglePluginPanel, useWindow } from '../window-store'
 import { t, useLocale } from '../i18n'
 import { pluginOwnerName } from '../plugin-owner-name'
@@ -23,6 +23,7 @@ function useFollowed(): PluginViewTarget | null {
 
 // A plugin's view in the dock beside a task or conversation: declared, or the plugin's own frame.
 export function PluginViewPanel({ kind }: { kind: PluginPanelKind }) {
+  const host = useHostKey()
   const language = useLocale((s) => s.language)
   const plugins = useCore((s) => s.plugins)
   // Worked out here, not in the selector: it makes a new object each time, which the store would take for a change.
@@ -38,7 +39,7 @@ export function PluginViewPanel({ kind }: { kind: PluginPanelKind }) {
       <header className="terminal-panel-header plugin-view-panel-header">
         <h2 className="plugin-view-panel-title"><PuzzleIcon /><span className="plugin-view-panel-name">{entry.title}</span><span className="plugin-view-panel-plugin" title={name}>{name}</span></h2>
         <button type="button" className="tool-button" aria-label={maximized ? t('BrowserSidePanel.restore') : t('BrowserSidePanel.maximize')} data-tooltip={maximized ? t('BrowserSidePanel.restore') : t('BrowserSidePanel.maximize')} onClick={() => setPluginPanelMaximized(kind, !maximized)}>{maximized ? <RestoreIcon /> : <MaximizeIcon />}</button>
-        <button type="button" className="tool-button" aria-label={close} data-tooltip={close} onClick={() => togglePluginPanel(ref.plugin, ref.view)}><CloseIcon /></button>
+        <button type="button" className="tool-button" aria-label={close} data-tooltip={close} onClick={() => togglePluginPanel(host, ref.plugin, ref.view)}><CloseIcon /></button>
       </header>
       {target === null
         ? <div className="plugin-view-panel-body"><p className="pv-empty plugin-view-panel-empty">{t('PluginView.noTarget')}</p></div>

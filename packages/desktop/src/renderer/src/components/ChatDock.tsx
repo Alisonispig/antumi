@@ -1,7 +1,7 @@
 import { holdsSquadResult } from '../attention'
 import { t, tr } from '../i18n'
 import { useContext, useState, type ReactNode } from 'react'
-import { focusPaneInput, useCore } from '../core-store'
+import { focusPaneInput, useCore, useHostKey } from '../core-store'
 import { setSchedulesOpen } from '../window-store'
 import { composerDraft } from '../composer-drafts'
 import { useShortcutLabel } from '../keyboard-shortcuts'
@@ -109,6 +109,7 @@ export function PendingRequests({ conversation, pending, tools, modes, escapeToS
 // What is scheduled to go on in this chat later, above the composer, each to manage or cancel. A
 // run that is to approve the waiting plan stands in for the plan card, so it offers the way back.
 function ChatSchedules({ runs, planWaiting }: { runs: readonly ScheduledRun[]; planWaiting: boolean }) {
+  const host = useHostKey()
   if (runs.length === 0) return null
   const now = Date.now()
   return (
@@ -119,10 +120,10 @@ function ChatSchedules({ runs, planWaiting }: { runs: readonly ScheduledRun[]; p
           <span className="chat-queued-text" title={runAction(run)}>{runAction(run)}</span>
           <span className="chat-queued-actions">
             {planWaiting && approvesPlan(run) && (
-              <button type="button" className="link-button" title={t('ChatDock.handlePlanNowHint')} onClick={() => void cancelSchedule(run.id)}>{t('ChatDock.handlePlanNow')}</button>
+              <button type="button" className="link-button" title={t('ChatDock.handlePlanNowHint')} onClick={() => void cancelSchedule(host, run.id)}>{t('ChatDock.handlePlanNow')}</button>
             )}
             <button type="button" className="chat-queued-action" aria-label={t('ChatDock.manageSchedule')} data-tooltip={t('ChatDock.manageSchedule')} data-tooltip-side="top-end" onClick={() => setSchedulesOpen(true)}><ClockIcon /></button>
-            <button type="button" className="chat-queued-action" aria-label={t('ChatDock.cancelSchedule')} data-tooltip={t('ChatDock.cancelSchedule')} data-tooltip-side="top-end" onClick={() => void cancelSchedule(run.id)}><CloseIcon /></button>
+            <button type="button" className="chat-queued-action" aria-label={t('ChatDock.cancelSchedule')} data-tooltip={t('ChatDock.cancelSchedule')} data-tooltip-side="top-end" onClick={() => void cancelSchedule(host, run.id)}><CloseIcon /></button>
           </span>
         </div>
       ))}

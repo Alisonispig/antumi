@@ -2,13 +2,15 @@ import { t } from './i18n'
 import { useEffect, useState } from 'react'
 import { ATTACHMENT_CHUNK_BYTES, IMAGE_MIME_TYPES, MAX_ATTACHMENT_BYTES, MAX_IMAGE_NAME_LENGTH, type RpcConnection, type TaskImage } from '@antumi/protocol'
 import { base64ToBytes, bytesToBase64 } from './base64'
-import { perform, useCore } from './core-store'
+import { perform, useHostKey } from './core-store'
 import { useWindow } from './window-store'
 import { ImageCache } from './image-cache'
+import { coreOf, perHost } from './hosts'
+import type { HostKey } from '../../shared/backend-location'
 
 // Images come from core in chunks and are shown through object URLs; nothing loads from the web.
-async function loadImage(id: string): Promise<string | null> {
-  const { rpc } = useCore.getState()
+async function loadImage(host: HostKey, id: string): Promise<string | null> {
+  const { rpc } = coreOf(host).getState()
   if (!rpc) {
     return null
   }
@@ -21,9 +23,10 @@ async function loadImage(id: string): Promise<string | null> {
   return URL.createObjectURL(new Blob(parts, { type: info.mime }))
 }
 
-const cache = new ImageCache(loadImage, (url) => URL.revokeObjectURL(url))
+const cacheOf = perHost((host) => new ImageCache((id) => loadImage(host, id), (url) => URL.revokeObjectURL(url)))
 
 export function useImageUrl(id: string): string | null {
+  const cache = cacheOf(useHostKey())
   const [url, setUrl] = useState<string | null>(null)
   useEffect(() => {
     // No id: the image comes from elsewhere (a file a reply names), not from core.
@@ -42,7 +45,7 @@ export function useImageUrl(id: string): string | null {
       live = false
       handle.release()
     }
-  }, [id])
+  }, [cache, id])
   return url
 }
 
@@ -78,7 +81,7 @@ function nameOf(file: File): string {
   return base === 'image' ? '' : base.slice(0, MAX_IMAGE_NAME_LENGTH)
 }
 
-export async function uploadImageFiles(files: readonly File[]): Promise<TaskImage[]> {
+export async function uploadImageFiles(host: HostKey, files: readonly File[]): Promise<TaskImage[]> {
   const uploaded: TaskImage[] = []
   for (const file of files) {
     if (file.size > MAX_ATTACHMENT_BYTES) {
@@ -86,7 +89,7 @@ export async function uploadImageFiles(files: readonly File[]): Promise<TaskImag
       continue
     }
     const bytes = new Uint8Array(await file.arrayBuffer())
-    const info = await perform(async (rpc) => {
+    const info = await perform(host, async (rpc) => {
       const uploadId = await uploadAttachment(rpc, bytes)
       return rpc.call('attachments.commit', { uploadId })
     })

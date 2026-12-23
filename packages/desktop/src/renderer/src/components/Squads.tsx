@@ -3,7 +3,7 @@ import './squad-org.css'
 import { t, tr } from '../i18n'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { agentMode, forChannels, takesWork, AgentKind, SquadFields, SquadMember, squadMemberMode, squadTeamModes, type Squad } from '@antumi/protocol'
-import { openConversationDraft, perform, useCore, useDiscussionPresetsSupported, useReadsByInstruction, useSquadMemberModesSupported, useSquadsSupported } from '../core-store'
+import { openConversationDraft, useCore, useDiscussionPresetsSupported, useReadsByInstruction, useSquadMemberModesSupported, useSquadsSupported, useHostKey, usePerform } from '../core-store'
 import { selectSquad, useWindow } from '../window-store'
 import { squadCopySeed } from '../configuration-copy'
 import { useInstalledAgents } from '../installed-agents'
@@ -24,6 +24,7 @@ import { ListSearch } from './ListSearch'
 import { narrowList, searchNeedle } from '../list-search'
 import { withGroupSections } from '../agent-groups'
 import { askConfirm } from '../confirm-dialog'
+import { coreOf } from '../hosts'
 
 const LEADER_DUTY = () => t('Squads.leaderDuty')
 
@@ -183,12 +184,14 @@ function SquadCard({ squad }: { squad: Squad }) {
 }
 
 function OverviewActions({ squad, onEdit, onCopy }: { squad: Squad; onEdit: () => void; onCopy: () => void }) {
+  const host = useHostKey()
+  const perform = usePerform()
   const [busy, setBusy] = useState(false)
   const archived = squad.archivedAt !== null
   const archive = async () => {
     setBusy(true)
     const changed = await perform((rpc) => rpc.call('squads.archive', { id: squad.id, archived: !archived }))
-    if (changed) useCore.setState((state) => ({ squads: { ...state.squads, [changed.id]: changed } }))
+    if (changed) coreOf(host).setState((state) => ({ squads: { ...state.squads, [changed.id]: changed } }))
     setBusy(false)
   }
   return (
@@ -343,6 +346,7 @@ function ChartSeat({ member, lead, selected, flagged, onSelect }: { member: Squa
 }
 
 function SquadEditor({ squad, seed, onDone }: { squad: Squad | null; seed?: SquadFields; onDone: (saved: boolean) => void }) {
+  const host = useHostKey()
   const installed = useInstalledAgents()
   const defaultProvider = (agent: AgentKind) => usePreferences.getState().defaultProviders[agent] ?? null
   const profiles = useCore((state) => state.agentProfiles)
@@ -400,7 +404,7 @@ function SquadEditor({ squad, seed, onDone }: { squad: Squad | null; seed?: Squa
     saving.current = true
     setStatus({ state: 'saving' })
     const failure: { message: string | null } = { message: null }
-    const saved = await saveSquad(parsed.data, squad.id, () => false, (message) => { failure.message = message })
+    const saved = await saveSquad(host, parsed.data, squad.id, () => false, (message) => { failure.message = message })
     saving.current = false
     if (!saved) { setStatus({ state: 'error', message: failure.message ?? t('Squads.checkSquadConfiguration') }); return false }
     lastSaved.current = JSON.stringify(next)
@@ -432,7 +436,7 @@ function SquadEditor({ squad, seed, onDone }: { squad: Squad | null; seed?: Squa
     }
     saving.current = true
     setBusy(true)
-    const saved = await saveSquad(parsed.data, squad?.id, () => form.current !== null, (message) => {
+    const saved = await saveSquad(host, parsed.data, squad?.id, () => form.current !== null, (message) => {
       if (form.current) showSaveError(message)
     })
     saving.current = false
@@ -448,7 +452,7 @@ function SquadEditor({ squad, seed, onDone }: { squad: Squad | null; seed?: Squa
         </p>
       )}
       <fieldset className="squad-fields" disabled={busy}>
-        {!baseline && <p className="squad-block-hint muted">{t('Squads.createWithAgentHint')}<button type="button" className="link-button" onClick={() => openConversationDraft()}>{t('AgentsPageHeader.openNewConversation')}</button></p>}
+        {!baseline && <p className="squad-block-hint muted">{t('Squads.createWithAgentHint')}<button type="button" className="link-button" onClick={() => openConversationDraft(host)}>{t('AgentsPageHeader.openNewConversation')}</button></p>}
         <div className="squad-fields-row">
         <label className="squad-field squad-field-name">{tr('Squads.squadName', { value1: <input className="input" autoFocus={!squad} value={name} maxLength={200} required placeholder={t('Squads.forExampleWebsiteTeam')} onChange={(event) => setName(event.target.value)} /> })}</label>
         <label className="squad-field squad-field-description">{tr('Squads.shortDescription', { value1: <input className="input" value={description} maxLength={2000} placeholder={t('Squads.whatThisSquadDoesShownInTheSquad')} onChange={(event) => setDescription(event.target.value)} /> })}</label>

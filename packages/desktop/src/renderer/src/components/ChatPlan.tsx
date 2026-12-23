@@ -12,7 +12,7 @@ import { TranslateButton, useTranslated } from './TranslateButton'
 import { useResponder } from './ChatRequestCards'
 import { ChatPicker } from './ChatPicker'
 import { SchedulePicker } from './SchedulePicker'
-import { perform, useCore, usePlanModesSupported, useSchedulesSupported } from '../core-store'
+import { useCore, usePlanModesSupported, useSchedulesSupported, usePerform, useHostKey } from '../core-store'
 import { useWindow } from '../window-store'
 import { setPreference, usePreferences, type Preferences } from '../preferences'
 import { ContextMenu, type MenuPoint } from './ContextMenu'
@@ -23,6 +23,7 @@ import { agentDescriptor, hasReadOnlyFence, type AgentKind } from '@antumi/proto
 
 // Approving later, once the quota is back: an empty scheduled message approves the plan waiting.
 function SchedulePlanButton({ conversationId }: { conversationId: string }) {
+  const host = useHostKey()
   const [open, setOpen] = useState(false)
   const close = useCallback(() => setOpen(false), [])
   return (
@@ -33,7 +34,7 @@ function SchedulePlanButton({ conversationId }: { conversationId: string }) {
           align="end"
           title={t('ChatPlan.scheduleApprovalOfThisPlan')}
           note={t('ChatPlan.approveAndStartWhenDueWithoutWaitingFor')}
-          onSchedule={async (notBefore) => (await createSchedule({ kind: 'conversation', conversationId, text: '' }, notBefore)) !== null}
+          onSchedule={async (notBefore) => (await createSchedule(host, { kind: 'conversation', conversationId, text: '' }, notBefore)) !== null}
           onClose={close}
         />
       )}
@@ -154,6 +155,7 @@ const SUBMIT_LABEL: Record<PlanChoice, string> = localized(() => ({ run: t('Chat
 const PREVIEW_LINES = 12
 
 export function ChatPlanCard({ conversationId, item, modes }: { conversationId: string; item: PlanItem; modes: readonly string[] }) {
+  const perform = usePerform()
   const surface = useChatSurface()
   const { busy, respond } = useResponder(conversationId, item.requestId)
   const [note, setNote] = useState('')

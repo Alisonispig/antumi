@@ -2,7 +2,7 @@ import { t, tr } from '../i18n'
 import { memo, useEffect, useState } from 'react'
 import type { Terminal } from '@antumi/protocol'
 import { addQuote } from '../chat-quotes'
-import { closeTerminal, openTerminal, toggleTerminalPanel, useCore, useWindowAndCore, useTerminalCommandsSupported, type CoreState } from '../core-store'
+import { closeTerminal, openTerminal, toggleTerminalPanel, useCore, useWindowAndCore, useTerminalCommandsSupported, type CoreState, useHostKey } from '../core-store'
 import { selectTerminal, setTerminalMaximized, useWindow, type WindowState } from '../window-store'
 import { hideThisPanel, quoteFromPanel, thisPanelKind } from '../panel-window-page'
 import { ProfileAvatar } from './AgentAvatar'
@@ -67,7 +67,7 @@ function QuoteSelection({ terminal, dismiss }: { terminal: Terminal; dismiss: ()
 }
 
 // Finite commands show how they ended; agent terminals also show whose they are.
-function TabLabel({ terminal, agent, profile }: { terminal: Terminal; agent: ReturnType<typeof useCore.getState>['conversations'][string]['agent'] | null; profile: ReturnType<typeof useCore.getState>['conversations'][string]['profile'] }) {
+function TabLabel({ terminal, agent, profile }: { terminal: Terminal; agent: CoreState['conversations'][string]['agent'] | null; profile: CoreState['conversations'][string]['profile'] }) {
   if (!terminal.command) return <>{terminal.title}</>
   const failed = terminal.exited && terminal.exitCode !== 0
   return (
@@ -113,6 +113,7 @@ const TerminalTab = memo(function TerminalTab({ terminal, active }: { terminal: 
 // The dock puts them below the browser when both are open. Hiding the panel leaves them running in
 // the daemon; closing a tab ends what runs in it.
 export function TerminalPanel({ windowed = false }: { windowed?: boolean }) {
+  const host = useHostKey()
   const shortcut = usePanelShortcut('toggle-terminal')
   const terminals = useCore((s) => s.terminals)
   const activeId = useWindow((s) => s.activeTerminalId)
@@ -128,7 +129,7 @@ export function TerminalPanel({ windowed = false }: { windowed?: boolean }) {
               <TerminalTab key={terminal.id} terminal={terminal} active={terminal.id === active?.id} />
             ))}
           </div>
-          <button type="button" className="tool-button terminal-tab-add" aria-label={t('TerminalPanel.newTerminal')} data-tooltip={t('TerminalPanel.newTerminal')} onClick={() => void openTerminal()}>
+          <button type="button" className="tool-button terminal-tab-add" aria-label={t('TerminalPanel.newTerminal')} data-tooltip={t('TerminalPanel.newTerminal')} onClick={() => void openTerminal(host)}>
             <PlusIcon />
           </button>
         </div>
@@ -145,7 +146,7 @@ export function TerminalPanel({ windowed = false }: { windowed?: boolean }) {
             {maximized ? <RestoreIcon /> : <MaximizeIcon />}
           </button>
         )}
-        <button type="button" className="tool-button" aria-label={t('TerminalPanel.hideTerminal')} data-tooltip={[t('TerminalPanel.hideTerminalKeepsRunning'), shortcut].filter(Boolean).join(' ')} onClick={windowed ? hideThisPanel : () => void toggleTerminalPanel()}>
+        <button type="button" className="tool-button" aria-label={t('TerminalPanel.hideTerminal')} data-tooltip={[t('TerminalPanel.hideTerminalKeepsRunning'), shortcut].filter(Boolean).join(' ')} onClick={windowed ? () => hideThisPanel(host) : () => void toggleTerminalPanel(host)}>
           <CloseIcon />
         </button>
       </header>

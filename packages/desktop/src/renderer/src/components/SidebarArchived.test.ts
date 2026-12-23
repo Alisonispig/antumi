@@ -1,12 +1,11 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { Conversation, createRpcClient, Discussion, type RpcConnection } from '@antumi/protocol'
-import { useCore } from '../core-store'
 import { useWindow } from '../window-store'
 import { usePreferences } from '../preferences'
 import { ConversationList } from './ConversationList'
+import { testCore, renderToStaticMarkup } from '../test-host'
 
 // Read the live store instead of Zustand's fixed SSR hydration snapshot.
 vi.mock('zustand', async (importOriginal) => {
@@ -28,11 +27,11 @@ const discussion = (n: number, title: string, archivedAt: number | null) => Disc
 })
 
 beforeEach(() => {
-  useCore.setState(useCore.getInitialState(), true)
+  testCore.setState(testCore.getInitialState(), true)
   useWindow.setState(useWindow.getInitialState(), true)
   const client = createRpcClient(() => {})
   const rpc: RpcConnection = { ...client, features: ['discussions', 'discussion-archive', 'conversation-archive'], close: () => {}, closed: new Promise(() => {}) }
-  useCore.setState({
+  testCore.setState({
     connection: 'connected', rpc,
     conversations: { [id(1)]: chat(1, '在用的会话', null), [id(2)]: chat(2, '归档的会话', 5) },
     discussions: { [id(3)]: discussion(3, '在用的群聊', null), [id(4)]: discussion(4, '归档的群聊', 5) }
@@ -44,7 +43,7 @@ describe('conversations and group chats in the sidebar', () => {
   it('keeps the most urgent status compact while the tooltip includes every state', () => {
     const first = { ...chat(1, '等待批准', null), sessionId: 's', chat: { turn: 'awaiting' as const } }
     const second = { ...chat(2, '正在运行', null), sessionId: 's', chat: { turn: 'running' as const } }
-    useCore.setState({ conversations: { [first.id]: first, [second.id]: second }, discussions: {}, unseen: { [second.id]: true } })
+    testCore.setState({ conversations: { [first.id]: first, [second.id]: second }, discussions: {}, unseen: { [second.id]: true } })
     usePreferences.setState({ foldedConversationGroups: ['project:group:无项目'] })
     const html = renderToStaticMarkup(createElement(ConversationList))
     expect(html).toContain('title="1 个等你处理 · 1 个有新回复 · 1 个运行中"')
@@ -54,7 +53,7 @@ describe('conversations and group chats in the sidebar', () => {
   })
 
   it('shows activity only in folded headings and preserves unread state when the group opens', () => {
-    useCore.setState({ unseen: { [id(1)]: true } })
+    testCore.setState({ unseen: { [id(1)]: true } })
     usePreferences.setState({ foldedConversationGroups: ['project:group:无项目'] })
     const folded = renderToStaticMarkup(createElement(ConversationList))
     expect(folded).toContain('conversation-group-activity')
@@ -64,9 +63,9 @@ describe('conversations and group chats in the sidebar', () => {
     const opened = renderToStaticMarkup(createElement(ConversationList))
     expect(opened).not.toContain('conversation-group-activity')
     expect(opened).toContain('data-glyph="unseen"')
-    expect(useCore.getState().unseen[id(1)]).toBe(true)
+    expect(testCore.getState().unseen[id(1)]).toBe(true)
     usePreferences.setState({ foldedConversationGroups: ['project:group:无项目'] })
-    useCore.setState({ unseen: {} })
+    testCore.setState({ unseen: {} })
     expect(renderToStaticMarkup(createElement(ConversationList))).not.toContain('conversation-group-activity')
   })
 
@@ -85,7 +84,7 @@ describe('conversations and group chats in the sidebar', () => {
   })
 
   it('uses the list order until overridden and keeps archive options available when folded', () => {
-    useCore.setState({ conversations: { [id(1)]: chat(1, 'Alpha', 5), [id(2)]: chat(2, 'Bravo', 6) }, discussions: {} })
+    testCore.setState({ conversations: { [id(1)]: chat(1, 'Alpha', 5), [id(2)]: chat(2, 'Bravo', 6) }, discussions: {} })
     usePreferences.setState({ showArchivedConversations: true, conversationSort: 'title' })
     const render = () => renderToStaticMarkup(createElement(ConversationList))
     expect(render()).toMatch(/已归档.*Alpha.*Bravo/s)
@@ -105,8 +104,8 @@ describe('conversations and group chats in the sidebar', () => {
     expect(groups).toContain('在用的群聊')
     expect(groups).not.toContain('在用的会话')
     expect(groups).toContain('仅群聊')
-    const rpc = useCore.getState().rpc
-    if (rpc) useCore.setState({ rpc: { ...rpc, features: ['conversation-archive'] } })
+    const rpc = testCore.getState().rpc
+    if (rpc) testCore.setState({ rpc: { ...rpc, features: ['conversation-archive'] } })
     const old = renderToStaticMarkup(createElement(ConversationList))
     expect(old).toContain('在用的会话')
     expect(old).not.toContain('在用的群聊')

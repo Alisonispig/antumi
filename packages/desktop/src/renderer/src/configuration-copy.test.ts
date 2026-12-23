@@ -1,10 +1,10 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { AgentProfile, AgentProfileFields, DiscussionPreset, DiscussionPresetFields, Routine, RoutineFields, Squad, SquadFields } from '@antumi/protocol'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { profileCopyDraftKey, readProfileDraft, saveProfileDraft, useAgentProfileDraft } from './agent-profile-drafts'
 import { agentProfileCopySeed, discussionPresetCopySeed, routineCopySeed, squadCopySeed } from './configuration-copy'
 import { setLocale } from './i18n'
+import { renderToStaticMarkup } from './test-host'
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 const metadata = { id: id(1), archivedAt: 3, createdAt: 1, updatedAt: 2 }

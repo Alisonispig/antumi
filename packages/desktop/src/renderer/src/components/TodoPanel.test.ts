@@ -1,12 +1,12 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { Task, type TodoGroup } from '@antumi/protocol'
 import { receiveTodos } from '../conversation-todos'
-import { revealChatTodo, selectConversation, useCore } from '../core-store'
+import { revealChatTodo, selectConversation } from '../core-store'
 import { clearChatTodoReveal, useWindow } from '../window-store'
 import { TodoPanel } from './TodoPanel'
+import { testCore, renderToStaticMarkup } from '../test-host'
 
 vi.hoisted(() => {
   vi.stubGlobal('window', { antumi: undefined, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }), addEventListener() {}, removeEventListener() {} })
@@ -36,7 +36,7 @@ const groups: TodoGroup[] = [
 ]
 
 beforeEach(() => {
-  useCore.setState({ ...useCore.getInitialState() }, true)
+  testCore.setState({ ...testCore.getInitialState() }, true)
   useWindow.setState(useWindow.getInitialState(), true)
   receiveTodos('conv-1', groups)
 })
@@ -89,7 +89,7 @@ describe('TodoPanel', () => {
       createdAt: 1,
       updatedAt: 1
     })
-    useCore.setState({ tasks: { 'task-1': leaderTask } })
+    testCore.setState({ tasks: { 'task-1': leaderTask } })
     useWindow.setState({ section: 'tasks', selectedId: 'task-1', taskMemberConversationId: 'member-1' })
     revealChatTodo(target)
     expect(useWindow.getState().taskMemberConversationId).toBeNull()

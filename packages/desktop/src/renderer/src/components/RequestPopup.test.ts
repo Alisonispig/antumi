@@ -1,12 +1,11 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import type { StateCreator } from 'zustand'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Squad, SquadRun, Task, type Conversation } from '@antumi/protocol'
-import { useCore } from '../core-store'
 import { useWindow } from '../window-store'
 import { setLocale } from '../i18n'
 import { RequestPopup, followRequestPopup } from './RequestPopup'
+import { testCore, renderToStaticMarkup } from '../test-host'
 
 const bridge = vi.hoisted(() => ({
   wanted: (_wanted: boolean) => {}
@@ -49,7 +48,7 @@ const uuid = (n: number) => `${String(n).padStart(8, '0')}-0000-4000-8000-000000
 
 beforeEach(() => {
   setLocale('zh-CN')
-  useCore.setState(useCore.getInitialState(), true)
+  testCore.setState(testCore.getInitialState(), true)
   useWindow.setState(useWindow.getInitialState(), true)
   followRequestPopup()
   bridge.wanted(true)
@@ -94,7 +93,7 @@ describe('RequestPopup squad member queue', () => {
       chat: { turn: 'awaiting', request: { requestId: 'req-l', kind: 'question', tool: null, title: '确认发布范围', decisions: [], open: 1 } }
     }
 
-    useCore.setState({
+    testCore.setState({
       tasks: { [squadTask.id]: squadTask },
       squadRuns: { [runId]: squadRun },
       conversations: { [memberId]: member, [leaderId]: leader }

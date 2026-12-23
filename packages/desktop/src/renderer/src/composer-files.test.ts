@@ -1,12 +1,11 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRpcClient, type RpcConnection } from '@antumi/protocol'
 import { CLIPBOARD_TYPE, placeTargets, type MentionedText } from './chat-mentions'
 import { pathForFile } from './desktop-bridge'
 import { holdPaste, keepHeldPastes, lostPastes, pastedLines, useComposerFiles } from './composer-files'
-import { useCore } from './core-store'
 import { useWindow } from './window-store'
+import { seedConversation, testCore, renderToStaticMarkup } from './test-host'
 
 vi.mock('./desktop-bridge', async (load) => ({
   ...await load<typeof import('./desktop-bridge')>(),
@@ -30,11 +29,12 @@ function connect(commit: 'keep' | 'fail') {
     queueMicrotask(() => client.receive(JSON.stringify({ jsonrpc: '2.0', id, ...reply })))
   })
   const rpc: RpcConnection = { ...client, features: ['pasted-text'], close() {}, closed: new Promise(() => {}) }
-  useCore.setState({ rpc, connection: 'connected' })
+  testCore.setState({ rpc, connection: 'connected' })
+  seedConversation(CONVERSATION)
   return methods
 }
 
-beforeEach(() => { useCore.setState(useCore.getInitialState(), true); useWindow.setState(useWindow.getInitialState(), true) })
+beforeEach(() => { testCore.setState(testCore.getInitialState(), true); useWindow.setState(useWindow.getInitialState(), true) })
 
 describe('pastedLines', () => {
   it('counts lines however they end, a last line break adding none', () => {

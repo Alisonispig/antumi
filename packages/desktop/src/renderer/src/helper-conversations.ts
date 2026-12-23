@@ -1,11 +1,13 @@
 import { useEffect } from 'react'
 import { agentDescriptor, canHaveHelper, quickModel, type ChatCatalog, type ChatPermissionMode, type Conversation, type RpcConnection } from '@antumi/protocol'
-import { perform, showView, useCore } from './core-store'
+import { perform, showView, useCore, useHostKey } from './core-store'
 import { useWindow } from './window-store'
 import type { InspectorTab } from './components/Inspector'
 import { addQuote } from './chat-quotes'
 import { usePreferences } from './preferences'
 import { providerSmallModel } from './model-provider-choice'
+import { coreOf, hostOf, hostInFront } from './hosts'
+import type { HostKey } from '../../shared/backend-location'
 
 // The model provider a helper runs on: its parent's, where the parent's agent runs on one.
 export function helperProvider(parent: Pick<Conversation, 'modelProvider' | 'route'>): string | undefined {
@@ -14,8 +16,9 @@ export function helperProvider(parent: Pick<Conversation, 'modelProvider' | 'rou
 
 // On a provider, its small model as the agent names it (Claude adds [1m], OpenCode the provider).
 export function helperModel(parent: Conversation, catalog: ChatCatalog | null): string | null {
+  const host = hostOf(parent.id)
   const providerId = helperProvider(parent)
-  const provider = providerId ? useCore.getState().modelProviders.find((each) => each.id === providerId) : undefined
+  const provider = providerId ? coreOf(host).getState().modelProviders.find((each) => each.id === providerId) : undefined
   if (provider) return providerSmallModel(catalog, provider.smallModel)
   return usePreferences.getState().quickModels[parent.agent] || quickModel(agentDescriptor(parent.agent).quickModels, catalog)
 }
@@ -34,8 +37,8 @@ export function useHelperSupported(parent: Conversation | undefined): boolean {
 }
 
 // Whether a new helper may be given the main conversation's latest messages.
-export function helperContextSupported(): boolean {
-  return useCore.getState().rpc?.features.includes('helper-context') ?? false
+export function helperContextSupported(host: HostKey): boolean {
+  return coreOf(host).getState().rpc?.features.includes('helper-context') ?? false
 }
 
 // The helper's tab, wherever one can be opened: first once it exists, last while it is only a
@@ -50,8 +53,8 @@ export function helperDraftKey(parentId: string): string {
   return `helper:${parentId}`
 }
 
-function remember(conversation: Conversation): Conversation {
-  useCore.setState((state) => ({ conversations: { ...state.conversations, [conversation.id]: conversation } }))
+function remember(host: HostKey | null, conversation: Conversation): Conversation {
+  coreOf(host).setState((state) => ({ conversations: { ...state.conversations, [conversation.id]: conversation } }))
   return conversation
 }
 
@@ -68,33 +71,35 @@ async function readHelper(rpc: RpcConnection, parentId: string): Promise<Convers
 }
 
 export function useHelper(parentId: string | null): Conversation | null {
+  const host = useHostKey()
   const rpc = useCore((state) => state.rpc)
   const helper = useCore((state) => parentId ? helperFor(state.conversations, parentId) : null)
   useEffect(() => {
     if (!parentId || !rpc?.features.includes('conversation-helper')) return
     let current = true
     void readHelper(rpc, parentId).then((found) => {
-      if (current && found && useCore.getState().rpc === rpc) remember(found)
+      if (current && found && coreOf(host).getState().rpc === rpc) remember(host, found)
     }).catch(() => {})
     return () => { current = false }
-  }, [rpc, parentId])
+  }, [rpc, parentId, host])
   return helper
 }
 
 // A double click shares discovery and creation; uniqueness is also enforced by core.
 const pending = new WeakMap<RpcConnection, Map<string, Promise<Conversation | null>>>()
 export function ensureHelper(parent: Conversation, choice?: { model: string | null; effort: string | null; permissionMode: ChatPermissionMode; context?: boolean }): Promise<Conversation | null> {
-  const rpc = useCore.getState().rpc
+  const host = hostOf(parent.id)
+  const rpc = coreOf(host).getState().rpc
   if (!rpc?.features.includes('conversation-helper') || !canHaveHelper(parent)) return Promise.resolve(null)
-  const known = helperFor(useCore.getState().conversations, parent.id)
+  const known = helperFor(coreOf(host).getState().conversations, parent.id)
   if (known) return Promise.resolve(known)
   let creates = pending.get(rpc)
   if (!creates) { creates = new Map(); pending.set(rpc, creates) }
   const existing = creates.get(parent.id)
   if (existing) return existing
-  const result = perform(async () => {
+  const result = perform(host, async () => {
     const found = await readHelper(rpc, parent.id)
-    if (found) return remember(found)
+    if (found) return remember(host, found)
     const providerId = helperProvider(parent)
     const catalog = choice ? null : await rpc.call('conversations.chatCatalog', { agent: parent.agent, ...(providerId ? { modelProvider: providerId } : {}) })
     const model = choice ? choice.model : helperModel(parent, catalog)
@@ -104,7 +109,7 @@ export function ensureHelper(parent: Conversation, choice?: { model: string | nu
       ...(model ? { model } : {}), ...(choice?.effort ? { effort: choice.effort } : {}),
       ...(choice?.context && rpc.features.includes('helper-context') ? { helperContext: true } : {})
     })
-    return remember(created)
+    return remember(host, created)
   }).finally(() => creates.delete(parent.id))
   creates.set(parent.id, result)
   return result
@@ -130,15 +135,17 @@ export function openHelper(parent: Conversation, inspector: 'task' | 'conversati
 }
 
 export function handToHelper(parent: Conversation, selection: string, inspector: 'task' | 'conversation'): void {
-  if (!selection.trim() || !useCore.getState().rpc?.features.includes('conversation-helper') || !canHaveHelper(parent)) return
-  const helper = helperFor(useCore.getState().conversations, parent.id)
+  const host = hostOf(parent.id)
+  if (!selection.trim() || !coreOf(host).getState().rpc?.features.includes('conversation-helper') || !canHaveHelper(parent)) return
+  const helper = helperFor(coreOf(host).getState().conversations, parent.id)
   addQuote(helper?.id ?? helperDraftKey(parent.id), null, selection)
   openHelper(parent, inspector)
 }
 
 // The conversation in front, as the helper's parent: the selected one, or the selected task's chat.
 function frontParent(): { parent: Conversation; inspector: 'task' | 'conversation' } | null {
-  const s = useCore.getState()
+  const host = hostInFront(useWindow.getState())
+  const s = coreOf(host).getState()
   const w = useWindow.getState()
   const id = w.section === 'conversations' ? w.selectedConversationId
     : w.section === 'tasks' && w.selectedId ? s.tasks[w.selectedId]?.conversationId ?? null : null

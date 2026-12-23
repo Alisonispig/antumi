@@ -1,13 +1,12 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { Conversation } from '@antumi/protocol'
-import { useCore } from '../core-store'
 import { useWindow } from '../window-store'
 import { usePreferences } from '../preferences'
 import { translationKey, useTranslations } from '../translation'
 import { SelectionTranslation } from './ChatContextMenu'
+import { testCore, renderToStaticMarkup } from '../test-host'
 
 vi.hoisted(() => {
   vi.stubGlobal('window', { antumi: undefined, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }), addEventListener() {}, removeEventListener() {} })
@@ -29,7 +28,7 @@ const key = translationKey(id, `selection:${text}`, 'zh-CN', '')
 const render = () => renderToStaticMarkup(createElement(SelectionTranslation, { conversationId: id, text, onClose: () => {} }))
 
 beforeEach(() => {
-  useCore.setState({ ...useCore.getInitialState(), conversations: { [id]: Conversation.parse({
+  testCore.setState({ ...testCore.getInitialState(), conversations: { [id]: Conversation.parse({
     id, title: '会话', titleLocked: false, agent: 'claude', workspacePath: '/w', projectPaths: [], managedWorkspace: false, sessionId: null, createdAt: 0, updatedAt: 0
   }) } }, true)
   useWindow.setState(useWindow.getInitialState(), true)

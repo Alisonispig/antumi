@@ -1,5 +1,5 @@
 import { CLAUDE_AUTO_COMPACT_MAX, CLAUDE_AUTO_COMPACT_MIN, type ChatSettings } from '@antumi/protocol'
-import { setChatSettings, useCore } from '../core-store'
+import { setChatSettings, useCore, useHostKey } from '../core-store'
 import { t } from '../i18n'
 import { PromptSuggestionsRow } from './PromptSuggestionsSetting'
 import { SettingsRow, Toggle } from './SettingsControls'
@@ -11,6 +11,7 @@ export function claudeRuntimeShown(_settings: ChatSettings): boolean {
 }
 
 export function ClaudeRuntimeFields() {
+  const host = useHostKey()
   const tokens = useCore((state) => state.chatSettings?.claudeAutoCompactWindow)
   const userBrowser = useCore((state) => state.chatSettings?.userBrowser)
   return <>
@@ -18,14 +19,14 @@ export function ClaudeRuntimeFields() {
     {tokens !== undefined && (
       <TokenCountField key={tokens} label={t('ClaudeAutoCompactSettings.window')} description={t('ClaudeAutoCompactSettings.description')}
         tokens={tokens} min={CLAUDE_AUTO_COMPACT_MIN} max={CLAUDE_AUTO_COMPACT_MAX} placeholder="200000"
-        onSave={(next) => setChatSettings({ claudeAutoCompactWindow: next })} />
+        onSave={(next) => setChatSettings(host, { claudeAutoCompactWindow: next })} />
     )}
     {userBrowser !== undefined && (
       <SettingsRow
         label={t('SettingsPage.letClaudeCodeUseYourChrome')}
         description={t('SettingsPage.useTheClaudeInChromeExtensionToOpen')}
         control={(labelId) => (
-          <Toggle labelId={labelId} checked={userBrowser} onChange={(next) => void setChatSettings({ userBrowser: next })} />
+          <Toggle labelId={labelId} checked={userBrowser} onChange={(next) => void setChatSettings(host, { userBrowser: next })} />
         )}
       />
     )}

@@ -1,13 +1,18 @@
 import { useState, type ComponentProps } from 'react'
-import { useCore } from '../core-store'
+import { useHostKey } from '../core-store'
+import { coreOf, perHost } from '../hosts'
 
 // Counts jump as a connection loads what it holds, and that is no news; only a change once it has
 // settled is marked.
 const SETTLE_MS = 2000
-let settledAt = Number.POSITIVE_INFINITY
-useCore.subscribe((next, previous) => {
-  if (next.connection === previous.connection) return
-  settledAt = next.connection === 'connected' ? Date.now() + SETTLE_MS : Number.POSITIVE_INFINITY
+const settlingOf = perHost((host) => {
+  const core = coreOf(host)
+  const from = (connection: ReturnType<typeof core.getState>['connection']) => connection === 'connected' ? Date.now() + SETTLE_MS : Number.POSITIVE_INFINITY
+  const settling = { until: from(core.getState().connection) }
+  core.subscribe((next, previous) => {
+    if (next.connection !== previous.connection) settling.until = from(next.connection)
+  })
+  return settling
 })
 
 type CountChange = { up: boolean; n: number }
@@ -21,11 +26,12 @@ export function countChange(previous: number, next: number, last: CountChange | 
 // rolls it, as less to do needs no one's attention. Kept mounted at zero, so the first one arriving
 // is a rise too.
 export function CountBadge({ count, className, ...props }: { count: number } & Omit<ComponentProps<'span'>, 'children'>) {
+  const settling = settlingOf(useHostKey())
   const [seen, setSeen] = useState(count)
   const [change, setChange] = useState<CountChange | null>(null)
   if (count !== seen) {
     setSeen(count)
-    setChange(countChange(seen, count, change, Date.now() >= settledAt))
+    setChange(countChange(seen, count, change, Date.now() >= settling.until))
   }
   if (count <= 0) return null
   // A new key restarts the animation on every change, even one following straight on another.

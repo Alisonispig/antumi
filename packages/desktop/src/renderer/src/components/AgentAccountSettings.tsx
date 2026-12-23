@@ -1,7 +1,7 @@
 import { getLanguage, getLocale, t } from '../i18n'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { AGENT_KINDS, DEFAULT_ACCOUNT, accountAuthState, accountUsage, accountsSupported, activeAccount, agentDescriptor, isAgentKind, type AccountCredits, type AccountKey, type AgentAccount, type AgentKind } from '@antumi/protocol'
-import { activateAccount, addAccount, signInLink, useSignInLinkSupported, removeAccount, renameAccount, signOutAccount, useAccountSignOutSupported, setAccountAutoSwitch, setAccountCheckin, setAccountCheckinEnabled, setAccountCredits, setAccountKey, clearAccountCredits, beginAccountBrowserSignIn, accountBrowserSignInState, useAccountBrowserSignInEditions, setChatSettings, signInAccount, useAccountCheckinStatusSupported, useAccountCreditsSupported, useAccountNativeCheckinSupported, useAccountOwnCheckinSupported, useAccountKeysSupported, useCore } from '../core-store'
+import { activateAccount, addAccount, signInLink, useSignInLinkSupported, removeAccount, renameAccount, signOutAccount, useAccountSignOutSupported, setAccountAutoSwitch, setAccountCheckin, setAccountCheckinEnabled, setAccountCredits, setAccountKey, clearAccountCredits, beginAccountBrowserSignIn, accountBrowserSignInState, useAccountBrowserSignInEditions, setChatSettings, signInAccount, useAccountCheckinStatusSupported, useAccountCreditsSupported, useAccountNativeCheckinSupported, useAccountOwnCheckinSupported, useAccountKeysSupported, useCore, useHostKey } from '../core-store'
 import { setSettingsOpen, showError, showTerminal } from '../window-store'
 import { accountName, accountsOf } from '../agent-accounts'
 import { filesHere } from '../desktop-bridge'
@@ -89,18 +89,19 @@ function CreditsForm({ submit, onCancel }: { submit: (credits: AccountCredits) =
 
 // The browser sign-in as the service's own client does it: the page to open (or copy), and the wait until the user has finished there.
 function BrowserSignIn({ agent, id, onClose }: { agent: AgentKind; id: string; onClose: () => void }) {
+  const host = useHostKey()
   const [url, setUrl] = useState<string | null>(null)
   const [state, setState] = useState<{ state: string; error: string | null }>({ state: 'waiting', error: null })
   const [copied, setCopied] = useState(false)
   useEffect(() => {
     let stopped = false
     let timer: ReturnType<typeof setTimeout> | undefined
-    void beginAccountBrowserSignIn(agent, id).then((page) => {
+    void beginAccountBrowserSignIn(host, agent, id).then((page) => {
       if (stopped) return
       if (!page) { setState({ state: 'failed', error: '' }); return }
       setUrl(page)
       const look = async () => {
-        const now = await accountBrowserSignInState(agent, id)
+        const now = await accountBrowserSignInState(host, agent, id)
         if (stopped) return
         if (now) setState(now)
         if (!now || now.state === 'waiting') timer = setTimeout(() => void look(), 2000)
@@ -108,7 +109,7 @@ function BrowserSignIn({ agent, id, onClose }: { agent: AgentKind; id: string; o
       timer = setTimeout(() => void look(), 2000)
     })
     return () => { stopped = true; if (timer) clearTimeout(timer) }
-  }, [agent, id])
+  }, [agent, id, host])
   return (
     <div className="account-sign-in-link">
       {url && state.state === 'waiting' && <>
@@ -126,6 +127,7 @@ function BrowserSignIn({ agent, id, onClose }: { agent: AgentKind; id: string; o
 }
 
 function AccountRow({ account, active, checkinEnabled }: { account: AgentAccount; active: boolean; checkinEnabled: boolean }) {
+  const host = useHostKey()
   const [renaming, setRenaming] = useState<string | null>(null)
   const [removing, setRemoving] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
@@ -157,12 +159,12 @@ function AccountRow({ account, active, checkinEnabled }: { account: AgentAccount
   const inBrowser = keyed && browserEditions.includes(account.edition ?? '')
   const canSignOut = own && account.signedIn && signOutSupported && Boolean(agentDescriptor(account.agent).accountSignOut)
   const signOut = async () => {
-    const after = await signOutAccount(account.agent, account.id)
+    const after = await signOutAccount(host, account.agent, account.id)
     if (!after) return
     setSigningOut(false)
     setOtherSignIn(after.signedIn)
   }
-  const signIn = () => inBrowser ? setBrowsing(true) : keyed ? setRekeying(true) : void act(() => signInAccount(account.agent, account.id))
+  const signIn = () => inBrowser ? setBrowsing(true) : keyed ? setRekeying(true) : void act(() => signInAccount(host, account.agent, account.id))
   const detail = [accountDetail(account), account.plan].filter(Boolean).join(' · ')
   const trigger = useRef<HTMLButtonElement>(null)
   const [menu, setMenu] = useState<MenuPoint | null>(null)
@@ -174,7 +176,7 @@ function AccountRow({ account, active, checkinEnabled }: { account: AgentAccount
   const rename = async (event: FormEvent) => {
     event.preventDefault()
     if (renaming === null) return
-    await act(() => renameAccount(account.agent, account.id, renaming.trim() || null))
+    await act(() => renameAccount(host, account.agent, account.id, renaming.trim() || null))
     setRenaming(null)
   }
   return (
@@ -194,7 +196,7 @@ function AccountRow({ account, active, checkinEnabled }: { account: AgentAccount
         <div className="account-entry-actions">
           {checking ? null
             : !account.signedIn ? (own && credits ? null : <button type="button" className="button" disabled={busy} onClick={signIn}>{inBrowser ? t('AgentAccounts.browserSignIn') : keyed ? t('AgentAccounts.changeKey') : t('AgentAccounts.signIn')}</button>)
-            : !active && <button type="button" className="button" disabled={busy} onClick={() => void act(() => activateAccount(account.agent, account.id))}>{t('AgentAccounts.makeActive')}</button>}
+            : !active && <button type="button" className="button" disabled={busy} onClick={() => void act(() => activateAccount(host, account.agent, account.id))}>{t('AgentAccounts.makeActive')}</button>}
           <button type="button" className="icon-button" ref={trigger} disabled={busy} aria-label={t('SettingsPage.manageNamedAccount', { name: accountName(account) })} aria-haspopup="menu" aria-expanded={menu !== null} onClick={(event) => {
             const box = event.currentTarget.getBoundingClientRect()
             setMenu(menu ? null : { x: box.right, y: box.bottom + 4 })
@@ -204,7 +206,7 @@ function AccountRow({ account, active, checkinEnabled }: { account: AgentAccount
             <button type="button" role="menuitem" className="menu-item" onClick={() => { closeMenu(); setRenaming(account.label ?? '') }}>{t('AgentAccounts.rename')}</button>
             {inBrowser && <button type="button" role="menuitem" className="menu-item" onClick={() => { closeMenu(); setRekeying(true) }}>{t('AgentAccounts.changeKey')}</button>}
             {takesCredits && <button type="button" role="menuitem" className="menu-item" onClick={() => { closeMenu(); setGivingCredits(true) }}>{account.credits ? t('AgentAccounts.creditsChange') : t('AgentAccounts.creditsGive')}</button>}
-            {takesCredits && account.credits && <button type="button" role="menuitem" className="menu-item" onClick={() => { closeMenu(); void act(() => clearAccountCredits(account.agent, account.id)) }}>{t('AgentAccounts.creditsRemove')}</button>}
+            {takesCredits && account.credits && <button type="button" role="menuitem" className="menu-item" onClick={() => { closeMenu(); void act(() => clearAccountCredits(host, account.agent, account.id)) }}>{t('AgentAccounts.creditsRemove')}</button>}
             {canSignOut && <button type="button" role="menuitem" className="menu-item" onClick={() => { closeMenu(); setOtherSignIn(false); setSigningOut(true) }}>{t('AgentAccounts.signOut')}</button>}
             {!own && <button type="button" role="menuitem" className="menu-item" onClick={() => { closeMenu(); setRemoving(true) }}>{t('ChatCommandSettings.delete')}</button>}
           </ContextMenu>}
@@ -217,14 +219,14 @@ function AccountRow({ account, active, checkinEnabled }: { account: AgentAccount
       {((hasCheckin && account.credits) || signInCheckin) && <SettingsRow
         label={t('AgentAccounts.creditsCheckin')}
         description={signInCheckin && ownCheckin ? ownCheckin.hint : t('AgentAccounts.creditsCheckinHint')}
-        control={(labelId) => <Toggle labelId={labelId} checked={Boolean(account.checkin)} disabled={busy} onChange={(on) => void act(() => setAccountCheckin(account.agent, account.id, on))} />}
+        control={(labelId) => <Toggle labelId={labelId} checked={Boolean(account.checkin)} disabled={busy} onChange={(on) => void act(() => setAccountCheckin(host, account.agent, account.id, on))} />}
       />}
       {account.loginNote === 'ended' && <span className="settings-quota-note" role="alert">{t('AgentAccounts.loginEnded')}</span>}
       {account.loginNote && account.loginNote !== 'ended' && <span className="settings-quota-note">{t('AgentAccounts.loginRenewFailed', { value1: account.loginNote })}</span>}
       {account.creditsFrom === 'browser' && !account.loginNote && <span className="settings-quota-note">{t('AgentAccounts.creditsFromBrowser')}</span>}
       {browsing && <BrowserSignIn agent={account.agent} id={account.id} onClose={() => setBrowsing(false)} />}
-      {givingCredits && <CreditsForm submit={(given) => setAccountCredits(account.agent, account.id, given)} onCancel={() => setGivingCredits(false)} />}
-      {rekeying && <KeyForm agent={account.agent} withLabel={false} edition={account.edition} submit={(_label, key) => setAccountKey(account.agent, account.id, key)} onCancel={() => setRekeying(false)} />}
+      {givingCredits && <CreditsForm submit={(given) => setAccountCredits(host, account.agent, account.id, given)} onCancel={() => setGivingCredits(false)} />}
+      {rekeying && <KeyForm agent={account.agent} withLabel={false} edition={account.edition} submit={(_label, key) => setAccountKey(host, account.agent, account.id, key)} onCancel={() => setRekeying(false)} />}
       {renaming !== null && (
         <form className="chat-command-actions" onSubmit={(event) => void rename(event)}>
           <input className="input" aria-label={t('AgentAccounts.namePlaceholder')} autoFocus value={renaming} maxLength={60} placeholder={t('AgentAccounts.namePlaceholder')} onChange={(event) => setRenaming(event.target.value)} />
@@ -240,7 +242,7 @@ function AccountRow({ account, active, checkinEnabled }: { account: AgentAccount
       {otherSignIn && account.signedIn && <p className="settings-note" role="status">{t('AgentAccounts.signOutOtherSignIn', { cli: agentDescriptor(account.agent).cli })}</p>}
       {removing && <div className="account-remove-confirm">
         <p>{t('AgentAccounts.removeWarning')}</p>
-        <button type="button" className="button" disabled={busy} onClick={() => void act(() => removeAccount(account.agent, account.id))}>{t('McpSettingsSection.confirmDeletion')}</button>
+        <button type="button" className="button" disabled={busy} onClick={() => void act(() => removeAccount(host, account.agent, account.id))}>{t('McpSettingsSection.confirmDeletion')}</button>
         <button type="button" className="button ghost" disabled={busy} onClick={() => setRemoving(false)}>{t('ChatCommandSettings.cancel')}</button>
       </div>}
     </article>
@@ -254,13 +256,14 @@ function AccountRow({ account, active, checkinEnabled }: { account: AgentAccount
 // sign-in (CodeBuddy's iOA).
 // The switch, off by default, before which nothing reads an agent's sign-ins for its check-in (descriptor accountCheckin).
 function CheckinEnable({ agent, enabled }: { agent: AgentKind; enabled: boolean }) {
+  const host = useHostKey()
   const own = agentDescriptor(agent, getLocale()).accountCheckin
   const supported = useAccountOwnCheckinSupported()
   const [busy, setBusy] = useState(false)
   if (!own || !supported) return null
   const change = async (next: boolean) => {
     setBusy(true)
-    try { await setAccountCheckinEnabled(agent, next) } finally { setBusy(false) }
+    try { await setAccountCheckinEnabled(host, agent, next) } finally { setBusy(false) }
   }
   return <SettingsRow
     label={own.enable.label}
@@ -270,6 +273,7 @@ function CheckinEnable({ agent, enabled }: { agent: AgentKind; enabled: boolean 
 }
 
 function AddBrowserAccount({ agent, browserEditions }: { agent: AgentKind; browserEditions: readonly string[] }) {
+  const host = useHostKey()
   const all = agentDescriptor(agent, getLocale()).accountKeys?.editions ?? []
   const editions = all.filter((each) => browserEditions.includes(each.id))
   const keysSupported = useAccountKeysSupported()
@@ -285,7 +289,7 @@ function AddBrowserAccount({ agent, browserEditions }: { agent: AgentKind; brows
     if (!edition || busy) return
     setBusy(true)
     try {
-      const added = await addAccount(agent, label.trim() || null, undefined, undefined, edition)
+      const added = await addAccount(host, agent, label.trim() || null, undefined, undefined, edition)
       if (added) { setSigning(added.id); setAdding(false); setLabel('') }
     } finally {
       setBusy(false)
@@ -303,7 +307,7 @@ function AddBrowserAccount({ agent, browserEditions }: { agent: AgentKind; brows
           <button type="submit" className="button primary" disabled={busy || !edition}>{t('AgentAccounts.browserSignIn')}</button>
         </form>
         : keying
-          ? <KeyForm agent={agent} withLabel submit={async (label, key) => (await addAccount(agent, label, key)) !== null} onCancel={() => setKeying(false)} />
+          ? <KeyForm agent={agent} withLabel submit={async (label, key) => (await addAccount(host, agent, label, key)) !== null} onCancel={() => setKeying(false)} />
           : <div className="chat-command-actions account-add">
             <button type="button" className="button" onClick={() => setAdding(true)}>{t('AgentAccounts.add', { value1: agentLabel(agent) })}</button>
             {keyOnly && <button type="button" className="button ghost" onClick={() => setKeying(true)}>{t('AgentAccounts.addWithKey')}</button>}
@@ -314,6 +318,7 @@ function AddBrowserAccount({ agent, browserEditions }: { agent: AgentKind; brows
 }
 
 function AddAccount({ agent }: { agent: AgentKind }) {
+  const host = useHostKey()
   const keys = agentDescriptor(agent, getLocale()).accountKeys
   const keysSupported = useAccountKeysSupported()
   const browserEditions = useAccountBrowserSignInEditions(agent)
@@ -321,7 +326,7 @@ function AddAccount({ agent }: { agent: AgentKind }) {
   if (keys && browserEditions.length) return <AddBrowserAccount agent={agent} browserEditions={browserEditions} />
   if (keys && keysSupported) {
     return adding
-      ? <KeyForm agent={agent} withLabel submit={async (label, key) => (await addAccount(agent, label, key)) !== null} onCancel={() => setAdding(false)} />
+      ? <KeyForm agent={agent} withLabel submit={async (label, key) => (await addAccount(host, agent, label, key)) !== null} onCancel={() => setAdding(false)} />
       : <div className="chat-command-actions account-add"><button type="button" className="button" title={keys.hint} onClick={() => setAdding(true)}>{t('AgentAccounts.add', { value1: agentLabel(agent) })}</button></div>
   }
   // An older core adds none of an agent that takes only keys.
@@ -334,6 +339,7 @@ function AddAccount({ agent }: { agent: AgentKind }) {
 // open in a private window, since the browser's own window signs in the account it already holds). The same
 // on every system: the browser is the system's own, and the copy goes to the system clipboard.
 function SignInLink({ agent, id, onGone }: { agent: AgentKind; id: string; onGone?: () => void }) {
+  const host = useHostKey()
   const supported = useSignInLinkSupported()
   const [url, setUrl] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
@@ -344,7 +350,7 @@ function SignInLink({ agent, id, onGone }: { agent: AgentKind; id: string; onGon
     let state: PollState = POLL_START
     let timer = setTimeout(() => void look(), FIRST_LOOK_MS)
     async function look() {
-      const found = await signInLink(agent, id)
+      const found = await signInLink(host, agent, id)
       if (stopped) return
       const step = afterLook(state, found)
       state = step.state
@@ -354,7 +360,7 @@ function SignInLink({ agent, id, onGone }: { agent: AgentKind; id: string; onGon
     }
     return () => { stopped = true; clearTimeout(timer) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [supported, agent, id])
+  }, [supported, agent, id, host])
   if (!supported || !url) return null
   return (
     <div className="account-sign-in-link">
@@ -367,6 +373,7 @@ function SignInLink({ agent, id, onGone }: { agent: AgentKind; id: string; onGon
 }
 
 function NativeAccount({ agent, signedIn, account }: { agent: AgentKind; signedIn: boolean | null; account?: AgentAccount }) {
+  const host = useHostKey()
   const [starting, setStarting] = useState(false)
   const [busy, setBusy] = useState(false)
   const [renaming, setRenaming] = useState<string | null>(null)
@@ -392,7 +399,7 @@ function NativeAccount({ agent, signedIn, account }: { agent: AgentKind; signedI
   const login = async () => {
     setStarting(true)
     try {
-      const started = await signInAccount(agent, DEFAULT_ACCOUNT)
+      const started = await signInAccount(host, agent, DEFAULT_ACCOUNT)
       if (started) setTerminalId(started.id)
     } finally {
       setStarting(false)
@@ -403,7 +410,7 @@ function NativeAccount({ agent, signedIn, account }: { agent: AgentKind; signedI
     if (renaming === null) return
     setBusy(true)
     try {
-      await renameAccount(agent, DEFAULT_ACCOUNT, renaming.trim() || null)
+      await renameAccount(host, agent, DEFAULT_ACCOUNT, renaming.trim() || null)
       setRenaming(null)
     } finally {
       setBusy(false)
@@ -469,6 +476,7 @@ function accountServiceName(agent: AgentKind): string {
 }
 
 function TerminalAccount({ agent }: { agent: AgentKind }) {
+  const host = useHostKey()
   // An agent with several sites to sign in at (TRAE's China and international ones) asks which; the
   // first is the default. A core that does not know sites ignores the choice.
   const sites = agentDescriptor(agent, getLocale()).accountSites ?? []
@@ -483,7 +491,7 @@ function TerminalAccount({ agent }: { agent: AgentKind }) {
     if (label === null || busy) return
     setBusy(true)
     try {
-      const added = await addAccount(agent, label.trim() || null, undefined, site || undefined)
+      const added = await addAccount(host, agent, label.trim() || null, undefined, site || undefined)
       if (added?.signingIn) setSigningIn(added.id)
       setStarted(true)
       setLabel(null)
@@ -519,6 +527,7 @@ function TerminalAccount({ agent }: { agent: AgentKind }) {
 
 // Each agent's accounts, the one its next process starts on, and whether a usage limit moves it on.
 export function AgentAccountSettings() {
+  const host = useHostKey()
   const connected = useCore((s) => s.connection === 'connected')
   const accounts = useCore((s) => s.accounts)
   const environment = useCore((s) => s.environment)
@@ -550,7 +559,7 @@ export function AgentAccountSettings() {
         <SettingsRow
           label={t('SettingsPage.raccoonLoginPoints')}
           description={t('SettingsPage.raccoonLoginPointsHint')}
-          control={(labelId) => <Toggle labelId={labelId} checked={loginPoints} onChange={(next) => void setChatSettings({ raccoonLoginPoints: next })} />}
+          control={(labelId) => <Toggle labelId={labelId} checked={loginPoints} onChange={(next) => void setChatSettings(host, { raccoonLoginPoints: next })} />}
         />
       </div>
     </section>
@@ -566,7 +575,7 @@ export function AgentAccountSettings() {
         <SettingsRow
           label={t('AgentAccounts.autoSwitch')}
           description={t('AgentAccounts.autoSwitchDescription')}
-          control={(labelId) => <Toggle labelId={labelId} checked={accounts.autoSwitch} onChange={(next) => void setAccountAutoSwitch(next)} />}
+          control={(labelId) => <Toggle labelId={labelId} checked={accounts.autoSwitch} onChange={(next) => void setAccountAutoSwitch(host, next)} />}
         />
       </SettingsGroup>}
       {agents.map((agent) => {

@@ -1,12 +1,11 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { AgentProfile, Conversation, SquadRun, Task, createRpcClient, type RpcConnection } from '@antumi/protocol'
-import { useCore } from '../core-store'
 import { useWindow } from '../window-store'
 import { usePreferences } from '../preferences'
 import { ConversationList } from './ConversationList'
+import { testCore, renderToStaticMarkup } from '../test-host'
 
 // Read the live store instead of Zustand's fixed SSR hydration snapshot.
 vi.mock('zustand', async (importOriginal) => {
@@ -29,11 +28,11 @@ const task = (n: number) => Task.parse({
 })
 
 beforeEach(() => {
-  useCore.setState(useCore.getInitialState(), true)
+  testCore.setState(testCore.getInitialState(), true)
   useWindow.setState(useWindow.getInitialState(), true)
   const client = createRpcClient(() => {})
   const rpc: RpcConnection = { ...client, features: ['conversation-archive', 'agent-profiles', 'task-conversation-summaries', 'task-conversation-rows'], close: () => {}, closed: new Promise(() => {}) }
-  useCore.setState({ connection: 'connected', rpc, agentProfiles: { [profile.id]: profile } })
+  testCore.setState({ connection: 'connected', rpc, agentProfiles: { [profile.id]: profile } })
   usePreferences.setState({ conversationKinds: 'all', conversationGroup: 'none', conversationSort: 'created', foldedConversationGroups: [], expandedConversationFamilies: [] })
 })
 
@@ -55,7 +54,7 @@ describe('an agent\'s face in the conversation list', () => {
     })
     const leader = chat(2, '审查任务', { taskId: id(2), sessionId: 'lead', chat: { turn: 'idle' } })
     const member = chat(7, '成员', { squadRunId: run.id, sessionId: 'dev', chat: { turn: 'running' } })
-    useCore.setState({
+    testCore.setState({
       conversations: { [leader.id]: leader, [member.id]: member }, squadRuns: { [run.id]: run },
       tasks: { [id(2)]: { ...task(2), squadId: run.squad.id } },
       pullRequests: { [id(2)]: [{ taskId: id(2), repoPath: '/code/app', repo: { host: 'github', owner: 'owner', name: 'app' },
@@ -66,13 +65,13 @@ describe('an agent\'s face in the conversation list', () => {
     expect(render()).not.toContain('空闲')
     expect(render()).not.toContain('pr-chip')
     const request = { requestId: 'q', kind: 'question' as const, title: 'Which?', tool: null, decisions: [], open: 1 }
-    useCore.setState({ conversations: { [leader.id]: leader, [member.id]: { ...member, chat: { turn: 'awaiting', request } } } })
+    testCore.setState({ conversations: { [leader.id]: leader, [member.id]: { ...member, chat: { turn: 'awaiting', request } } } })
     expect(render()).toContain('data-glyph="awaiting"')
     expect(render()).toContain('等你回复')
   })
 
   it('draws a saved agent\'s own face, and still says which agent it runs on', () => {
-    useCore.setState({
+    testCore.setState({
       conversations: { [id(1)]: chat(1, '审查会话'), [id(2)]: chat(2, '审查任务') },
       tasks: { [id(2)]: task(2) }
     })

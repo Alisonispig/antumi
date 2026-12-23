@@ -1,10 +1,10 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { type RpcConnection } from '@antumi/protocol'
 import { useChat } from '../chat-state'
 import { useWindow } from '../window-store'
 import { ConversationHandoffDialog, handoffFromConversation, lastReplyText, type ConversationHandoff } from './ConversationHandoffDialog'
+import { renderToStaticMarkup } from '../test-host'
 
 const CONVERSATION_ID = '00000000-0000-4000-8000-000000000001'
 const SQUAD_ID = '00000000-0000-4000-8000-000000000004'

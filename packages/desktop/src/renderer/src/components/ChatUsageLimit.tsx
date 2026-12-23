@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { quotaVerdict, type AgentKind, type ChatItem, type Conversation } from '@antumi/protocol'
 import { accountName, accountsOf } from '../agent-accounts'
 import { useInstalledAgents } from '../installed-agents'
-import { perform, selectTask, useCore, useUsageLimitSupported } from '../core-store'
+import { selectTask, useCore, useUsageLimitSupported, usePerform } from '../core-store'
 import { setSchedulesOpen, useWindow } from '../window-store'
 import { scheduleTime, UNATTENDED_LABEL } from '../schedules'
 import { agentLabel } from '../labels'
@@ -56,6 +56,7 @@ export function ChatUsageLimitLine({ item, agent }: { item: UsageLimitItem; agen
 // take the composer's place as a request does: writing to the agent is still how the user goes on
 // another way, and that drops the wait.
 export function ChatUsageLimitCard({ conversation, item }: { conversation: Conversation; item: UsageLimitItem }) {
+  const perform = usePerform()
   const surface = useChatSurface()
   const supported = useUsageLimitSupported()
   const now = useNow(30_000)

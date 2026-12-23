@@ -70,9 +70,9 @@ vi.mock('./terminal-surface', () => ({
   unregisterShownTerminal: () => {}
 }))
 
-import { useCore } from '../core-store'
 import { useWindow } from '../window-store'
 import { acquirePooledTerminal, disposeAllPooledTerminals, pooledTerminalCount } from './terminal-pool'
+import { TEST_HOST, testCore } from '../test-host'
 
 type FakeElement = {
   className: string
@@ -130,7 +130,7 @@ describe('terminal-pool', () => {
   beforeEach(() => {
     mocks.instances.length = 0
     mocks.webglAttachCount = 0
-    useCore.setState(useCore.getInitialState(), true)
+    testCore.setState(testCore.getInitialState(), true)
     useWindow.setState(useWindow.getInitialState(), true)
     vi.stubGlobal('document', { createElement: () => makeElement(0, 0) })
     vi.stubGlobal('requestAnimationFrame', (cb: () => void) => Number(setTimeout(cb, 0)))
@@ -146,7 +146,7 @@ describe('terminal-pool', () => {
   it('reuses warm terminals across release and re-acquire, preserving scroll and skipping redundant fit', () => {
     const { rpc } = fakeRpc()
     const slot1 = makeElement(600, 400)
-    const first = acquirePooledTerminal(rpc, 'sess-1', slot1)
+    const first = acquirePooledTerminal(TEST_HOST, rpc, 'sess-1', slot1)
     expect(first.reused).toBe(false)
     expect(mocks.instances).toHaveLength(1)
     expect(mocks.instances[0]!.fitCalls).toBe(1)
@@ -160,7 +160,7 @@ describe('terminal-pool', () => {
 
     // Reopening into the same dimensions reuses the exact instance, restores line 12, and skips fit.
     const slot2 = makeElement(600, 400)
-    const second = acquirePooledTerminal(rpc, 'sess-1', slot2)
+    const second = acquirePooledTerminal(TEST_HOST, rpc, 'sess-1', slot2)
     expect(second.reused).toBe(true)
     expect(second.sessionState.cursor).toBe(4096)
     expect(mocks.instances).toHaveLength(1)
@@ -174,15 +174,15 @@ describe('terminal-pool', () => {
     const { rpc } = fakeRpc()
     const t1 = { id: '00000001-0000-4000-8000-000000000001', sessionId: 'sess-1', cwd: '/a', title: 'a', createdAt: 0 }
     const t2 = { id: '00000001-0000-4000-8000-000000000002', sessionId: 'sess-2', cwd: '/b', title: 'b', createdAt: 1 }
-    useCore.setState({ rpc, terminals: [t1, t2] })
+    testCore.setState({ rpc, terminals: [t1, t2] })
 
-    const a1 = acquirePooledTerminal(rpc, 'sess-1', makeElement())
+    const a1 = acquirePooledTerminal(TEST_HOST, rpc, 'sess-1', makeElement())
     a1.release()
-    const a2 = acquirePooledTerminal(rpc, 'sess-2', makeElement())
+    const a2 = acquirePooledTerminal(TEST_HOST, rpc, 'sess-2', makeElement())
     expect(pooledTerminalCount()).toBe(2)
 
     // Closing both terminals drops the inactive one immediately and disposes the active one on release.
-    useCore.setState({ terminals: [] })
+    testCore.setState({ terminals: [] })
     expect(mocks.instances[0]!.disposed).toBe(true)
     expect(mocks.instances[1]!.disposed).toBe(false)
     a2.release()
@@ -193,7 +193,7 @@ describe('terminal-pool', () => {
   it('caps active WebGL contexts on inactive tabs and clears pool on RPC reconnect', () => {
     const { rpc: rpc1 } = fakeRpc()
     for (let i = 0; i < 6; i++) {
-      const acquired = acquirePooledTerminal(rpc1, `sess-${i}`, makeElement())
+      const acquired = acquirePooledTerminal(TEST_HOST, rpc1, `sess-${i}`, makeElement())
       acquired.release()
     }
     const activeWebgl = mocks.instances.filter((item) => item.webglActive).length
@@ -201,23 +201,23 @@ describe('terminal-pool', () => {
     expect(pooledTerminalCount()).toBe(6)
 
     const { rpc: rpc2 } = fakeRpc()
-    useCore.setState({ rpc: rpc2 })
+    testCore.setState({ rpc: rpc2 })
     expect(pooledTerminalCount()).toBe(0)
     expect(mocks.instances.every((item) => item.disposed)).toBe(true)
   })
 
   it('keeps the terminal on screen through an RPC reconnect until it is released', () => {
     const { rpc: rpc1 } = fakeRpc()
-    useCore.setState({ rpc: rpc1 })
-    const shown = acquirePooledTerminal(rpc1, 'sess-1', makeElement())
+    testCore.setState({ rpc: rpc1 })
+    const shown = acquirePooledTerminal(TEST_HOST, rpc1, 'sess-1', makeElement())
 
     const { rpc: rpc2 } = fakeRpc()
-    useCore.setState({ rpc: rpc2 })
+    testCore.setState({ rpc: rpc2 })
     expect(mocks.instances[0]!.disposed).toBe(false)
     shown.release()
     expect(mocks.instances[0]!.disposed).toBe(true)
 
-    const again = acquirePooledTerminal(rpc2, 'sess-1', makeElement())
+    const again = acquirePooledTerminal(TEST_HOST, rpc2, 'sess-1', makeElement())
     expect(again.reused).toBe(false)
     again.release()
   })

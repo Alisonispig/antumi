@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { squadCallOpen, squadCallState, type SquadCall } from '@antumi/protocol'
-import { perform, selectTask, useCore } from '../core-store'
+import { selectTask, useCore, usePerform } from '../core-store'
 import { useWindow } from '../window-store'
 import { useTeamCalls } from '../team-calls'
 import { t } from '../i18n'
@@ -16,6 +16,7 @@ const STATE = {
 } as const
 
 export function TeamCallCard({ call, detail = false }: { call: SquadCall; detail?: boolean }) {
+  const perform = usePerform()
   const [cancelling, setCancelling] = useState(false)
   const focused = useWindow((state) => state.agentCallFocus === call.id)
   const record = useRef<HTMLElement>(null)

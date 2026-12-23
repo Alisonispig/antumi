@@ -4,11 +4,12 @@ import { create } from 'zustand'
 import type { UpdateState } from '../../../shared/app-update'
 import { getLanguage, t } from '../i18n'
 import { canStopForInstall, checkForUpdate, installUpdate, setUpdateAutomatic, setUpdatePrerelease, skipUpdate, useUpdate } from '../update-state'
-import { closeTerminal, selectConversation, useCore } from '../core-store'
+import { closeTerminal, selectConversation, useCore, useHostKey } from '../core-store'
 import { showTerminal } from '../window-store'
 import { describeBlocker } from '../blocker-label'
 import { SettingsRow, Toggle } from './SettingsControls'
 import { openReleaseNotes } from '../release-notes-state'
+import type { HostKey } from '../../../shared/backend-location'
 
 const ERROR_TEXT: Record<string, () => string> = {
   'download-failed': () => t('AppUpdate.errorDownload'),
@@ -35,8 +36,8 @@ const isMac = () => window.antumi?.platform === 'darwin'
 type Blocker = UpdateState['blockers'][number]
 // Stops only the sessions shown: one that starts meanwhile blocks the install again, and is listed
 // for the next click. The list itself, with what stopping risks, is what the user agrees to.
-function stopAndInstall(blockers: readonly Blocker[]): void {
-  void installUpdate(blockers.map(({ sessionId }) => sessionId))
+function stopAndInstall(host: HostKey, blockers: readonly Blocker[]): void {
+  void installUpdate(host, blockers.map(({ sessionId }) => sessionId))
 }
 
 // Terminals closed from the list, by session, with the name they had: once closed the app no longer
@@ -74,6 +75,7 @@ function InstallBlockers({ blockers }: { blockers: UpdateState['blockers'] }) {
 // What can be done about the newer version: install it in place where main can, else fetch the
 // installer; the release page and skipping either way.
 export function UpdateActions({ state, onSkip }: { state: UpdateState; onSkip?: () => void }) {
+  const host = useHostKey()
   const latest = state.latest
   const closed = useClosedBlockers()
   if (!latest) return null
@@ -101,9 +103,9 @@ export function UpdateActions({ state, onSkip }: { state: UpdateState; onSkip?: 
       {!state.canInstall && <p className="update-hint">{isMac() ? t('AppUpdate.manualMac') : t('AppUpdate.manualWindows')}</p>}
       <div className="update-actions">
         {state.canInstall && blocked && canStopForInstall() && state.blockers.length > 0 ? (
-          <button type="button" className="button danger" onClick={() => stopAndInstall(state.blockers)}>{t('AppUpdate.stopAndInstall')}</button>
+          <button type="button" className="button danger" onClick={() => stopAndInstall(host, state.blockers)}>{t('AppUpdate.stopAndInstall')}</button>
         ) : state.canInstall ? (
-          <button type="button" className="button primary" onClick={() => void installUpdate()}>{sessionsInTheWay ? t('AppUpdate.installDownloaded') : failedInstall ? t('AppUpdate.retry') : state.status === 'ready' ? t('AppUpdate.installDownloaded') : t('AppUpdate.installAndRestart')}</button>
+          <button type="button" className="button primary" onClick={() => void installUpdate(host)}>{sessionsInTheWay ? t('AppUpdate.installDownloaded') : failedInstall ? t('AppUpdate.retry') : state.status === 'ready' ? t('AppUpdate.installDownloaded') : t('AppUpdate.installAndRestart')}</button>
         ) : (
           latest.download && <a className="button primary" href={latest.download} target="_blank" rel="noreferrer">{t('AppUpdate.downloadInstaller')}</a>
         )}

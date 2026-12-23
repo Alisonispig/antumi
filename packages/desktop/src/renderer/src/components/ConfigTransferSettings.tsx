@@ -8,7 +8,7 @@ import {
   type ConfigTransferPreview,
   type ConfigTransferPreviewItem
 } from '@antumi/protocol'
-import { exportConfigTransfer, importConfigTransfer, previewConfigTransfer, useCore } from '../core-store'
+import { exportConfigTransfer, importConfigTransfer, previewConfigTransfer, useCore, useHostKey } from '../core-store'
 import { pickFolder } from '../desktop-bridge'
 import { t, tr } from '../i18n'
 import { SettingsGroup } from './SettingsControls'
@@ -50,6 +50,7 @@ export function previewCounts(items: readonly ConfigTransferPreviewItem[]) {
 }
 
 export function ConfigTransferSettings() {
+  const host = useHostKey()
   const [categories, setCategories] = useState<ConfigTransferCategory[]>([...CATEGORIES])
   const [busy, setBusy] = useState<'export' | 'preview' | 'import' | 'folder' | null>(null)
   const [message, setMessage] = useState('')
@@ -81,7 +82,7 @@ export function ConfigTransferSettings() {
     if (busy || categories.length === 0) return
     setBusy('export')
     setMessage('')
-    const bundle = await exportConfigTransfer(categories)
+    const bundle = await exportConfigTransfer(host, categories)
     setBusy(null)
     if (!bundle) return
     saveExport(bundle)
@@ -98,7 +99,7 @@ export function ConfigTransferSettings() {
   const refresh = async () => {
     if (!text || busy) return
     setBusy('preview')
-    const found = await previewConfigTransfer(text, mappings)
+    const found = await previewConfigTransfer(host, text, mappings)
     setBusy(null)
     if (!found) return
     setConflicts((current) => Object.fromEntries(found.items.flatMap((item) => {
@@ -128,7 +129,7 @@ export function ConfigTransferSettings() {
       setMessage(t('ConfigTransfer.readFailed'))
       return
     }
-    const found = await previewConfigTransfer(content)
+    const found = await previewConfigTransfer(host, content)
     setBusy(null)
     if (!found) return
     setText(content)
@@ -160,7 +161,7 @@ export function ConfigTransferSettings() {
     const chosen = preview.items.flatMap((item) => item.action === 'conflict'
       ? [{ category: item.category, sourceId: item.sourceId, choice: conflicts[itemKey(item)] ?? 'keep' }]
       : [])
-    const imported = await importConfigTransfer({ token: preview.token, conflicts: chosen, pathMappings: reviewedPaths })
+    const imported = await importConfigTransfer(host, { token: preview.token, conflicts: chosen, pathMappings: reviewedPaths })
     setBusy(null)
     if (!imported) return
     setResult(imported)

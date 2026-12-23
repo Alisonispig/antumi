@@ -1,7 +1,7 @@
 import { useId, useMemo, useState } from 'react'
 import type { Conversation } from '@antumi/protocol'
 import { t } from '../i18n'
-import { selectConversation, useCore } from '../core-store'
+import { selectConversation, useCore, useHostKey } from '../core-store'
 import { agentLabel } from '../labels'
 import { timeAgo } from '../conversation-state'
 import { archivedByProject, type ArchivedGroup } from '../archived-conversations'
@@ -10,9 +10,11 @@ import { ProfileAvatar } from './AgentAvatar'
 import { AgentIcon, ChevronRightIcon } from './icons'
 import { Spinner } from './Spinner'
 import { projectName } from './ProjectPicker'
+import { coreOf } from '../hosts'
 
 // Picked by row, by project or all at once, then deleted together. Rows leave as core says they went.
 export function ArchivedConversationSettings() {
+  const host = useHostKey()
   const connected = useCore((s) => s.connection === 'connected')
   const conversations = useCore((s) => s.conversations)
   const groups = useMemo(() => archivedByProject(Object.values(conversations), projectName), [conversations])
@@ -46,10 +48,10 @@ export function ArchivedConversationSettings() {
     if (!picked.length || busy) return
     setBusy(true)
     try {
-      await deleteConversations(picked.map((conversation) => conversation.id))
+      await deleteConversations(host, picked.map((conversation) => conversation.id))
     } finally {
       // What went is gone from the store; only what is still archived stays picked.
-      const left = new Set(Object.values(useCore.getState().conversations).filter((each) => each.archivedAt != null).map((each) => each.id))
+      const left = new Set(Object.values(coreOf(host).getState().conversations).filter((each) => each.archivedAt != null).map((each) => each.id))
       setChosen((current) => new Set([...current].filter((id) => left.has(id))))
       setBusy(false)
     }

@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import type { AgentKind, ConversationConfiguration, Discussion, DiscussionFormat, DiscussionPreset, SourceTaskDraft, SourceUpdateTarget, SquadPlanRef, TaskSource } from '@antumi/protocol'
+import type { HostKey } from '../../shared/backend-location'
 import type { PanelKind } from '../../shared/panel-window'
 import type { InspectorTab } from './components/Inspector'
 import { closePanelWindow, focusPanelWindow, sendPanelCommand } from './desktop-bridge'
@@ -32,8 +33,8 @@ export type WindowState = {
   selectedSquadId: string | null
   squadDraft: boolean
   selectedDiscussionId: string | null
-  // The plugin page the plugin section shows.
-  pluginPage: PluginPageRef | null
+  // The plugin page the plugin section shows, and the host whose plugin it is.
+  pluginPage: (PluginPageRef & { host: HostKey }) | null
   taskMemberConversationId: string | null
   selectedId: string | null
   view: TaskView
@@ -57,15 +58,15 @@ export type WindowState = {
   settingsOpen: boolean
   // Which settings section to show when settings open; null keeps the first.
   settingsSection: string | null
-  settingsCodingRulesProject: string | null
+  settingsCodingRulesProject: { host: HostKey; path: string } | null
   // The source inbox takes the right-hand pane instead of a task.
   inboxOpen: boolean
-  // The inbox tab last shown, as an inboxKey; the tabs appear once two sources are signed in.
-  inboxTab: string | null
+  // The inbox tab last shown, as an inboxKey and the host it is on; the tabs appear once two sources are signed in.
+  inboxTab: { host: HostKey; key: string } | null
   // Git keeps its selected checkout while the user navigates.
   gitPanelOpen: boolean
   gitMaximized: boolean
-  gitLocation: { project: string; workspace: string } | null
+  gitLocation: { host: HostKey; project: string; workspace: string } | null
   // Worktrees open as a page over the current content.
   worktreesOpen: boolean
   // And the page of what runs later: its routines, or its reservations (预约).
@@ -82,17 +83,23 @@ export type WindowState = {
   filesMaximized: boolean
   // Folders the user picked in the files panel over what they look at, while they still look at it
   // (the context it was picked in); null to follow it.
-  filesFolders: { scope: FileScope; context: string } | null
+  filesFolders: { host: HostKey; scope: FileScope; context: string } | null
   // The browser panel in the shared utility dock.
   browserPanelOpen: boolean
   browserMaximized: boolean
   // Panels showing in a window of their own, so the dock leaves them out.
   panelWindows: PanelKind[]
+  // Whose panel each was moved out, kept once its window closed: what it hands back is that host's.
+  panelWindowHosts: Partial<Record<PanelKind, HostKey>>
   // Top to bottom among the utility panels that are open; reopening one moves it to the end.
   utilityPanelOrder: UtilityPanelKind[]
+  // Whose plugin each plugin panel shows: two hosts may have the same plugin.
+  pluginPanelHosts: Partial<Record<PluginPanelKind, HostKey>>
   // The plugin panel shown alone in the dock, if one is.
   pluginPanelMaximized: PluginPanelKind | null
   activeTerminalId: string | null
+  // The host the new-conversation page is to start on.
+  conversationDraftHost: HostKey | null
   // Whether the new-conversation page starts one agent or a group chat.
   conversationDraftMode: DraftMode
   // What the page carries over when it switches between one agent and a group: what was written,
@@ -112,6 +119,7 @@ export type WindowState = {
   // The saved preset a new group chat starts from, if any: a new object each time, so the page starts over.
   discussionDraftPreset: { key: string; preset: DiscussionPreset } | null
   newTaskOpen: boolean
+  newTaskHost: HostKey | null
   // What the new task dialog starts from when it opens on a task already begun, as the board's quick add hands over.
   newTaskDraft: NewTaskDraft | null
   taskLaunchId: string | null
@@ -125,7 +133,7 @@ export type WindowState = {
   search: SearchCategory | null
   // The agent whose usage card to open, asked from outside the status bar (a quota notification);
   // the status bar clears it once open.
-  usageCardAgent: AgentKind | null
+  usageCardAgent: { host: HostKey; agent: AgentKind } | null
   // The existing group chat currently open in the Save as Config modal; null when closed.
   saveDiscussionPresetTarget: Discussion | null
   // The last failure to tell the user of, from whatever core: the window has one place to say it.
@@ -177,9 +185,12 @@ export const useWindow = create<WindowState>()(() => ({
   browserPanelOpen: false,
   browserMaximized: false,
   panelWindows: [],
+  panelWindowHosts: {},
   utilityPanelOrder: [],
+  pluginPanelHosts: {},
   pluginPanelMaximized: null,
   activeTerminalId: null,
+  conversationDraftHost: null,
   conversationDraftMode: 'single',
   conversationDraftCarry: null,
   conversationDraftProjects: null,
@@ -189,6 +200,7 @@ export const useWindow = create<WindowState>()(() => ({
   discussionDraftFrom: null,
   discussionDraftPreset: null,
   newTaskOpen: false,
+  newTaskHost: null,
   newTaskDraft: null,
   taskLaunchId: null,
   squadLaunch: false,
@@ -234,11 +246,11 @@ export function openCodingRulesSettings(): void {
   setSettingsOpen(true, 'coding-rules')
 }
 
-export function openProjectCodingRules(projectPath: string): void {
-  setSettingsOpen(true, 'coding-rules', projectPath)
+export function openProjectCodingRules(host: HostKey, projectPath: string): void {
+  setSettingsOpen(true, 'coding-rules', { host, path: projectPath })
 }
 
-export function setSettingsOpen(open: boolean, section: string | null = null, codingRulesProject: string | null = null): void {
+export function setSettingsOpen(open: boolean, section: string | null = null, codingRulesProject: WindowState['settingsCodingRulesProject'] = null): void {
   useWindow.setState({ settingsOpen: open, settingsSection: section, settingsCodingRulesProject: codingRulesProject, ...(open ? { overviewOpen: false } : {}) })
 }
 
@@ -253,8 +265,8 @@ export function openDiscussionPresets(): void {
 }
 
 // A plugin's page, full size in the main pane. Whatever else is selected stays so, for leaving it.
-export function openPluginPage(plugin: string, page: string): void {
-  useWindow.setState({ section: 'plugin', pluginPage: { plugin, page }, ...PAGES_CLOSED })
+export function openPluginPage(host: HostKey, plugin: string, page: string): void {
+  useWindow.setState({ section: 'plugin', pluginPage: { host, plugin, page }, ...PAGES_CLOSED })
 }
 
 // Back to the conversations, as they were before the page opened.
@@ -268,23 +280,23 @@ export function selectDiscussion(id: string | null): void {
 
 // The new page set to a group chat on `text`, with the members and projects of `from`, in `format`
 // where one is asked for: going on from what a group chat produced.
-export function openDiscussionDraftWith(from: Discussion, text: string, format?: DiscussionFormat): void {
-  openDiscussionDraft(from)
+export function openDiscussionDraftWith(host: HostKey, from: Discussion, text: string, format?: DiscussionFormat): void {
+  openDiscussionDraft(host, from)
   useWindow.setState({ conversationDraftCarry: { text, projects: [...from.projectPaths], agent: null, model: null, ...(format ? { format } : {}) } })
 }
 
 // The new page, set to a group chat. from: a group whose members, projects and options it starts with.
-export function openDiscussionDraft(from?: Discussion): void {
-  useWindow.setState({ selectedConversationId: null, selectedDiscussionId: null, section: 'conversations', conversationDraft: true, conversationDraftMode: 'group', conversationDraftCarry: null, conversationDraftProjects: null, conversationDraftIssue: null, conversationDraftFrom: null, discussionDraftFrom: from ? { discussion: from } : null, discussionDraftPreset: null, draftProfileId: null, ...PAGES_CLOSED })
+export function openDiscussionDraft(host: HostKey, from?: Discussion): void {
+  useWindow.setState({ selectedConversationId: null, selectedDiscussionId: null, section: 'conversations', conversationDraft: true, conversationDraftHost: host, conversationDraftMode: 'group', conversationDraftCarry: null, conversationDraftProjects: null, conversationDraftIssue: null, conversationDraftFrom: null, discussionDraftFrom: from ? { discussion: from } : null, discussionDraftPreset: null, draftProfileId: null, ...PAGES_CLOSED })
 }
 
 // Opens a fresh group chat draft prefilled from a saved config. Topic and projects stay per-session.
-export function openDiscussionDraftPreset(preset: DiscussionPreset): void {
-  useWindow.setState({ selectedConversationId: null, selectedDiscussionId: null, section: 'conversations', conversationDraft: true, conversationDraftMode: 'group', conversationDraftCarry: null, conversationDraftProjects: null, conversationDraftIssue: null, conversationDraftFrom: null, discussionDraftFrom: null, discussionDraftPreset: { key: crypto.randomUUID(), preset }, draftProfileId: null, ...PAGES_CLOSED })
+export function openDiscussionDraftPreset(host: HostKey, preset: DiscussionPreset): void {
+  useWindow.setState({ selectedConversationId: null, selectedDiscussionId: null, section: 'conversations', conversationDraft: true, conversationDraftHost: host, conversationDraftMode: 'group', conversationDraftCarry: null, conversationDraftProjects: null, conversationDraftIssue: null, conversationDraftFrom: null, discussionDraftFrom: null, discussionDraftPreset: { key: crypto.randomUUID(), preset }, draftProfileId: null, ...PAGES_CLOSED })
 }
 
-export function setInboxTab(key: string): void {
-  useWindow.setState({ inboxTab: key })
+export function setInboxTab(host: HostKey, key: string): void {
+  useWindow.setState({ inboxTab: { host, key } })
 }
 
 export function setWorktreesOpen(open: boolean): void {
@@ -494,10 +506,14 @@ export function showTerminal(id: string): void {
   useWindow.setState((s) => ({ activeTerminalId: id, ...shownUtilityPanel(s, 'terminal') }))
 }
 
+function pluginPanelOpen(s: WindowState, host: HostKey, kind: PluginPanelKind): boolean {
+  return s.utilityPanelOrder.includes(kind) && s.pluginPanelHosts[kind] === host
+}
+
 // A plugin's panel (a view with slot 'panel'): open or put away, as a built-in one is.
-export function togglePluginPanel(plugin: string, view: string): void {
+export function togglePluginPanel(host: HostKey, plugin: string, view: string): void {
   const kind = pluginPanelKind(plugin, view)
-  useWindow.setState((s) => (s.utilityPanelOrder.includes(kind) ? hiddenUtilityPanel(s, kind) : shownUtilityPanel(s, kind)))
+  useWindow.setState((s) => pluginPanelOpen(s, host, kind) ? hiddenUtilityPanel(s, kind) : { ...shownUtilityPanel(s, kind), pluginPanelHosts: { ...s.pluginPanelHosts, [kind]: host } })
 }
 
 export function setPluginPanelMaximized(kind: PluginPanelKind, maximized: boolean): void {
@@ -540,8 +556,8 @@ export function toggleFilesPanel(): void {
   useWindow.setState((s) => (s.filesPanelOpen ? hiddenUtilityPanel(s, 'files') : shownUtilityPanel(s, 'files')))
 }
 
-export function openGit(workspace?: string): void {
-  if (workspace) setGitLocation(workspace, workspace)
+export function openGit(host: HostKey, workspace?: string): void {
+  if (workspace) setGitLocation(host, workspace, workspace)
   if (panelIsOut('git')) {
     if (workspace) sendPanelCommand('git', { type: 'show-git', location: { project: workspace, workspace } })
     focusPanelWindow('git')
@@ -562,8 +578,8 @@ export function setGitMaximized(maximized: boolean): void {
   useWindow.setState({ gitMaximized: maximized, ...(maximized ? { terminalMaximized: false, portsMaximized: false, browserMaximized: false, filesMaximized: false } : {}) })
 }
 
-export function setGitLocation(project: string, workspace: string): void {
-  useWindow.setState({ gitLocation: { project, workspace } })
+export function setGitLocation(host: HostKey, project: string, workspace: string): void {
+  useWindow.setState({ gitLocation: { host, project, workspace } })
 }
 
 // --- The new-conversation page ---
@@ -588,8 +604,12 @@ export function conversationDraftKey(draftProfileId: string | null, from: Window
 
 export type NewTaskDraft = { title: string; details?: string; repos: readonly string[]; agent: AgentKind | null; squadId?: string | null; profileId?: string | null; sourceDraft?: { conversationId: string; source: TaskSource; draft: SourceTaskDraft } }
 
-export function setNewTaskOpen(open: boolean, draft: NewTaskDraft | null = null): void {
-  useWindow.setState({ newTaskOpen: open, newTaskDraft: open ? draft : null })
+export function openNewTask(host: HostKey | null, draft: NewTaskDraft | null = null): void {
+  useWindow.setState({ newTaskOpen: true, newTaskHost: host, newTaskDraft: draft })
+}
+
+export function closeNewTask(): void {
+  useWindow.setState({ newTaskOpen: false, newTaskHost: null, newTaskDraft: null })
 }
 
 export function openSearch(category: SearchCategory = 'all'): void {
@@ -620,8 +640,12 @@ export function closeSaveDiscussionPreset(): void {
   useWindow.setState({ saveDiscussionPresetTarget: null })
 }
 
-export function openUsageCard(agent: AgentKind | null): void {
-  useWindow.setState({ usageCardAgent: agent })
+export function openUsageCard(host: HostKey, agent: AgentKind): void {
+  useWindow.setState({ usageCardAgent: { host, agent } })
+}
+
+export function usageCardOpened(): void {
+  useWindow.setState({ usageCardAgent: null })
 }
 
 export function showError(message: string): void {
@@ -630,4 +654,28 @@ export function showError(message: string): void {
 
 export function dismissError(): void {
   useWindow.setState({ error: null })
+}
+
+// --- The host the window starts on ---
+
+// What the window holds of a host under the name it had, told by the one it turned out to have.
+export function renameWindowHost(from: HostKey, to: HostKey): void {
+  const named = <T extends { host: HostKey }>(held: T | null) => held?.host === from ? { ...held, host: to } : held
+  const values = <K extends string>(hosts: Partial<Record<K, HostKey>>): Partial<Record<K, HostKey>> => {
+    const renamed = { ...hosts }
+    for (const key in renamed) if (renamed[key] === from) renamed[key] = to
+    return renamed
+  }
+  useWindow.setState((s) => ({
+    pluginPage: named(s.pluginPage),
+    settingsCodingRulesProject: named(s.settingsCodingRulesProject),
+    inboxTab: named(s.inboxTab),
+    gitLocation: named(s.gitLocation),
+    filesFolders: named(s.filesFolders),
+    usageCardAgent: named(s.usageCardAgent),
+    panelWindowHosts: values(s.panelWindowHosts),
+    pluginPanelHosts: values(s.pluginPanelHosts),
+    conversationDraftHost: s.conversationDraftHost === from ? to : s.conversationDraftHost,
+    newTaskHost: s.newTaskHost === from ? to : s.newTaskHost
+  }))
 }

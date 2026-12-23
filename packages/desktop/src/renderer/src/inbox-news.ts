@@ -2,10 +2,11 @@ import { z } from 'zod'
 import { create } from 'zustand'
 import type { SourceDescriptor, SourceInbox } from '@antumi/protocol'
 import type { Notice } from './attention'
-import { useCore } from './core-store'
 import { useWindow } from './window-store'
 import { t } from './i18n'
 import { activeInboxes, inboxTab, type ActiveInbox } from './source-inboxes'
+import { coreOf } from './hosts'
+import type { HostKey } from '../../shared/backend-location'
 
 // The issues each inbox listed while the user had it in front of them, so the sidebar can tell
 // what arrived since from what they already looked over. Kept locally: without storage, every
@@ -72,14 +73,14 @@ export function inboxNoticesBetween(prev: Readonly<Record<string, SourceInbox>>,
 
 // Marks what is on screen as seen while the window is in front, as the inbox fills and when the
 // user comes back to it.
-export function startInboxSeen(): void {
+export function startInboxSeen(host: HostKey): void {
   const update = () => {
-    const { sources, inboxes } = useCore.getState()
+    const { sources, inboxes } = coreOf(host).getState()
     const { inboxOpen, inboxTab } = useWindow.getState()
     const active = activeInboxes(sources, inboxes)
-    const looking = inboxOpen && !document.hidden && document.hasFocus()
+    const looking = inboxOpen && (inboxTab === null || inboxTab.host === host) && !document.hidden && document.hasFocus()
     const seen = useInboxSeen.getState().seen
-    const next = seenAfter(seen, active, new Set(looking ? shownInboxes(active, inboxTab) : []))
+    const next = seenAfter(seen, active, new Set(looking ? shownInboxes(active, inboxTab?.key ?? null) : []))
     if (next === seen) return
     useInboxSeen.setState({ seen: next })
     try {
@@ -89,7 +90,7 @@ export function startInboxSeen(): void {
     }
   }
   update()
-  useCore.subscribe((next, prev) => {
+  coreOf(host).subscribe((next, prev) => {
     if (next.inboxes !== prev.inboxes || next.sources !== prev.sources) update()
   })
   useWindow.subscribe((next, prev) => {

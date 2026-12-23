@@ -8,7 +8,7 @@ import { dispatchesToNobody, helpSummary, restSummary, runtimeSummary, withCapab
 import { newAgentConversation } from '../pinned-agents'
 import { composerDraft } from '../composer-drafts'
 import { insertIntoComposer } from '../composer-insertions'
-import { perform, useReadsByInstruction, useAgentAvatarSupported, useAgentCoordinatorSupported, useAgentMemorySupported, useAgentPermissionsSupported, useCodingRulesEnabled, useCore, useProfileDelegationModeSupported } from '../core-store'
+import { useReadsByInstruction, useAgentAvatarSupported, useAgentCoordinatorSupported, useAgentMemorySupported, useAgentPermissionsSupported, useCodingRulesEnabled, useCore, useProfileDelegationModeSupported, useHostKey, usePerform } from '../core-store'
 import { useWindow } from '../window-store'
 import { coordinatesNow, newlyCoordinating } from '../agent-coordinator-fields'
 import { useInstalledAgents } from '../installed-agents'
@@ -48,6 +48,7 @@ import { AgentHomeStatus } from './AgentHomeStatus'
 import { AgentChannelThreads } from './AgentChannelThreads'
 import { groupSections } from '../agent-groups'
 import './agent-profile-editor.css'
+import { coreOf } from '../hosts'
 
 // A skill as the checklist names it, and the skills of each repository as its groups.
 const skillId = (ref: SkillRef) => `${ref.repo}/${ref.skill}`
@@ -119,6 +120,8 @@ function ListRow({ label, hint, value, warn, open = false, children }: { label: 
 // a new profile goes in; the form has no group field, and saving an existing profile keeps its own.
 // drafted: the user's words a new agent's draft came from (agentProfiles.draft).
 export function AgentProfileEditor({ profile, seed, template, copyFrom, imported, drafted = null, draftKey, onCancel, initialSection, groupId = null, onSaved }: { profile: AgentProfile | null; seed: AgentProfileFields | null; template: AgentProfileTemplate | null; copyFrom?: string | null; imported?: { sourceName: string | null; warnings: readonly AgentProfileMarkdownWarning[] } | null; drafted?: string | null; draftKey?: string; onCancel?: () => void; initialSection?: ProfileEditorSection; groupId?: string | null; onSaved: (profile: AgentProfile) => void }) {
+  const host = useHostKey()
+  const perform = usePerform()
   const formId = useId()
   const installed = useInstalledAgents()
   const agentDefaultModels = useCore((s) => s.chatSettings?.agentDefaultModels)
@@ -229,7 +232,7 @@ export function AgentProfileEditor({ profile, seed, template, copyFrom, imported
     const saved = await perform((rpc) => rpc.call('agentProfiles.save', { ...parsed.data, ...(profile ? { id: profile.id } : groupId ? { groupId } : {}), ...(!profile && faces && !parsed.data.avatar ? { avatar: newFace } : {}) }))
     saving.current = false
     if (saved) {
-      useCore.setState((state) => ({ agentProfiles: { ...state.agentProfiles, [saved.id]: saved } }))
+      coreOf(host).setState((state) => ({ agentProfiles: { ...state.agentProfiles, [saved.id]: saved } }))
       draft.commit(saved, saved.id)
     }
     if (!form.current) return
@@ -240,7 +243,7 @@ export function AgentProfileEditor({ profile, seed, template, copyFrom, imported
     if (!tryIt) return
     // Into the new conversation's own input, only where nothing written there would be added to.
     if (!composerDraft(null).text.trim()) insertIntoComposer(null, { text: t('ProfileEditor.tryPrompt'), images: [] })
-    newAgentConversation(saved.id)
+    newAgentConversation(host, saved.id)
   }
   const agents = installed.includes(fields.agent) ? installed : [fields.agent, ...installed]
   const channelsSupported = useChannelsSupported()
@@ -282,7 +285,7 @@ export function AgentProfileEditor({ profile, seed, template, copyFrom, imported
     if (!profile) return false
     const saved = await perform((rpc) => rpc.call('agentProfiles.save', { ...fields, audience: next, id: profile.id }))
     if (!saved) return false
-    useCore.setState((state) => ({ agentProfiles: { ...state.agentProfiles, [saved.id]: saved } }))
+    coreOf(host).setState((state) => ({ agentProfiles: { ...state.agentProfiles, [saved.id]: saved } }))
     draft.commit(saved, saved.id)
     onSaved(saved)
     return true
@@ -620,8 +623,8 @@ export function AgentProfileEditor({ profile, seed, template, copyFrom, imported
             <button type="button" className="button" disabled>{t('AgentHome.open')}</button>
           </div> : profile.archivedAt === null && <div className="agent-home-actions">
             <p className="muted" role="status">{home ? null : t('AgentHome.none')}</p>
-            {home && <button type="button" className="button" onClick={() => void resetAgentHome(profile.id)}>{t('AgentHome.reset')}</button>}
-            <button type="button" className="button" onClick={() => void openAgentHome(profile.id)}>{t('AgentHome.open')}</button>
+            {home && <button type="button" className="button" onClick={() => void resetAgentHome(host, profile.id)}>{t('AgentHome.reset')}</button>}
+            <button type="button" className="button" onClick={() => void openAgentHome(host, profile.id)}>{t('AgentHome.open')}</button>
           </div>}
           {profile && <AgentWechatAccess profile={profile} />}
           <div className="squad-field">{named(t('AgentHome.projects'), t('AgentHome.projectsHint'))}<ProjectPicker projects={(fields.projectPaths ?? []).map((path) => ({ path, worktreePath: null }))} onChange={setProjects} locked={busy} /></div>

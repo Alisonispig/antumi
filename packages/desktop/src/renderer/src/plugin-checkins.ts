@@ -1,13 +1,14 @@
-import { create } from 'zustand'
 import type { PluginCheckin, PluginCheckinPhase } from '@antumi/protocol'
 import { getLanguage, t, type MessageKey } from './i18n'
+import { createPerHostStore } from './per-host-store'
+import type { HostKey } from '../../shared/backend-location'
 
 export const PLUGIN_CHECKINS_FEATURE = 'plugin-checkins'
 
 // The check-ins of plugins' quotas, as core last sent them: it always sends them all.
 // revealed: the quota (ShownPluginQuota.key) whose row the settings are to open at, until they have.
-export const usePluginCheckins = create<{ checkins: readonly PluginCheckin[]; revealed: string | null }>()(() => ({ checkins: [], revealed: null }))
-export const receivePluginCheckins = (checkins: readonly PluginCheckin[]): void => usePluginCheckins.setState({ checkins })
+export const usePluginCheckins = createPerHostStore<{ checkins: readonly PluginCheckin[]; revealed: string | null }>(() => ({ checkins: [], revealed: null }))
+export const receivePluginCheckins = (host: HostKey, checkins: readonly PluginCheckin[]): void => usePluginCheckins.of(host).setState({ checkins })
 
 // What can be pressed: turn it on (asked about first), claim, or only look it up.
 export type CheckinAction = 'enable' | 'claim' | 'inspect'

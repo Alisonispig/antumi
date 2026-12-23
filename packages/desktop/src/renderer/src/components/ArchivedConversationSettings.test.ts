@@ -1,13 +1,12 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { Conversation } from '@antumi/protocol'
-import { useCore } from '../core-store'
 import { useWindow } from '../window-store'
 import { archivedByProject } from '../archived-conversations'
 import { projectName } from './ProjectPicker'
 import { ArchivedConversationSettings } from './ArchivedConversationSettings'
+import { testCore, renderToStaticMarkup } from '../test-host'
 
 vi.mock('zustand', async (original) => {
   const actual = await original<typeof import('zustand')>()
@@ -43,9 +42,9 @@ describe('archivedByProject', () => {
 
 describe('archived conversations settings', () => {
   beforeEach(() => {
-    useCore.setState(useCore.getInitialState(), true)
+    testCore.setState(testCore.getInitialState(), true)
     useWindow.setState(useWindow.getInitialState(), true)
-    useCore.setState({ connection: 'connected', conversations: { [id(1)]: chat(1, '在用的会话', null), [id(2)]: chat(2, '归档的会话', 5, ['/p/app']) } })
+    testCore.setState({ connection: 'connected', conversations: { [id(1)]: chat(1, '在用的会话', null), [id(2)]: chat(2, '归档的会话', 5, ['/p/app']) } })
   })
 
   it('lists only the archived ones, with a checkbox for the project and nothing picked', () => {
@@ -57,7 +56,7 @@ describe('archived conversations settings', () => {
   })
 
   it('says when there is nothing archived', () => {
-    useCore.setState({ conversations: { [id(1)]: chat(1, '在用的会话', null) } })
+    testCore.setState({ conversations: { [id(1)]: chat(1, '在用的会话', null) } })
     expect(renderToStaticMarkup(createElement(ArchivedConversationSettings))).toContain('没有已归档的会话')
   })
 })

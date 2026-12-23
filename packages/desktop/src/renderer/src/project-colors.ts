@@ -1,6 +1,7 @@
 import { PROJECT_COLORS, normalizeProjectColors, projectColorKey, sameProjectColors, type ProjectColor } from '@antumi/protocol'
-import { useCore } from './core-store'
 import { setPreference, usePreferences } from './preferences'
+import { coreOf } from './hosts'
+import type { HostKey } from '../../shared/backend-location'
 
 export { PROJECT_COLORS, defaultProjectColor, normalizeProjectColors, projectColor, projectColorKey, sameProjectColors, type ProjectColor } from '@antumi/protocol'
 
@@ -17,7 +18,7 @@ export function setProjectColor(path: string, value: ProjectColor | 'default' | 
 // Mirrors project colours between desktop preferences and core so phones and other windows show the
 // same colours. Uses a single in-flight latest-wins queue per connection so rapid toggles (such as
 // default -> purple -> default) never drop the final state or race disk writes in core.
-export function startProjectColorsMirror(): () => void {
+export function startProjectColorsMirror(host: HostKey): () => void {
   let syncedRpc: unknown = null
   let lastRemote: Record<string, ProjectColor> | null = null
   let inFlightRpc: unknown = null
@@ -25,7 +26,7 @@ export function startProjectColorsMirror(): () => void {
   let dirtyLocal = false
 
   const flush = () => {
-    const { rpc, chatSettings } = useCore.getState()
+    const { rpc, chatSettings } = coreOf(host).getState()
     if (!rpc || !rpc.features.includes('project-colors') || !chatSettings?.projectColors) return
     if (syncedRpc !== rpc || inFlightRpc === rpc) return
     const local = normalizeProjectColors(usePreferences.getState().projectColors)
@@ -41,9 +42,9 @@ export function startProjectColorsMirror(): () => void {
     failed = null
     rpc.call('system.setChatSettings', { projectColors: local }).then(
       (settings) => {
-        if (useCore.getState().rpc !== rpc) return
+        if (coreOf(host).getState().rpc !== rpc) return
         lastRemote = normalizeProjectColors(settings.projectColors ?? {})
-        useCore.setState({ chatSettings: settings })
+        coreOf(host).setState({ chatSettings: settings })
       },
       () => {
         // Wait for the next preference or connection change instead of retrying in a loop.
@@ -51,7 +52,7 @@ export function startProjectColorsMirror(): () => void {
       }
     ).finally(() => {
       if (inFlightRpc === rpc) inFlightRpc = null
-      const current = useCore.getState()
+      const current = coreOf(host).getState()
       if (current.rpc !== rpc) return
       const nowLocal = normalizeProjectColors(usePreferences.getState().projectColors)
       const nowRemote = lastRemote ?? normalizeProjectColors(current.chatSettings?.projectColors ?? {})
@@ -64,7 +65,7 @@ export function startProjectColorsMirror(): () => void {
   }
 
   const handleCore = () => {
-    const { rpc, chatSettings } = useCore.getState()
+    const { rpc, chatSettings } = coreOf(host).getState()
     if (!rpc || !rpc.features.includes('project-colors') || !chatSettings?.projectColors) {
       if (!rpc) {
         inFlightRpc = null
@@ -105,14 +106,14 @@ export function startProjectColorsMirror(): () => void {
     lastRemote = remote
   }
 
-  const offCore = useCore.subscribe((state, prev) => {
+  const offCore = coreOf(host).subscribe((state, prev) => {
     if (state.rpc === prev.rpc && state.chatSettings?.projectColors === prev.chatSettings?.projectColors) return
     handleCore()
   })
   const offPreferences = usePreferences.subscribe((state, prev) => {
     if (state.projectColors === prev.projectColors) return
     failed = null
-    const { rpc, chatSettings } = useCore.getState()
+    const { rpc, chatSettings } = coreOf(host).getState()
     if (!rpc || !rpc.features.includes('project-colors') || !chatSettings?.projectColors) {
       dirtyLocal = true
       return

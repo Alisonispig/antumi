@@ -1,7 +1,7 @@
 import { localized, t, tr } from '../i18n'
 import { useEffect, useId, useRef, useState } from 'react'
 import { isScheduleOpen, type Routine, type RoutineFields, type ScheduledRun } from '@antumi/protocol'
-import { selectConversation, setAwakeMode, useCore } from '../core-store'
+import { selectConversation, setAwakeMode, useCore, useHostKey } from '../core-store'
 import { reasonText } from '../labels'
 import { deleteRoutine, fetchRoutineRuns, isUnread, markRoutineAllSeen, nextRunText, pausedText, routineRunnerLabel, runOutcomeText, runRoutineNow, scheduleText, updateRoutine } from '../routines'
 import { scheduleTime, UNATTENDED_LABEL } from '../schedules'
@@ -21,6 +21,7 @@ const PAGE = 50
 
 // A routine's runs, newest first, fetched when the row opens and again as the routine changes.
 function History({ routine, now }: { routine: Routine; now: number }) {
+  const host = useHostKey()
   const rpc = useCore((s) => s.rpc)
   const [runs, setRuns] = useState<ScheduledRun[] | null>(null)
   const [more, setMore] = useState(false)
@@ -28,18 +29,18 @@ function History({ routine, now }: { routine: Routine; now: number }) {
   const key = `${routine.updatedAt}:${routine.lastRun?.id}:${routine.lastRun?.status}:${routine.lastRun?.finishedAt}:${routine.unread}`
   useEffect(() => {
     let current = true
-    void fetchRoutineRuns(routine.id, null).then((page) => {
+    void fetchRoutineRuns(host, routine.id, null).then((page) => {
       if (!current || !page) return
       setRuns(page)
       setMore(page.length === PAGE)
     })
     return () => { current = false }
-  }, [rpc, routine.id, key])
+  }, [rpc, routine.id, key, host])
 
   const older = async () => {
     const last = runs?.at(-1)
     if (!last) return
-    const page = await fetchRoutineRuns(routine.id, last.createdAt)
+    const page = await fetchRoutineRuns(host, routine.id, last.createdAt)
     if (!page) return
     setRuns([...(runs ?? []), ...page])
     setMore(page.length === PAGE)
@@ -87,6 +88,7 @@ export function RoutineMenu({ onCopy, onDelete }: { onCopy: () => void; onDelete
 // A rule per row: what a run needs most (its results, running it, editing it) stays at hand, the
 // rest waits in its menu, so a page of rules is not a column of red links.
 function Row({ routine, now, onEdit, onCopy }: { routine: Routine; now: number; onEdit: () => void; onCopy: () => void }) {
+  const host = useHostKey()
   const profiles = useCore((s) => s.agentProfiles)
   const conversation = useCore((s) => routine.conversationId ? s.conversations[routine.conversationId] : undefined)
   const [open, setOpen] = useState(false)
@@ -128,19 +130,19 @@ function Row({ routine, now, onEdit, onCopy }: { routine: Routine; now: number; 
           {deleting ? (
             <>
               <span className="muted routine-confirm">{t('RoutinesSection.conversationsCreatedByThisRoutineReturnToThe')}</span>
-              <button type="button" className="link-button routine-delete" onClick={() => void deleteRoutine(routine.id)}>{t('McpSettingsSection.confirmDeletion')}</button>
+              <button type="button" className="link-button routine-delete" onClick={() => void deleteRoutine(host, routine.id)}>{t('McpSettingsSection.confirmDeletion')}</button>
               <button type="button" className="link-button" onClick={() => setDeleting(false)}>{t('ChatCommandSettings.cancel')}</button>
             </>
           ) : (
             <>
               {conversation && <button type="button" className="button ghost" onClick={() => selectConversation(conversation.id)}>{t('RoutinesSection.openConversation')}</button>}
-              {routine.unread > 0 && <button type="button" className="link-button" onClick={() => markRoutineAllSeen(routine.id)}>{t('RoutinesSection.markAllAsRead')}</button>}
+              {routine.unread > 0 && <button type="button" className="link-button" onClick={() => markRoutineAllSeen(host, routine.id)}>{t('RoutinesSection.markAllAsRead')}</button>}
               {!manual && <label className="switch routine-enabled">
-                <input type="checkbox" role="switch" aria-label={t('RoutinesSection.automaticFor', { title: routine.title })} checked={routine.enabled} disabled={action !== null} onChange={(event) => { const enabled = event.currentTarget.checked; void act('toggle', () => updateRoutine(routine.id, { enabled })) }} />
+                <input type="checkbox" role="switch" aria-label={t('RoutinesSection.automaticFor', { title: routine.title })} checked={routine.enabled} disabled={action !== null} onChange={(event) => { const enabled = event.currentTarget.checked; void act('toggle', () => updateRoutine(host, routine.id, { enabled })) }} />
                 <span className="switch-track" aria-hidden="true" />
                 <span>{t('RoutinesSection.automaticRuns')}</span>
               </label>}
-              <button type="button" className="button ghost routine-run-now" aria-label={t('RoutinesSection.runOnceFor', { title: routine.title })} data-tooltip={t('RoutinesSection.runImmediatelyIgnoringTimeAndQuota')} disabled={action !== null} onClick={() => void act('run', () => runRoutineNow(routine.id))}>{action === 'run' ? <Spinner /> : <PlayIcon />}{action === 'run' ? t('MobileSettings.starting') : t('RoutinesSection.runOnce')}</button>
+              <button type="button" className="button ghost routine-run-now" aria-label={t('RoutinesSection.runOnceFor', { title: routine.title })} data-tooltip={t('RoutinesSection.runImmediatelyIgnoringTimeAndQuota')} disabled={action !== null} onClick={() => void act('run', () => runRoutineNow(host, routine.id))}>{action === 'run' ? <Spinner /> : <PlayIcon />}{action === 'run' ? t('MobileSettings.starting') : t('RoutinesSection.runOnce')}</button>
               <button type="button" className="tool-button" aria-label={t('chatTools.edit')} data-tooltip={t('chatTools.edit')} onClick={onEdit}><PencilIcon /></button>
               <button
                 type="button"
@@ -207,6 +209,7 @@ const TABS: readonly { value: Tab; label: string }[] = localized(() => ([{ value
 // and what its runs did: the runs' conversations are opened from here and nowhere else. Beside
 // them, on their own tab, templates to start one from, which is where a user without any lands first.
 export function RoutinesSection() {
+  const host = useHostKey()
   const routines = useCore((s) => s.routines)
   const mode = useCore((s) => s.chatSettings?.unattendedMode ?? 'acceptEdits')
   const settingsLink = useSettingsLink()
@@ -226,7 +229,7 @@ export function RoutinesSection() {
         actions={<button type="button" className="button primary" onClick={create}><PlusIcon />{t('RoutinesView.newRoutine')}</button>}
       />
       {awake && awake.mode !== 'on' && scheduled && (
-        <p className="routines-notice" role="note">{tr('RoutinesView.nothingRunsWhileTheComputerSleepsOnlyThe', { link: (children) => <button type="button" className="link-button" onClick={() => void setAwakeMode('on')}>{children}</button> })}</p>
+        <p className="routines-notice" role="note">{tr('RoutinesView.nothingRunsWhileTheComputerSleepsOnlyThe', { link: (children) => <button type="button" className="link-button" onClick={() => void setAwakeMode(host, 'on')}>{children}</button> })}</p>
       )}
       <section className="routines-section" aria-label={t('RoutinesSection.routineList')}>
         <div className="squads-tabs">

@@ -5,7 +5,7 @@ import { agentDescriptor, type AgentKind, type AgentProfile, type ChatItem, type
 import { showAgentCalls, useAgentCalls } from '../agent-calls'
 import { useOccludesBrowser } from '../browser-occlusion'
 import { useDisclosure } from '../chat-disclosure'
-import { DECLINED, useCore, withProjectTrust } from '../core-store'
+import { DECLINED, useCore, withProjectTrust, useHostKey } from '../core-store'
 import { agentQuestionCallIds, agentResultCallIds, deliveredQuestions, deliveredResults } from '../delegation-delivery'
 import { usePreferences } from '../preferences'
 import { t } from '../i18n'
@@ -35,6 +35,7 @@ function CallAvatar({ profile, profileId, agent }: { profile?: AgentProfile | nu
 // initial: what a call delegated before asked, to start the dialog from (`agent:<kind>` for an agent
 // called as it is), as when a call that stopped short is sent again rather than taken up.
 export function DelegationDialog({ conversation, onClose, onHistory, initial }: { conversation: Conversation; onClose(): void; onHistory(): void; initial?: { target: string; goal: string } }) {
+  const host = useHostKey()
   useOccludesBrowser()
   const dialog = useRef<HTMLDialogElement>(null)
   const titleId = useId()
@@ -111,7 +112,7 @@ export function DelegationDialog({ conversation, onClose, onHistory, initial }: 
       const target = selected.profileId ? { profileId: selected.profileId } : { agent: selected.agent, modelProvider, ...modelChoice, capability: edits ? 'develop' as const : 'readOnly' as const }
       const workspace = worktreeOffered && inWorktree ? { workspace: 'worktree' as const } : {}
       // The project's setup, asked about and tried again, as a start in a worktree is.
-      await withProjectTrust(rpc, (connection) => connection.call('agentCalls.dispatch', { id: conversation.id, ...target, ...workspace, ...(serviceTiers && serviceTier ? { serviceTier } : {}), instruction: [goal.trim(), context.trim()].filter(Boolean).join('\n\n'), ref: requestRef.current }))
+      await withProjectTrust(host, rpc, (connection) => connection.call('agentCalls.dispatch', { id: conversation.id, ...target, ...workspace, ...(serviceTiers && serviceTier ? { serviceTier } : {}), instruction: [goal.trim(), context.trim()].filter(Boolean).join('\n\n'), ref: requestRef.current }))
       onHistory()
       onClose()
     } catch (reason) {
