@@ -1,15 +1,13 @@
 import type { SpawnOptions } from 'node:child_process'
-import { antumiPaths, readCoreEndpoint, sshControlDir } from '@antumi/protocol/node'
+import { antumiPaths, sshControlDir } from '@antumi/protocol/node'
 import type { BackendLocation } from '../shared/backend-location'
 import type { StartupReports } from './backend-sessions'
 import type { BackendElsewhere } from './linux-backend/backend-elsewhere'
 import { bundledRemoteBackend, REMOTE_PLATFORMS, type RemotePlatform } from './linux-backend/bundled-archive'
 import type { LinuxBackendArchive } from './linux-backend/linux-backend'
 import { fetchNodeInto } from './linux-backend/managed-node'
-import type { SshBackendOptions } from './ssh/ssh-backend'
 import { nodeSshHost, sshExecutable, type SshHost } from './ssh/ssh-command'
 import { SshSession } from './ssh/ssh-session'
-import { WatchedSsh, type WatchedBackend } from './watched-backends'
 import { WslSession } from './wsl/wsl-session'
 
 // Makes the session for a host elsewhere, out of what this build carries: the one place that looks
@@ -63,37 +61,25 @@ export class SessionOpener {
     return config ? { ...real, spawn: (file: string, args: string[], spawnOptions: SpawnOptions) => real.spawn(file, ['-F', config, ...args], spawnOptions) } : real
   }
 
-  private sshOptions(location: Extract<BackendLocation, { kind: 'ssh' }>): SshBackendOptions {
-    return {
-      destination: location.host,
-      version: this.options.version,
-      archive: (platform) => this.remoteArchive(platform),
-      host: this.sshHost(),
-      fetchNode: fetchNodeInto(this.options.nodeCache),
-      allowSharedStorage: location.allowSharedStorage === true
-    }
-  }
-
   // Not started. Null where this build cannot run a backend there; this machine's is no session
   // elsewhere.
   async open(location: BackendLocation, reports: StartupReports): Promise<BackendElsewhere | null> {
     if (location.kind === 'local') return null
     if (location.kind === 'wsl') {
       const archive = await this.wslArchive()
-      return archive && new WslSession({ distro: location.distro, version: this.options.version, archive, fetchNode: fetchNodeInto(this.options.nodeCache) })
+      return archive && new WslSession({ distro: location.distro, version: this.options.version, archive, fetchNode: fetchNodeInto(this.options.nodeCache), reportLink: reports.link })
     }
     return new SshSession({
-      ...this.sshOptions(location),
+      destination: location.host,
+      version: this.options.version,
+      archive: (platform) => this.remoteArchive(platform),
+      host: this.sshHost(),
+      fetchNode: fetchNodeInto(this.options.nodeCache),
+      allowSharedStorage: location.allowSharedStorage === true,
       report: (stage) => reports.stage(location.host, stage),
       reportProblem: reports.problem,
-      reportTunnelError: reports.tunnelError
+      reportTunnelError: reports.tunnelError,
+      reportLink: reports.link
     })
-  }
-
-  // A backend the app is not on, only to be watched: it is never installed or started here. Null
-  // where there is nothing to watch yet, as inside WSL.
-  watch(location: BackendLocation): WatchedBackend | null {
-    if (location.kind === 'local') return { endpoint: () => readCoreEndpoint(), stop: () => {} }
-    return location.kind === 'ssh' ? new WatchedSsh(this.sshOptions(location)) : null
   }
 }

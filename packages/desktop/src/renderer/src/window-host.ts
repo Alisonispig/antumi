@@ -1,44 +1,34 @@
-import { createElement, useSyncExternalStore, type ReactNode } from 'react'
 import type { ConnectedHost, HostKey } from '../../shared/backend-location'
 import { watchHosts } from './desktop-bridge'
-import { HostScope } from './host-scope'
-import { hostKeys, registerHost, removeHost, subscribeHosts } from './hosts'
-import { renameWindowHost } from './window-store'
+import { hostKeys, registerHost, removeHost } from './hosts'
 
-// The hosts this window shows, as main tells of them, each started here once it is up. One that is
-// still starting has a store already, which says it is connecting: the window is drawn on that.
+// The hosts this window shows: those that are switched on, as main tells of them. Each has a store from
+// then on, which says it is connecting, and is connected to here once its backend is up.
 
 // What runs for a host; it answers with what ends its connection.
 type Start = (host: HostKey) => () => void
 
-// Follows main's hosts for as long as the window is there. Answers with the first to be up.
-export function startWindowHosts(start: Start): Promise<HostKey> {
-  const running = new Map<HostKey, () => void>()
-  let answer: (host: HostKey) => void = () => {}
-  const first = new Promise<HostKey>((resolve) => { answer = resolve })
-  watchHosts((hosts: readonly ConnectedHost[]) => {
-    for (const { key } of hosts) registerHost(key)
-    const up = hosts.filter(({ state }) => state === 'up').map(({ key }) => key)
-    for (const gone of hostKeys().filter((key) => !hosts.some((host) => host.key === key))) {
-      const stop = running.get(gone)
-      stop?.()
-      running.delete(gone)
-      // The app gave up on it for another before it was ever up: pages opened meanwhile go there too.
-      if (!stop && up[0]) renameWindowHost(gone, up[0])
-      removeHost(gone)
-    }
-    for (const host of up) {
-      if (running.has(host)) continue
-      running.set(host, start(host))
-      answer(host)
-    }
-  })
-  return first
-}
+// One out of reach is still asked, which is how it is found again. This machine's core is found by its
+// file whether or not this app started it, so there is nothing to wait for.
+const isReached = ({ key, on, state }: ConnectedHost) => on && (state === 'up' || state === 'interrupted' || key === 'local')
 
-// The scope of all this window draws; nothing until main has said, which it does without waiting for
-// a backend.
-export function WindowHostScope({ children }: { children: ReactNode }) {
-  const [host] = useSyncExternalStore(subscribeHosts, hostKeys, hostKeys)
-  return host ? createElement(HostScope, { host }, children) : null
+const running = new Map<HostKey, () => void>()
+
+// Follows main's hosts for as long as the window is there; answers once it has told of them.
+export function startWindowHosts(start: Start): Promise<void> {
+  return new Promise((told) => watchHosts((hosts) => {
+    const on = hosts.filter((host) => host.on)
+    for (const { key } of on) registerHost(key)
+    const gone = hostKeys().filter((key) => !on.some((host) => host.key === key))
+    for (const host of gone) {
+      running.get(host)?.()
+      running.delete(host)
+    }
+    for (const { key } of on.filter(isReached)) {
+      if (running.has(key)) continue
+      running.set(key, start(key))
+    }
+    gone.forEach(removeHost)
+    told()
+  }))
 }

@@ -575,7 +575,7 @@ export async function startBrowserHost(slot: WindowSlot, hostFile: string, parti
     machine.closed = false
     machines.set(host, machine)
     if (machine.partition) await applyProxy(machine, machine.partition)
-    void partitions.learnId(host, at.hostId).catch(() => {})
+    void partitions.joined(host, at.hostId).catch(() => {})
     const entry = { port: server.port, token: server.admit(host) }
     if (host === 'local') {
       await changeHostFile(async () => {

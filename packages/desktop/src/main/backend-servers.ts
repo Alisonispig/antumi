@@ -2,8 +2,10 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { SavedSshServer } from '../shared/backend-location'
 
-// The servers the user asked to keep, so the runtime location picker offers them after a restart.
-// A plain array, newest first; a file that cannot be read is no servers rather than an error.
+// The servers the user added. A plain array, newest first; a file that cannot be read is no servers
+// rather than an error.
+
+// How many can be added; whoever adds one checks, so none is dropped to make room.
 export const SAVED_SERVER_LIMIT = 20
 
 export async function readSavedServers(file: string): Promise<SavedSshServer[]> {
@@ -18,7 +20,7 @@ export async function readSavedServers(file: string): Promise<SavedSshServer[]> 
       seen.add(parsed.data.host)
       servers.push(parsed.data)
     }
-    return servers.slice(0, SAVED_SERVER_LIMIT)
+    return servers
   } catch {
     return []
   }
@@ -27,6 +29,6 @@ export async function readSavedServers(file: string): Promise<SavedSshServer[]> 
 export async function writeSavedServers(file: string, servers: SavedSshServer[]): Promise<void> {
   await mkdir(dirname(file), { recursive: true })
   const temporary = `${file}.tmp`
-  await writeFile(temporary, JSON.stringify(servers.slice(0, SAVED_SERVER_LIMIT), null, 2))
+  await writeFile(temporary, JSON.stringify(servers, null, 2))
   await rename(temporary, file)
 }

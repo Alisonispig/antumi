@@ -32,23 +32,6 @@ it('sends the live failure through the system notification bridge once and honor
   })
 })
 
-it('opens what a notification from another backend left, once core answers', async () => {
-  vi.resetModules()
-  const takePendingOpen = vi.fn(async () => ({ kind: 'task', id: 't' }))
-  vi.stubGlobal('window', { antumi: { notify: vi.fn(async () => {}), setBadge: vi.fn(async () => {}), onNotificationClick: vi.fn(), takePendingOpen } })
-  vi.stubGlobal('document', { hasFocus: () => true })
-  const { testCore: freshCore } = await import('./test-host')
-  const { useWindow: freshWindow } = await import('./window-store')
-  const { startNotifications: freshStart, startWindowNotifications: freshWindowStart } = await import('./notifications')
-  const pendingTask = Task.parse({ id: 't', title: '被通知的任务', details: '', status: 'running', repos: [], dependsOn: [], agent: 'claude', createdAt: 1, updatedAt: 1 })
-  freshCore.setState({ ...freshCore.getInitialState(), connection: 'connecting', tasks: { t: pendingTask } }, true)
-  freshStart('local')
-  freshWindowStart()
-  freshCore.setState({ connection: 'connected' })
-  await vi.waitFor(() => expect(freshWindow.getState().selectedId).toBe('t'))
-  expect(takePendingOpen).toHaveBeenCalledOnce()
-})
-
 it('opens a click only on the host it is of', async () => {
   vi.resetModules()
   const listeners: ((click: unknown) => void)[] = []

@@ -30,7 +30,7 @@ function filesAreOut(): boolean {
 
 export function showResolvedFile(host: HostKey, scope: FileScope, file: ResolvedFile, line: number | null): void {
   if (filesAreOut()) {
-    sendPanelCommand('files', { type: 'open-file', scope: wireScope(scope), file, line })
+    sendPanelCommand('files', { type: 'open-file', scope: wireScope(scope), file, line, host })
     focusPanelWindow('files')
     return
   }
@@ -40,7 +40,7 @@ export function showResolvedFile(host: HostKey, scope: FileScope, file: Resolved
 
 export function revealFilesFolder(host: HostKey, scope: FileScope, folder: string): void {
   if (filesAreOut()) {
-    sendPanelCommand('files', { type: 'reveal-folder', scope: wireScope(scope), folder })
+    sendPanelCommand('files', { type: 'reveal-folder', scope: wireScope(scope), folder, host })
     focusPanelWindow('files')
     return
   }

@@ -113,7 +113,7 @@ it('moves the selected Git checkout into its window', async () => {
   const gitLocation = { project: '/project', workspace: '/project/feature' }
   useWindow.setState({ gitPanelOpen: true, gitMaximized: true, utilityPanelOrder: ['git'], gitLocation: { host: TEST_HOST, ...gitLocation } })
   await detachPanel(TEST_HOST, 'git')
-  expect(open).toHaveBeenCalledWith('git', [{ type: 'context', ...panelContext(useWindow.getState()) }, { type: 'show-git', location: gitLocation }])
+  expect(open).toHaveBeenCalledWith('git', [{ type: 'context', ...panelContext(useWindow.getState()), host: TEST_HOST }, { type: 'show-git', location: gitLocation, host: TEST_HOST }])
   expect(useWindow.getState()).toMatchObject({ gitPanelOpen: false, gitMaximized: false, panelWindows: ['git'], utilityPanelOrder: [] })
 })
 
@@ -124,7 +124,7 @@ it('focuses the personal tab the dock falls back to when moving the browser into
   useWindow.setState({ section: 'conversations', selectedConversationId: conversation.id, browserPanelOpen: true, utilityPanelOrder: ['browser'] })
   useBrowserTabs.of(TEST_HOST).setState({ [USER_TABS]: { tabs: [personal], selectedId: null } })
   await detachPanel(TEST_HOST, 'browser')
-  expect(open).toHaveBeenCalledWith('browser', [{ type: 'context', ...panelContext(useWindow.getState()) }, { type: 'focus-tab', tabId: personal.id }])
+  expect(open).toHaveBeenCalledWith('browser', [{ type: 'context', ...panelContext(useWindow.getState()), host: TEST_HOST }, { type: 'focus-tab', tabId: personal.id, host: TEST_HOST }])
 })
 
 it.each([true, false])('retains the Git checkout when its window returns with docked=%s', (docked) => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { HostKey, hostKey, hostLocation, sameLocation } from './backend-location'
+import { HostKey, hostKey, hostLocation } from './backend-location'
 
 describe('hostKey', () => {
   it('names each kind of place', () => {
@@ -23,8 +23,7 @@ describe('hostKey', () => {
   })
 
   it('tells a distro and a server of one name apart', () => {
-    expect(sameLocation({ kind: 'wsl', distro: 'dev' }, { kind: 'ssh', host: 'dev' })).toBe(false)
-    expect(sameLocation({ kind: 'wsl', distro: 'local' }, { kind: 'local' })).toBe(false)
-    expect(sameLocation({ kind: 'ssh', host: 'dev' }, { kind: 'ssh', host: 'dev', allowSharedStorage: true })).toBe(true)
+    expect(hostKey({ kind: 'wsl', distro: 'dev' })).not.toBe(hostKey({ kind: 'ssh', host: 'dev' }))
+    expect(hostKey({ kind: 'wsl', distro: 'local' })).not.toBe('local')
   })
 })

@@ -548,10 +548,16 @@
 .backend-location-command { display: flex; align-items: center; gap: 4px; max-width: 100%; }
 .backend-location-command code { min-width: 0; padding: 2px 8px; border-radius: var(--radius-xs); background: var(--fill); user-select: text; }
 .backend-location-detail { align-self: stretch; max-height: 160px; overflow: auto; margin: 0; padding: 8px 12px; border-radius: var(--radius-sm); background: var(--fill-2); color: var(--text); font: 12px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
-.backend-location-running { display: inline-flex; align-items: center; gap: 6px; }
-.backend-location-running[data-fell-back] { color: var(--warning); }
-.backend-location-running svg { width: 14px; height: 14px; }
-/* The new-server form: host, whether to keep it, its name, then connect. */
+.backend-location-list { border-bottom: 0; }
+.backend-location-list .agent-list-refresh { flex-shrink: 0; }
+.backend-location-meta { overflow: hidden; color: var(--text-muted); text-overflow: ellipsis; white-space: nowrap; }
+.backend-location-error { margin: 0; padding: 0 0 10px 40px; color: var(--danger); font-size: 12px; }
+.backend-location-body .backend-location-block { padding: 6px 0; border-top: 0; }
+.backend-location-body .ssh-connection-steps { justify-self: start; }
+.backend-location-body .backend-location-connect-actions { padding-bottom: 0; }
+.backend-location-add { margin: 4px 0 14px; }
+.backend-location-add svg { width: 14px; height: 14px; }
+/* The new-server form: host, its name, then connect. */
 .backend-location-connect { border-top: 1px solid var(--border); }
 .backend-location-connect-input { width: 220px; max-width: 100%; }
 .backend-location-connect-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 2px 0 14px; }

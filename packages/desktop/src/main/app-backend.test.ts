@@ -1,240 +1,459 @@
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { CoreEndpoint } from '@antumi/protocol'
+import { PROTOCOL_VERSION, type CoreEndpoint } from '@antumi/protocol'
 import { writeCoreEndpoint } from '@antumi/protocol/node'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { BackendLocation, BackendProblem, ConnectedHost, HostKey, HostStartup } from '../shared/backend-location'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { hostKey, type BackendLocation, type BackendProblem, type ConnectedHost, type HostKey } from '../shared/backend-location'
 import { AppBackend } from './app-backend'
 import type { BrowserMachine } from './browser/browser-machine'
 import type { HostSession, StartupReports } from './backend-sessions'
+import type { WslDistro } from './wsl/wsl-distros'
 
 const dirs: string[] = []
+const A: HostKey = 'ssh:dev@a'
+const B: HostKey = 'ssh:dev@b'
+const UBUNTU: WslDistro = { name: 'Ubuntu', isDefault: true, state: 'Running', version: 2 }
+const LEGACY: WslDistro = { name: 'Legacy', isDefault: false, state: 'Stopped', version: 1 }
+const NO_ROUTE = { kind: 'ssh-unreachable' as const, detail: 'no route' }
 
-async function backend(): Promise<AppBackend> {
-  const dir = await mkdtemp(join(tmpdir(), 'antumi-backend-'))
-  dirs.push(dir)
-  return new AppBackend({
-    locationFile: join(dir, 'backend.json'),
-    serversFile: join(dir, 'backend-servers.json'),
-    version: '0.0.0',
-    packaged: false,
-    platform: 'darwin',
-    resources: dir,
-    nodeCache: join(dir, 'node')
-  })
-}
-
+beforeEach(() => { vi.spyOn(console, 'error').mockImplementation(() => {}) })
 afterEach(async () => {
   vi.restoreAllMocks()
   vi.unstubAllEnvs()
   await Promise.all(dirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })))
 })
 
-describe('a kept server', () => {
-  it('keeps its name when saved again without one, and loses it when emptied', async () => {
-    const app = await backend()
-    await app.setServerSaved({ host: 'dev@box', name: '生产机', saved: true })
-    expect(app.serverName('dev@box')).toBe('生产机')
-    await app.setServerSaved({ host: 'dev@box', saved: true })
-    expect(app.serverName('dev@box')).toBe('生产机')
-    await app.setServerSaved({ host: 'dev@box', name: '', saved: true })
-    expect(app.serverName('dev@box')).toBeUndefined()
-  })
+async function temporary(): Promise<string> {
+  const dir = await mkdtemp(join(tmpdir(), 'antumi-backend-'))
+  dirs.push(dir)
+  return dir
+}
 
-  it('keeps the name while the server runs with shared storage', async () => {
-    const app = await backend()
-    await app.setServerSaved({ host: 'dev@box', name: '生产机', saved: true })
-    await app.choose({ kind: 'ssh', host: 'dev@box', allowSharedStorage: true })
-    expect(app.serverName('dev@box')).toBe('生产机')
-  })
+const files = { read: async () => ({ kind: 'missing' as const }), isDirectory: async () => null, put: async () => ({ kind: 'too-large' as const }), editors: [], editorUrl: () => null }
+const inDir = (dir: string) => ({
+  hostsFile: join(dir, 'backend-hosts.json'),
+  locationFile: join(dir, 'backend.json'),
+  serversFile: join(dir, 'backend-servers.json'),
+  version: '1.0.0', packaged: false, platform: 'darwin' as const, resources: dir, nodeCache: join(dir, 'node')
 })
+
+// Files as an app before this one, or an earlier run, left them.
+type Left = { hosts?: unknown; location?: unknown; servers?: unknown }
+
+// The app over a home of its own. Every host's backend is stood in for, and starts once the test says how.
+async function app(left: Left = {}, { dir, distros = [], core = {} }: { dir?: string; distros?: WslDistro[]; core?: Partial<CoreEndpoint> } = {}) {
+  const home = dir ?? await temporary()
+  const text = (value: unknown) => typeof value === 'string' ? value : JSON.stringify(value)
+  if (left.hosts !== undefined) await writeFile(join(home, 'backend-hosts.json'), text(left.hosts))
+  if (left.location !== undefined) await writeFile(join(home, 'backend.json'), text(left.location))
+  if (left.servers !== undefined) await writeFile(join(home, 'backend-servers.json'), text(left.servers))
+  const opened: BackendLocation[] = []
+  const made = new Map<HostKey, ReturnType<typeof session>[]>()
+  const session = (host: HostKey, reports: StartupReports | null) => {
+    let settle: (problem: BackendProblem | null) => void = () => {}
+    const starting = new Promise<BackendProblem | null>((resolve) => { settle = resolve })
+    const at: { endpoint: CoreEndpoint | null } = { endpoint: { port: made.size + 1, token: host, pid: 1, protocolVersion: PROTOCOL_VERSION, version: '1.0.0', ...core } }
+    const parts = {
+      where: host === 'local' ? null : { kind: 'ssh' as const, host },
+      start: vi.fn(() => starting),
+      endpoint: vi.fn(async () => at.endpoint),
+      replaceOldDaemon: vi.fn(async () => {}),
+      setBrowserHost: vi.fn(),
+      stop: vi.fn(),
+      toBackendPath: (path: string) => path,
+      fromBackendPath: (path: string) => path,
+      dialogStart: () => undefined,
+      files: () => host === 'local' ? null : files,
+      socksPort: async () => host === 'local' ? null : 1080
+    } satisfies HostSession
+    const all = { ...parts, at, reports, settle }
+    made.set(host, [...made.get(host) ?? [], all])
+    return all
+  }
+  const local = session('local', null)
+  const told: ConnectedHost[][] = []
+  const backend = new AppBackend({ ...inDir(home), onHostsChanged: (hosts) => told.push(hosts) }, {
+    local,
+    open: async (location, reports) => { opened.push(location); return session(hostKey(location), reports) },
+    wslSupported: async () => distros.length > 0,
+    distros: async () => ({ status: 'ok', distros })
+  })
+  // The latest session opened for a host, once there is one.
+  const at = (host: HostKey, nth = 0) => vi.waitFor(() => {
+    const found = made.get(host)?.[nth]
+    if (!found) throw new Error(`${host} was not opened`)
+    return found
+  })
+  const states = async () => Object.fromEntries((await backend.hosts()).map(({ key, state }) => [key, state]))
+  const read = async (file: string): Promise<unknown> => JSON.parse(await readFile(join(home, file), 'utf8'))
+  const recorded = async () => ({ hosts: await read('backend-hosts.json'), servers: await read('backend-servers.json').catch(() => null) })
+  return { backend, local, at, made, opened, told, states, recorded, home }
+}
+
+const three = { hosts: { on: ['local', A, B] }, servers: [{ host: 'dev@a', name: '生产机' }, { host: 'dev@b' }] }
 
 describe('local coreEndpoint stale PID filtering', () => {
   it('returns null when local core.json holds a dead PID and returns the endpoint when PID is alive', async () => {
-    const home = await mkdtemp(join(tmpdir(), 'antumi-home-'))
-    dirs.push(home)
+    const home = await temporary()
     vi.stubEnv('ANTUMI_HOME', home)
-
     const proc = spawn(process.execPath, ['-e', 'process.exit(0)'], { stdio: 'ignore' })
     if (proc.pid === undefined) throw new Error('child did not start')
     const deadPid = proc.pid
     await once(proc, 'exit')
 
     await writeCoreEndpoint({ port: 59999, token: 'stale', pid: deadPid, protocolVersion: 20 }, home)
-    const app = await backend()
-    expect(await app.sessions.endpoint('local')).toBeNull()
+    const { sessions } = new AppBackend(inDir(home))
+    expect(await sessions.endpoint('local')).toBeNull()
 
     await writeCoreEndpoint({ port: 60000, token: 'live', pid: process.pid, protocolVersion: 20 }, home)
-    expect(await app.sessions.endpoint('local')).toMatchObject({ port: 60000, token: 'live', pid: process.pid })
+    expect(await sessions.endpoint('local')).toMatchObject({ port: 60000, token: 'live', pid: process.pid })
   })
 })
 
-describe('the one host the app is on', () => {
-  const endpointAt = (port: number): CoreEndpoint => ({ port, token: 't', pid: 1, protocolVersion: 1, version: '9.0.0' })
-  const files = { read: async () => ({ kind: 'missing' as const }), isDirectory: async () => null, put: async () => ({ kind: 'too-large' as const }), editors: [], editorUrl: () => null }
+describe('which hosts are on at the start', () => {
+  it('is this machine on a fresh install', async () => {
+    const { backend, local, opened, recorded, states } = await app()
+    local.settle(null)
+    await backend.start()
+    expect(await states()).toEqual({ local: 'up' })
+    expect(opened).toEqual([])
+    expect(await recorded()).toEqual({ hosts: { on: ['local'] }, servers: null })
+    expect(await backend.browserOwner()).toBe('local')
+  })
 
-  // The app with `chosen` in backend.json, this machine's backend and a server's both stood in for.
-  async function app(chosen: BackendLocation, open?: () => Promise<HostSession | null>) {
-    const dir = await mkdtemp(join(tmpdir(), 'antumi-backend-'))
-    dirs.push(dir)
-    await writeFile(join(dir, 'backend.json'), JSON.stringify(chosen))
-    const ready: [HostKey, number][] = []
-    const local = {
-      where: null,
-      start: vi.fn(async () => { ready.push(['local', 1]); return null }),
-      restoreCore: vi.fn(async () => {}),
-      endpoint: async () => endpointAt(1),
-      replaceOldDaemon: vi.fn(async () => {}),
-      setBrowserHost: () => {},
-      stop: () => {},
-      toBackendPath: (path: string) => path,
-      fromBackendPath: (path: string) => path,
-      dialogStart: () => undefined,
-      files: () => null,
-      socksPort: async () => null,
-      coreVersion: () => null
-    } satisfies HostSession
-    let settle: (problem: BackendProblem | null) => void = () => {}
-    const starting = new Promise<BackendProblem | null>((resolve) => { settle = resolve })
-    const server = {
-      where: { kind: 'ssh' as const, host: 'dev@box' },
-      start: vi.fn(() => starting),
-      endpoint: async () => endpointAt(2),
-      replaceOldDaemon: vi.fn(async () => {}),
-      setBrowserHost: vi.fn(),
-      stop: vi.fn(),
-      toBackendPath: () => null,
-      fromBackendPath: () => null,
-      dialogStart: () => undefined,
-      files: () => files,
-      socksPort: async () => 1080,
-      coreVersion: () => '9.0.0'
-    } satisfies HostSession
-    const said: { reports: StartupReports | null } = { reports: null }
-    const progress: HostStartup[] = []
-    const announced: ConnectedHost[][] = []
-    const backend = new AppBackend({
-      locationFile: join(dir, 'backend.json'),
-      serversFile: join(dir, 'backend-servers.json'),
-      version: '1.0.0',
-      packaged: false,
-      platform: 'darwin',
-      resources: dir,
-      nodeCache: join(dir, 'node'),
-      onCoreReady: (host, endpoint) => ready.push([host, endpoint.port]),
-      onSshStartup: (startup) => progress.push(startup),
-      onHostsChanged: (hosts) => announced.push(hosts)
-    }, {
-      local,
-      open: open ?? (async (location, reports) => { said.reports = reports; return location.kind === 'ssh' ? server : null })
-    })
-    return { backend, local, server, settle, ready, said, progress, announced, dir }
+  const server = { kind: 'ssh', host: 'dev@a', allowSharedStorage: true }
+  it.each<[string, Left, HostKey[], unknown, HostKey]>([
+    ['this machine', { location: { kind: 'local' }, servers: [{ host: 'dev@b' }] }, ['local'], [{ host: 'dev@b' }], 'local'],
+    ['a distro', { location: { kind: 'wsl', distro: 'Ubuntu' } }, ['wsl:Ubuntu'], null, 'wsl:Ubuntu'],
+    ['a server kept', { location: server, servers: [{ host: 'dev@b' }, { host: 'dev@a', name: '生产机' }] }, [A], [{ host: 'dev@b' }, { host: 'dev@a', name: '生产机', allowSharedStorage: true }], A],
+    ['a server never kept', { location: server, servers: [{ host: 'dev@b' }] }, [A], [{ host: 'dev@a', allowSharedStorage: true }, { host: 'dev@b' }], A],
+    ['one that cannot be read', { location: '{not json' }, ['local'], null, 'local']
+  ])('is only what the app was on before: %s', async (_name, left, on, servers, owner) => {
+    const { backend, local, home, opened, recorded } = await app(left)
+    const before = await readFile(join(home, 'backend.json'), 'utf8')
+    void backend.start()
+    expect((await backend.hosts()).filter((host) => host.on).map(({ key }) => key)).toEqual(on)
+    if (!on.includes('local')) {
+      await vi.waitFor(() => expect(opened).toHaveLength(1))
+      expect(local.start).not.toHaveBeenCalled()
+    }
+    expect(await recorded()).toEqual({ hosts: { on }, servers })
+    expect(await readFile(join(home, 'backend.json'), 'utf8')).toBe(before)
+    expect(await backend.browserOwner()).toBe(owner)
+  })
+
+  it('keeps every server of a full list that lacks the one the app was on', async () => {
+    const servers = Array.from({ length: 20 }, (_, n) => ({ host: `s${n}` }))
+    const { backend } = await app({ location: { kind: 'ssh', host: 'dev@a' }, servers })
+    expect(await backend.hosts()).toHaveLength(22)
+  })
+
+  it('is what the switches say once there are any, whatever backend.json says', async () => {
+    const { backend } = await app({ hosts: { on: ['local', B] }, location: { kind: 'ssh', host: 'dev@a' }, servers: [{ host: 'dev@a' }, { host: 'dev@b' }] })
+    expect((await backend.hosts()).map(({ key, on }) => [key, on])).toEqual([['local', true], [A, false], [B, true]])
+  })
+
+  it.each(['{not json', '{"on":"local"}', '{"on":[]}', '{"on":["ssh:-oProxyCommand=x",7]}'])('is this machine alone when the switches cannot be read, which stay as they are: %s', async (hosts) => {
+    const { backend, home, opened, local } = await app({ hosts, location: { kind: 'ssh', host: 'dev@a' }, servers: [{ host: 'dev@a' }] })
+    local.settle(null)
+    await backend.start()
+    expect((await backend.hosts()).filter(({ on }) => on).map(({ key }) => key)).toEqual(['local'])
+    expect(opened).toEqual([])
+    expect(await readFile(join(home, 'backend-hosts.json'), 'utf8')).toBe(hosts)
+  })
+
+  it('still lists one that is on whose server is no longer in the list', async () => {
+    const { backend } = await app({ hosts: { on: [A] }, servers: '{not json' })
+    expect((await backend.hosts()).map(({ key, on }) => [key, on])).toEqual([['local', false], [A, true]])
+  })
+})
+
+describe('several hosts at once', () => {
+  it('start together, each telling of itself alone', async () => {
+    const { backend, local, at, states, told } = await app(three)
+    const started = backend.start()
+    const [a, b] = [await at(A), await at(B)]
+    expect(await states()).toEqual({ local: 'starting', [A]: 'starting', [B]: 'starting' })
+    b.settle(null)
+    expect(await backend.settled(B)).toBe(B)
+    await vi.waitFor(async () => expect(await states()).toEqual({ local: 'starting', [A]: 'starting', [B]: 'up' }))
+    a.settle(NO_ROUTE)
+    local.settle(null)
+    await started
+    expect(await states()).toEqual({ local: 'up', [A]: 'failed', [B]: 'up' })
+    expect(told.at(-1)).toEqual(await backend.hosts())
+    // One that failed is no host to ask of, and nothing takes its place.
+    expect([backend.connected(A), await backend.settled(A), backend.connected(B)]).toEqual([null, null, B])
+    for (const other of ['ssh:other', 'wsl:Ubuntu', '', null, 7]) expect(await backend.settled(other)).toBeNull()
+  })
+
+  it('are listed with all a row needs, those that are off too', async () => {
+    const { backend, local, at } = await app({ hosts: { on: ['local', A] }, servers: [{ host: 'dev@a', name: '生产机', allowSharedStorage: true }, { host: 'dev@b' }] }, { core: { version: '2.0.0' } })
+    void backend.start()
+    local.settle(null)
+    ;(await at(A)).settle(null)
+    await vi.waitFor(async () => expect(await backend.hosts()).toEqual([
+      { key: 'local', location: { kind: 'local' }, name: null, on: true, state: 'up', problem: null, access: { where: null, filesHere: true }, version: '2.0.0', newer: false, mismatch: null, distro: null },
+      { key: A, location: { kind: 'ssh', host: 'dev@a', allowSharedStorage: true }, name: '生产机', on: true, state: 'up', problem: null, access: { where: { kind: 'ssh', host: A }, filesHere: false }, version: '2.0.0', newer: true, mismatch: null, distro: null },
+      { key: B, location: { kind: 'ssh', host: 'dev@b' }, name: null, on: false, state: 'off', problem: null, access: null, version: null, newer: false, mismatch: null, distro: null }
+    ]))
+  })
+
+  it.each([[PROTOCOL_VERSION + 1, 'app'], [PROTOCOL_VERSION - 1, 'backend']])('says which side to update when a core speaks protocol %i', async (protocolVersion, mismatch) => {
+    const { backend, local } = await app({}, { core: { protocolVersion } })
+    local.settle(null)
+    await backend.start()
+    expect(await backend.hosts()).toMatchObject([{ mismatch }])
+  })
+
+  it('tells of one that goes out of reach and comes back, the others as they were', async () => {
+    const { backend, local, at, states } = await app(three)
+    const started = backend.start()
+    local.settle(null)
+    const [a, b] = [await at(A), await at(B)]
+    a.settle(null)
+    b.settle(null)
+    await started
+    a.reports?.link(false)
+    expect(await states()).toEqual({ local: 'up', [A]: 'interrupted', [B]: 'up' })
+    a.reports?.link(true)
+    expect(await states()).toEqual({ local: 'up', [A]: 'up', [B]: 'up' })
+    b.at.endpoint = null
+    await backend.sessions.endpoint(B)
+    expect(await states()).toEqual({ local: 'up', [A]: 'up', [B]: 'interrupted' })
+  })
+
+  it('looks after the old daemon of each that is connected, whichever fails', async () => {
+    const { backend, local, at } = await app(three)
+    const started = backend.start()
+    local.settle(null)
+    const [a, b] = [await at(A), await at(B)]
+    a.settle(null)
+    b.settle(NO_ROUTE)
+    await started
+    local.replaceOldDaemon.mockRejectedValueOnce(new Error('busy'))
+    await expect(backend.replaceOldDaemon()).rejects.toThrow('busy')
+    expect(a.replaceOldDaemon).toHaveBeenCalledOnce()
+    expect(b.replaceOldDaemon).not.toHaveBeenCalled()
+  })
+
+  it('are all let go of as the app quits, one still connecting too', async () => {
+    const { backend, at, told } = await app(three)
+    void backend.start()
+    const [a, b] = [await at(A), await at(B)]
+    a.settle(null)
+    await backend.settled(A)
+    const said = told.length
+    backend.stop()
+    expect([a.stop.mock.calls.length, b.stop.mock.calls.length]).toEqual([1, 1])
+    b.settle(null)
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    expect(backend.connected(B)).toBeNull()
+    expect(told).toHaveLength(said)
+  })
+})
+
+describe('switching a host', () => {
+  it('on starts it, and is kept before it is up', async () => {
+    const { backend, local, at, states, recorded } = await app({ servers: [{ host: 'dev@a' }] })
+    local.settle(null)
+    await backend.start()
+    expect(await backend.setOn(A, true)).toBe('done')
+    expect((await recorded()).hosts).toEqual({ on: ['local', A] })
+    expect(await states()).toEqual({ local: 'up', [A]: 'starting' })
+    ;(await at(A)).settle(null)
+    await vi.waitFor(async () => expect((await states())[A]).toBe('up'))
+  })
+
+  it('off lets go of it alone, and on again reaches it anew', async () => {
+    const { backend, local, at, states, recorded } = await app(three)
+    const started = backend.start()
+    local.settle(null)
+    const [a, b] = [await at(A), await at(B)]
+    a.settle(null)
+    b.settle(null)
+    await started
+    expect(await backend.setOn(A, false)).toBe('done')
+    expect([a.stop.mock.calls.length, b.stop.mock.calls.length]).toEqual([1, 0])
+    expect(await states()).toEqual({ local: 'up', [A]: 'off', [B]: 'up' })
+    expect([backend.connected(A), backend.connected(B)]).toEqual([null, B])
+    expect((await recorded()).hosts).toEqual({ on: ['local', B] })
+    await backend.setOn(A, true)
+    ;(await at(A, 1)).settle(null)
+    await vi.waitFor(async () => expect((await states())[A]).toBe('up'))
+  })
+
+  it('lets this machine go too, with its core left running, and takes it back', async () => {
+    const { backend, local, at, states } = await app({ hosts: { on: ['local', A] }, servers: [{ host: 'dev@a' }] })
+    const started = backend.start()
+    local.settle(null)
+    ;(await at(A)).settle(null)
+    await started
+    await backend.setOn('local', false)
+    expect(await states()).toEqual({ local: 'off', [A]: 'up' })
+    expect(await backend.settled('local')).toBeNull()
+    await backend.setOn('local', true)
+    await vi.waitFor(async () => expect(await states()).toEqual({ local: 'up', [A]: 'up' }))
+    expect(local.start).toHaveBeenCalledTimes(2)
+  })
+
+  it('never leaves none on, two asked at once included', async () => {
+    const { backend, states, recorded } = await app({ hosts: { on: ['local', A] }, servers: [{ host: 'dev@a' }] })
+    expect(await Promise.all([backend.setOn('local', false), backend.setOn(A, false)])).toEqual(['done', 'last'])
+    expect(await backend.removeServer(A)).toBe('last')
+    expect(await states()).toEqual({ local: 'off', [A]: 'starting' })
+    expect(await recorded()).toEqual({ hosts: { on: [A] }, servers: [{ host: 'dev@a' }] })
+  })
+
+  it('on again for one that failed tries it anew, and leaves one that is up alone', async () => {
+    const { backend, at, made, states } = await app({ hosts: { on: [A] }, servers: [{ host: 'dev@a' }] })
+    void backend.start()
+    ;(await at(A)).settle(NO_ROUTE)
+    await vi.waitFor(async () => expect(await backend.hosts()).toMatchObject([{}, { state: 'failed', problem: NO_ROUTE }]))
+    expect(await backend.setOn(A, true)).toBe('done')
+    expect((await states())[A]).toBe('starting')
+    ;(await at(A, 1)).settle(null)
+    await vi.waitFor(async () => expect((await states())[A]).toBe('up'))
+    await backend.setOn(A, true)
+    expect(made.get(A)).toHaveLength(2)
+  })
+
+  it('takes a distro only of WSL 2, and only one wsl.exe lists', async () => {
+    const { backend, opened, told } = await app({}, { distros: [UBUNTU, LEGACY] })
+    expect(await backend.setOn('wsl:Ubuntu', true)).toBe('unavailable')
+    expect(await backend.places()).toMatchObject({ wsl: 'listed' })
+    expect(told.at(-1)?.map(({ key, distro }) => [key, distro])).toEqual([['local', null], ['wsl:Ubuntu', { version: 2, isDefault: true }], ['wsl:Legacy', { version: 1, isDefault: false }]])
+    expect(await backend.setOn('wsl:Legacy', true)).toBe('unavailable')
+    expect(await backend.setOn('ssh:never-added', true)).toBe('unavailable')
+    expect(await backend.setOn('wsl:Ubuntu', true)).toBe('done')
+    await vi.waitFor(() => expect(opened).toEqual([{ kind: 'wsl', distro: 'Ubuntu' }]))
+  })
+
+  it('changes nothing when it cannot be kept', async () => {
+    const { backend, home, opened, states } = await app({ servers: [{ host: 'dev@a' }] })
+    await backend.hosts()
+    await mkdir(join(home, 'backend-hosts.json.tmp'))
+    expect(await backend.setOn(A, true)).toBe('failed')
+    expect((await states())[A]).toBe('off')
+    expect(opened).toEqual([])
+  })
+
+  it('says a core that does not come up here did not start, until it answers', async () => {
+    const { backend, local, states } = await app()
+    const { endpoint } = local.at
+    local.at.endpoint = null
+    local.settle(null)
+    await backend.start()
+    expect(await backend.hosts()).toMatchObject([{ state: 'failed', problem: { kind: 'start' } }])
+    local.at.endpoint = endpoint
+    await backend.sessions.endpoint('local')
+    expect(await states()).toEqual({ local: 'up' })
+  })
+})
+
+describe('a server', () => {
+  it('is switched on as it is added, newest first', async () => {
+    const { backend, opened, recorded } = await app({ servers: [{ host: 'dev@b' }] })
+    expect(await backend.addServer({ host: 'dev@a', name: '生产机' })).toBe('done')
+    expect(await recorded()).toEqual({ hosts: { on: ['local', A] }, servers: [{ host: 'dev@a', name: '生产机' }, { host: 'dev@b' }] })
+    await vi.waitFor(() => expect(opened).toEqual([{ kind: 'ssh', host: 'dev@a' }]))
+  })
+
+  it('added again keeps its consent and its name, and is refused past twenty', async () => {
+    const servers = Array.from({ length: 20 }, (_, n) => ({ host: `s${n}`, name: `n${n}`, allowSharedStorage: true }))
+    const { backend, recorded } = await app({ servers })
+    expect(await backend.addServer({ host: 'one-more' })).toBe('full')
+    expect(await backend.addServer({ host: 's7' })).toBe('done')
+    const now = await recorded()
+    expect(now.servers).toEqual([servers[7], ...servers.filter((_, n) => n !== 7)])
+    expect(now.hosts).toEqual({ on: ['local', 'ssh:s7'] })
+  })
+
+  it('is renamed without being let go of, and loses its name when emptied', async () => {
+    const { backend, at, told } = await app({ hosts: { on: [A] }, servers: [{ host: 'dev@a', allowSharedStorage: true }] })
+    void backend.start()
+    const a = await at(A)
+    a.settle(null)
+    await backend.settled(A)
+    await backend.editServer({ key: A, name: '新名字' })
+    expect(told.at(-1)).toMatchObject([{}, { key: A, name: '新名字', location: { allowSharedStorage: true } }])
+    await backend.editServer({ key: A, name: '' })
+    expect(told.at(-1)).toMatchObject([{}, { key: A, name: null }])
+    expect(a.stop).not.toHaveBeenCalled()
+    expect(await backend.editServer({ key: 'local', name: 'x' })).toBe('unavailable')
+  })
+
+  it('refused over shared storage is tried again once that is accepted', async () => {
+    const { backend, at, opened, recorded } = await app({ hosts: { on: [A] }, servers: [{ host: 'dev@a', name: '生产机' }] })
+    void backend.start()
+    ;(await at(A)).settle({ kind: 'ssh-shared-storage', filesystem: 'lustre' })
+    await vi.waitFor(async () => expect(await backend.hosts()).toMatchObject([{}, { state: 'failed' }]))
+    expect(await backend.editServer({ key: A, allowSharedStorage: true })).toBe('done')
+    await at(A, 1)
+    expect(opened.at(-1)).toEqual({ kind: 'ssh', host: 'dev@a', allowSharedStorage: true })
+    expect((await recorded()).servers).toEqual([{ host: 'dev@a', name: '生产机', allowSharedStorage: true }])
+  })
+
+  it('is let go of and forgotten when removed, the others left as they are', async () => {
+    const { backend, local, at, recorded, states } = await app(three)
+    const started = backend.start()
+    local.settle(null)
+    const [a, b] = [await at(A), await at(B)]
+    a.settle(null)
+    b.settle(null)
+    await started
+    expect(await backend.removeServer(A)).toBe('done')
+    expect(a.stop).toHaveBeenCalledOnce()
+    expect(b.stop).not.toHaveBeenCalled()
+    expect(await states()).toEqual({ local: 'up', [B]: 'up' })
+    expect(await recorded()).toEqual({ hosts: { on: ['local', B] }, servers: [{ host: 'dev@b' }] })
+    expect(await backend.removeServer('local')).toBe('unavailable')
+  })
+})
+
+describe('the browser', () => {
+  const browser = () => {
+    const calls: string[] = []
+    return {
+      calls,
+      connect: async (machine: BrowserMachine) => { calls.push(`+${machine.host}`); return { port: 9, token: machine.host } },
+      disconnect: async (host: HostKey, options?: { closeTabs?: boolean }) => { calls.push(`-${host}${options?.closeTabs ? ' closing tabs' : ''}`) }
+    }
   }
 
-  it('is the chosen server once it runs, and this machine\'s backend is not started', async () => {
-    const { backend, local, server, settle, ready, announced } = await app({ kind: 'ssh', host: 'dev@box', allowSharedStorage: true })
-    await backend.setServerSaved({ host: 'dev@box', name: '生产机', saved: true })
-    const start = backend.start()
-    await vi.waitFor(() => expect(server.start).toHaveBeenCalled())
-    // Listed as it is while the server still starts, and no host is one to ask of: not this machine either.
-    const listed = { key: 'ssh:dev@box', location: { kind: 'ssh', host: 'dev@box', allowSharedStorage: true }, name: '生产机', problem: null }
-    expect(await backend.hosts()).toMatchObject([{ ...listed, state: 'starting' }])
-    expect([backend.connected('ssh:dev@box'), backend.connected('local')]).toEqual([null, null])
-    let told = false
-    const asked = backend.settled('ssh:dev@box').then((host) => { told = true; return host })
-    await new Promise((resolve) => setTimeout(resolve, 5))
-    expect(told).toBe(false)
-
-    settle(null)
-    await start
-    expect(await asked).toBe('ssh:dev@box')
-    expect(ready).toEqual([['ssh:dev@box', 2]])
-    const up = { ...listed, state: 'up', access: { where: { kind: 'ssh', host: 'dev@box' }, filesHere: false } }
-    expect(announced).toEqual([[up]])
-    expect(await backend.hosts()).toEqual([up])
-    expect(backend.sessions.files('ssh:dev@box')).toBe(files)
-    // Named, but not a host the app is on: this machine is one of those while it is on a server.
-    for (const other of ['local', 'ssh:other', 'wsl:Ubuntu', '', null, 7]) {
-      expect(backend.connected(other)).toBeNull()
-      expect(await backend.settled(other)).toBeNull()
-    }
-    await backend.setServerSaved({ host: 'dev@box', name: '新名字', saved: true })
-    expect(announced.at(-1)).toMatchObject([{ key: 'ssh:dev@box', name: '新名字' }])
-    expect(await backend.currentHost()).toEqual({ host: 'ssh:dev@box', settled: true })
-    // Only the server's core is let into the browser: this machine's must not find it as its own.
-    const connect = vi.fn(async (_machine: BrowserMachine) => ({ port: 9, token: 'server' }))
-    await backend.joinBrowser({ connect })
-    expect(connect.mock.calls).toMatchObject([[{ host: 'ssh:dev@box', proxy: 'socks5://127.0.0.1:1080' }]])
-    expect(server.setBrowserHost.mock.calls).toEqual([[{ port: 9, token: 'server' }]])
-    expect(await backend.runningLocation()).toEqual({ kind: 'ssh', host: 'dev@box', allowSharedStorage: true })
-    expect(await backend.state()).toMatchObject({ running: 'ssh', problem: null, newerBackend: '9.0.0' })
-    await backend.replaceOldDaemon()
-    expect(server.replaceOldDaemon).toHaveBeenCalledOnce()
-    expect(local.start).not.toHaveBeenCalled()
-    expect(local.restoreCore).not.toHaveBeenCalled()
-    backend.stop()
-    expect(server.stop).toHaveBeenCalledOnce()
+  it('is lent to each host as it comes up, whichever was there first', async () => {
+    const { backend, local, at } = await app(three)
+    const lent = browser()
+    const started = backend.start()
+    const [a, b] = [await at(A), await at(B)]
+    a.settle(null)
+    await vi.waitFor(() => expect(backend.connected(A)).toBe(A))
+    backend.useBrowser(lent)
+    await vi.waitFor(() => expect(lent.calls).toContain(`+${A}`))
+    expect(lent.calls).not.toContain(`+${B}`)
+    b.settle(null)
+    local.settle(null)
+    await started
+    await vi.waitFor(() => expect(new Set(lent.calls)).toEqual(new Set(['+local', `+${A}`, `+${B}`])))
+    expect(b.setBrowserHost).toHaveBeenCalledWith({ port: 9, token: B })
   })
 
-  it('falls back to this machine when the chosen server does not start, and keeps saying why', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {})
-    const { backend, local, server, settle, ready, said, progress, announced } = await app({ kind: 'ssh', host: 'dev@box' })
-    const problem = { kind: 'ssh-unreachable' as const, detail: 'no route' }
-    const start = backend.start()
-    await vi.waitFor(() => expect(server.start).toHaveBeenCalled())
-    said.reports?.stage('dev@box', 'probe')
-    said.reports?.problem(problem)
-    settle(problem)
-    await start
-    expect(server.stop).toHaveBeenCalledOnce()
-    expect(local.start).toHaveBeenCalledOnce()
-    expect(ready).toEqual([['local', 1]])
-    expect(announced).toEqual([[{ key: 'local', location: { kind: 'local' }, name: null, access: { where: null, filesHere: true }, state: 'up', problem: null }]])
-    expect([await backend.settled('local'), await backend.settled('ssh:dev@box')]).toEqual(['local', null])
-    const connect = vi.fn(async (_machine: BrowserMachine) => ({ port: 9, token: 'here' }))
-    expect(await backend.currentHost()).toEqual({ host: 'local', settled: false })
-    await backend.joinBrowser({ connect })
-    expect(connect.mock.calls).toMatchObject([[{ host: 'local', proxy: null, mirror: null }]])
-    expect(server.setBrowserHost).not.toHaveBeenCalled()
-    expect(await backend.runningLocation()).toEqual({ kind: 'local' })
-    expect(await backend.state()).toMatchObject({ running: 'local', chosen: { kind: 'ssh', host: 'dev@box' }, problem })
-    expect(progress.at(-1)).toMatchObject({ host: 'ssh:dev@box', progress: { host: 'dev@box', failure: { problem, fellBack: true } } })
-    expect(backend.sessions.sshStartups()).toEqual([progress.at(-1)])
-    backend.sessions.restoreCore('local')
-    await vi.waitFor(() => expect(local.restoreCore).toHaveBeenCalledOnce())
-
-    // The next choice is for the next start: what went wrong with this one stays told.
-    await backend.choose({ kind: 'local' })
-    expect(await backend.state()).toMatchObject({ running: 'local', chosen: { kind: 'local' }, problem })
-  })
-
-  it('lets go of a server still connecting as the app quits, and starts nothing in its place', async () => {
-    const { backend, local, server, settle, announced } = await app({ kind: 'ssh', host: 'dev@box' })
-    const start = backend.start()
-    await vi.waitFor(() => expect(server.start).toHaveBeenCalled())
-    backend.stop()
-    expect(server.stop).toHaveBeenCalledOnce()
-    settle({ kind: 'ssh-unreachable', detail: 'closed' })
-    await start
-    expect(local.start).not.toHaveBeenCalled()
-    expect(announced).toEqual([])
-  })
-
-  it('falls back to this machine when the server cannot even be opened', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {})
-    const { backend, local, announced } = await app({ kind: 'ssh', host: 'dev@box' }, async () => { throw new Error('no ssh') })
-    await backend.start()
-    expect(local.start).toHaveBeenCalledOnce()
-    expect(announced).toMatchObject([[{ key: 'local', state: 'up' }]])
-  })
-
-  it('is this machine, with no problem, where the build cannot run a backend in the chosen distro', async () => {
-    const { backend, local } = await app({ kind: 'wsl', distro: 'Ubuntu' })
-    await backend.start()
-    expect(local.start).toHaveBeenCalledOnce()
-    expect(await backend.state()).toMatchObject({ running: 'local', chosen: { kind: 'wsl', distro: 'Ubuntu' }, problem: null })
+  it('is taken back from the one let go of, its tabs left open, and lent again when it is back', async () => {
+    const { backend, local, at } = await app({ hosts: { on: ['local', A] }, servers: [{ host: 'dev@a' }] })
+    const lent = browser()
+    const started = backend.start()
+    local.settle(null)
+    ;(await at(A)).settle(null)
+    await started
+    backend.useBrowser(lent)
+    await vi.waitFor(() => expect(lent.calls).toHaveLength(2))
+    lent.calls.length = 0
+    await backend.setOn(A, false)
+    await backend.setOn(A, true)
+    ;(await at(A, 1)).settle(null)
+    await vi.waitFor(() => expect(lent.calls).toEqual([`-${A}`, `+${A}`]))
   })
 })

@@ -19,10 +19,6 @@ const distinct = (values: readonly string[]) => new Set(values).size === values.
 const PartitionRecord = z.object({ partitions: z.array(Assignment) }).refine(({ partitions }) =>
   distinct(partitions.map((each) => each.partition)) && distinct(partitions.flatMap((each) => each.hosts)) && distinct(partitions.flatMap((each) => each.hostId ?? [])))
 
-// The host the app is on as it starts. Not settled where it only stands in for the chosen one,
-// which did not start.
-export type CurrentHost = { host: HostKey; settled: boolean }
-
 async function readRecord(file: string): Promise<Assignment[] | 'absent' | 'unreadable'> {
   try {
     return PartitionRecord.parse(JSON.parse(await readFile(file, 'utf8'))).partitions
@@ -38,20 +34,29 @@ export class BrowserPartitions {
   private readonly held = new Map<string, string>()
   private writing: Promise<void> = Promise.resolve()
 
-  private constructor(private readonly file: string, private readonly assignments: Assignment[], private readonly kept: boolean) {}
+  private constructor(private readonly file: string, private readonly assignments: Assignment[], private readonly kept: boolean, private reservedFor: HostKey | null = null) {}
 
-  // Without a record yet, the partition every machine used to share goes to the one the app is on.
-  // One that only stands in for a server that did not start uses it as before for this run, and
-  // nothing is recorded, so the server still gets its sign-ins once it is back.
+  // Until it is on record, the partition every machine used to share, with its sign-ins, is kept for
+  // `owner`, the one the app was on then; the others get their own. That goes on record once the owner
+  // has connected: until then the next run decides again.
   // A record that is there but cannot be read does not say whose the shared partition is, so no
   // machine gets it: each goes by its own name for this run, and the file is left for the next one.
-  static async load(file: string, current: CurrentHost): Promise<BrowserPartitions> {
+  static async load(file: string, owner: HostKey): Promise<BrowserPartitions> {
     const record = await readRecord(file)
     if (record === 'unreadable') return new BrowserPartitions(file, [], false)
-    if (record !== 'absent') return new BrowserPartitions(file, record, true)
-    const partitions = new BrowserPartitions(file, [{ partition: SHARED_PARTITION, hosts: [current.host] }], current.settled)
-    await partitions.save()
-    return partitions
+    const known = record === 'absent' ? [] : record
+    if (known.some(({ partition, hosts }) => partition === SHARED_PARTITION || hosts.includes(owner))) return new BrowserPartitions(file, known, true)
+    return new BrowserPartitions(file, [{ partition: SHARED_PARTITION, hosts: [owner] }, ...known], true, owner)
+  }
+
+  // A machine has connected. Its id goes beside its partition if it has one, so a renamed alias finds
+  // it later.
+  async joined(host: HostKey, hostId: () => Promise<string | null>): Promise<void> {
+    if (host === this.reservedFor) {
+      this.reservedFor = null
+      await this.save()
+    }
+    await this.learnId(host, hostId)
   }
 
   // The partition for a machine's tabs, asked before its first one opens. By the place it is
@@ -78,8 +83,7 @@ export class BrowserPartitions {
     return partition
   }
 
-  // Adds the id of a machine that has a partition already, so a renamed alias finds it later.
-  async learnId(host: HostKey, hostId: () => Promise<string | null>): Promise<void> {
+  private async learnId(host: HostKey, hostId: () => Promise<string | null>): Promise<void> {
     const known = this.assignments.find((each) => each.hosts.includes(host))
     if (!this.kept || !known || known.hostId) return
     const id = validHostId(await hostId())
@@ -111,7 +115,7 @@ export class BrowserPartitions {
   // A record that cannot be written costs the next run its answer, not this one its browser.
   private save(): Promise<void> {
     if (!this.kept) return Promise.resolve()
-    const text = JSON.stringify({ partitions: this.assignments }, null, 2)
+    const text = JSON.stringify({ partitions: this.assignments.filter(({ partition }) => partition !== SHARED_PARTITION || this.reservedFor === null) }, null, 2)
     this.writing = this.writing.then(async () => {
       await mkdir(dirname(this.file), { recursive: true })
       const temporary = `${this.file}.tmp`

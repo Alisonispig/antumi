@@ -29,7 +29,6 @@ import { closeAllOf } from './host-leaving'
 import { startHostLinks } from './host-links'
 import { onHostLeaving } from './hosts'
 import { startNotifications, startWindowNotifications } from './notifications'
-import { startWatchedNotifications } from './watched-notifications'
 import { startDisabledAgentsMirror } from './installed-agents'
 import { startUnattendedWidenedNotice } from './unattended-widened'
 import { startProjectColorsMirror } from './project-colors'
@@ -96,7 +95,6 @@ if (playground) {
   startBackgroundRest()
   startCodeFont()
   applyTitleBar()
-  startWatchedNotifications()
   startCloseBehavior()
   // What speaks for every host at once, told by each as it comes and goes.
   startWindowNotifications()

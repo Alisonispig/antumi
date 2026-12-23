@@ -10,7 +10,7 @@ import { agentUpdateOffered, checkMaintenanceUpdates, ignoreAgentUpdate, useMain
 import { useHostPreferences } from '../host-preferences'
 import { checkForUpdate, skipUpdate, useUpdate, updateOffered } from '../update-state'
 import { pluginName } from '../plugin-name'
-import { useBackendLocation } from '../backend-location-state'
+import { hostLabel, useHostOf } from '../backend-location-labels'
 import { Popover } from './Popover'
 import { UpdateActions } from './UpdateNotice'
 import { ChatMarkdown } from './ChatMarkdown'
@@ -25,7 +25,7 @@ export function UpdatesButton() {
   const plugins = useCore((s) => s.plugins)
   const statuses = useCore((s) => s.agentCli)
   const conversations = useCore((s) => s.conversations)
-  const backend = useBackendLocation((s) => s.state)
+  const place = useHostOf(host)
   const ignored = useHostPreferences((s) => s.ignoredAgentUpdates)
   const checking = useMaintenanceUpdates((s) => s.checking)
   const checkError = useMaintenanceUpdates((s) => s.error)
@@ -40,8 +40,7 @@ export function UpdatesButton() {
   const appUpdate = updateOffered(state)
   const count = Number(appUpdate) + pluginUpdates.length + agentUpdates.length
   const details = (section: string) => { setOpen(false); setSettingsOpen(true, section) }
-  const backendLabel = backend?.running === 'ssh' && backend.chosen.kind === 'ssh' ? t('BackendLocation.ssh', { host: backend.chosen.host })
-    : backend?.running === 'wsl' && backend.chosen.kind === 'wsl' ? t('BackendLocation.wsl', { distro: backend.chosen.distro }) : t('BackendLocation.local')
+  const backendLabel = place ? hostLabel(place) : t('BackendLocation.local')
   const updateAgent = async (agent: AgentKind) => {
     if (pending) return
     setPending(`agent:${agent}`)

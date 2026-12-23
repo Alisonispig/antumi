@@ -6,9 +6,7 @@ import { openConversationTarget, selectTask, setInboxOpen, type CoreState } from
 import { openUsageCard, setInboxTab, setInspectorOpen, setRoutinesOpen, setSettingsOpen, setTaskInspectorTab } from './window-store'
 import { pluginNotice } from './plugin-notification'
 import { prNoticesBetween } from './pr-notices'
-import { canNotify, canShowDesktopPet, canShowIsland, canShowRequestPopup, notify, onNotificationClick, onWatchedNotificationClick, setBackendLocation, setBadge, setRequestPopupMode, takePendingOpen, tellRequestPopupAttention, wantRequestPopup } from './desktop-bridge'
-import { useBackendLocation } from './backend-location-state'
-import { confirmSwitch } from './components/BackendLocationSettings'
+import { canNotify, canShowDesktopPet, canShowIsland, canShowRequestPopup, notify, onNotificationClick, setBadge, setRequestPopupMode, tellRequestPopupAttention, wantRequestPopup } from './desktop-bridge'
 import { inboxNoticesBetween } from './inbox-news'
 import { currentInstalledAgents } from './installed-agents'
 import { setHostPreference, useHostPreferences } from './host-preferences'
@@ -28,7 +26,7 @@ import type { HostKey } from '../../shared/backend-location'
 // Where a notification click leads.
 function openTarget(host: HostKey, target: Notice['target']): void {
   if (target.kind === 'none') return
-  // A task from a backend the window was not on may have gone by the time it gets there.
+  // A task may have gone since, and its host too.
   if (target.kind === 'task' && !coreOf(host).getState().tasks[target.id]) return
   if (target.kind === 'task') selectTask(target.id)
   else if (target.kind === 'pullRequest') { selectTask(target.taskId); setInspectorOpen(true); setTaskInspectorTab('pullRequest') }
@@ -50,24 +48,9 @@ function openTarget(host: HostKey, target: Notice['target']): void {
 // a click on a notification leads.
 export function startWindowNotifications(): void {
   startRequestPopup()
-  // The app was brought up for something, waiting in main until core answers.
-  let pendingTaken = false
-  followCores((host, next) => {
-    if (pendingTaken || next.connection !== 'connected') return
-    pendingTaken = true
-    void takePendingOpen().then((target) => { if (target) openTarget(host, target) })
-  })
   if (!canNotify()) return
   startBadge()
   onNotificationClick(openTarget)
-  // A notification from the backend left behind: bring the window there only once the user agrees,
-  // as a switch from the picker does. The target rides the restart that follows.
-  onWatchedNotificationClick(({ location, target }) => {
-    void (async () => {
-      if (!await confirmSwitch(location, useBackendLocation.getState().state ?? undefined)) return
-      await setBackendLocation(location, target)
-    })()
-  })
 }
 
 // What waits on every host together. Each host's own count is kept, so a change on one goes over no

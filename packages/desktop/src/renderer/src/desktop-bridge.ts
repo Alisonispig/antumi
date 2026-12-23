@@ -7,7 +7,7 @@ import { z } from 'zod'
 import { AgentKind, BookmarkFields, CoreEndpoint, type AgentPreviewRef, type PluginPageFiles } from '@antumi/protocol'
 import type { ActionableTarget, Notice } from './attention'
 import { ShortcutAction, type ShortcutSettings } from '../../shared/keyboard-shortcuts'
-import { BackendAccess, BackendLocation, BackendLocationState, ConnectedHost, HostStartup, SavedSshServer, HostKey, type SaveBackendServer } from '../../shared/backend-location'
+import { BackendAccess, ConnectedHost, HostChange, HostPlaces, HostKey, HostStartup, type NewServer, type ServerEdit } from '../../shared/backend-location'
 import { askServerFolder } from './server-folder-dialog'
 import type { PanelBrowserContext, PanelCommand, PanelDockPayload, PanelHandoff, PanelKind } from '../../shared/panel-window'
 import { NativeRuleTrashResult, type NativeRuleTrashRequest } from '../../shared/native-rule-trash'
@@ -47,9 +47,15 @@ declare global {
       // What only the page in a browser answers for (docs/WEB.md); absent in the desktop.
       web?: WebClient
       onFullScreenChange(listener: (fullScreen: boolean) => void): () => void
-      // The backends the app is on, and the one each call is about; main refuses a host it is not on.
+      // The hosts (main's app-backend.ts), on or off, and the one each call is about; main refuses one it
+      // is not connected to. Without the calls that change them, as in a browser, they are fixed.
       hosts?(): Promise<unknown>
       onHostsChanged?(listener: (hosts: unknown) => void): () => void
+      hostPlaces?(): Promise<unknown>
+      setHostOn?(host: HostKey, on: boolean): Promise<unknown>
+      addServer?(server: NewServer): Promise<unknown>
+      editServer?(edit: ServerEdit): Promise<unknown>
+      removeServer?(host: HostKey): Promise<unknown>
       getCoreEndpoint(host: HostKey): Promise<unknown>
       onCoreReady?(listener: (host: unknown, endpoint: unknown) => void): () => void
       // Absent from a main older than the renderer.
@@ -80,12 +86,9 @@ declare global {
       pathForFile?(host: HostKey, file: File): string
       openWithApps?(host: HostKey): Promise<unknown>
       openWith?(host: HostKey, path: string, app: string): Promise<unknown>
-      notify?(host: HostKey | null, notice: unknown): Promise<unknown>
-      watchedBackendEndpoint?(): Promise<unknown>
-      takePendingOpen?(): Promise<unknown>
+      notify?(host: HostKey, notice: unknown): Promise<unknown>
       setBadge?(count: number): Promise<unknown>
       onNotificationClick?(listener: (click: unknown) => void): () => void
-      onWatchedNotificationClick?(listener: (click: unknown) => void): () => void
       requestPopup?(wanted: boolean): Promise<unknown>
       requestPopupDefaultMode?(): Promise<unknown>
       requestPopupMode?(mode: 'requests' | 'always'): Promise<unknown>
@@ -138,12 +141,9 @@ declare global {
       setUpdateAutomatic?(automatic: boolean): Promise<unknown>
       setUpdatePrerelease?(prerelease: boolean): Promise<unknown>
       onUpdate?(listener: (state: unknown) => void): () => void
-      daemonBuild?(): Promise<unknown>
-      replaceStaleDaemon?(confirmed?: string[]): Promise<unknown>
-      onDaemonBuild?(listener: (state: unknown) => void): () => void
-      // Where the backend runs (main's app-backend.ts); setting it restarts the app. Absent from a
-      // main older than the renderer.
-      backendLocation?(): Promise<unknown>
+      daemonBuilds?(): Promise<unknown>
+      replaceStaleDaemon?(host: HostKey, confirmed?: string[]): Promise<unknown>
+      onDaemonBuilds?(listener: (builds: unknown) => void): () => void
       sshStartup?(): Promise<unknown>
       onSshStartup?(listener: (startup: unknown) => void): () => void
       backendAccess?(host: HostKey): Promise<unknown>
@@ -152,8 +152,6 @@ declare global {
       // Gives a backend elsewhere this app's interface files to serve to browsers; absent from a main
       // older than the renderer.
       putWebFiles?(host: HostKey): Promise<unknown>
-      setBackendLocation?(location: unknown, target?: unknown): Promise<unknown>
-      setBackendServerSaved?(request: unknown): Promise<unknown>
       // Built-in voice input (main/voice); absent from a main older than the renderer.
       voiceInstallState?(customModelDir?: string | null): Promise<unknown>
       voiceInstallStart?(request: unknown, customModelDir?: string | null): Promise<unknown>
@@ -212,14 +210,7 @@ export async function appVersion(): Promise<string | null> {
   return typeof version === 'string' && version ? version : null
 }
 
-// Where the backend runs and could run; null outside Electron or from an older main.
-export async function backendLocation(): Promise<BackendLocationState | null> {
-  const found = await window.antumi?.backendLocation?.().catch(() => null)
-  const parsed = BackendLocationState.safeParse(found)
-  return parsed.success ? parsed.data : null
-}
-
-// How far each server main has tried has got, one the app fell back from too.
+// How far each server main has tried has got, one that did not start too.
 export function watchSshStartup(listener: (startup: HostStartup) => void): () => void {
   let live = true
   const received = new Set<HostKey>()
@@ -249,10 +240,33 @@ function learnAccess(hosts: readonly ConnectedHost[]): void {
   for (const { key, access } of hosts) if (access) knownAccess.set(key, access)
 }
 
-// Where there is no main to ask, as in a plain browser, or one from before it kept a list.
-const ALONE: ConnectedHost[] = [{ key: 'local', location: { kind: 'local' }, name: null, access: null, state: 'up', problem: null }]
+// Null where there is nobody to ask, or no answer.
+export async function readHosts(): Promise<readonly ConnectedHost[] | null> {
+  const parsed = ConnectedHost.array().nonempty().safeParse(await window.antumi?.hosts?.().catch(() => null))
+  return parsed.success ? parsed.data : null
+}
 
-// The hosts this window shows, now and as they change. Main answers at once, whatever is starting.
+// Where else this app can connect; null where it cannot connect anywhere else, or does not say. Asks
+// wsl.exe anew where there is one.
+export async function hostPlaces(): Promise<HostPlaces | null> {
+  const parsed = HostPlaces.safeParse(await window.antumi?.hostPlaces?.().catch(() => null))
+  return parsed.success ? parsed.data : null
+}
+
+const changed = async (answer: Promise<unknown> | undefined): Promise<HostChange> => {
+  const parsed = HostChange.safeParse(await answer?.catch(() => null))
+  return parsed.success ? parsed.data : 'failed'
+}
+
+export const setHostOn = (host: HostKey, on: boolean): Promise<HostChange> => changed(window.antumi?.setHostOn?.(host, on))
+export const addServer = (server: NewServer): Promise<HostChange> => changed(window.antumi?.addServer?.(server))
+export const editServer = (edit: ServerEdit): Promise<HostChange> => changed(window.antumi?.editServer?.(edit))
+export const removeServer = (host: HostKey): Promise<HostChange> => changed(window.antumi?.removeServer?.(host))
+
+// Where there is no main to ask, as in a plain browser, or one from before it kept a list.
+const ALONE: ConnectedHost[] = [{ key: 'local', location: { kind: 'local' }, name: null, on: true, access: null, state: 'up', problem: null, version: null, newer: false, mismatch: null, distro: null }]
+
+// The hosts there are, on or off, now and as they change. Main answers at once, whatever is starting.
 export function watchHosts(listener: (hosts: readonly ConnectedHost[]) => void): () => void {
   let live = true
   let received = false
@@ -267,9 +281,8 @@ export function watchHosts(listener: (hosts: readonly ConnectedHost[]) => void):
     accept(parsed.data)
   })
   // A pushed change can arrive while the first answer is in flight, and is the later word.
-  void Promise.resolve(window.antumi?.hosts?.()).catch(() => null).then((value) => {
-    const parsed = ConnectedHost.array().nonempty().safeParse(value)
-    if (live && !received) accept(parsed.success ? parsed.data : ALONE)
+  void readHosts().then((hosts) => {
+    if (live && !received) accept(hosts ?? ALONE)
   })
   return () => {
     live = false
@@ -315,19 +328,6 @@ export function putDropped(host: HostKey, file: File, directory = false): Promis
 // not. Null where there is nothing to put (a backend on this machine).
 export async function putWebFiles(host: HostKey): Promise<z.infer<typeof Dropped> | null> {
   const parsed = Dropped.nullable().safeParse(await window.antumi?.putWebFiles?.(host).catch((error: unknown) => ({ error: String(error) })))
-  return parsed.success ? parsed.data : null
-}
-
-// Saves the choice and restarts the app, so a true answer is seldom seen.
-export async function setBackendLocation(location: BackendLocation, target?: Notice['target']): Promise<boolean> {
-  const done = await window.antumi?.setBackendLocation?.(location, target).catch(() => false)
-  return done === true
-}
-
-// Keeps or forgets a server for the picker; null where main would not take it. Restarts nothing.
-export async function saveBackendServer(request: SaveBackendServer): Promise<SavedSshServer[] | null> {
-  const found = await window.antumi?.setBackendServerSaved?.(request).catch(() => null)
-  const parsed = SavedSshServer.array().safeParse(found)
   return parsed.success ? parsed.data : null
 }
 
@@ -439,24 +439,8 @@ export function canNotify(): boolean {
 // host: whose news it is, where a click then leads. A notice from the backend left behind is of none and
 // carries its location, so its click goes through the switch
 // confirmation rather than straight to a task this window cannot show.
-export function notify(host: HostKey | null, notice: Notice & { watched?: BackendLocation }): void {
+export function notify(host: HostKey, notice: Notice): void {
   void window.antumi?.notify?.(host, notice).catch(() => {})
-}
-
-const WatchedEndpoint = z.object({ location: BackendLocation, endpoint: CoreEndpoint })
-
-const NothingWatched = z.object({ watching: z.literal(false) })
-
-// Where the backend left behind answers right now, for the window's own reader. Null while it
-// cannot be reached, so asking again is the retry; 'none' when this run left nothing behind, or
-// outside Electron, so there is nothing to ask again about.
-export async function watchedBackendEndpoint(): Promise<z.infer<typeof WatchedEndpoint> | 'none' | null> {
-  const ask = window.antumi?.watchedBackendEndpoint
-  if (!ask) return 'none'
-  const value = await ask().catch(() => null)
-  if (NothingWatched.safeParse(value).success) return 'none'
-  const parsed = WatchedEndpoint.safeParse(value)
-  return parsed.success ? parsed.data : null
 }
 
 export function setBadge(count: number): void {
@@ -472,14 +456,6 @@ const Target = z.union([
   z.object({ kind: z.literal('pullRequest'), taskId: z.string() })
 ])
 
-// A notification from a backend this window was not on left what it wants opened; taken once the
-// window is on that backend and its core has answered.
-export async function takePendingOpen(): Promise<Notice['target'] | null> {
-  const found = await window.antumi?.takePendingOpen?.().catch(() => null)
-  const parsed = Target.safeParse(found)
-  return parsed.success ? parsed.data : null
-}
-
 const HostClick = z.object({ host: HostKey, target: Target })
 
 // Main hands back the host and the target the renderer gave it; only a well-formed one is acted on.
@@ -488,19 +464,6 @@ export function onNotificationClick(listener: (host: HostKey, target: Notice['ta
     window.antumi?.onNotificationClick?.((click) => {
       const parsed = HostClick.safeParse(click)
       if (parsed.success) listener(parsed.data.host, parsed.data.target)
-    }) ?? (() => {})
-  )
-}
-
-const WatchedClick = z.object({ location: BackendLocation, target: Target })
-
-// A notification from the backend left behind: where it wants the window to go, and what to open
-// once there. The switch itself is confirmed here, as from the picker.
-export function onWatchedNotificationClick(listener: (click: { location: BackendLocation; target: Notice['target'] }) => void): () => void {
-  return (
-    window.antumi?.onWatchedNotificationClick?.((click) => {
-      const parsed = WatchedClick.safeParse(click)
-      if (parsed.success) listener(parsed.data)
     }) ?? (() => {})
   )
 }

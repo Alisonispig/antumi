@@ -13,7 +13,13 @@ const alone = () => false
 
 let dir: string
 let file: string
-const start = (host: HostKey = 'local', settled = true) => BrowserPartitions.load(file, { host, settled })
+const load = (owner: HostKey) => BrowserPartitions.load(file, owner)
+// With the owner of the shared partition connected.
+const start = async (owner: HostKey = 'local') => {
+  const partitions = await load(owner)
+  await partitions.joined(owner, says(null))
+  return partitions
+}
 const recorded = async (): Promise<unknown> => JSON.parse(await readFile(file, 'utf8'))
 
 beforeEach(async () => {
@@ -26,7 +32,7 @@ afterEach(async () => {
 })
 
 describe('the shared partition', () => {
-  it('is this machine\'s on a fresh install, recorded before any tab opens', async () => {
+  it('is this machine\'s on a fresh install, recorded as it connects', async () => {
     const partitions = await start()
     expect(await recorded()).toEqual({ partitions: [{ partition: SHARED_PARTITION, hosts: ['local'] }] })
     const ask = vi.fn(says(ID))
@@ -34,18 +40,24 @@ describe('the shared partition', () => {
     expect(ask).not.toHaveBeenCalled()
   })
 
-  it('is a server\'s where the app is on one, and stays so when the app is on this machine next', async () => {
+  it('is the server\'s the app was on, and stays so whoever is named next', async () => {
     await start('ssh:box')
     const next = await start('local')
     expect(await next.resolve('local', says(null), alone)).toBe(machinePartition('local', null))
     expect(await next.resolve('ssh:box', says(null), alone)).toBe(SHARED_PARTITION)
   })
 
-  it('is only lent to this machine while it stands in for a server that did not start', async () => {
-    const standIn = await start('local', false)
-    expect(await standIn.resolve('local', says(null), alone)).toBe(SHARED_PARTITION)
-    expect(existsSync(file)).toBe(false)
-    expect(await (await start('ssh:box')).resolve('ssh:box', says(null), alone)).toBe(SHARED_PARTITION)
+  it('is kept for a server that has not come up, and recorded as its once it has', async () => {
+    const partitions = await load('ssh:box')
+    await partitions.joined('local', says(null))
+    expect(await partitions.resolve('local', says(null), alone)).toBe(machinePartition('local', null))
+    // This machine's own is on record, the shared one not.
+    expect(await recorded()).toEqual({ partitions: [{ partition: machinePartition('local', null), hosts: ['local'] }] })
+    const next = await load('ssh:box')
+    expect(await next.resolve('local', says(ID), alone)).toBe(machinePartition('local', null))
+    await next.joined('ssh:box', says(ID))
+    expect(await next.resolve('ssh:box', says(ID), alone)).toBe(SHARED_PARTITION)
+    expect(await recorded()).toEqual({ partitions: [{ partition: SHARED_PARTITION, hosts: ['ssh:box'], hostId: ID }, { partition: machinePartition('local', null), hosts: ['local'] }] })
   })
 })
 
@@ -64,7 +76,7 @@ describe('a machine\'s partition', () => {
   it('stays when its core gains an id, which then finds it under another alias', async () => {
     const before = await (await start()).resolve('ssh:a', says(null), alone)
     const upgraded = await start()
-    await upgraded.learnId('ssh:a', says(ID))
+    await upgraded.joined('ssh:a', says(ID))
     expect(await upgraded.resolve('ssh:a', says(ID), alone)).toBe(before)
     expect(await (await start()).resolve('ssh:renamed', says(ID), alone)).toBe(before)
     // The new name is on record too.
@@ -77,7 +89,7 @@ describe('a machine\'s partition', () => {
     const [first, second] = await Promise.all([partitions.resolve('ssh:a', says(ID), alone), partitions.resolve('ssh:copy', says(ID), alone)])
     expect(first).toBe(machinePartition('ssh:a', ID))
     expect(second).toBe(machinePartition('ssh:copy', null))
-    await partitions.learnId('ssh:copy', says(ID))
+    await partitions.joined('ssh:copy', says(ID))
     expect(await recorded()).toEqual({ partitions: [
       { partition: SHARED_PARTITION, hosts: ['local'] },
       { partition: first, hosts: ['ssh:a'], hostId: ID },

@@ -23,7 +23,7 @@ function isOpen(state: WindowState, kind: PanelKind): boolean {
 }
 
 function selectionContext(state: WindowState): PanelCommand {
-  return { type: 'context', ...panelContext(state) }
+  return { type: 'context', ...panelContext(state), host: frontHost() }
 }
 
 function filesSnapshot(host: HostKey): z.infer<typeof FilesSnapshot> {
@@ -33,12 +33,12 @@ function filesSnapshot(host: HostKey): z.infer<typeof FilesSnapshot> {
 function commandsFor(host: HostKey, kind: PanelKind): PanelCommand[] {
   const state = useWindow.getState()
   const commands: PanelCommand[] = [selectionContext(state)]
-  if (kind === 'git') commands.push({ type: 'show-git', location: state.gitLocation && { project: state.gitLocation.project, workspace: state.gitLocation.workspace } })
-  if (kind === 'files') commands.push({ type: 'files-state', snapshot: filesSnapshot(host) })
-  if (kind === 'terminal') commands.push({ type: 'select-terminal', id: state.activeTerminalId })
+  if (kind === 'git') commands.push({ type: 'show-git', location: state.gitLocation && { project: state.gitLocation.project, workspace: state.gitLocation.workspace }, host: state.gitLocation?.host ?? host })
+  if (kind === 'files') commands.push({ type: 'files-state', snapshot: filesSnapshot(host), host })
+  if (kind === 'terminal') commands.push({ type: 'select-terminal', id: state.activeTerminalId, host })
   if (kind === 'browser') {
     const tabId = dockTabs(useBrowserTabs.of(host).getState(), dockScope(state, coreOf(host).getState(), useBrowserDetour.of(host).getState().detour)).selectedId
-    if (tabId) commands.push({ type: 'focus-tab', tabId })
+    if (tabId) commands.push({ type: 'focus-tab', tabId, host })
   }
   return commands
 }
@@ -78,8 +78,8 @@ function applyDelivery(action: PanelDelivery['action']): boolean {
   if (action.type === 'quote') return addQuote(action.conversationId, null, action.text, action.note) !== null
   if (action.type === 'browser-context') return insertBrowserContext(frontHost(), action.tab, action.text, action.images)
   const { handoff, kind, docked } = action
-  // A panel's window follows what is in front here, as the dock does: what it held is of that host.
-  const host = hostOf(handoff.terminalId) ?? hostInFront({ ...useWindow.getState(), ...handoff.context }) ?? frontHost()
+  const told = handoff.host && hostKeys().includes(handoff.host) ? handoff.host : null
+  const host = told ?? hostOf(handoff.terminalId) ?? hostInFront({ ...useWindow.getState(), ...handoff.context }) ?? frontHost()
   if (handoff.files) importFileTabs(host, handoff.files)
   useWindow.setState((state) => {
     const next = {

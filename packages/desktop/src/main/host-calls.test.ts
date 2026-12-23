@@ -25,8 +25,7 @@ const local = () => ({
   fromBackendPath: (path: string) => path,
   dialogStart: () => undefined,
   files: () => null,
-  socksPort: async () => null,
-  coreVersion: () => null
+  socksPort: async () => null
 }) satisfies HostSession
 
 // Two servers with a file at the same path, each saying whose it is.
@@ -49,8 +48,7 @@ function server(name: string, port: number) {
     fromBackendPath: () => null,
     dialogStart: () => undefined,
     files: () => files,
-    socksPort: async () => null,
-    coreVersion: () => null
+    socksPort: async () => null
   } satisfies HostSession
   return { session, files }
 }

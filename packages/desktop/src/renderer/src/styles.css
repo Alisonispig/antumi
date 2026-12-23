@@ -10920,9 +10920,6 @@ div.inspector-empty > p { margin: 0 0 8px; }
 .backend-location-notice-open > span:first-of-type { flex: 1; min-width: 0; }
 .backend-location-notice svg { width: 16px; height: 16px; flex-shrink: 0; }
 .backend-location-notice-open > svg { margin-top: 1px; }
-.backend-location-notice-dismiss { display: grid; place-items: center; width: 24px; height: 24px; margin: 4px 4px 0 0; padding: 0; border-radius: var(--radius-xs); opacity: 0.8; }
-.backend-location-notice-dismiss:hover { opacity: 1; background: color-mix(in srgb, var(--warning) 14%, transparent); }
-.backend-location-notice-dismiss svg { width: 12px; height: 12px; }
 
 .environment-pill {
   padding: 0 6px;

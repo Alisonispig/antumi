@@ -20,7 +20,7 @@ beforeEach(() => {
   } })
   dock.mockClear()
   hide.mockClear()
-  startPanelWindowPage(Promise.resolve(TEST_HOST))
+  startPanelWindowPage(Promise.resolve())
 })
 
 afterEach(() => vi.unstubAllGlobals())

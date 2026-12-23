@@ -935,7 +935,7 @@ export function updateTask(id: string, patch: Omit<RpcParams<'tasks.update'>, 'i
 export function showFilesPanel(host: HostKey, scope?: FileScope | null): void {
   if (panelIsOut('files')) {
     focusPanelWindow('files')
-    sendPanelCommand('files', scope === undefined ? { type: 'show-files' } : { type: 'show-files', scope: scope && { conversationId: scope.conversationId, roots: [...scope.roots] } })
+    sendPanelCommand('files', scope === undefined ? { type: 'show-files', host } : { type: 'show-files', host, scope: scope && { conversationId: scope.conversationId, roots: [...scope.roots] } })
     return
   }
   const s = coreOf(host).getState()
@@ -1041,7 +1041,7 @@ function showTerminalOf(host: HostKey, terminal: Terminal): void {
   coreOf(host).setState((s) => (s.terminals.some((each) => each.id === terminal.id) ? s : { terminals: [...s.terminals, terminal] }))
   useWindow.setState((w) => ({ activeTerminalId: terminal.id, ...(out ? {} : shownUtilityPanel(w, 'terminal')) }))
   if (out) {
-    sendPanelCommand('terminal', { type: 'select-terminal', id: terminal.id })
+    sendPanelCommand('terminal', { type: 'select-terminal', id: terminal.id, host })
     focusPanelWindow('terminal')
   }
 }
@@ -1418,7 +1418,7 @@ export function watchCodingRules(host: HostKey): void {
 export function showBrowserTab(host: HostKey | null, tabId: string, scope?: string): void {
   if (panelIsOut('browser')) {
     focusPanelWindow('browser')
-    sendPanelCommand('browser', { type: 'focus-tab', tabId })
+    sendPanelCommand('browser', { type: 'focus-tab', tabId, ...(host ? { host } : {}) })
     return
   }
   useWindow.setState((w) => shownUtilityPanel(w, 'browser'))

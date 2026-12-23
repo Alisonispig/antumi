@@ -77,7 +77,7 @@ describe('Git panel', () => {
     useWindow.setState({ panelWindows: ['git'] })
     openGit(TEST_HOST, '/repo/other')
     expect(focus).toHaveBeenCalledWith('git')
-    expect(send).toHaveBeenCalledWith('git', { type: 'show-git', location: { project: '/repo/other', workspace: '/repo/other' } })
+    expect(send).toHaveBeenCalledWith('git', { type: 'show-git', location: { project: '/repo/other', workspace: '/repo/other' }, host: TEST_HOST })
     expect(useWindow.getState().gitPanelOpen).toBe(false)
     toggleGitPanel()
     expect(close).toHaveBeenCalledWith('git')
