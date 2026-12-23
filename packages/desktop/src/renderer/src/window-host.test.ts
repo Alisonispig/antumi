@@ -77,6 +77,24 @@ it('asks this machine from the start, and one out of reach until it is back', as
   expect(started).toHaveBeenCalledTimes(2)
 })
 
+it('keeps what one that failed after it was up had said, and goes on once it is back', async () => {
+  const main = stubMain(host('local', 'up'), host(SERVER, 'up'))
+  main.settle()
+  const { hostKeys, started, stop } = await start()
+  const { coreOf } = await import('./hosts')
+  const store = coreOf(SERVER)
+  main.push(host('local', 'up'), host(SERVER, 'interrupted'))
+  main.push(host('local', 'up'), host(SERVER, 'failed'))
+  expect(hostKeys()).toEqual(['local', SERVER])
+  expect(coreOf(SERVER)).toBe(store)
+  // As when it is tried again from its row.
+  main.push(host('local', 'up'), host(SERVER, 'starting'))
+  main.push(host('local', 'up'), host(SERVER, 'up'))
+  expect(coreOf(SERVER)).toBe(store)
+  expect(stop).not.toHaveBeenCalled()
+  expect(started.mock.calls).toEqual([['local'], [SERVER]])
+})
+
 it('connects anew to one that was switched off and on again', async () => {
   const main = stubMain(host('local', 'off'), host(SERVER, 'up'))
   main.settle()

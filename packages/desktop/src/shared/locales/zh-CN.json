@@ -8741,6 +8741,7 @@
     "computer": "电脑",
     "allComputers": "全部电脑",
     "showAllComputers": "显示全部电脑",
+    "gaveUp": "没能重新连上 {host}，现在显示的是断开前的内容。原因和重试在「运行位置」。",
     "outOfReach": "连接不上 {host}，现在显示的是断开前的内容，恢复后可继续操作。"
   },
   "HostFilter": {

@@ -8036,6 +8036,7 @@ export interface MessageValues {
   "HostMark.computer": NoValues
   "HostMark.allComputers": NoValues
   "HostMark.showAllComputers": NoValues
+  "HostMark.gaveUp": { host: unknown }
   "HostMark.outOfReach": { host: unknown }
   "HostFilter.some": { shown: unknown; total: unknown }
   "LaterHosts.groupByComputer": NoValues

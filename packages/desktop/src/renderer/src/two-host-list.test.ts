@@ -5,7 +5,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ConversationList } from './components/ConversationList'
 import { useConfirmDialog } from './confirm-dialog'
 import { useHostPreferences } from './host-preferences'
-import { coreOf, removeHost } from './hosts'
+import { useBackendLocation } from './backend-location-state'
+import { OutOfReachNotice } from './components/OutOfReach'
+import { tellHostLinks, type HostLink } from './host-links'
+import { HostScope } from './host-scope'
+import { coreOf, registerHost, removeHost } from './hosts'
+import type { HostKey } from '../../shared/backend-location'
 import { setLocale } from './i18n'
 import { setPreference, usePreferences } from './preferences'
 import { useProjectKeys } from './project-keys'
@@ -57,6 +62,37 @@ describe('the conversation list of two computers', () => {
     draw()
     expect(titles()).toEqual(['Here new', 'Here old'])
     expect(marks()).toEqual([])
+  })
+
+  it('keeps the rows of one that failed after it had been up, as of one out of reach, and has none of one that never was', () => {
+    const NAS: HostKey = 'ssh:nas'
+    registerHost(NAS)
+    const link = (key: HostKey, state: HostLink['state']): HostLink => ({ key, name: null, state })
+    act(() => {
+      outOfReach(BOX)
+      tellHostLinks([link(HERE, 'up'), link(BOX, 'failed'), link(NAS, 'failed')])
+    })
+    draw()
+    expect(titles()).toEqual(['Box newest', 'Here new', 'Box middle', 'Here old'])
+    expect(marks()).toEqual(['boxConnection lost', 'boxConnection lost'])
+    const dimmed = elements(list, (each) => each.getAttribute('data-interrupted') !== null && (each.getAttribute('class') ?? '').includes('conversation-row'))
+    expect(dimmed).toHaveLength(2)
+    act(() => { removeHost(NAS); tellHostLinks([]) })
+  })
+
+  it('says of one that failed where to see why and try again', () => {
+    act(() => root.render(createElement(HostScope, { host: BOX }, createElement(OutOfReachNotice))))
+    expect(list.textContent).toBe('')
+    act(() => { outOfReach(BOX); tellHostLinks([{ key: BOX, name: null, state: 'interrupted' }]) })
+    expect(list.textContent).toBe('box can\'t be reached. This is what it last said; you can go on once it is back.')
+    act(() => tellHostLinks([{ key: BOX, name: null, state: 'failed' }]))
+    expect(list.textContent).toContain('try again in Runtime location')
+    const [button] = elements(list, (each) => each.nodeName === 'BUTTON')
+    if (!button) throw new Error('no way to its row')
+    act(() => handler(button, 'onClick')({}))
+    expect(useWindow.getState()).toMatchObject({ settingsOpen: true, settingsSection: 'backend-location' })
+    expect(useBackendLocation.getState().open).toBe(BOX)
+    act(() => tellHostLinks([]))
   })
 
   it('leaves the rows of one computer as they are while the other changes', () => {

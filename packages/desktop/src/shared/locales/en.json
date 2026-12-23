@@ -8741,6 +8741,7 @@
     "computer": "Computer",
     "allComputers": "All computers",
     "showAllComputers": "Show every computer",
+    "gaveUp": "Antumi couldn’t reconnect to {host}. This is what it last said; see why and try again in Runtime location.",
     "outOfReach": "{host} can't be reached. This is what it last said; you can go on once it is back."
   },
   "HostFilter": {
