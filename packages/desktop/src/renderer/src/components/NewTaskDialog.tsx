@@ -30,7 +30,7 @@ import { executorThere, moveProjects, moveTaskImages, routeThere } from '../host
 import { hostName } from '../host-links'
 import { agentLabel } from '../labels'
 import { createdOn } from '../new-work-host'
-import { useHostPlace } from '../host-place'
+import { inShort, useHostPlace } from '../host-place'
 import { ChangedHint, ProjectsHint } from './ChangedHint'
 import { HostPicker } from './HostPicker'
 
@@ -341,7 +341,7 @@ export function NewTaskDialog() {
             touch('provider')
             if (sourceDraft || moved) setProviderOverrides((known) => ({ ...known, [agent]: provider }))
           }} size="large" placement="below" />}
-          {moved && moved.providerWas !== null && told.provider && agent && !squadId && !profileId && <ChangedHint now={providers.find(({ id }) => id === providerId)?.name ?? t('ProviderPicker.ownAccount', at)} was={moved.providerWas} />}
+          {moved && moved.providerWas !== null && told.provider && agent && !squadId && !profileId && <ChangedHint now={providers.find(({ id }) => id === providerId)?.name ?? t('ProviderPicker.ownAccount', inShort(at))} was={moved.providerWas} />}
           <span className="menu-anchor">
             <button type="button" className="new-task-property-chip" aria-label={t('NewTaskDialog.moreOptions')} aria-haspopup="dialog" aria-expanded={moreOpen} onClick={() => setMoreOpen((open) => !open)}>
               <MoreIcon />

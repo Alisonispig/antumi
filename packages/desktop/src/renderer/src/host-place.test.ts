@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it } from 'vitest'
 import { providerOptions } from './components/ProviderPicker'
-import { hostPlace } from './host-place'
+import { hostPlace, inShort } from './host-place'
 import { hostKeys, removeHost } from './hosts'
 import { setLocale } from './i18n'
 import { tellHosts, told } from './test-hosts-told'
@@ -30,4 +30,10 @@ it('says it as before in a window on that computer alone', () => {
   setLocale('en')
   tellHosts(told(HERE, 'off', { on: false }), told(BOX))
   expect(ownAccount(BOX)).toBe('Local configuration')
+})
+
+it('shortens a long name where there is room for few words', () => {
+  const at = { place: 'there' as const, host: 'The very long build machine name' }
+  expect(providerOptions('claude', [], null, at)[0]?.label).toBe('The very long bui…’s configuration')
+  expect(inShort({ ...at, host: 'Build box' }).host).toBe('Build box')
 })

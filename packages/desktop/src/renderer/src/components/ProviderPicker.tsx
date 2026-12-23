@@ -6,14 +6,14 @@ import { useCore } from '../core-store'
 import { openHostSettings } from '../front-host'
 import { agentLabel } from '../labels'
 import { servingProviders } from '../model-provider-choice'
-import { useHostPlace, type HostPlace } from '../host-place'
+import { inShort, useHostPlace, type HostPlace } from '../host-place'
 import { ChatPicker, type PickerOption, type PickerSize } from './ChatPicker'
 
 // The choices of a provider list: the agent's own account, a saved one that no longer serves it, and each provider that does.
 export function providerOptions(agent: AgentKind, providers: readonly ModelProvider[], value: string | null, at: HostPlace): PickerOption[] {
   const missing = Boolean(value && !providers.some((provider) => provider.id === value))
   return [
-    { value: '', label: t('ProviderPicker.ownAccount', at), description: t('ProviderPicker.ownAccountDescription', { value1: agentLabel(agent) }) },
+    { value: '', label: t('ProviderPicker.ownAccount', inShort(at)), description: t('ProviderPicker.ownAccountDescription', { value1: agentLabel(agent) }) },
     ...(missing && value ? [{ value, label: t('ProviderPicker.unavailable'), description: t('ProviderPicker.unavailableHint'), disabled: true }] : []),
     ...providers.map((provider) => ({
       value: provider.id,
@@ -45,7 +45,7 @@ export function ProviderPicker({ agent, value, onChange, disabled = false, hideW
     <ChatPicker
       label={t('ProviderPicker.provider')}
       value={picked ?? ''}
-      placeholder={t('ProviderPicker.ownAccount', at)}
+      placeholder={t('ProviderPicker.ownAccount', inShort(at))}
       disabled={disabled}
       tone={missing ? 'warning' : undefined}
       title={disabled ? t('ProviderPicker.inherited') : missing ? t('ProviderPicker.unavailableHint') : undefined}

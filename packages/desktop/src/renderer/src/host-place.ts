@@ -18,3 +18,11 @@ export function useHostPlace(): HostPlace {
   useHostLinks((links) => links)
   return placeOf(useHostKey(), useChoosesHost())
 }
+
+// For a control with room for a few words, where a long name would push what is said of the computer
+// out of view. Its form or title names it in full.
+const SHORT_NAME = 18
+export function inShort(at: HostPlace): HostPlace {
+  const name = [...at.host]
+  return name.length <= SHORT_NAME ? at : { ...at, host: `${name.slice(0, SHORT_NAME - 1).join('').trimEnd()}…` }
+}

@@ -1,6 +1,6 @@
 import { t } from '../i18n'
 import type { Conversation } from '@antumi/protocol'
-import { useHostPlace, type HostPlace } from '../host-place'
+import { inShort, useHostPlace, type HostPlace } from '../host-place'
 import { agentLabel } from '../labels'
 import { LockIcon } from './icons'
 
@@ -15,7 +15,7 @@ export function routeText(conversation: Pick<Conversation, 'agent' | 'route'>, a
   const title = route.reason === 'served' ? t('RouteBadge.onProvider', { value1: name })
     : route.reason === 'agent-unsupported' ? t('RouteBadge.ownAccount', { ...at, value1: agentLabel(conversation.agent), value2: name })
     : t('RouteBadge.unavailable', { value1: name })
-  return { name, short: route.reason === 'agent-unsupported' ? t('RouteBadge.ownAccountShort', at) : name, title }
+  return { name, short: route.reason === 'agent-unsupported' ? t('RouteBadge.ownAccountShort', inShort(at)) : name, title }
 }
 
 export function RouteBadge({ conversation, locked = false, tooltipSide }: {
