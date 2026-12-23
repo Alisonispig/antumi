@@ -1,50 +1,44 @@
 import { createElement, useSyncExternalStore, type ReactNode } from 'react'
-import { hostKey, type BackendLocationState, type HostKey } from '../../shared/backend-location'
-import { resolveCoreEndpoint } from './core-endpoint'
-import { backendAccess, backendLocation } from './desktop-bridge'
+import type { ConnectedHost, HostKey } from '../../shared/backend-location'
+import { watchHosts } from './desktop-bridge'
 import { HostScope } from './host-scope'
-import { hostKeys, registerHost, renameHost, subscribeHosts } from './hosts'
+import { hostKeys, registerHost, removeHost, subscribeHosts } from './hosts'
 import { renameWindowHost } from './window-store'
 
-// The one host this window shows, as long as main has one backend: once a window learns its hosts
-// from main, this is what gives way to that.
+// The hosts this window shows, as main tells of them, each started here once it is up. One that is
+// still starting has a store already, which says it is connecting: the window is drawn on that.
 
-// What it is called until main says where the backend runs. That may take a server's whole
-// connecting, and the window is drawn meanwhile, on a store that says nothing yet.
-const STARTING: HostKey = 'local'
+// What runs for a host; it answers with what ends its connection.
+type Start = (host: HostKey) => () => void
 
-function runningKey({ running, chosen }: BackendLocationState): HostKey | null {
-  if (running === 'local') return 'local'
-  return chosen.kind === running ? hostKey(chosen) : null
+// Follows main's hosts for as long as the window is there. Answers with the first to be up.
+export function startWindowHosts(start: Start): Promise<HostKey> {
+  const running = new Map<HostKey, () => void>()
+  let answer: (host: HostKey) => void = () => {}
+  const first = new Promise<HostKey>((resolve) => { answer = resolve })
+  watchHosts((hosts: readonly ConnectedHost[]) => {
+    for (const { key } of hosts) registerHost(key)
+    const up = hosts.filter(({ state }) => state === 'up').map(({ key }) => key)
+    for (const gone of hostKeys().filter((key) => !hosts.some((host) => host.key === key))) {
+      const stop = running.get(gone)
+      stop?.()
+      running.delete(gone)
+      // The app gave up on it for another before it was ever up: pages opened meanwhile go there too.
+      if (!stop && up[0]) renameWindowHost(gone, up[0])
+      removeHost(gone)
+    }
+    for (const host of up) {
+      if (running.has(host)) continue
+      running.set(host, start(host))
+      answer(host)
+    }
+  })
+  return first
 }
 
-// Main answers backendAccess only when the backend is up, but knows where it will be before that:
-// asking for core's endpoint waits for just that much. The location is asked for only then, as it
-// lists the WSL distros too.
-async function runningHost(): Promise<HostKey> {
-  const placed = backendAccess().then(({ where }) => hostKey(where ?? { kind: 'local' }))
-  if (!window.antumi?.backendLocation) return placed
-  const early = await Promise.race([placed, resolveCoreEndpoint().then(() => null, () => null)])
-  if (early) return early
-  const decided = backendLocation().then((state) => (state && runningKey(state)) ?? placed)
-  return Promise.race([placed, decided])
-}
-
-// Registers the window's host at once and answers with its key once that is certain; nothing may be
-// connected to, or keep the key, before.
-export async function startWindowHost(): Promise<HostKey> {
-  registerHost(STARTING)
-  const host = await runningHost()
-  if (host !== STARTING) {
-    renameHost(STARTING, host)
-    renameWindowHost(STARTING, host)
-  }
-  return host
-}
-
-// The scope of all this window draws.
+// The scope of all this window draws; nothing until main has said, which it does without waiting for
+// a backend.
 export function WindowHostScope({ children }: { children: ReactNode }) {
-  const [host] = useSyncExternalStore(subscribeHosts, hostKeys)
-  if (!host) throw new Error('startWindowHost was not called')
-  return createElement(HostScope, { host }, children)
+  const [host] = useSyncExternalStore(subscribeHosts, hostKeys, hostKeys)
+  return host ? createElement(HostScope, { host }, children) : null
 }

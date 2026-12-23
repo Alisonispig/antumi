@@ -35,7 +35,7 @@ import { followDismissedPetFailures } from './pet-dismissed-failures'
 import { startUnsavedEditRetries } from './unsaved-edits'
 import { startUiLanguage } from './language'
 import { languageReady } from './i18n'
-import { startWindowHost, WindowHostScope } from './window-host'
+import { startWindowHosts, WindowHostScope } from './window-host'
 import { startWebFiles } from './web-files'
 import { startWorktreeUpdates } from './worktree-store'
 
@@ -54,13 +54,13 @@ startUiLanguage()
 followPreferences()
 followDismissedPetFailures()
 
-// Everything that is of a host starts once it is known which one: at once on this machine, and on a
-// server when the connection to it is, before which there is nothing to show of it.
-const known = startWindowHost()
-
+// Everything that is of a host starts once that host is up: at once on this machine, and on a server
+// when the connection to it is, before which there is nothing to show of it.
+//
 // Outside React so StrictMode's double-mount can't start two loops.
 if (playground) {
-  if (new URLSearchParams(location.search).has('port')) void known.then((host) => startHostConnection(host, 'requests'))
+  const connects = new URLSearchParams(location.search).has('port')
+  void startWindowHosts((host) => connects ? startHostConnection(host, 'requests') : () => {})
   startAppearance()
   startBackgroundRest()
   startCodeFont()
@@ -68,18 +68,17 @@ if (playground) {
   document.documentElement.dataset.window = 'desktop-pet'
   const stopDesktopPet = followDesktopPet()
   window.addEventListener('beforeunload', stopDesktopPet, { once: true })
-  void known.then((host) => startHostConnection(host, 'pet'))
+  void startWindowHosts((host) => startHostConnection(host, 'pet'))
   startAppearance()
   startCodeFont()
 } else if (popup) {
   document.documentElement.dataset.window = 'request-popup'
   followRequestPopup()
-  void known.then((host) => startHostConnection(host, 'requests'))
+  void startWindowHosts((host) => startHostConnection(host, 'requests'))
   startAppearance()
   startCodeFont()
 } else if (panelKind) {
-  startPanelWindowPage(known)
-  void known.then((host) => startHostConnection(host))
+  startPanelWindowPage(startWindowHosts((host) => startHostConnection(host)))
   startAppearance()
   startBackgroundRest()
   startCodeFont()
@@ -90,8 +89,8 @@ if (playground) {
   applyTitleBar()
   startWatchedNotifications()
   startCloseBehavior()
-  void known.then((host) => {
-    startHostConnection(host)
+  void startWindowHosts((host) => {
+    const stop = startHostConnection(host)
     startUnsavedEditRetries(host)
     startWorktreeUpdates(host)
     startWebFiles(host)
@@ -103,6 +102,7 @@ if (playground) {
     startUnattendedWidenedNotice(host)
     startProjectColorsMirror(host)
     startPanelWindowHost(host)
+    return stop
   })
 }
 

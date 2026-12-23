@@ -7,8 +7,8 @@ import type { WindowState } from './window-store'
 const stores = new Map<HostKey, HostStore>()
 let keys: readonly HostKey[] = []
 const listeners = new Set<() => void>()
-// What perHost keeps, to follow a host that leaves or is renamed.
-const kept = new Set<{ forget(host: HostKey): void; rename(from: HostKey, to: HostKey): void }>()
+// What perHost keeps, to let go of it with a host that leaves.
+const kept = new Set<(host: HostKey) => void>()
 
 // No host at all: as one that never connects, with nothing in it, and keeping nothing told to it. What
 // was on its way for a host that is gone, or is asked of an id no host has, ends here.
@@ -31,18 +31,7 @@ export function registerHost(host: HostKey): HostStore {
 // Lets go of what the window holds of a host. Its connection is ended first (startHostConnection).
 export function removeHost(host: HostKey): void {
   if (!stores.delete(host)) return
-  for (const each of kept) each.forget(host)
-  changed()
-}
-
-// The same host under the name it turned out to have, with all that is kept of it. Only before it is
-// connected to: what runs then holds on to the name it was given.
-export function renameHost(from: HostKey, to: HostKey): void {
-  const store = stores.get(from)
-  if (!store || from === to) return
-  stores.delete(from)
-  stores.set(to, store)
-  for (const each of kept) each.rename(from, to)
+  for (const forget of kept) forget(host)
   changed()
 }
 
@@ -80,15 +69,7 @@ export function hostInFront(w: WindowState): HostKey | null {
 // One of something for each host, made when first asked for and let go of with the host.
 export function perHost<T>(make: (host: HostKey) => T): (host: HostKey) => T {
   const made = new Map<HostKey, T>()
-  kept.add({
-    forget: (host) => { made.delete(host) },
-    rename: (from, to) => {
-      const one = made.get(from)
-      if (one === undefined) return
-      made.delete(from)
-      made.set(to, one)
-    }
-  })
+  kept.add((host) => { made.delete(host) })
   return (host) => {
     const known = made.get(host)
     if (known !== undefined) return known

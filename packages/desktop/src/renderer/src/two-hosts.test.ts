@@ -16,7 +16,7 @@ import { closeTerminal, perform, receivePlugins, setChatSettings, startHostConne
 import { renameDiscussion } from './discussions'
 import { exportFileTabs, hasUnsavedFiles, markedDirty, openedFile, updateFileTabs } from './file-tabs'
 import { HostScope, readHosts, useCore, useHostKey } from './host-scope'
-import { coreOf, hostInFront, hostKeys, hostOf, perHost, registerHost, removeHost, renameHost, subscribeHosts } from './hosts'
+import { coreOf, hostInFront, hostKeys, hostOf, perHost, registerHost, removeHost, subscribeHosts } from './hosts'
 import { createPerHostStore } from './per-host-store'
 import { usePluginLooks } from './plugin-looks'
 import { usePreferences } from './preferences'
@@ -323,26 +323,13 @@ describe('what is kept beside a core store', () => {
   })
 })
 
-describe('a host that turns out to have another name', () => {
-  it('keeps its store, what is kept beside it, and what the window holds of it', () => {
-    removeHost(SERVER)
-    const kept = perHost(() => ({}))
-    const one = kept(HERE)
-    const store = coreOf(HERE)
-    const heard = vi.fn()
-    const stop = subscribeHosts(heard)
+describe('a host the window turns out not to be on', () => {
+  it('leaves what the window held of it to the one it is on', () => {
     setGitLocation(HERE, '/repo', '/repo')
     openNewTask(HERE)
     togglePluginPanel(HERE, 'a.one', 'ci')
 
-    renameHost(HERE, SERVER)
     renameWindowHost(HERE, SERVER)
-    expect(hostKeys()).toEqual([SERVER])
-    expect(coreOf(SERVER)).toBe(store)
-    expect(coreOf(HERE)).not.toBe(store)
-    expect(kept(SERVER)).toBe(one)
-    expect(heard).toHaveBeenCalledOnce()
     expect(useWindow.getState()).toMatchObject({ gitLocation: { host: SERVER, project: '/repo' }, newTaskHost: SERVER, pluginPanelHosts: { 'plugin:a.one:ci': SERVER } })
-    stop()
   })
 })

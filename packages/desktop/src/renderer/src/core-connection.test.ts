@@ -679,17 +679,17 @@ describe('core connection startup', () => {
 
   describe('core-ready IPC wakeup and reconnect', () => {
     function installCoreReadyBridge() {
-      const listeners = new Set<(endpoint: unknown) => void>()
+      const listeners = new Set<(host: unknown, endpoint: unknown) => void>()
       vi.stubGlobal('window', {
         antumi: {
-          onCoreReady: (listener: (endpoint: unknown) => void) => {
+          onCoreReady: (listener: (host: unknown, endpoint: unknown) => void) => {
             listeners.add(listener)
             return () => listeners.delete(listener)
           }
         }
       })
       return {
-        emit: (endpoint: unknown) => { for (const listener of [...listeners]) listener(endpoint) },
+        emit: (endpoint: unknown, host: unknown = TEST_HOST) => { for (const listener of [...listeners]) listener(host, endpoint) },
         count: () => listeners.size
       }
     }
@@ -711,6 +711,12 @@ describe('core connection startup', () => {
       startHostConnection(TEST_HOST)
       await vi.advanceTimersByTimeAsync(0)
       expect(testCore.getState().connection).toBe('waiting-for-core')
+
+      // Another host's core is no news of this one's.
+      bridge.emit(endpointV2, 'ssh:dev@box')
+      await vi.advanceTimersByTimeAsync(0)
+      expect(connectRpc).not.toHaveBeenCalled()
+      expect(resolveCoreEndpoint).toHaveBeenLastCalledWith(TEST_HOST)
 
       // Wake out of waiting-for-core immediately (no 1000ms wait).
       bridge.emit(endpointV2)

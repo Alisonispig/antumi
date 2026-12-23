@@ -7,7 +7,7 @@ import { z } from 'zod'
 import { AgentKind, BookmarkFields, CoreEndpoint, type AgentPreviewRef, type PluginPageFiles } from '@antumi/protocol'
 import type { ActionableTarget, Notice } from './attention'
 import { ShortcutAction, type ShortcutSettings } from '../../shared/keyboard-shortcuts'
-import { BackendAccess, BackendLocation, BackendLocationState, SavedSshServer, SshStartupProgress, type SaveBackendServer } from '../../shared/backend-location'
+import { BackendAccess, BackendLocation, BackendLocationState, ConnectedHost, HostStartup, SavedSshServer, type HostKey, type SaveBackendServer } from '../../shared/backend-location'
 import { askServerFolder } from './server-folder-dialog'
 import type { PanelBrowserContext, PanelCommand, PanelDockPayload, PanelHandoff, PanelKind } from '../../shared/panel-window'
 import { NativeRuleTrashResult, type NativeRuleTrashRequest } from '../../shared/native-rule-trash'
@@ -47,8 +47,11 @@ declare global {
       // What only the page in a browser answers for (docs/WEB.md); absent in the desktop.
       web?: WebClient
       onFullScreenChange(listener: (fullScreen: boolean) => void): () => void
-      getCoreEndpoint(): Promise<unknown>
-      onCoreReady?(listener: (endpoint: unknown) => void): () => void
+      // The backends the app is on, and the one each call is about; main refuses a host it is not on.
+      hosts?(): Promise<unknown>
+      onHostsChanged?(listener: (hosts: unknown) => void): () => void
+      getCoreEndpoint(host: HostKey): Promise<unknown>
+      onCoreReady?(listener: (host: unknown, endpoint: unknown) => void): () => void
       // Absent from a main older than the renderer.
       appVersion?(): Promise<unknown>
       wallpaperGet?(): Promise<unknown>
@@ -142,8 +145,8 @@ declare global {
       // main older than the renderer.
       backendLocation?(): Promise<unknown>
       sshStartup?(): Promise<unknown>
-      onSshStartup?(listener: (progress: unknown) => void): () => void
-      backendAccess?(): Promise<unknown>
+      onSshStartup?(listener: (startup: unknown) => void): () => void
+      backendAccess?(host: HostKey): Promise<unknown>
       localPathForFile?(file: File): string
       putDropped?(path: string): Promise<unknown>
       // Gives a backend elsewhere this app's interface files to serve to browsers; absent from a main
@@ -216,20 +219,20 @@ export async function backendLocation(): Promise<BackendLocationState | null> {
   return parsed.success ? parsed.data : null
 }
 
-export function watchSshStartup(listener: (progress: SshStartupProgress) => void): () => void {
+// How far each server main has tried has got, one the app fell back from too.
+export function watchSshStartup(listener: (startup: HostStartup) => void): () => void {
   let live = true
-  let received = false
-  const accept = (value: unknown) => {
-    const parsed = SshStartupProgress.safeParse(value)
-    if (parsed.success) listener(parsed.data)
-  }
-  const stop = window.antumi?.onSshStartup?.((progress) => {
-    received = true
-    accept(progress)
+  const received = new Set<HostKey>()
+  const stop = window.antumi?.onSshStartup?.((value) => {
+    const parsed = HostStartup.safeParse(value)
+    if (!parsed.success) return
+    received.add(parsed.data.host)
+    listener(parsed.data)
   })
   // A pushed update can arrive while the initial snapshot is in flight.
-  void window.antumi?.sshStartup?.().then((progress) => {
-    if (live && !received) accept(progress)
+  void window.antumi?.sshStartup?.().then((value) => {
+    const parsed = HostStartup.array().safeParse(value)
+    if (live && parsed.success) parsed.data.filter(({ host }) => !received.has(host)).forEach(listener)
   }).catch(() => {})
   return () => {
     live = false
@@ -240,23 +243,58 @@ export function watchSshStartup(listener: (progress: SshStartupProgress) => void
 // This machine, and its files reached by path, where main does not say otherwise (outside Electron).
 const HERE: BackendAccess = { where: null, filesHere: true }
 
-// Where the backend runs, and whether this machine reaches its files by a path.
-export async function backendAccess(): Promise<BackendAccess> {
-  const found = await window.antumi?.backendAccess?.().catch(() => null)
-  const parsed = BackendAccess.safeParse(found)
-  knownAccess = parsed.success ? parsed.data : HERE
-  return knownAccess
+const knownAccess = new Map<HostKey, BackendAccess>()
+
+function learnAccess(hosts: readonly ConnectedHost[]): void {
+  for (const { key, access } of hosts) if (access) knownAccess.set(key, access)
 }
 
-// The same, for what must be known at once (whether to offer a file manager): asked as the window
-// opens, and the backend's place does not change while the app runs.
-let knownAccess: BackendAccess = HERE
-if (typeof window !== 'undefined' && window.antumi?.backendAccess) void backendAccess()
+// Where there is no main to ask, as in a plain browser, or one from before it kept a list.
+const ALONE: ConnectedHost[] = [{ key: 'local', location: { kind: 'local' }, name: null, access: null, state: 'up', problem: null }]
+
+// The hosts this window shows, now and as they change. Main answers at once, whatever is starting.
+export function watchHosts(listener: (hosts: readonly ConnectedHost[]) => void): () => void {
+  let live = true
+  let received = false
+  const accept = (hosts: readonly ConnectedHost[]) => {
+    learnAccess(hosts)
+    listener(hosts)
+  }
+  const stop = window.antumi?.onHostsChanged?.((value) => {
+    const parsed = ConnectedHost.array().safeParse(value)
+    if (!parsed.success) return
+    received = true
+    accept(parsed.data)
+  })
+  // A pushed change can arrive while the first answer is in flight, and is the later word.
+  void Promise.resolve(window.antumi?.hosts?.()).catch(() => null).then((value) => {
+    const parsed = ConnectedHost.array().nonempty().safeParse(value)
+    if (live && !received) accept(parsed.success ? parsed.data : ALONE)
+  })
+  return () => {
+    live = false
+    stop?.()
+  }
+}
+
+// What must be known at once (whether to offer a file manager): told with the hosts, and a host's
+// place does not change while the app runs.
+const accessOf = (host: HostKey): BackendAccess => knownAccess.get(host) ?? HERE
+
+// Where a host's backend runs, and whether this machine reaches its files by a path.
+export async function backendAccess(host: HostKey): Promise<BackendAccess> {
+  const parsed = BackendAccess.safeParse(await window.antumi?.backendAccess?.(host).catch(() => null))
+  if (parsed.success) knownAccess.set(host, parsed.data)
+  return accessOf(host)
+}
+
+// The one host's, for the calls that do not name theirs yet.
+const onlyAccess = (): BackendAccess => [...knownAccess.values()][0] ?? HERE
 
 // Whether this machine reaches the backend's files by a path (here, or WSL's): false where they are
 // only reached through the backend (a server), which the folder dialog, Finder and drops follow.
 export function filesHere(): boolean {
-  return knownAccess.filesHere
+  return onlyAccess().filesHere
 }
 
 const Dropped = z.union([z.object({ path: z.string() }), z.object({ error: z.string() })])
@@ -310,7 +348,7 @@ export function canPickFolder(): boolean {
 // The system's folder dialog where core reads this machine's files (or WSL's, which Windows
 // reaches), the server's folders listed through core where it runs on one. Paths are core's.
 export async function pickFolder(defaultPath?: string, title?: string): Promise<string | null> {
-  if (!(await backendAccess()).filesHere) return askServerFolder({ ...(title ? { title } : {}), ...(defaultPath ? { start: defaultPath } : {}) })
+  if (!filesHere()) return askServerFolder({ ...(title ? { title } : {}), ...(defaultPath ? { start: defaultPath } : {}) })
   const picked = await window.antumi?.pickFolder(defaultPath, title)
   return typeof picked === 'string' && picked !== '' ? picked : null
 }
@@ -342,7 +380,7 @@ export function canOpenFile(): boolean {
 // Trashing a native rule file uses the local OS Recycle Bin / Trash, so it is offered only when
 // core runs on this machine rather than over WSL or SSH.
 export function canTrashNativeRuleFile(): boolean {
-  return window.antumi?.trashNativeRuleFile !== undefined && knownAccess.where === null
+  return window.antumi?.trashNativeRuleFile !== undefined && onlyAccess().where === null
 }
 
 export async function trashNativeRuleFile(request: NativeRuleTrashRequest): Promise<NativeRuleTrashResult> {
@@ -640,7 +678,7 @@ export function setNativeTheme(theme: 'system' | 'light' | 'dark'): void {
 }
 
 export async function pickPlugin(kind: 'directory' | 'zip'): Promise<string | null> {
-  if (!(await backendAccess()).filesHere) return askServerFolder(kind === 'zip' ? { files: ['zip'] } : {})
+  if (!filesHere()) return askServerFolder(kind === 'zip' ? { files: ['zip'] } : {})
   const picked = await window.antumi?.pickPlugin?.(kind)
   return typeof picked === 'string' && picked ? picked : null
 }
@@ -650,7 +688,7 @@ export function canPickPet(): boolean {
 }
 
 export async function pickPet(kind: 'directory' | 'zip'): Promise<string | null> {
-  if (!(await backendAccess()).filesHere) return askServerFolder(kind === 'zip' ? { files: ['zip'] } : {})
+  if (!filesHere()) return askServerFolder(kind === 'zip' ? { files: ['zip'] } : {})
   const picked = await (window.antumi?.pickPet ?? window.antumi?.pickPlugin)?.(kind)
   return typeof picked === 'string' && picked ? picked : null
 }

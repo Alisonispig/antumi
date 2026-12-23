@@ -1,5 +1,5 @@
 import { connectRpc, coreUrl, type CoreEndpoint } from '@antumi/protocol'
-import { hostKey, type BackendAccess, type BackendLocation, type BackendProblem, type HostKey, type RemoteBackend, type SshBackendProblem, type SshStartupProgress, type SshStartupStage } from '../shared/backend-location'
+import { hostKey, type BackendAccess, type BackendLocation, type BackendProblem, type HostKey, type HostStartup, type RemoteBackend, type SshBackendProblem, type SshStartupProgress, type SshStartupStage } from '../shared/backend-location'
 import { backendAccess, type BackendElsewhere, type BackendFiles } from './linux-backend/backend-elsewhere'
 import type { BrowserEntry, BrowserMachine } from './browser/browser-machine'
 import { SshStartup } from './ssh/ssh-startup'
@@ -146,6 +146,14 @@ export class BackendSessions {
     return this.entries.get(host)?.startup.progress() ?? null
   }
 
+  // Every host's that has begun, one that failed too: the window says why it is not on it.
+  sshStartups(): HostStartup[] {
+    return [...this.entries].flatMap(([host, entry]) => {
+      const progress = entry.startup.progress()
+      return progress ? [{ host, progress }] : []
+    })
+  }
+
   // Asked anew each time: core has another port and token after a restart. A host that is starting
   // answers once it has.
   async endpoint(host: HostKey): Promise<CoreEndpoint | null> {
@@ -247,5 +255,10 @@ export class BackendSessions {
     if (!entry || host === 'local') return
     entry.stopped = true
     entry.session?.stop()
+  }
+
+  // One still connecting too, which would otherwise go on to install and start a backend.
+  stopAll(): void {
+    for (const host of this.entries.keys()) this.stop(host)
   }
 }

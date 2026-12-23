@@ -1,4 +1,5 @@
 import { PROTOCOL_VERSION, type AgentPreviewRef, type PluginPageFiles } from '@antumi/protocol'
+import type { BackendAccess } from '../../../shared/backend-location'
 import type { GatewayApi } from './gateway-api'
 import type { NotificationAccess, WebClient } from './web-client'
 
@@ -13,6 +14,8 @@ const LACKS: ReadonlySet<string> = new Set([
   'browser', 'browser-collaboration', 'browser-file-transfers', 'browser-sites', 'browser-history', 'bookmarks',
   'mobile', 'wechat-remote', 'wechat-agents'
 ])
+
+const ACCESS: BackendAccess = { where: null, filesHere: false }
 
 export type WebPageUi = {
   // The sign-in page, over whatever is on screen, until this browser is signed in again.
@@ -59,6 +62,8 @@ export function createWebBridge(api: GatewayApi, ui: WebPageUi, build: string | 
     platform: 'web',
     web,
     onFullScreenChange: () => () => {},
+    // The backend whose gateway served this page, and no other.
+    hosts: () => Promise.resolve([{ key: 'local', location: { kind: 'local' }, name: null, access: ACCESS, state: 'up', problem: null }]),
     async getCoreEndpoint() {
       const answer = await api.session()
       if (answer.kind === 'signed-out') ui.askSignIn()
@@ -68,7 +73,7 @@ export function createWebBridge(api: GatewayApi, ui: WebPageUi, build: string | 
       const port = Number(location.port) || (location.protocol === 'https:' ? 443 : 80)
       return { port, token, pid: 0, protocolVersion: PROTOCOL_VERSION }
     },
-    backendAccess: () => Promise.resolve({ where: null, filesHere: false }),
+    backendAccess: () => Promise.resolve(ACCESS),
     // The backend's folders are listed through core (askServerFolder); this machine's say nothing there.
     pickFolder: () => Promise.resolve(null),
     setTheme: () => Promise.resolve(),

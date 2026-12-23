@@ -22,7 +22,7 @@ import type { BackendFileRead } from './linux-backend/backend-elsewhere'
 import { ShortcutAction, ShortcutSettings } from '../shared/keyboard-shortcuts'
 import { ensureBackend, installBlockers, readDaemonBuild, replaceStaleDaemon, stopBackendForInstall } from './backend'
 import { AppBackend } from './app-backend'
-import { BackendLocation, SaveBackendServer, sameLocation } from '../shared/backend-location'
+import { BackendLocation, SaveBackendServer, sameLocation, type HostKey } from '../shared/backend-location'
 import { NoticeTarget, openTargetArgument, pendingTargetArgument, takeWatchedBackend, writeWatchedBackend, type WatchedBackendRef } from './watched-backends'
 import { popupWindowOptions, RequestPopup } from './request-popup'
 import { defaultIslandMode, islandDisplay } from './popup-placement'
@@ -60,16 +60,17 @@ let mainWindow: BrowserWindow | null = null
 let mainRendererReady = false
 // The interface language the renderer chose: any language with a catalog file.
 let uiLanguage = 'en'
-function broadcastCoreReady(endpoint: CoreEndpoint): void {
+function broadcast(channel: string, ...payload: unknown[]): void {
   for (const win of BrowserWindow.getAllWindows()) {
-    if (!win.isDestroyed() && !win.webContents.isDestroyed()) {
-      win.webContents.send('antumi:core-ready', endpoint)
-    }
+    if (!win.isDestroyed() && !win.webContents.isDestroyed()) win.webContents.send(channel, ...payload)
   }
 }
+const broadcastCoreReady = (host: HostKey, endpoint: CoreEndpoint) => broadcast('antumi:core-ready', host, endpoint)
+const localCoreReady = (endpoint: CoreEndpoint) => broadcastCoreReady('local', endpoint)
 
 // Daemon and core, on this machine, in a WSL distro or on an SSH host: asked here for where core is
-// and how a path of its reads on this machine.
+// and how a path of its reads on this machine. What a window asks names the host, and is answered only
+// for one the app is on.
 const backend = new AppBackend({
   locationFile: join(app.getPath('userData'), 'backend.json'),
   serversFile: join(app.getPath('userData'), 'backend-servers.json'),
@@ -78,12 +79,13 @@ const backend = new AppBackend({
   platform: process.platform,
   resources: process.resourcesPath,
   nodeCache: join(app.getPath('userData'), 'linux-node'),
-  onSshStartup: (progress) => {
+  onSshStartup: (startup) => {
     if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isDestroyed()) {
-      mainWindow.webContents.send('antumi:ssh-startup', progress)
+      mainWindow.webContents.send('antumi:ssh-startup', startup)
     }
   },
   onCoreReady: broadcastCoreReady,
+  onHostsChanged: (hosts) => broadcast('antumi:hosts-changed', hosts),
   // From source: pack-linux-backend's and pack-mac-backend's output, to try a backend in WSL or on a server.
   ...(process.env.ANTUMI_LINUX_BACKEND ? { linuxBackendFolder: process.env.ANTUMI_LINUX_BACKEND } : {}),
   ...(process.env.ANTUMI_SSH_CONFIG ? { sshConfig: process.env.ANTUMI_SSH_CONFIG } : {})
@@ -767,21 +769,24 @@ ipcMain.handle('antumi:open-checkin-app', async (event, agent: unknown) => {
   return await openRegisteredApp(url, { openExternal: (target) => shell.openExternal(target) })
 })
 
-ipcMain.handle('antumi:core-endpoint', () => {
+// The hosts the app is on, or is getting to: what a window shows, and names in all it asks of one.
+ipcMain.handle('antumi:hosts', () => backend.hosts())
+ipcMain.handle('antumi:core-endpoint', async (_event, named: unknown) => {
+  const host = await backend.settled(named)
+  if (!host) return null
   // Not while an update stops core to replace its files.
-  if (updater?.current().status !== 'installing') backend.restoreCore()
-  return backend.coreEndpoint()
+  if (updater?.current().status !== 'installing') backend.sessions.restoreCore(host)
+  return backend.sessions.endpoint(host)
 })
 
 // Where the backend runs, and the choice of it for the next start: the app talks to one backend
 // for as long as it runs, so a new choice restarts it.
 ipcMain.handle('antumi:backend-location', () => backend.state())
-ipcMain.handle('antumi:ssh-startup', () => backend.sshStartup())
-// Where the backend runs and whether its files are reached here, without listing WSL distros:
-// asked as each window opens, and each time a folder is picked.
-ipcMain.handle('antumi:backend-access', async () => {
-  await backend.start()
-  return backend.access()
+ipcMain.handle('antumi:ssh-startup', () => backend.sessions.sshStartups())
+// Whether a host's files are reached here, asked each time a folder is picked.
+ipcMain.handle('antumi:backend-access', async (_event, named: unknown) => {
+  const host = await backend.settled(named)
+  return host ? backend.sessions.access(host) : null
 })
 ipcMain.handle('antumi:backend-location-set', async (_event, location: unknown, target: unknown) => {
   const parsed = BackendLocation.safeParse(location)
@@ -995,7 +1000,7 @@ ipcMain.handle('antumi:trash-native-rule-file', (event, payload: unknown) => {
   }
   return trashNativeRuleFile(payload, {
     isLocalBackend: () => backend.access().where === null,
-    getCoreEndpoint: () => backend.coreEndpoint(),
+    getCoreEndpoint: () => backend.sessions.endpoint('local'),
     trashItem: (filePath) => shell.trashItem(filePath)
   })
 })
@@ -1230,7 +1235,7 @@ const updater = app.isPackaged || updateApi ? new AppUpdater({
     const staged = await stageFromDmg(installer, bundle, version)
     await replaceMacBundle({
       stop: () => stopBackendForInstall(confirmed),
-      restore: () => ensureBackend(broadcastCoreReady),
+      restore: () => ensureBackend(localCoreReady),
       replaceBundle: () => swapInto(bundle, staged)
     })
     try {
@@ -1254,7 +1259,7 @@ async function installOnWindows(installer: string, confirmed?: readonly string[]
   if (!backend.stopped) {
     if (backend.blockers) throw new InstallBlocked(backend.blockers)
     // Part of it may have gone before the rest would not: bring back what is missing.
-    void ensureBackend(broadcastCoreReady)
+    void ensureBackend(localCoreReady)
     throw new Error(backend.process === 'core' ? 'core-unresponsive' : 'daemon-unresponsive')
   }
   const child = spawn(installer, ['/S', '--updated', '--force-run'], { detached: true, stdio: 'ignore', windowsHide: true })
@@ -1265,7 +1270,7 @@ async function installOnWindows(installer: string, confirmed?: readonly string[]
     })
   } catch (error) {
     // Nothing replaced the app: bring back what was stopped for it.
-    void ensureBackend(broadcastCoreReady)
+    void ensureBackend(localCoreReady)
     throw error
   }
   child.unref()
@@ -1339,7 +1344,8 @@ void app.whenReady().then(async () => {
   if (!primary) return
   protocol.handle(PREVIEW_SCHEME, servePreview)
   protocol.handle(AGENT_PREVIEW_SCHEME, (request) => agentPreviewPages.serve(request, async ({ conversationId, path }, resource, origin) => {
-    const endpoint = await backend.coreEndpoint()
+    const { host } = await backend.currentHost()
+    const endpoint = await backend.sessions.endpoint(host)
     if (!endpoint) return new Response('not found', { status: 404 })
     const rpc = await connectRpc(coreUrl(endpoint))
     try {

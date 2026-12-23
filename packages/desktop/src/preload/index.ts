@@ -55,9 +55,16 @@ contextBridge.exposeInMainWorld('antumi', {
     ipcRenderer.on('antumi:full-screen', handler)
     return () => ipcRenderer.removeListener('antumi:full-screen', handler)
   },
-  getCoreEndpoint: (): Promise<unknown> => ipcRenderer.invoke('antumi:core-endpoint'),
-  onCoreReady: (listener: (endpoint: unknown) => void): (() => void) => {
-    const handler = (_event: IpcRendererEvent, endpoint: unknown) => listener(endpoint)
+  // The backends the app is on. Every call about one names it, by its key, and main refuses others.
+  hosts: (): Promise<unknown> => ipcRenderer.invoke('antumi:hosts'),
+  onHostsChanged: (listener: (hosts: unknown) => void): (() => void) => {
+    const handler = (_event: IpcRendererEvent, hosts: unknown) => listener(hosts)
+    ipcRenderer.on('antumi:hosts-changed', handler)
+    return () => ipcRenderer.removeListener('antumi:hosts-changed', handler)
+  },
+  getCoreEndpoint: (host: string): Promise<unknown> => ipcRenderer.invoke('antumi:core-endpoint', host),
+  onCoreReady: (listener: (host: unknown, endpoint: unknown) => void): (() => void) => {
+    const handler = (_event: IpcRendererEvent, host: unknown, endpoint: unknown) => listener(host, endpoint)
     ipcRenderer.on('antumi:core-ready', handler)
     return () => ipcRenderer.removeListener('antumi:core-ready', handler)
   },
@@ -112,12 +119,12 @@ contextBridge.exposeInMainWorld('antumi', {
   putDropped: (path: string): Promise<unknown> => ipcRenderer.invoke('antumi:put-dropped', path),
   backendLocation: (): Promise<unknown> => ipcRenderer.invoke('antumi:backend-location'),
   sshStartup: (): Promise<unknown> => ipcRenderer.invoke('antumi:ssh-startup'),
-  onSshStartup: (listener: (progress: unknown) => void): (() => void) => {
-    const handler = (_event: IpcRendererEvent, progress: unknown) => listener(progress)
+  onSshStartup: (listener: (startup: unknown) => void): (() => void) => {
+    const handler = (_event: IpcRendererEvent, startup: unknown) => listener(startup)
     ipcRenderer.on('antumi:ssh-startup', handler)
     return () => ipcRenderer.removeListener('antumi:ssh-startup', handler)
   },
-  backendAccess: (): Promise<unknown> => ipcRenderer.invoke('antumi:backend-access'),
+  backendAccess: (host: string): Promise<unknown> => ipcRenderer.invoke('antumi:backend-access', host),
   setBackendLocation: (location: unknown, target?: unknown): Promise<unknown> => ipcRenderer.invoke('antumi:backend-location-set', location, target),
   setBackendServerSaved: (request: unknown): Promise<unknown> => ipcRenderer.invoke('antumi:backend-server-saved', request),
   openWithApps: (): Promise<unknown> => ipcRenderer.invoke('antumi:open-with-apps'),

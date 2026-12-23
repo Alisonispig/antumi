@@ -220,6 +220,7 @@ describe('several hosts at once', () => {
     // One that ran and went away did not fall back to anything.
     reportsOf('b').problem({ kind: 'ssh-unreachable', detail: 'no route' })
     expect(sessions.sshStartup('ssh:b')?.failure?.fellBack).toBe(false)
+    expect(sessions.sshStartups().map(({ host, progress: said }) => [host, said.host])).toEqual([['ssh:a', 'a'], ['ssh:b', 'b']])
   })
 })
 

@@ -26,10 +26,21 @@ import { Splash } from '../ui/Splash';
 // bridge answers at once; Promise.resolve passes a bridge promise's value through unchanged. The
 // backend's routes go over the page's own origin, so the settings pages work unchanged from the
 // desktop's IPC bridge (desktop-bridge.ts).
+// The page names a host in each call about a backend (ConnectedHost in backend-location.ts); there is
+// one here, up by the time the page loads, so the calls below leave the name aside.
 const BOOTSTRAP = `const askJson = (path, init) => fetch(path, init).then((response) => (response.ok ? response.json() : null));
+const connectedHost = (access) => {
+  const server = access === null ? null : access.where;
+  return {
+    key: server === null ? 'local' : 'ssh:' + server.host,
+    location: server === null ? { kind: 'local' } : { kind: 'ssh', host: server.host },
+    name: null, access: access, state: 'up', problem: null
+  };
+};
 window.antumi = {
   platform: 'ohos',
   appVersion: () => Promise.resolve(native.appVersion()),
+  hosts: () => askJson('/antumi/backend-access').then((access) => [connectedHost(access)]),
   getCoreEndpoint: () => native.getCoreEndpoint(),
   pickFolder: (p, t) => Promise.resolve(native.pickFolder(p, t)),
   setTheme: (t) => Promise.resolve(native.setTheme(t)),
