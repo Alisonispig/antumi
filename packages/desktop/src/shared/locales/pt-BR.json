@@ -3537,21 +3537,6 @@
     "teamDeliveredForReview": "Os resultados da equipe estão prontos para revisão",
     "agentFinishedThisTurn": "Agent terminou este turno"
   },
-  "WatchedNotifications": {
-    "needsAttention": "“{name}” precisa de sua aprovação ou resposta",
-    "finishedAsking": "“{name}” terminou este turno e tem uma pergunta",
-    "finished": "“{name}” terminou este turno",
-    "exited": "“{name}” saiu inesperadamente (código {code})",
-    "unknownCode": "desconhecido",
-    "deliveredForReview": "“{name}” foi entregue para revisão",
-    "failure": "“{name}”{what}{why}",
-    "memberFailed": "o trabalho de um membro da equipe falhou",
-    "agentFailed": "o trabalho do agente falhou",
-    "modelUnavailable": " · modelo indisponível",
-    "credentialsInvalid": " · credenciais inválidas",
-    "untitled": "Sem título",
-    "clickToSwitch": "Clique para voltar e reiniciar Antumi"
-  },
   "browserActivity": {
     "openingPage": "Abrindo página…",
     "readingPage": "Lendo página…",

@@ -1,7 +1,7 @@
 import { DesktopPetWindow, desktopPetWindowOptions, supportsDesktopPetPlatform } from './desktop-pet'
 import { DesktopPetAction, PetDragEvent, PetEdge, PetOverlayRequest, PetWindowConfig } from '../shared/desktop-pet'
 import { existsSync } from 'node:fs'
-import { readFile, stat } from 'node:fs/promises'
+import { readFile, rm, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { spawn } from 'node:child_process'
 import { dirname, join } from 'node:path'
@@ -23,9 +23,8 @@ import { ShortcutAction, ShortcutSettings } from '../shared/keyboard-shortcuts'
 import { ensureBackend, installBlockers, readDaemonBuild, replaceStaleDaemon, stopBackendForInstall } from './backend'
 import { AppBackend } from './app-backend'
 import { HostCalls } from './host-calls'
-import { BackendLocation, hostKey, SaveBackendServer, sameLocation, type HostKey } from '../shared/backend-location'
+import { BackendLocation, SaveBackendServer, sameLocation, type HostKey } from '../shared/backend-location'
 import { readNotice } from './notice'
-import { NoticeTarget, openTargetArgument, pendingTargetArgument, takeWatchedBackend, writeWatchedBackend, type WatchedBackendRef } from './watched-backends'
 import { popupWindowOptions, RequestPopup } from './request-popup'
 import { defaultIslandMode, islandDisplay } from './popup-placement'
 import { keepActualSize } from './fixed-zoom'
@@ -96,17 +95,6 @@ const PRELOAD = join(__dirname, '../preload/index.js')
 
 let tray: Tray | null = null
 let appQuitting = false
-const watchedFile = join(app.getPath('userData'), 'watched-backend.json')
-// A chat a notification from the backend left behind wants opened once the app is there; carried
-// over the restart in the relaunch's arguments.
-let pendingOpen: NoticeTarget | null = pendingTargetArgument(process.argv)
-// The backend the app left behind. Main keeps the tunnel and hands its endpoint to the window,
-// which decides what is worth a notification; nothing here reads its tasks.
-let watchedBackend: WatchedBackendRef | null = null
-// Settles once this start has read whether it left a backend behind, so the window's question gets
-// a final "nothing to watch" instead of asking again for the whole run.
-let watchedDecided: () => void = () => {}
-const watchedKnown = new Promise<void>((resolve) => { watchedDecided = resolve })
 let mainWindowInitialized = false
 const traySupported = supportsSystemTray(process.platform)
 const isTrayActive = (): boolean => tray !== null && !tray.isDestroyed()
@@ -377,53 +365,18 @@ function revealMainWindow(click?: { host: HostKey; target: unknown }): void {
   if (win && click && click.target !== undefined) sendWhenLoaded(win, 'antumi:notification-click', click)
 }
 
-// A notification from the backend left behind: the window confirms the switch, as the picker does.
-function revealWatchedNotification(location: BackendLocation, target: NoticeTarget): void {
-  const win = bringMainWindowUp()
-  if (win) sendWhenLoaded(win, 'antumi:watched-notification-click', { location, target })
-}
-
-// The arguments of the relaunched instance: an older target is dropped, and the one wanted now
-// carried in its place, so a click that starts the app again opens what was clicked.
-function relaunchArgs(target?: NoticeTarget): string[] {
-  const args = process.argv.slice(1)
-  const at = args.indexOf('--open-target')
-  if (at >= 0) args.splice(at, 2)
-  if (target) args.push('--open-target', openTargetArgument(target))
-  return args
-}
-
-// Switching restarts the app; what is left behind is written down first, so the next instance can
-// watch it, and a target a notification asked for rides along to be opened on the other side.
-async function switchBackend(location: BackendLocation, target?: NoticeTarget): Promise<boolean> {
+// Switching restarts the app.
+async function switchBackend(location: BackendLocation): Promise<boolean> {
   try {
-    const current = await backend.runningLocation()
-    if (sameLocation(current, location)) {
-      if (target) revealMainWindow({ host: hostKey(location), target })
-      return true
-    }
-    await writeWatchedBackend(watchedFile, current)
+    if (sameLocation(await backend.runningLocation(), location)) return true
     await backend.choose(location)
-    app.relaunch({ args: relaunchArgs(target) })
+    app.relaunch({ args: process.argv.slice(1) })
     app.quit()
     return true
   } catch (error) {
     console.error('[antumi] the backend did not switch', error)
     return false
   }
-}
-
-// The app just started: watch the backend it was on before the switch, unless it came back to it.
-function startWatchedBackend(): Promise<void> {
-  return takeWatchedBackend(watchedFile).then(async (location) => {
-    if (!location || appQuitting) return
-    const current = await backend.runningLocation()
-    if (sameLocation(current, location)) return
-    const watched = backend.watch(location)
-    // WSL is not watched for now: the picker offers it, but nothing here can look inside.
-    if (!watched) return
-    watchedBackend = { location, backend: watched }
-  })
 }
 
 const requestPopup = new RequestPopup(() => {
@@ -750,12 +703,9 @@ ipcMain.handle('antumi:backend-location', () => backend.state())
 ipcMain.handle('antumi:ssh-startup', () => backend.sessions.sshStartups())
 // Whether a host's files are reached here, asked each time a folder is picked.
 ipcMain.handle('antumi:backend-access', (_event, host: unknown) => hostCalls.access(host))
-ipcMain.handle('antumi:backend-location-set', async (_event, location: unknown, target: unknown) => {
+ipcMain.handle('antumi:backend-location-set', async (_event, location: unknown) => {
   const parsed = BackendLocation.safeParse(location)
-  if (!parsed.success) return false
-  const wanted = target === undefined ? null : NoticeTarget.safeParse(target)
-  if (wanted && !wanted.success) return false
-  return switchBackend(parsed.data, wanted?.success ? wanted.data : undefined)
+  return parsed.success && switchBackend(parsed.data)
 })
 // Keep or forget a server in the runtime location picker; this restarts nothing.
 ipcMain.handle('antumi:backend-server-saved', async (_event, request: unknown) => {
@@ -900,33 +850,9 @@ ipcMain.handle('antumi:notify', (event, host: unknown, said: unknown) => {
   if (!notice) return false
   const { title, body, click } = notice
   const notification = new Notification({ title, body })
-  notification.on('click', () => {
-    if (!click) return
-    if ('location' in click) revealWatchedNotification(click.location, click.target)
-    else revealMainWindow(click)
-  })
+  notification.on('click', () => revealMainWindow(click))
   notification.show()
   return true
-})
-
-// Where the backend left behind answers, for the window to connect to and judge by its own rules.
-// The tunnel stays here; the window only gets the local address and token while it is its main
-// window. Null while the backend cannot be reached, and asked again on the next reconnect; once this
-// start is known to have left nothing behind, it says so and the window stops asking.
-ipcMain.handle('antumi:watched-backend-endpoint', async (event) => {
-  if (event.sender !== mainWindow?.webContents) return null
-  await watchedKnown
-  if (!watchedBackend || appQuitting) return { watching: false }
-  const endpoint = await watchedBackend.backend.endpoint().catch(() => null)
-  return endpoint ? { location: watchedBackend.location, endpoint } : null
-})
-
-// The chat a notification from the backend left behind asked for, once the window can open it.
-ipcMain.handle('antumi:take-pending-open', (event) => {
-  if (event.sender !== mainWindow?.webContents) return null
-  const target = pendingOpen
-  pendingOpen = null
-  return target
 })
 
 // How many things wait on the user, on the dock icon (macOS) or launcher (Linux). Windows shows
@@ -1245,9 +1171,8 @@ void app.whenReady().then(async () => {
     browserHost = await startBrowserHost(slot, antumiPaths().browserHostFile, partitions, confirmLeavePage, (key) => uiText(key))
     await backend.joinBrowser(browserHost)
   }).catch((error: unknown) => console.error('[antumi] the browser host did not start', error))
-  // The place the app switched away from is still running; its requests and finished turns are
-  // told of while this one is shown.
-  void backendStart.then(startWatchedBackend, () => {}).catch(() => {}).finally(watchedDecided)
+  // Left by a version that watched the backend it had switched away from.
+  void rm(join(app.getPath('userData'), 'watched-backend.json'), { force: true }).catch(() => {})
   void backendStart.then(() => publishDaemonBuild(), () => {})
   // A failed check is only logged: the next tick tries again.
   setInterval(
@@ -1292,8 +1217,6 @@ app.on('before-quit', (event) => {
   voiceService.dispose()
   updater?.stop()
   backend.stop()
-  watchedBackend?.backend.stop()
-  watchedBackend = null
   if (browserShuttingDown || !browserHost) return
   event.preventDefault()
   browserShuttingDown = true

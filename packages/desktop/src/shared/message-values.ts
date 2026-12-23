@@ -3353,19 +3353,6 @@ export interface MessageValues {
   "attention.credentialsInvalid": NoValues
   "attention.teamDeliveredForReview": NoValues
   "attention.agentFinishedThisTurn": NoValues
-  "WatchedNotifications.needsAttention": { name: unknown }
-  "WatchedNotifications.finishedAsking": { name: unknown }
-  "WatchedNotifications.finished": { name: unknown }
-  "WatchedNotifications.exited": { name: unknown; code: unknown }
-  "WatchedNotifications.unknownCode": NoValues
-  "WatchedNotifications.deliveredForReview": { name: unknown }
-  "WatchedNotifications.failure": { name: unknown; what: unknown; why: unknown }
-  "WatchedNotifications.memberFailed": NoValues
-  "WatchedNotifications.agentFailed": NoValues
-  "WatchedNotifications.modelUnavailable": NoValues
-  "WatchedNotifications.credentialsInvalid": NoValues
-  "WatchedNotifications.untitled": NoValues
-  "WatchedNotifications.clickToSwitch": NoValues
   "browserActivity.openingPage": NoValues
   "browserActivity.readingPage": NoValues
   "browserActivity.interactingWithPage": NoValues

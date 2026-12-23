@@ -6,7 +6,6 @@ import { BackendSessions, type BackendSessionsParts } from './backend-sessions'
 import type { CurrentHost } from './browser/browser-partitions'
 import { LocalSession } from './local-session'
 import { SessionOpener, type SessionOpenerOptions } from './session-opener'
-import type { WatchedBackend } from './watched-backends'
 import { listDistros } from './wsl/wsl-distros'
 
 // The one host this app is on today, out of those BackendSessions can hold: where the user chose to
@@ -228,12 +227,6 @@ export class AppBackend {
   async runningLocation(): Promise<BackendLocation> {
     await this.decide()
     return this.locationOf(this.on ?? 'local')
-  }
-
-  // A backend this app is not on, only to be watched: it is never installed or started here. Null
-  // where there is nothing to watch yet, as inside WSL.
-  watch(location: BackendLocation): WatchedBackend | null {
-    return this.opener.watch(location)
   }
 
   // Lets go of every tunnel; daemon and core run on wherever they are. Nothing is started any more,

@@ -100,7 +100,7 @@ export function createWebBridge(api: GatewayApi, ui: WebPageUi, build: string | 
       return 'path' in answer ? answer : { error: await ui.dropProblem(answer.problem) }
     },
 
-    async notify(host: HostKey | null, notice: unknown) {
+    async notify(host: HostKey, notice: unknown) {
       if (notificationAccess() !== 'granted' || !isNotice(notice)) return
       const { title, body, target } = notice
       // The same news in two tabs is one notification.

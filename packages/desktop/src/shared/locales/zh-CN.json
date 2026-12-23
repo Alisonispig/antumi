@@ -3537,21 +3537,6 @@
     "teamDeliveredForReview": "已提交成果，待验收",
     "agentFinishedThisTurn": "Agent 这一轮做完了"
   },
-  "WatchedNotifications": {
-    "needsAttention": "「{name}」需要你的授权或回答",
-    "finishedAsking": "「{name}」完成了这一轮，并且有问题",
-    "finished": "「{name}」完成了这一轮",
-    "exited": "「{name}」的智能体意外退出（代码 {code}）",
-    "unknownCode": "未知",
-    "deliveredForReview": "「{name}」已交付，等待验收",
-    "failure": "「{name}」{what}{why}",
-    "memberFailed": "团队成员工作失败",
-    "agentFailed": "智能体工作失败",
-    "modelUnavailable": " · 模型服务不可用",
-    "credentialsInvalid": " · 登录失效",
-    "untitled": "未命名",
-    "clickToSwitch": "点击切回并重启 Antumi"
-  },
   "browserActivity": {
     "openingPage": "正在打开页面…",
     "readingPage": "正在读取页面…",

@@ -3537,21 +3537,6 @@
     "teamDeliveredForReview": "Team results are ready for review",
     "agentFinishedThisTurn": "Agent finished this turn"
   },
-  "WatchedNotifications": {
-    "needsAttention": "“{name}” needs your approval or answer",
-    "finishedAsking": "“{name}” finished this turn and has a question",
-    "finished": "“{name}” finished this turn",
-    "exited": "“{name}” exited unexpectedly (code {code})",
-    "unknownCode": "unknown",
-    "deliveredForReview": "“{name}” was delivered for review",
-    "failure": "“{name}”{what}{why}",
-    "memberFailed": "a team member’s work failed",
-    "agentFailed": "the agent’s work failed",
-    "modelUnavailable": " · model unavailable",
-    "credentialsInvalid": " · credentials invalid",
-    "untitled": "Untitled",
-    "clickToSwitch": "Click to switch back and restart Antumi"
-  },
   "browserActivity": {
     "openingPage": "Opening page…",
     "readingPage": "Reading page…",

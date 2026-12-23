@@ -124,24 +124,16 @@ contextBridge.exposeInMainWorld('antumi', {
     return () => ipcRenderer.removeListener('antumi:ssh-startup', handler)
   },
   backendAccess: (host: string): Promise<unknown> => ipcRenderer.invoke('antumi:backend-access', host),
-  setBackendLocation: (location: unknown, target?: unknown): Promise<unknown> => ipcRenderer.invoke('antumi:backend-location-set', location, target),
+  setBackendLocation: (location: unknown): Promise<unknown> => ipcRenderer.invoke('antumi:backend-location-set', location),
   setBackendServerSaved: (request: unknown): Promise<unknown> => ipcRenderer.invoke('antumi:backend-server-saved', request),
   openWithApps: (host: string): Promise<unknown> => ipcRenderer.invoke('antumi:open-with-apps', host),
   openWith: (host: string, path: string, app: string): Promise<unknown> => ipcRenderer.invoke('antumi:open-with', host, path, app),
-  notify: (host: string | null, notice: unknown): Promise<unknown> => ipcRenderer.invoke('antumi:notify', host, notice),
-  watchedBackendEndpoint: (): Promise<unknown> => ipcRenderer.invoke('antumi:watched-backend-endpoint'),
-  takePendingOpen: (): Promise<unknown> => ipcRenderer.invoke('antumi:take-pending-open'),
+  notify: (host: string, notice: unknown): Promise<unknown> => ipcRenderer.invoke('antumi:notify', host, notice),
   setBadge: (count: number): Promise<unknown> => ipcRenderer.invoke('antumi:set-badge', count),
   onNotificationClick: (listener: (click: unknown) => void): (() => void) => {
     const handler = (_event: IpcRendererEvent, click: unknown) => listener(click)
     ipcRenderer.on('antumi:notification-click', handler)
     return () => ipcRenderer.removeListener('antumi:notification-click', handler)
-  },
-  // A notification from the backend left behind: where it is, and what it wants opened.
-  onWatchedNotificationClick: (listener: (click: unknown) => void): (() => void) => {
-    const handler = (_event: IpcRendererEvent, click: unknown) => listener(click)
-    ipcRenderer.on('antumi:watched-notification-click', handler)
-    return () => ipcRenderer.removeListener('antumi:watched-notification-click', handler)
   },
   // The card of waiting requests: the main window asks for it, the card lays itself out.
   requestPopup: (wanted: boolean): Promise<unknown> => ipcRenderer.invoke('antumi:request-popup', wanted),

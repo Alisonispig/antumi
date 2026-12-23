@@ -80,12 +80,9 @@ declare global {
       pathForFile?(host: HostKey, file: File): string
       openWithApps?(host: HostKey): Promise<unknown>
       openWith?(host: HostKey, path: string, app: string): Promise<unknown>
-      notify?(host: HostKey | null, notice: unknown): Promise<unknown>
-      watchedBackendEndpoint?(): Promise<unknown>
-      takePendingOpen?(): Promise<unknown>
+      notify?(host: HostKey, notice: unknown): Promise<unknown>
       setBadge?(count: number): Promise<unknown>
       onNotificationClick?(listener: (click: unknown) => void): () => void
-      onWatchedNotificationClick?(listener: (click: unknown) => void): () => void
       requestPopup?(wanted: boolean): Promise<unknown>
       requestPopupDefaultMode?(): Promise<unknown>
       requestPopupMode?(mode: 'requests' | 'always'): Promise<unknown>
@@ -152,7 +149,7 @@ declare global {
       // Gives a backend elsewhere this app's interface files to serve to browsers; absent from a main
       // older than the renderer.
       putWebFiles?(host: HostKey): Promise<unknown>
-      setBackendLocation?(location: unknown, target?: unknown): Promise<unknown>
+      setBackendLocation?(location: unknown): Promise<unknown>
       setBackendServerSaved?(request: unknown): Promise<unknown>
       // Built-in voice input (main/voice); absent from a main older than the renderer.
       voiceInstallState?(customModelDir?: string | null): Promise<unknown>
@@ -319,8 +316,8 @@ export async function putWebFiles(host: HostKey): Promise<z.infer<typeof Dropped
 }
 
 // Saves the choice and restarts the app, so a true answer is seldom seen.
-export async function setBackendLocation(location: BackendLocation, target?: Notice['target']): Promise<boolean> {
-  const done = await window.antumi?.setBackendLocation?.(location, target).catch(() => false)
+export async function setBackendLocation(location: BackendLocation): Promise<boolean> {
+  const done = await window.antumi?.setBackendLocation?.(location).catch(() => false)
   return done === true
 }
 
@@ -439,24 +436,8 @@ export function canNotify(): boolean {
 // host: whose news it is, where a click then leads. A notice from the backend left behind is of none and
 // carries its location, so its click goes through the switch
 // confirmation rather than straight to a task this window cannot show.
-export function notify(host: HostKey | null, notice: Notice & { watched?: BackendLocation }): void {
+export function notify(host: HostKey, notice: Notice): void {
   void window.antumi?.notify?.(host, notice).catch(() => {})
-}
-
-const WatchedEndpoint = z.object({ location: BackendLocation, endpoint: CoreEndpoint })
-
-const NothingWatched = z.object({ watching: z.literal(false) })
-
-// Where the backend left behind answers right now, for the window's own reader. Null while it
-// cannot be reached, so asking again is the retry; 'none' when this run left nothing behind, or
-// outside Electron, so there is nothing to ask again about.
-export async function watchedBackendEndpoint(): Promise<z.infer<typeof WatchedEndpoint> | 'none' | null> {
-  const ask = window.antumi?.watchedBackendEndpoint
-  if (!ask) return 'none'
-  const value = await ask().catch(() => null)
-  if (NothingWatched.safeParse(value).success) return 'none'
-  const parsed = WatchedEndpoint.safeParse(value)
-  return parsed.success ? parsed.data : null
 }
 
 export function setBadge(count: number): void {
@@ -472,14 +453,6 @@ const Target = z.union([
   z.object({ kind: z.literal('pullRequest'), taskId: z.string() })
 ])
 
-// A notification from a backend this window was not on left what it wants opened; taken once the
-// window is on that backend and its core has answered.
-export async function takePendingOpen(): Promise<Notice['target'] | null> {
-  const found = await window.antumi?.takePendingOpen?.().catch(() => null)
-  const parsed = Target.safeParse(found)
-  return parsed.success ? parsed.data : null
-}
-
 const HostClick = z.object({ host: HostKey, target: Target })
 
 // Main hands back the host and the target the renderer gave it; only a well-formed one is acted on.
@@ -488,19 +461,6 @@ export function onNotificationClick(listener: (host: HostKey, target: Notice['ta
     window.antumi?.onNotificationClick?.((click) => {
       const parsed = HostClick.safeParse(click)
       if (parsed.success) listener(parsed.data.host, parsed.data.target)
-    }) ?? (() => {})
-  )
-}
-
-const WatchedClick = z.object({ location: BackendLocation, target: Target })
-
-// A notification from the backend left behind: where it wants the window to go, and what to open
-// once there. The switch itself is confirmed here, as from the picker.
-export function onWatchedNotificationClick(listener: (click: { location: BackendLocation; target: Notice['target'] }) => void): () => void {
-  return (
-    window.antumi?.onWatchedNotificationClick?.((click) => {
-      const parsed = WatchedClick.safeParse(click)
-      if (parsed.success) listener(parsed.data)
     }) ?? (() => {})
   )
 }
