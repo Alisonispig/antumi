@@ -567,6 +567,7 @@ export interface MessageValues {
   "Squads.whatThisSquadDoesShownInTheSquad": NoValues
   "Squads.backToSquad": { name: unknown }
   "Squads.needTwoMembers": NoValues
+  "Squads.discardUnsaved": { name: unknown; host: unknown }
   "Squads.autosaved": NoValues
   "Squads.notSaved": { message: unknown }
   "Squads.pickSeatToEdit": NoValues
@@ -3132,10 +3133,10 @@ export interface MessageValues {
   "Pet.importDescription": NoValues
   "Pet.importZip": NoValues
   "Pet.importFolder": NoValues
-  "Pet.scanCodex": NoValues
+  "Pet.scanCodex": { place: string; host: unknown }
   "Pet.scanningCodex": NoValues
-  "Pet.scanEmpty": NoValues
-  "Pet.scanFoundCount": { count: number | string }
+  "Pet.scanEmpty": { place: string; host: unknown }
+  "Pet.scanFoundCount": { place: string; count: number | string; host: unknown }
   "Pet.importOneClick": NoValues
   "Pet.importing": NoValues
   "Pet.reimportReplace": NoValues
@@ -3957,7 +3958,7 @@ export interface MessageValues {
   "CommitMessageButton.generating": NoValues
   "CommitMessageButton.generateCommitMessage": NoValues
   "ConversationActions.savedAgentUnavailable": NoValues
-  "ConversationActions.onlyWasFoundOnThisComputerInstallAnother": { value1: unknown }
+  "ConversationActions.onlyWasFoundOnThisComputerInstallAnother": { value1: unknown; place: string; host: unknown }
   "ConversationActions.deleteThisConversationAndItsChatHistoryProject": NoValues
   "ConversationActions.actionsForConversation": { value1: unknown }
   "ConversationActions.openInRightSplitPane": NoValues
@@ -6611,12 +6612,12 @@ export interface MessageValues {
   "PullRequest.blocker.notGithub": NoValues
   "PullRequest.blocker.notHosted": NoValues
   "PullRequest.blocker.detachedHead": NoValues
-  "PullRequest.blocker.auth": NoValues
+  "PullRequest.blocker.auth": { place: string; host: unknown }
   "PullRequest.blocker.notHostedCnb": NoValues
   "PullRequest.blocker.authCnb": NoValues
   "PullRequest.draftUnsupportedCnb": NoValues
   "PullRequest.mergeOnCnb": NoValues
-  "PullRequest.blocker.authGitlab": NoValues
+  "PullRequest.blocker.authGitlab": { place: string; host: unknown }
   "PullRequest.blocker.existingMr": NoValues
   "PullRequest.blocker.headIsDefault": NoValues
   "PullRequest.blocker.existingPr": NoValues
@@ -8035,6 +8036,7 @@ export interface MessageValues {
   "HostMark.computer": NoValues
   "HostMark.allComputers": NoValues
   "HostMark.showAllComputers": NoValues
+  "HostMark.gaveUp": { host: unknown }
   "HostMark.outOfReach": { host: unknown }
   "HostFilter.some": { shown: unknown; total: unknown }
   "LaterHosts.groupByComputer": NoValues

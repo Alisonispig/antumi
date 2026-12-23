@@ -27,6 +27,7 @@ import { narrowList, searchNeedle } from '../list-search'
 import { withGroupSections } from '../agent-groups'
 import { askConfirm } from '../confirm-dialog'
 import { coreOf } from '../hosts'
+import { askToDiscardSquad, forgetUnsavedSquad, useUnsavedSquad } from '../squad-unsaved'
 
 const LEADER_DUTY = () => t('Squads.leaderDuty')
 
@@ -356,11 +357,14 @@ function SquadEditor({ squad, seed, onDone }: { squad: Squad | null; seed?: Squa
   const installed = useLastReached(useInstalledAgents())
   const defaultProvider = (agent: AgentKind) => useHostPreferences.of(host).getState().defaultProviders[agent] ?? null
   const profiles = useCore((state) => state.agentProfiles)
-  const baseline = squad ?? seed
+  // Opened again with what could not be saved.
+  const unsaved = useUnsavedSquad()
+  const [kept] = useState(() => unsaved?.squadId === (squad?.id ?? null) ? unsaved : null)
+  const baseline = kept?.fields ?? squad ?? seed
   const [name, setName] = useState(baseline?.name ?? '')
   const [description, setDescription] = useState(baseline?.description ?? '')
   const [instructions, setInstructions] = useState(baseline?.instructions ?? '')
-  const [members, setMembers] = useState<SquadMember[]>(() => squad?.members ?? seed?.members.map((member) => SquadMember.parse(member)) ?? defaultSquadMembers(installed, defaultProvider, {
+  const [members, setMembers] = useState<SquadMember[]>(() => kept?.fields.members ?? squad?.members ?? seed?.members.map((member) => SquadMember.parse(member)) ?? defaultSquadMembers(installed, defaultProvider, {
     leader: t('SquadWorkPanel.leader'), leaderRole: t('Squads.breakDownWorkCoordinateDevelopmentAndReviewSummarize'),
     developer: t('Squads.development'), developerRole: t('Squads.implementFeaturesAndRunRelevantChecksAndTests'),
     reviewer: t('ConversationChat.review'), reviewerRole: t('Squads.reviewCorrectnessEdgeCasesAndCodeQualityReport')
@@ -393,7 +397,7 @@ function SquadEditor({ squad, seed, onDone }: { squad: Squad | null; seed?: Squa
   const [status, setStatus] = useState<{ state: 'saved' | 'saving' } | { state: 'error'; message: string }>({ state: 'saved' })
   const latest = useRef({ name, description, instructions, members, leaderId })
   latest.current = { name, description, instructions, members, leaderId }
-  const lastSaved = useRef(JSON.stringify(latest.current))
+  const lastSaved = useRef(kept?.saved ?? JSON.stringify(latest.current))
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const changed = () => JSON.stringify(latest.current) !== lastSaved.current
   const persist = async (): Promise<boolean> => {
@@ -428,8 +432,23 @@ function SquadEditor({ squad, seed, onDone }: { squad: Squad | null; seed?: Squa
     clearTimeout(timer.current)
     timer.current = setTimeout(() => void persistRef.current(), 600)
   }, [name, description, instructions, members, leaderId, away])
-  // Leaving the page keeps what was typed last.
-  useEffect(() => () => { clearTimeout(timer.current); void persistRef.current() }, [])
+  // Leaving the page keeps what was typed last; with its computer out of reach that takes asking.
+  const leaving = useRef(() => {})
+  leaving.current = () => {
+    forgetUnsavedSquad()
+    if (away && changed()) void askToDiscardSquad({ host, squadId: squad?.id ?? null, fields: latest.current, saved: lastSaved.current })
+  }
+  const open = useRef(false)
+  useEffect(() => {
+    open.current = true
+    return () => {
+      open.current = false
+      clearTimeout(timer.current)
+      void persistRef.current()
+      // Once it is certain that it is gone, and not only mounted anew as StrictMode does.
+      setTimeout(() => { if (!open.current) leaving.current() })
+    }
+  }, [])
   const save = async () => {
     if (away || saving.current) return
     if (readOnlyIssue) {
@@ -502,7 +521,13 @@ function SquadEditor({ squad, seed, onDone }: { squad: Squad | null; seed?: Squa
 }
 
 function SquadPage({ squad, onCopy }: { squad: Squad; onCopy: () => void }) {
-  const [editing, setEditing] = useState(false)
+  const reopened = useUnsavedSquad()?.squadId === squad.id
+  const [opened, setOpened] = useState(false)
+  const editing = opened || reopened
+  const setEditing = (editing: boolean) => {
+    if (!editing) forgetUnsavedSquad()
+    setOpened(editing)
+  }
   return (
     <>
       <PageHeader title={editing ? t('Squads.edit_1926', { value1: squad.name }) : squad.name} description={editing ? null : squad.description || null} back={editing ? { label: t('Squads.backToSquad', { name: squad.name }), onClick: () => setEditing(false) } : true}

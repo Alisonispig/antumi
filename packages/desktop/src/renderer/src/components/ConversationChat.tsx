@@ -16,6 +16,7 @@ import { TaskCallCard, TaskReviews } from './TaskCalls'
 import { useTaskCalls } from '../task-calls'
 import { useFailedChatWatches, useHeldChat } from '../chat-watch'
 import { useOutOfReach } from '../host-links'
+import { useHostPlace } from '../host-place'
 import { ChatDisclosureScope, ChatFindExpansion, setOpened, useDisclosure } from '../chat-disclosure'
 import { isCompaction, noticeSummary, readableNotice } from '../chat-notices'
 import { parseQuotes, withoutQuoteMarkers } from '../chat-quotes'
@@ -620,7 +621,8 @@ function TurnHead({ at, stageId, live }: { at: number; stageId: string; live: 'r
   const { current, byStage, latest } = useContext(ChatAgent)
   const { agent, model, effort, provider, account, profile } = (stageId !== latest && byStage.get(stageId)) || current
   const saved = useSavedProfile(profile?.id)
-  const accountLabel = useCore((s) => shownAccountName(s.accounts, agent, account))
+  const place = useHostPlace()
+  const accountLabel = useCore((s) => shownAccountName(s.accounts, agent, account, place))
   return (
     <div className="chat-turn-head">
       <span className="chat-turn-head-icon" data-live={live ?? undefined} aria-hidden="true">{saved && profile ? <AgentAvatar id={profile.id} /> : <AgentIcon agent={agent} />}</span>

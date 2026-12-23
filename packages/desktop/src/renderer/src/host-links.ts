@@ -48,7 +48,15 @@ export const onHost = (host: HostKey | null, text: string): string => host !== n
 // A host that said what it has and is out of reach now. Until it answers again its rows and pages are
 // what it last said.
 export function hostInterrupted(state: CoreState, link: HostLink | undefined): boolean {
-  return state.attentionSummaryMode !== null && (state.rpc === null || link?.state === 'interrupted')
+  return state.attentionSummaryMode !== null && (state.rpc === null || link?.state === 'interrupted' || gaveUp(link))
+}
+
+// Main reaches for it no more until the user has it try again. This machine's core is another matter:
+// the window finds it whoever started it.
+const gaveUp = (link: HostLink | undefined): boolean => link?.state === 'failed' && link.key !== 'local'
+
+export function useGaveUp(host: HostKey): boolean {
+  return useHostLinks((links) => gaveUp(links[host]))
 }
 
 // The hosts that have said what they have. One the user switched on and that never answered has no rows
@@ -88,5 +96,6 @@ export function useInterruptedHosts(): (host: HostKey | null) => boolean {
 // answers.
 export function useOutOfReach(): string | null {
   const host = useHostKey()
-  return useInterruptedHosts()(host) ? t('HostMark.outOfReach', { host: hostName(host) }) : null
+  const failed = useGaveUp(host)
+  return useInterruptedHosts()(host) ? t(failed ? 'HostMark.gaveUp' : 'HostMark.outOfReach', { host: hostName(host) }) : null
 }

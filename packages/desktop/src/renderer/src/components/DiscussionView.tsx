@@ -4,7 +4,7 @@ import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import { agentDescriptor, checkDiscussionAction, checkEditDiscussionProjects, checkRemoveDiscussionMember, currentTopic, memberLetter, researchRound, researchSteps, reviewRound, reviewSteps, stepwise, type ChatImage, type Discussion, type DiscussionAction, type DiscussionMember, type DiscussionPost, type DiscussionTextFile, type ReviewStep } from '@antumi/protocol'
 import { useCore, useDiscussionFormatsSupported, useDiscussionMembersSupported, useDiscussionPresetsSupported, useDiscussionProjectBindSupported, useDiscussionProjectsSupported, useHostKey } from '../core-store'
 import { openDiscussionDraft, openDiscussionDraftWith, openOverview, openSaveDiscussionPreset, openNewTask } from '../window-store'
-import { archiveDiscussion, controlDiscussion, discussionProgress, EVERYONE, loadDiscussionPosts, removeDiscussionMember, setDiscussionProjects, MEMBER_STATUS_LABEL, renameDiscussion, useDiscussionPosts } from '../discussions'
+import { archiveDiscussion, controlDiscussion, discussionProgress, EVERYONE, removeDiscussionMember, setDiscussionProjects, MEMBER_STATUS_LABEL, renameDiscussion, useOpenDiscussionPosts } from '../discussions'
 import { useDiscussionComposer } from '../discussion-composer-drafts'
 import { replyTaskDraft, summaryTaskDraft } from '../discussion-task'
 import { messageTime, reasonText } from '../labels'
@@ -532,7 +532,7 @@ export function DiscussionView({ id }: { id: string }) {
 function DiscussionViewBody({ id }: { id: string }) {
   const host = useHostKey()
   const discussion = useCore((s) => s.discussions[id])
-  const posts = useDiscussionPosts((all) => all[id])
+  const posts = useOpenDiscussionPosts(id)
   const width = usePreferences((s) => s.chatWidth)
   const typeface = useChatTypeface()
   const [renaming, setRenaming] = useState(false)
@@ -558,7 +558,6 @@ function DiscussionViewBody({ id }: { id: string }) {
   const findOpened = useCallback(() => { pinned.current = false }, [])
   const onBeforeSend = useCallback(() => { pinned.current = true }, [])
 
-  useEffect(() => { if (!posts) void loadDiscussionPosts(id) }, [id, posts])
   // Follows new posts while the user is at the bottom; leaves them be once they scroll up.
   useLayoutEffect(() => {
     const element = list.current

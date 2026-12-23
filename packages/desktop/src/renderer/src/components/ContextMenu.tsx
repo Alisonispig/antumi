@@ -93,6 +93,24 @@ export function menuItems<T = HTMLElement>(menu: { querySelectorAll(selector: st
   return [...menu.querySelectorAll(ITEMS)]
 }
 
+// Where the keyboard starts in a menu: in one that opens on a choice, at the one made, as a select does.
+export function firstFocused<T extends { getAttribute(name: string): string | null }>(items: readonly T[]): T | undefined {
+  const chosen = items.find((item) => item.getAttribute('role') === 'menuitemradio' && item.getAttribute('aria-checked') === 'true')
+  return items[0]?.getAttribute('role') === 'menuitemradio' && chosen ? chosen : items[0]
+}
+
+// The item a key goes to from the one at `current` (-1: from none), round the ends with the arrows;
+// null for a key that is not the menu's.
+export function menuKeyTarget(key: string, current: number, count: number): number | null {
+  switch (key) {
+    case 'ArrowDown': return (current + 1) % count
+    case 'ArrowUp': return current < 0 ? count - 1 : (current - 1 + count) % count
+    case 'Home': return 0
+    case 'End': return count - 1
+    default: return null
+  }
+}
+
 // The items of whichever menu (or open submenu) holds the focus.
 function focusedMenuItems(root: HTMLElement): HTMLElement[] {
   const menu = document.activeElement?.closest<HTMLElement>('[role="menu"]')
@@ -145,7 +163,7 @@ export function ContextMenu({ at, align = 'start', above = false, anchor, trigge
       setPlace(placeContextMenu(at, align, above, size, { width: clientWidth, height: clientHeight }))
     }
     position()
-    const first = element.querySelector<HTMLElement>('[data-menu-search]') ?? element.querySelector<HTMLElement>(ITEMS)
+    const first = element.querySelector<HTMLElement>('[data-menu-search]') ?? firstFocused(menuItems<HTMLElement>(element))
     first?.focus()
     const observer = new ResizeObserver(position)
     observer.observe(element)
@@ -167,12 +185,13 @@ export function ContextMenu({ at, align = 'start', above = false, anchor, trigge
         event.preventDefault()
         if (opener instanceof HTMLElement) opener.focus()
         onClose()
-      } else if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && panel.current) {
-        event.preventDefault()
+      } else if (panel.current) {
+        // In a search field these two are the caret's.
+        if ((event.key === 'Home' || event.key === 'End') && document.activeElement?.matches('input, textarea')) return
         const items = focusedMenuItems(panel.current)
-        const current = items.findIndex((item) => item === document.activeElement)
-        const step = event.key === 'ArrowDown' ? 1 : -1
-        const next = current < 0 ? (step > 0 ? 0 : items.length - 1) : (current + step + items.length) % items.length
+        const next = menuKeyTarget(event.key, items.findIndex((item) => item === document.activeElement), items.length)
+        if (next === null) return
+        event.preventDefault()
         items[next]?.focus()
       }
     }

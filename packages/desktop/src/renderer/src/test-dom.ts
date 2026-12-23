@@ -29,6 +29,10 @@ export class FakeNode {
     return child
   }
   remove() { this.parentNode?.removeChild(this) }
+  replaceChildren(...children: FakeNode[]) {
+    this.childNodes = []
+    for (const child of children) this.appendChild(child)
+  }
   contains(other: unknown): boolean { return other === this || this.childNodes.some((child) => child.contains(other)) }
   addEventListener() {}
   removeEventListener() {}
@@ -44,6 +48,7 @@ export class FakeNode {
 export class FakeElement extends FakeNode {
   namespaceURI = 'http://www.w3.org/1999/xhtml'
   style = { setProperty() {}, removeProperty() {} }
+  className = ''
   dataset: Record<string, string> = {}
   classList = { add() {}, remove() {}, toggle() {}, contains: () => false }
   readonly attributes = new Map<string, string>()

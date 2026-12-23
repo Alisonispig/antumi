@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { create } from 'zustand'
-import type { ConnectedHost } from '../../../shared/backend-location'
+import type { ConnectedHost, HostKey } from '../../../shared/backend-location'
 import { hostLevel, hostStatus, useHostOf } from '../backend-location-labels'
 import { useBackendLocation } from '../backend-location-state'
 import { answers, useChoosesHost } from '../host-choice'
@@ -21,6 +21,15 @@ export function useHostAway(): ConnectedHost | null {
   return useChoosesHost() && host && !(connected && answers(host)) ? host : null
 }
 
+// To its row in 运行位置, which says what went wrong and tries again.
+export function SeeHost({ host, className = 'button' }: { host: HostKey; className?: string }) {
+  const show = () => {
+    useBackendLocation.setState({ open: host })
+    setSettingsOpen(true, 'backend-location')
+  }
+  return <button type="button" className={className} onClick={show}>{t('BackendLocation.see')}</button>
+}
+
 // How it stands, and the way to its row in 运行位置, where what can be done about it is.
 export function HostAway() {
   const host = useHostAway()
@@ -31,16 +40,12 @@ export function HostAway() {
     : t('HostChoice.away', { host: name })
   // Up as a computer, with its Antumi not answering this window yet: still connecting, to the user.
   const stands: ConnectedHost = host.state === 'up' && !host.mismatch ? { ...host, state: 'starting' } : host
-  const show = () => {
-    useBackendLocation.setState({ open: host.key })
-    setSettingsOpen(true, 'backend-location')
-  }
   return (
     <div className="settings-card host-away" role="status">
       <SettingsRow
         label={name}
         description={text}
-        control={() => <><StatusDot status={{ text: hostStatus(stands), level: hostLevel(stands) }} /><button type="button" className="button" onClick={show}>{t('BackendLocation.see')}</button></>}
+        control={() => <><StatusDot status={{ text: hostStatus(stands), level: hostLevel(stands) }} /><SeeHost host={host.key} /></>}
       />
     </div>
   )
@@ -50,7 +55,7 @@ export function HostAway() {
 // stays, and is saved once the host is back.
 export function EditorAway() {
   const host = useHostAway()
-  return host && <p className="out-of-reach-notice editor-away" role="status"><WarningIcon />{t('HostChoice.editorAway', { host: hostName(host.key) })}</p>
+  return host && <p className="out-of-reach-notice editor-away" role="status"><WarningIcon />{t('HostChoice.editorAway', { host: hostName(host.key) })}{host.state === 'failed' && <SeeHost host={host.key} className="link-button" />}</p>
 }
 
 // What a host last said while it could be asked, so an editor open on it keeps its parts, and what is

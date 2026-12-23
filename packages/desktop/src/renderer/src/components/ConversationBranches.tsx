@@ -7,6 +7,7 @@ import { shortRef } from '../task-starts'
 import { BranchStatusDetails } from './BranchStatus'
 import { folderName, heldBranchText, HeldBranchNote, holderLabel } from './BranchHolder'
 import { CommitMessageButton } from './CommitMessageButton'
+import { NamedTitle } from './HostPicker'
 import { BranchIcon, CheckIcon, CommitIcon, PlusIcon, PushIcon } from './icons'
 import { isShortcut, useShortcutLabel } from '../keyboard-shortcuts'
 import { useOccludesBrowser } from '../browser-occlusion'
@@ -199,7 +200,7 @@ function BranchActionDialog({ action, head, onClose, children }: { action: Branc
       <div className="modal-body">
         <header className="modal-header">
           <div>
-            <h2>{ACTION_TITLE[action]}</h2>
+            <NamedTitle>{ACTION_TITLE[action]}</NamedTitle>
             <p className="branch-dialog-where muted">{folderName(head.path)}{head.branch ? t('ConversationBranches.currentlyOn', { value1: head.branch }) : ''}</p>
           </div>
           <button type="button" className="icon-button modal-close" aria-label={t('BackdropPicker.close')} onClick={onClose}>×</button>

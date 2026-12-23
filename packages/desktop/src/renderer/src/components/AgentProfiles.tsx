@@ -17,6 +17,7 @@ import { useJustFinished } from '../chat-motion'
 import { usePinnedAgentStatus } from '../pinned-agent-status'
 import { AgentAvatar } from './AgentAvatar'
 import { AgentIcon, ArchiveIcon, ChannelPlatformIcon, ChatIcon, CheckIcon, ChevronDownIcon, CommentAddIcon, CopyIcon, DocumentIcon, DownloadIcon, FolderIcon, MoreIcon, PencilIcon, PinIcon, PlusIcon, RevertIcon, TrashIcon } from './icons'
+import { useUnsavedSquad } from '../squad-unsaved'
 import { HostAway, useEditorOpen, useHostAway, useLastReached } from './HostAway'
 import { AgentsPageHeader } from './AgentsPageHeader'
 import { DiscussionPresetsView } from './DiscussionPresets'
@@ -72,15 +73,17 @@ export function createAgentProfile(host: HostKey): void {
   useProfileEditor.of(host).setState({ templatesOpen: true, importOpen: false })
 }
 export function AgentsView() {
+  // A team opened again with what could not be saved, on a page its computer has not answered.
+  const reopened = useUnsavedSquad() !== null
   const { supported, squadsSupported, presetsSupported } = useLastReached({
-    supported: useCore((state) => state.rpc?.features.includes('agent-profiles') ?? false),
-    squadsSupported: useCore((state) => state.rpc?.features.includes('squads') ?? false),
+    supported: useCore((state) => state.rpc?.features.includes('agent-profiles') ?? false) || reopened,
+    squadsSupported: useCore((state) => state.rpc?.features.includes('squads') ?? false) || reopened,
     presetsSupported: useDiscussionPresetsSupported()
   })
   const tab = useWindow((state) => state.agentProfilesTab)
   const [presetSaving, setPresetSaving] = useState(false)
   // An editor stays as its host goes away, for what is typed in it; the lists give way to how it stands.
-  const editing = useEditorOpen()
+  const editing = useEditorOpen() || reopened
   if (useHostAway() !== null && !(editing && (supported || squadsSupported || presetsSupported))) return <section className="worktrees-page agents-page" aria-label={t('AgentProfiles.title')}>
     <AgentsPageHeader title={t('AgentProfiles.title')} hosted="choose" />
     <HostAway />

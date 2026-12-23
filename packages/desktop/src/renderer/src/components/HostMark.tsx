@@ -1,25 +1,10 @@
-import { PROJECT_COLORS, type ProjectColor } from '@antumi/protocol'
 import type { HostKey } from '../../../shared/backend-location'
+import { hostColor } from '../host-colors'
 import { hostName, useHostLinks, useInterruptedHosts, useSeveralHosts } from '../host-links'
 import { useRowMark, type HeadingMark, type RowMark } from '../host-marks'
 import { useHostKey } from '../host-scope'
-import { hostKeys } from '../hosts'
 import { t, useLocale } from '../i18n'
-import { defaultProjectColor } from '../project-colors'
 import './host-mark.css'
-
-// A host keeps its colour as others come and go, unless one before it has the same.
-export function hostColor(host: HostKey): ProjectColor {
-  const taken = new Set<ProjectColor>()
-  for (const key of hostKeys()) {
-    const first = PROJECT_COLORS.indexOf(defaultProjectColor(key))
-    const free = PROJECT_COLORS.findIndex((_, step) => !taken.has(PROJECT_COLORS[(first + step) % PROJECT_COLORS.length] ?? 'blue'))
-    const color = PROJECT_COLORS[(first + Math.max(0, free)) % PROJECT_COLORS.length] ?? 'blue'
-    if (key === host) return color
-    taken.add(color)
-  }
-  return defaultProjectColor(host)
-}
 
 // Which computer a notice is about, this one too: each has the same of its own, and only the name
 // tells two of them apart. Only where there are several.
@@ -36,6 +21,13 @@ export function RowHostMark({ host }: { host?: HostKey }) {
   const mark = useRowMark()(shown)
   const interrupted = useInterruptedHosts()(shown)
   return <Mark host={shown} mark={mark} interrupted={interrupted} />
+}
+
+// The computers something counted is on: the one by the lists' rule, or a dot for each of several.
+export function CountHostMark({ hosts }: { hosts: readonly HostKey[] }) {
+  const [first, ...others] = new Set(hosts)
+  if (!first) return null
+  return others.length === 0 ? <RowHostMark host={first} /> : <Mark hosts={[first, ...others]} mark="hosts" />
 }
 
 // The computer the bars speak of. That it is out of reach the connection's own line says.

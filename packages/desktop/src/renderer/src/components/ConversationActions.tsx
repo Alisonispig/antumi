@@ -26,6 +26,7 @@ import { pinAgent } from '../pinned-agents'
 import { sourceProject } from '../project-choices'
 import { coreOf, hostOf } from '../hosts'
 import { onHost } from '../host-links'
+import { hostPlace } from '../host-place'
 import type { HostKey } from '../../../shared/backend-location'
 
 // Every way into a handoff ends in the conversation's composer, with the agent picked there (by
@@ -36,7 +37,7 @@ export function beginHandoff(conversation: Conversation, agent?: AgentKind): voi
   const from = (conversation.taskId ? state.tasks[conversation.taskId]?.agent : null) ?? conversation.agent
   const target = agent ?? otherInstalledAgent(from, currentInstalledAgents(host))
   if (!target) {
-    useWindow.setState({ error: t('ConversationActions.onlyWasFoundOnThisComputerInstallAnother', { value1: agentLabel(from) }) })
+    useWindow.setState({ error: t('ConversationActions.onlyWasFoundOnThisComputerInstallAnother', { ...hostPlace(host ?? 'local'), value1: agentLabel(from) }) })
     return
   }
   proposeHandoff(conversation.id, target)

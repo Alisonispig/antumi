@@ -95,7 +95,7 @@ describe('the list of hosts', () => {
   it('holds the last one on in place, saying why', () => {
     const only = toggle(row(settings([LOCAL, BOX]), '本机'))
     expect(only).toContain('disabled')
-    expect(row(settings([LOCAL, BOX]), '本机')).toContain('至少要连着一处')
+    expect(row(settings([LOCAL, BOX]), '本机')).toContain('至少要连着一台电脑')
     expect(toggle(row(settings([LOCAL, up(BOX)]), '本机'))).not.toContain('disabled')
     // Removing it would leave none on as well.
     const box = settings([{ ...LOCAL, on: false, state: 'off' }, up(BOX)], MAC, BOX.key)
@@ -228,7 +228,7 @@ describe('adding a server', () => {
   it('says why a change was not made', () => {
     expect(changeProblem('done')).toBeNull()
     expect(changeProblem('full')).toContain('20')
-    expect(changeProblem('last')).toBe('至少要连着一处')
+    expect(changeProblem('last')).toBe('至少要连着一台电脑')
   })
 })
 
@@ -271,7 +271,7 @@ describe('the page while no host is there', () => {
     vi.stubGlobal('window', { antumi: { platform: 'darwin' } })
     useBackendLocation.setState({ hosts: [{ ...LOCAL, on: false, state: 'off' }, failed(BOX, { kind: 'linger' })] })
     const html = overlay()
-    expect(html).toContain('没有连上任何一处')
+    expect(html).toContain('没有连上任何一台电脑')
     expect(html).toContain('起不来')
     expect(html).toContain('重试')
     expect(html).not.toContain('本机')
