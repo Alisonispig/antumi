@@ -13,11 +13,18 @@ const WITH_SCHEME = /^([a-z][a-z0-9+.-]*):\/\/([^/]*)\/(.*)$/i
 const SCP_LIKE = /^((?:[^/:]*@)?(?:\[[^\]/]+\]|[^/:[\]]{2,})):(?!:)(.+)$/
 const AUTHORITY = /^(?:.*@)?(\[[^\]]+\]|[^\s:@[\]]+)(?::(\d*))?$/
 
-// Which repository a project is, the same on every machine it is checked out on: where its upstream
-// remote points, else its origin. Clients only compare it. undefined for a project with neither, or
-// whose remote only means something on its own machine.
+// The remote that says which repository a project is. origin before upstream: checkouts are one
+// project to their owner when they push to the same place, and a fork is not its upstream.
+export function identifyingRemote(remotes: readonly GitRemote[]): GitRemote | undefined {
+  return remotes.find(({ name }) => name === 'origin') ?? remotes.find(({ name }) => name === 'upstream')
+    ?? remotes.reduce<GitRemote | undefined>((first, remote) => first && first.name <= remote.name ? first : remote, undefined)
+}
+
+// Which repository a project is, the same on every machine it is checked out on. Clients only
+// compare it. undefined for a project with no remote, or whose identifying one only means something
+// on its own machine: another remote would then name a repository this is not.
 export function projectKey(remotes: readonly GitRemote[]): string | undefined {
-  const remote = remotes.find(({ name }) => name === 'upstream') ?? remotes.find(({ name }) => name === 'origin')
+  const remote = identifyingRemote(remotes)
   return remote && remoteKey(remote.url)
 }
 
