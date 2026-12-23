@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:https'
 import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { app } from 'electron'
 import { connectBrowserHost } from '../../../../core/src/browser-host-client'
 import { readBrowserHostEndpoint } from '../../../../core/src/browser-host-file'
@@ -103,6 +104,22 @@ async function run() {
     // A redirect to this computer is stopped in Chromium's own network stack.
     await assert.rejects(elsewhere.request('navigate', { tabId: theirTab, to: { url: `${there.origin}/redirect` } }), { reason: 'plugin-site-denied' })
     assert.equal(followed, 0)
+    // This computer's files, in Chromium itself: another machine's tab gets none, its own opens them.
+    writeFileSync(path.join(home, 'note.html'), '<h1>of this computer</h1>')
+    const file = pathToFileURL(path.join(home, 'note.html')).href
+    const theirs = (await elsewhere.request('tabs.open', {})).tab.id
+    for (const url of [file, `view-source:${file}`, 'chrome://version']) await assert.rejects(elsewhere.request('navigate', { tabId: theirs, to: { url } }), { reason: 'browser-navigation-failed' })
+    const contents = host.viewOf(theirs)?.webContents
+    assert.ok(contents)
+    for (const url of [file, `view-source:${file}`, 'devtools://devtools/bundled/inspector.html']) await assert.rejects(contents.loadURL(url), /ERR_BLOCKED_BY_CLIENT/)
+    assert.equal((await elsewhere.request('navigate', { tabId: theirs, to: { url: 'data:text/html,fine' } })).outcome, 'done')
+    const tools = new Promise<void>((resolve) => contents.once('devtools-opened', () => resolve()))
+    contents.openDevTools({ mode: 'detach', activate: false })
+    await tools
+    assert.match(await contents.devToolsWebContents?.executeJavaScript('location.href'), /^devtools:/)
+    contents.closeDevTools()
+    assert.match((await link.request('tabs.open', { url: file })).snapshot ?? '', /of this computer/)
+    console.log('smoke: files of this computer stay out of another machine\'s tab')
     await link.request('plugin.session', { key, site: here, request: { action: 'disconnect', site: 'forum' } })
     assert.equal((await status(key)).connected, false)
     assert.equal((await status(other)).connected, true)

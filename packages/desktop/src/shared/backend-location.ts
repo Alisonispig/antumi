@@ -130,6 +130,22 @@ export type SshStartupProgress = z.infer<typeof SshStartupProgress>
 export const BackendProblem = z.union([WslBackendProblem, SshBackendProblem])
 export type BackendProblem = z.infer<typeof BackendProblem>
 
+// Whether a backend that was up and could not be brought back over this stays away until the user does
+// something. A network that is down, or a step cut short by one, may pass by itself.
+export function needsTheUser({ kind }: BackendProblem): boolean {
+  switch (kind) {
+    case 'ssh-unreachable':
+    case 'wsl-unknown':
+    case 'login-environment':
+    case 'node-download':
+    case 'install':
+    case 'start':
+      return false
+    default:
+      return true
+  }
+}
+
 // Where a backend runs that is not on this machine.
 export const RemoteBackend = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('wsl'), distro: z.string() }),
@@ -160,6 +176,8 @@ export const ConnectedHost = z.object({
   problem: BackendProblem.nullable(),
   // Null until its backend is reached.
   access: BackendAccess.nullable(),
+  // While it is interrupted: what the last attempt to reach it again said, once one has failed.
+  interruption: z.string().optional(),
   // The version of its backend, once it has said.
   version: z.string().nullable(),
   // A server's backend newer than this app, kept for the other computers using it.

@@ -8,8 +8,8 @@ import type { HostKey } from '../../shared/backend-location'
 import * as actions from './actions'
 import { withinDeadline } from './action-deadline'
 import { HostError } from './host-error'
-import { HostGate } from './host-gate'
-import { refusedFromElsewhere } from './own-network'
+import { HostGate, type TabReach } from './host-gate'
+import { isPageAddress, refusedFromElsewhere } from './own-network'
 import { startHostServer, type HostServer } from './host-server'
 import { startTabProxy } from './tab-cdp-proxy'
 import { TabRegistry, type Tab } from './tabs'
@@ -29,6 +29,8 @@ import { opensAsWindow, popupWindowOptions, POPUPS_PER_TAB } from './popup-windo
 // Longer than the gate's wait, so a navigation held for the user is not a timeout.
 const NAVIGATION_TIMEOUT_MS = 35_000
 const REFUSED_ADDRESS = '其他电脑上的插件不能打开这台电脑或本地网络的地址'
+// In Chromium's place, for what it would have opened.
+const REFUSED_SCHEME = 'a tab of another computer opens only web pages (http, https), not files or pages of this computer'
 const READY: BrowserStatus = { state: 'ready', running: true }
 
 type Navigation = BrowserHostResult<'navigate'>
@@ -114,12 +116,13 @@ type MachineTabs = {
   closed: boolean
   tabs: TabRegistry
   downloads: BrowserDownloads
-  // Decided before the first tab opens and kept, so it never changes under an open one.
+  // Decided before the first tab opens and kept while the machine is connected or has a tab, so it
+  // never changes under an open one.
   partition: string | null
   deciding: Promise<string> | null
   ready: Promise<string> | null
-  // The proxy its session has now.
-  proxy: string | null
+  // What is being done in its partition that no tab shows yet.
+  busy: number
 }
 
 // The browser host, in the app: tabs are WebContentsViews, driven for the agent through Playwright
@@ -136,6 +139,9 @@ export async function startBrowserHost(slot: WindowSlot, hostFile: string, parti
   const captures = new Map<string, BrowserCapture>()
   // The session each tab is in: its machine's, or a plugin's.
   const partitionOfTab = new Map<string, string>()
+  // The proxy each session has now, for one that has had any: it goes with the session to the machine
+  // that has it next.
+  const proxies = new Map<string, string | null>()
   // By the plugin's session, which is one machine's.
   const pluginRequests = new Map<string, Set<AbortController>>()
   // Machines whose file the user is being asked about: one question at a time from each.
@@ -176,10 +182,27 @@ export async function startBrowserHost(slot: WindowSlot, hostFile: string, parti
 
   const applyProxy = async (machine: MachineTabs, partition: string) => {
     const { proxy } = machine.at
-    if (machine.proxy === proxy) return
+    if ((proxies.get(partition) ?? null) === proxy) return
     // Chromium sends loopback addresses past any proxy unless told not to.
     await session.fromPartition(partition).setProxy(proxy ? { proxyRules: proxy, proxyBypassRules: '<-loopback>' } : { mode: 'system' })
-    machine.proxy = proxy
+    proxies.set(partition, proxy)
+  }
+  // Gives up the partition of a machine let go of once nothing is open in it: the same computer under
+  // another name then finds its sign-ins there.
+  const release = (machine: MachineTabs) => {
+    if (machine.connected || machine.busy > 0 || machine.tabs.size > 0) return
+    if (machine.partition && machine.ready) session.fromPartition(machine.partition).removeListener('will-download', onDownload)
+    partitions.release(machine.at.host)
+    machine.partition = machine.deciding = machine.ready = null
+  }
+  const inPartition = async <T>(machine: MachineTabs, run: () => Promise<T>): Promise<T> => {
+    machine.busy += 1
+    try {
+      return await run()
+    } finally {
+      machine.busy -= 1
+      release(machine)
+    }
   }
   // Asked by its tabs and its plugins' sign-ins, whichever comes first, and answered once.
   const decide = (machine: MachineTabs): Promise<string> => {
@@ -207,9 +230,9 @@ export async function startBrowserHost(slot: WindowSlot, hostFile: string, parti
     return machine.ready
   }
 
-  // A plugin's tab goes out from this computer whichever machine the plugin is on, so another's is
-  // kept from what only this computer reaches.
-  const fromElsewhere = (host: HostKey, partition: string | undefined): boolean => host !== 'local' && partition?.startsWith(PLUGIN_PARTITION) === true
+  // A plugin's tab goes out from this computer whichever machine the plugin is on.
+  const reachOf = (host: HostKey, partition: string | undefined): TabReach =>
+    host === 'local' ? 'here' : partition?.startsWith(PLUGIN_PARTITION) ? 'plugin-elsewhere' : 'elsewhere'
 
   const gate = new HostGate((webContentsId) => {
     const tab = tabOf(webContentsId)
@@ -355,7 +378,10 @@ export async function startBrowserHost(slot: WindowSlot, hostFile: string, parti
     return { action: 'deny' }
   }
 
-  const open = async (machine: MachineTabs, conversationId: string | null, viewport: BrowserViewport | null, userOwned = conversationId === null, within?: string): Promise<Tab> => {
+  const open = (machine: MachineTabs, conversationId: string | null, viewport: BrowserViewport | null, userOwned = conversationId === null, within?: string): Promise<Tab> =>
+    inPartition(machine, () => openTab(machine, conversationId, viewport, userOwned, within))
+
+  const openTab = async (machine: MachineTabs, conversationId: string | null, viewport: BrowserViewport | null, userOwned: boolean, within?: string): Promise<Tab> => {
     const registry = machine.tabs
     const partition = within ?? await partitionOf(machine)
     // Off the panel a tab rests as a hidden page does (see WindowSlot), its frames and timers held
@@ -363,7 +389,7 @@ export async function startBrowserHost(slot: WindowSlot, hostFile: string, parti
     const view = new WebContentsView({ webPreferences: { partition, sandbox: true, contextIsolation: true, nodeIntegration: false } })
     view.setBounds({ x: 0, y: 0, ...BROWSER_VIEWPORT })
     const contents = view.webContents
-    gate.install(contents.session, fromElsewhere(machine.at.host, partition))
+    gate.install(contents.session, reachOf(machine.at.host, partition))
     followSiteUserAgent(contents, () => deviceOf(tabOf(contents.id)?.viewport ?? null) !== 'desktop')
     await contents.loadURL('about:blank')
     const scaleState: ViewportScaleState = { applied: 1, desired: 1, seq: 0, syncing: false, changing: false }
@@ -435,6 +461,7 @@ export async function startBrowserHost(slot: WindowSlot, hostFile: string, parti
       await browser.close().catch(() => {})
       proxy.close()
       if (!contents.isDestroyed()) contents.close()
+      release(machine)
     }
     tab = registry.add(conversationId, page, {
       close,
@@ -514,7 +541,14 @@ export async function startBrowserHost(slot: WindowSlot, hostFile: string, parti
   const goto = async (tab: Tab, to: BrowserNavigateTo): Promise<Navigation> => {
     const { page } = tab
     const registry = registryOf(tab)
-    if ('url' in to && fromElsewhere(tab.host, partitionOfTab.get(tab.id)) && refusedFromElsewhere(normalizeBrowserUrl(to.url))) throw new HostError('plugin-site-denied', REFUSED_ADDRESS)
+    const reach = reachOf(tab.host, partitionOfTab.get(tab.id))
+    const refusal = () => reach === 'plugin-elsewhere' ? new HostError('plugin-site-denied', REFUSED_ADDRESS) : new HostError('browser-navigation-failed', REFUSED_SCHEME)
+    if ('url' in to && reach !== 'here') {
+      const url = normalizeBrowserUrl(to.url)
+      // Taken for a bare host, though it names a scheme: chrome://version.
+      const otherScheme = url !== to.url.trim() && /^[a-z][a-z0-9+.-]*:\/\//i.test(to.url.trim())
+      if (otherScheme || !isPageAddress(url) || (reach === 'plugin-elsewhere' && refusedFromElsewhere(url))) throw refusal()
+    }
     try {
       if ('url' in to) await page.goto(normalizeBrowserUrl(to.url), { waitUntil: 'load', timeout: NAVIGATION_TIMEOUT_MS })
       else if (to.history === 'back') await page.goBack({ waitUntil: 'load', timeout: NAVIGATION_TIMEOUT_MS })
@@ -522,7 +556,7 @@ export async function startBrowserHost(slot: WindowSlot, hostFile: string, parti
       else await page.reload({ waitUntil: 'load', timeout: NAVIGATION_TIMEOUT_MS })
     } catch (error) {
       const outcome = gate.takeOutcome(tab.id)
-      if (outcome === 'refused') throw new HostError('plugin-site-denied', REFUSED_ADDRESS)
+      if (outcome === 'refused') throw refusal()
       if (outcome !== 'done') return { tab: registry.describe(tab), outcome, snapshot: null }
       const message = error instanceof Error ? error.message : String(error)
       // A slow page still shows what it has; anything else is a failure the agent should know,
@@ -587,7 +621,7 @@ export async function startBrowserHost(slot: WindowSlot, hostFile: string, parti
       partition: null,
       deciding: null,
       ready: null,
-      proxy: null
+      busy: 0
     }
     machine.at = at
     machine.connected = true
@@ -615,6 +649,7 @@ export async function startBrowserHost(slot: WindowSlot, hostFile: string, parti
       gate.cancel(host)
       await Promise.all(machine.tabs.all().map((tab) => tab.attachment.close()))
     }
+    release(machine)
     if (host === 'local') await removeHostFile()
   }
 
@@ -637,7 +672,7 @@ export async function startBrowserHost(slot: WindowSlot, hostFile: string, parti
   }
 
   server = await startHostServer({
-    'plugin.session': async ({ key, site, request }, host) => {
+    'plugin.session': ({ key, site, request }, host) => inPartition(machineOf(host), async () => {
       const machine = machineOf(host)
       const partition = pluginPartition(key, await decide(machine))
       const current = session.fromPartition(partition)
@@ -680,7 +715,7 @@ export async function startBrowserHost(slot: WindowSlot, hostFile: string, parti
         requests.delete(controller)
         if (!requests.size) pluginRequests.delete(partition)
       }
-    },
+    }),
     status: () => READY,
     'tabs.list': (_params, host) => ({ tabs: machineOf(host).tabs.list() }),
     'tabs.open': async ({ conversationId, url, viewport }, host) => {

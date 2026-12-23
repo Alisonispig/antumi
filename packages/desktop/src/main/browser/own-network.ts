@@ -14,6 +14,18 @@ export function inOwnNetwork(hostname: string): boolean {
   return isLocalHost(name) || near.check(name, name.includes(':') ? 'ipv6' : 'ipv4')
 }
 
+// Whether a tab of another machine's may be at an address at all: the web, and what a page makes for
+// itself. Every other scheme names something of this computer (file:, chrome:, devtools:), which that
+// machine's core would then read, and which its agent never means: its files are its own machine's.
+export function isPageAddress(address: string): boolean {
+  try {
+    const { protocol, pathname } = new URL(address)
+    return ['http:', 'https:', 'data:', 'blob:'].includes(protocol) || (protocol === 'about:' && (pathname === 'blank' || pathname === 'srcdoc'))
+  } catch {
+    return false
+  }
+}
+
 // What a plugin's tab may show when its core is on another machine: its session goes out from this
 // computer, so a page from here would be read back to that machine.
 export function refusedFromElsewhere(address: string): boolean {

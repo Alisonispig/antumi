@@ -1,11 +1,11 @@
-import type { RemoteBackend, SshBackendProblem, SshStartupStage } from '../../shared/backend-location'
+import { needsTheUser, type RemoteBackend, type SshBackendProblem, type SshStartupStage } from '../../shared/backend-location'
 import type { BackendElsewhere, BackendFiles } from '../linux-backend/backend-elsewhere'
 import { BackendLink } from '../linux-backend/backend-link'
 import type { RemotePlatform } from '../linux-backend/bundled-archive'
 import type { LinuxBackendArchive } from '../linux-backend/linux-backend'
 import type { FetchNode } from '../linux-backend/managed-node'
 import { BackendSession, type BackendSessionParts } from '../linux-backend/backend-session'
-import { ensureSshBackend, replaceOldSshDaemon, sshCoreEndpoint, sshTarget, type SshBackendPlace } from './ssh-backend'
+import { connectionProblem, ensureSshBackend, replaceOldSshDaemon, sshCoreEndpoint, sshTarget, type SshBackendPlace } from './ssh-backend'
 import type { SshHost } from './ssh-command'
 import { sshFiles } from './ssh-files'
 
@@ -24,11 +24,24 @@ export type SshSessionOptions = {
   reportProblem?: (problem: SshBackendProblem) => void
   reportTunnelError?: (detail: string | null) => void
   reportLink?: (up: boolean) => void
+  // It was up, and an attempt to reach it again failed.
+  reportLost?: (problem: SshBackendProblem) => void
 }
 
 export type SshSessionParts = BackendSessionParts<SshSessionOptions, SshBackendPlace, SshBackendProblem>
 
-function realParts({ host, reportTunnelError, reportLink }: SshSessionOptions): SshSessionParts {
+// Why the tunnel did not come up: ssh's own word where it was ssh that failed (exit 255).
+export function tunnelProblem({ code, stderr, error }: { code: number | null; stderr: string; error: string }): SshBackendProblem {
+  if (error.includes('ssh-not-found')) return { kind: 'ssh-unavailable' }
+  return code === 255 ? connectionProblem({ code, stdout: '', stderr, timedOut: false }) : { kind: 'ssh-unreachable', detail: stderr.trim() || error }
+}
+
+function realParts({ host, reportProblem, reportTunnelError, reportLink, reportLost }: SshSessionOptions): SshSessionParts {
+  const onRefused = (refusal: Parameters<typeof tunnelProblem>[0]) => {
+    const problem = tunnelProblem(refusal)
+    if (needsTheUser(problem)) reportProblem?.(problem)
+    reportLost?.(problem)
+  }
   return {
     async ensure(options, stop) {
       const result = await ensureSshBackend({ ...options, stop }).catch((error: unknown) => ({
@@ -39,7 +52,8 @@ function realParts({ host, reportTunnelError, reportLink }: SshSessionOptions): 
     },
     coreEndpoint: (place) => sshCoreEndpoint(host, place),
     replaceDaemon: (place, version) => replaceOldSshDaemon(host, place, version),
-    link: (place, log) => new BackendLink(sshTarget(host, place.destination), place, { label: 'ssh', connects: true, ...(log ? { log } : {}), ...(reportTunnelError ? { onError: reportTunnelError } : {}), ...(reportLink ? { onLink: reportLink } : {}) }),
+    link: (place, log) => new BackendLink(sshTarget(host, place.destination), place, { label: 'ssh', connects: true, onRefused, ...(log ? { log } : {}), ...(reportTunnelError ? { onError: reportTunnelError } : {}), ...(reportLink ? { onLink: reportLink } : {}) }),
+    ...(reportLost ? { lost: reportLost } : {}),
     now: () => Date.now()
   }
 }

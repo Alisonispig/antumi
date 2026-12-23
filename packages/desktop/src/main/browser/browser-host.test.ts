@@ -537,6 +537,43 @@ describe('a plugin\'s tab of another machine', () => {
   })
 })
 
+describe('this computer\'s files', () => {
+  const refused = { reason: 'browser-navigation-failed', message: expect.stringContaining('only web pages') }
+
+  it('are out of reach of another machine\'s tab, however it is sent there', async () => {
+    const a = await join(serverA())
+    const { tab } = await a.link.request('tabs.open', {})
+    for (const url of ['file:///etc/hosts', 'chrome://version', 'devtools://devtools/bundled/inspector.html', 'view-source:file:///etc/hosts', 'javascript:alert(1)', 'antumi-preview://local/etc/hosts']) {
+      await expect(a.link.request('navigate', { tabId: tab.id, to: { url } }), url).rejects.toMatchObject(refused)
+    }
+    await expect(a.link.request('tabs.open', { url: 'file:///etc/hosts' })).rejects.toMatchObject(refused)
+    // A redirect there, and a popup of the tab.
+    const { session } = contentsOf(tab.id)
+    const { gate } = session
+    session.gate = (details, callback) => gate?.({ ...details, url: 'file:///etc/hosts' }, callback)
+    await expect(a.link.request('navigate', { tabId: tab.id, to: { url: 'http://localhost:3000/' } })).rejects.toMatchObject(refused)
+    session.gate = gate
+    const contents = contentsOf(tab.id)
+    contents.emit('input-event', {}, { type: 'mouseDown' })
+    const popup = { disposition: 'new-window', features: 'width=400' }
+    expect(contents.openHandler?.({ ...popup, url: 'file:///etc/hosts' }).action).toBe('deny')
+    contents.openHandler?.({ ...popup, url: 'about:blank' }).createWindow?.({})
+    const webContentsId = fake.allContents.at(-1)?.id ?? 0
+    expect(webContentsId).not.toBe(contents.id)
+    expect(await new Promise((resolve) => gate?.({ url: 'file:///etc/hosts', resourceType: 'mainFrame', webContentsId }, resolve))).toEqual({ cancel: true })
+    // Pages go as ever.
+    for (const url of ['http://localhost:3000/', 'localhost:3000', 'about:blank', 'data:text/html,hi']) {
+      expect((await a.link.request('navigate', { tabId: tab.id, to: { url } })).outcome, url).toBe('done')
+    }
+  })
+
+  it('open in a tab of its own, as they always did', async () => {
+    const here = await join(machine('local'))
+    const opened = await here.link.request('tabs.open', { url: 'file:///etc/hosts' })
+    expect(opened).toMatchObject({ outcome: 'done', tab: { url: 'file:///etc/hosts' } })
+  })
+})
+
 describe('letting go of a machine', () => {
   it('closes its sockets and ends its token, and keeps its tabs for when it is back', async () => {
     const entry = await host.connect(serverA())
@@ -584,6 +621,55 @@ describe('letting go of a machine', () => {
     expect(await a.link.request('shutdown', {})).toEqual({ ok: true })
     await vi.waitFor(() => expect(a.closed).toHaveBeenCalled())
     expect((await b.link.request('tabs.list', {})).tabs).toHaveLength(1)
+  })
+})
+
+describe('one computer under two names', () => {
+  const alias = () => machine('ssh:b', { hostId: async () => ID_A, proxy: 'socks5://127.0.0.1:1002' })
+  const downloads = (partition: string) => sessionOf(partition).listenerCount('will-download')
+  const open = async ({ link }: Awaited<ReturnType<typeof join>>) => {
+    const { tab } = await link.request('tabs.open', {})
+    return { id: tab.id, partition: contentsOf(tab.id).session.partition }
+  }
+
+  it('keeps its sign-ins when the second takes over, with the second\'s way out', async () => {
+    const a = await join(serverA())
+    const first = await open(a)
+    await a.link.request('tabs.close', { tabId: first.id })
+    await host.disconnect('ssh:a')
+    const b = await join(alias())
+    expect((await open(b)).partition).toBe(first.partition)
+    expect(sessionOf(first.partition).setProxy).toHaveBeenLastCalledWith({ proxyRules: 'socks5://127.0.0.1:1002', proxyBypassRules: '<-loopback>' })
+    expect(downloads(first.partition)).toBe(1)
+  })
+
+  it('never has the partition moved from under an open tab, nor from one still opening', async () => {
+    const a = await join(serverA())
+    const kept = await open(a)
+    await host.disconnect('ssh:a')
+    const b = await join(alias())
+    const own = await open(b)
+    expect(own.partition).not.toBe(kept.partition)
+    expect(sessionOf(kept.partition).setProxy).toHaveBeenLastCalledWith({ proxyRules: 'socks5://127.0.0.1:1001', proxyBypassRules: '<-loopback>' })
+    // The first's last tab goes while the second has one open: that one stays where it is.
+    contentsOf(kept.id).close()
+    await vi.waitFor(() => expect(host.viewOf(kept.id)).toBeNull())
+    expect((await open(b)).partition).toBe(own.partition)
+  })
+
+  it('takes a server\'s proxy off a session that this computer has next, and lets its tabs open files', async () => {
+    rmSync(path.join(dir, 'browser-partitions.json'), { force: true })
+    await restart('ssh:a')
+    const a = await join(serverA())
+    const first = await open(a)
+    expect(first.partition).toBe(LOCAL)
+    await a.link.request('tabs.close', { tabId: first.id })
+    await host.disconnect('ssh:a')
+    const here = await join(machine('local', { hostId: async () => ID_A }))
+    const tab = await open(here)
+    expect(tab.partition).toBe(LOCAL)
+    expect(sessionOf(LOCAL).setProxy).toHaveBeenLastCalledWith({ mode: 'system' })
+    expect((await here.link.request('navigate', { tabId: tab.id, to: { url: 'file:///etc/hosts' } })).outcome).toBe('done')
   })
 })
 

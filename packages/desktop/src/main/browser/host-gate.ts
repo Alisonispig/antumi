@@ -2,13 +2,18 @@ import { randomUUID } from 'node:crypto'
 import type { CallbackResponse, WebRequestFilter } from 'electron'
 import { BROWSER_HOST_DECISION_WAIT_MS, isLocalHost, type BrowserNavigationOutcome } from '@antumi/protocol'
 import type { HostKey } from '../../shared/backend-location'
-import { refusedFromElsewhere } from './own-network'
+import { isPageAddress, refusedFromElsewhere } from './own-network'
 import type { Tab } from './tabs'
 
 export type HostCheck = { checkId: string; tabId: string; conversationId: string | null; host: string; url: string }
 // A popup's page belongs to its tab at the gate, but no tab reports what was blocked in it.
 type GatedTab = Pick<Tab, 'id' | 'conversationId' | 'host'> & { popup?: boolean }
 export type GateOutcome = BrowserNavigationOutcome | 'refused'
+
+// What a session's tabs may reach of this computer. `elsewhere`: another machine's, which go out through
+// that machine and open nothing but pages. `plugin-elsewhere`: a plugin's on another machine, which go
+// out from here and are kept from this computer's own addresses too.
+export type TabReach = 'here' | 'elsewhere' | 'plugin-elsewhere'
 
 type GatedRequest = { url: string; resourceType: string; webContentsId?: number }
 export type GatedSession = {
@@ -29,9 +34,14 @@ export function gatedHost(request: Pick<GatedRequest, 'url' | 'resourceType'>): 
   return isLocalHost(url.hostname) ? null : url.hostname
 }
 
+function refused(reach: TabReach, url: string): boolean {
+  if (reach === 'here') return false
+  return !isPageAddress(url) || (reach === 'plugin-elsewhere' && /^https?:/i.test(url) && refusedFromElsewhere(url))
+}
+
 // Holds every top-level navigation to a site outside local development until core says whether
-// the user allows it. The core asked is the one of the tab's own machine. One place for all of them: the agent's goto, a link the user clicks in the
-// live view, a redirect. Core keeps the policy; the gate only asks.
+// the user allows it. The core asked is the one of the tab's own machine. One place for all of them:
+// the agent's goto, a link the user clicks in the live view, a redirect. Core keeps the policy; the gate only asks.
 // It holds them in the network stack rather than through the tab's debugger: a page whose requests
 // pass through DevTools interception is one Cloudflare's challenge never clears, however often
 // the user ticks its box.
@@ -39,23 +49,28 @@ export class HostGate {
   private readonly pending = new Map<string, { host: HostKey; resolve: (allow: boolean) => void; timer: NodeJS.Timeout }>()
   // Why the tab's last navigation was stopped, for the navigate call to report.
   private readonly blocked = new Map<string, GateOutcome>()
-  private readonly sessions = new WeakSet<GatedSession>()
+  private readonly sessions = new WeakMap<GatedSession, TabReach>()
 
   constructor(
     private readonly tabOf: (webContentsId: number) => GatedTab | null,
     private readonly ask: (host: HostKey, check: HostCheck) => void
   ) {}
 
-  // Once per session: a session takes a single listener, and every tab in it shares this one.
-  // fromElsewhere: its tabs are another machine's and yet go out from this computer, whose own
-  // addresses they are kept from, in a frame as well: a snapshot reads what is in one.
-  install(session: GatedSession, fromElsewhere = false): void {
-    if (this.sessions.has(session)) return
-    this.sessions.add(session)
-    session.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*'], types: fromElsewhere ? ['mainFrame', 'subFrame'] : ['mainFrame'] }, (request, callback) => {
-      if (fromElsewhere && refusedFromElsewhere(request.url)) {
-        const tab = request.resourceType === 'mainFrame' && request.webContentsId !== undefined ? this.tabOf(request.webContentsId) : null
-        if (tab && !tab.popup) this.blocked.set(tab.id, 'refused')
+  // Once per session: a session takes a single listener, and every tab in it shares this one. Set
+  // anew for one that has gone to a machine with another reach. Another machine's tabs are held to
+  // theirs in a frame as well: a snapshot reads what is in one.
+  install(session: GatedSession, reach: TabReach = 'here'): void {
+    if (this.sessions.get(session) === reach) return
+    this.sessions.set(session, reach)
+    session.webRequest.onBeforeRequest(reach === 'here' ? { urls: ['http://*/*', 'https://*/*'], types: ['mainFrame'] } : { urls: ['<all_urls>'], types: ['mainFrame', 'subFrame'] }, (request, callback) => {
+      if (refused(reach, request.url)) {
+        const tab = request.webContentsId === undefined ? null : this.tabOf(request.webContentsId)
+        // The developer tools of a tab are a page of its session, and no tab.
+        if (!tab && request.url.startsWith('devtools://')) {
+          callback({})
+          return
+        }
+        if (tab && !tab.popup && request.resourceType === 'mainFrame') this.blocked.set(tab.id, 'refused')
         callback({ cancel: true })
         return
       }

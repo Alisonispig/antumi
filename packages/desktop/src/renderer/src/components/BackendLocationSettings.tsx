@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent, type ReactElement } from 'react'
+import { useId, useState, type FormEvent, type ReactElement, type ReactNode } from 'react'
 import { BackendLocation, type ConnectedHost, type HostChange } from '../../../shared/backend-location'
 import { hostLabel, hostLevel, hostStatus, sameComputer } from '../backend-location-labels'
 import { allowSharedStorage, canConnect, connectServer, elsewhere, forgetServer, isLastOn, readHostPlaces, renameServer, switchHost, useBackendLocation } from '../backend-location-state'
@@ -169,6 +169,9 @@ function HostDetails({ host, last, run }: { host: ConnectedHost; last: boolean; 
           )}
         </div>
       )}
+      {host.interruption !== undefined && (
+        <Warning text={t('HostNotice.stillOutOfReach')}><pre className="backend-location-detail">{host.interruption}</pre></Warning>
+      )}
       {host.mismatch ? (
         <Warning text={host.mismatch === 'app' ? t('BackendLocation.mismatchApp') : t('BackendLocation.mismatchBackend')} />
       ) : host.newer && host.version && <Warning text={t('BackendLocation.newerBackend', { version: host.version })} />}
@@ -194,10 +197,11 @@ function HostDetails({ host, last, run }: { host: ConnectedHost; last: boolean; 
   )
 }
 
-function Warning({ text }: { text: string }) {
+function Warning({ text, children }: { text: string; children?: ReactNode }) {
   return (
     <div className="backend-location-block backend-location-problem" role="status">
       <p className="backend-location-problem-title"><WarningIcon />{text}</p>
+      {children}
     </div>
   )
 }

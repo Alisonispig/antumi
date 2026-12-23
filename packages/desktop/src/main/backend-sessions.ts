@@ -1,6 +1,6 @@
 import { connectRpc, coreUrl, PROTOCOL_VERSION, type CoreEndpoint } from '@antumi/protocol'
 import type { BackendStop, DaemonBuildState } from '@antumi/protocol/node'
-import { hostKey, type BackendAccess, type BackendLocation, type BackendProblem, type HostKey, type HostStartup, type HostState, type RemoteBackend, type SshBackendProblem, type SshStartupProgress, type SshStartupStage } from '../shared/backend-location'
+import { hostKey, needsTheUser, type BackendAccess, type BackendLocation, type BackendProblem, type HostKey, type HostStartup, type HostState, type RemoteBackend, type SshBackendProblem, type SshStartupProgress, type SshStartupStage } from '../shared/backend-location'
 import { backendAccess, type BackendElsewhere, type BackendFiles } from './linux-backend/backend-elsewhere'
 import type { BrowserEntry, BrowserMachine } from './browser/browser-machine'
 import { SshStartup } from './ssh/ssh-startup'
@@ -30,6 +30,8 @@ export type StartupReports = {
   tunnelError(detail: string | null): void
   // The tunnel to it came up, or went and is being started again.
   link(up: boolean): void
+  // It was up, and an attempt to reach it again failed.
+  lost(problem: BackendProblem): void
 }
 
 export type BackendSessionsParts = {
@@ -63,6 +65,8 @@ type HostEntry = {
   // The core it last answered with, and whether it has gone out of reach since.
   core: CoreEndpoint | null
   lost: boolean
+  // What the last attempt to reach it again said, while it is lost.
+  interruption: string | null
   stopped: boolean
   // The end of the session before it at this host, whose last step may still be running there.
   before: Promise<unknown> | null
@@ -98,6 +102,7 @@ export class BackendSessions {
       up: here,
       core: null,
       lost: false,
+      interruption: null,
       stopped: false,
       before: before && Promise.allSettled([before.before, before.connecting]).then(() => before.session?.ended?.()),
       problem: null,
@@ -123,8 +128,9 @@ export class BackendSessions {
     return entry
   }
 
-  private changed(host: HostKey, entry: HostEntry, to: Partial<Pick<HostEntry, 'up' | 'core' | 'lost' | 'problem'>>): void {
+  private changed(host: HostKey, entry: HostEntry, to: Partial<Pick<HostEntry, 'up' | 'core' | 'lost' | 'interruption' | 'problem'>>): void {
     Object.assign(entry, to)
+    if (!entry.lost) entry.interruption = null
     if (!entry.stopped) this.parts.onChange?.(host)
   }
 
@@ -161,7 +167,8 @@ export class BackendSessions {
         if (!entry.up || entry.stopped) return
         this.changed(host, entry, { lost: !up || !entry.core })
         if (up) this.parts.onReconnect?.(host)
-      }
+      },
+      lost: (problem) => this.stayedAway(host, entry, problem)
     })
     // Stopped while it opened: nothing is installed or started for a host no longer wanted.
     if (entry.stopped) return null
@@ -178,6 +185,19 @@ export class BackendSessions {
     if (entry.stopped || entry.sameAs) return null
     this.changed(host, entry, { up: true })
     return null
+  }
+
+  // One that was up and could not be reached again. Over what waiting may cure it is tried again, by its
+  // session; over the rest it has failed as at a first start, until the user tries it anew.
+  private stayedAway(host: HostKey, entry: HostEntry, problem: BackendProblem): void {
+    if (!entry.up || !entry.lost || entry.stopped) return
+    if (!needsTheUser(problem)) {
+      this.changed(host, entry, { interruption: ('detail' in problem && problem.detail.trim()) || null })
+      return
+    }
+    entry.session?.stop()
+    entry.up = false
+    this.failed(host, entry, problem)
   }
 
   // Connects to a host and tells of its core, once; for this machine, launches daemon and core.
@@ -206,7 +226,10 @@ export class BackendSessions {
 
   // Asks a session where its core is, and keeps what that says of the host.
   private async reach(host: HostKey, entry: HostEntry): Promise<CoreEndpoint | null> {
-    const endpoint = (await entry.session?.endpoint()) ?? null
+    const { session } = entry
+    const endpoint = (await session?.endpoint()) ?? null
+    // It failed in the meantime.
+    if (session !== entry.session) return null
     if (endpoint && entry.askedOf !== endpoint.token) await (entry.asking ??= this.identify(host, entry, endpoint).finally(() => { entry.asking = null }))
     if (entry.stopped) return null
     if (entry.sameAs) {
@@ -279,6 +302,11 @@ export class BackendSessions {
     if (entry.problem) return 'failed'
     if (entry.lost) return 'interrupted'
     return entry.core ? 'up' : 'starting'
+  }
+
+  // Why it is still out of reach, as the last attempt said.
+  interruption(host: HostKey): string | null {
+    return this.state(host) === 'interrupted' ? this.entries.get(host)?.interruption ?? null : null
   }
 
   // The core last heard from there, which outlives its going out of reach.
@@ -407,6 +435,13 @@ export class BackendSessions {
     if (!entry || entry.stopped) return
     entry.stopped = true
     entry.session?.stop()
+  }
+
+  // Once a host let go of has nothing of its session's still running there.
+  async ended(host: HostKey): Promise<void> {
+    const entry = this.entries.get(host)
+    await Promise.allSettled([entry?.before, entry?.connecting])
+    await entry?.session?.ended?.()
   }
 
   // One still connecting too, which would otherwise go on to install and start a backend.

@@ -1200,9 +1200,7 @@ void app.whenReady().then(async () => {
   setInterval(
     () => {
       if (updater?.current().status !== 'installing') {
-        void backend.replaceOldDaemon()
-          .then(() => publishDaemonBuilds())
-          .catch((error: unknown) => console.error('[antumi] the old daemon was not replaced', error))
+        void backend.replaceOldDaemon().then(publishDaemonBuilds)
       }
     },
     OLD_DAEMON_CHECK_MS
@@ -1227,7 +1225,7 @@ void app.whenReady().then(async () => {
 
 // The tabs go with the app, and the host file with them, so core sees the browser as closed
 // rather than finding a port nothing answers on.
-let browserShuttingDown = false
+let shuttingDown = false
 app.on('before-quit', (event) => {
   appQuitting = true
   desktopPet.destroy()
@@ -1239,12 +1237,14 @@ app.on('before-quit', (event) => {
   voiceService.dispose()
   updater?.stop()
   backend.stop()
-  if (browserShuttingDown || !browserHost) return
+  if (shuttingDown) return
+  const ending = [browserHost?.shutdown(), backend.endConnections()].filter((each) => each != null)
+  if (ending.length === 0) return
   event.preventDefault()
-  browserShuttingDown = true
+  shuttingDown = true
   // A host nothing had joined shuts down before this event is over, and Electron would then drop the
   // second quit along with the one refused here.
-  void browserHost.shutdown().finally(() => setImmediate(() => app.quit()))
+  void Promise.allSettled(ending).finally(() => setImmediate(() => app.quit()))
 })
 
 app.on('window-all-closed', () => {

@@ -6,7 +6,7 @@ import type { BackendElsewhere } from './linux-backend/backend-elsewhere'
 import { bundledRemoteBackend, REMOTE_PLATFORMS, type RemotePlatform } from './linux-backend/bundled-archive'
 import type { LinuxBackendArchive } from './linux-backend/linux-backend'
 import { fetchNodeInto } from './linux-backend/managed-node'
-import { nodeSshHost, sshExecutable, type SshHost } from './ssh/ssh-command'
+import { endSharedConnection, nodeSshHost, sshExecutable, type SshHost } from './ssh/ssh-command'
 import { SshSession } from './ssh/ssh-session'
 import { WslSession } from './wsl/wsl-session'
 
@@ -61,13 +61,18 @@ export class SessionOpener {
     return config ? { ...real, spawn: (file: string, args: string[], spawnOptions: SpawnOptions) => real.spawn(file, ['-F', config, ...args], spawnOptions) } : real
   }
 
+  // Ends the connection to a server that its sessions share.
+  endConnection(destination: string): Promise<void> {
+    return endSharedConnection(this.sshHost(), destination)
+  }
+
   // Not started. Null where this build cannot run a backend there; this machine's is no session
   // elsewhere.
   async open(location: BackendLocation, reports: StartupReports): Promise<BackendElsewhere | null> {
     if (location.kind === 'local') return null
     if (location.kind === 'wsl') {
       const archive = await this.wslArchive()
-      return archive && new WslSession({ distro: location.distro, version: this.options.version, archive, fetchNode: fetchNodeInto(this.options.nodeCache), reportLink: reports.link })
+      return archive && new WslSession({ distro: location.distro, version: this.options.version, archive, fetchNode: fetchNodeInto(this.options.nodeCache), reportLink: reports.link, reportLost: reports.lost })
     }
     return new SshSession({
       destination: location.host,
@@ -79,7 +84,8 @@ export class SessionOpener {
       report: (stage) => reports.stage(location.host, stage),
       reportProblem: reports.problem,
       reportTunnelError: reports.tunnelError,
-      reportLink: reports.link
+      reportLink: reports.link,
+      reportLost: reports.lost
     })
   }
 }
