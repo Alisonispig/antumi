@@ -1,6 +1,7 @@
 import { PROJECT_COLORS, type ProjectColor } from '@antumi/protocol'
 import type { HostKey } from '../../../shared/backend-location'
 import { hostName, useHostLinks, useInterruptedHosts, useSeveralHosts } from '../host-links'
+import { useRowMark, type HeadingMark } from '../host-marks'
 import { useHostKey } from '../host-scope'
 import { hostKeys } from '../hosts'
 import { t, useLocale } from '../i18n'
@@ -20,20 +21,39 @@ export function hostColor(host: HostKey): ProjectColor {
   return defaultProjectColor(host)
 }
 
-// Which computer something is on, in the line of what else is said of it. Only where there are
-// several: with one there is nothing to tell apart.
+// Which computer a page or a notice is about. Only where there are several: with one there is nothing
+// to tell apart.
 export function HostMark({ host }: { host?: HostKey }) {
   const shown = useHostKey(host)
   const interrupted = useInterruptedHosts()(shown)
   return useSeveralHosts() ? <Mark host={shown} interrupted={interrupted} /> : null
 }
 
-// As HostMark, for a list that asked once for all its rows whether there are several. `interrupted`:
-// the host is out of reach, and what is shown is what it last said.
-export function Mark({ host, interrupted = false }: { host?: HostKey; interrupted?: boolean }) {
+// The same for something listed, in the line of what else is said of it: by the lists' rule, which
+// leaves this computer's out.
+export function RowHostMark({ host }: { host?: HostKey }) {
   const shown = useHostKey(host)
-  useHostLinks((links) => links[shown]?.name)
+  const mark = useRowMark()(shown)
+  const interrupted = useInterruptedHosts()(shown)
+  return <Mark host={shown} mark={mark} interrupted={interrupted} />
+}
+
+// Drawn as a list decided for it (host-marks.ts). `interrupted`: the host is out of reach, and what is
+// shown is what it last said. `hosts`: all of them, for a group on several.
+export function Mark({ mark = 'name', ...of }: { host?: HostKey; hosts?: readonly HostKey[]; mark?: HeadingMark; interrupted?: boolean }) {
+  return mark && <Drawn mark={mark} {...of} />
+}
+
+function Drawn({ host, hosts = [], mark, interrupted = false }: { host?: HostKey; hosts?: readonly HostKey[]; mark: NonNullable<HeadingMark>; interrupted?: boolean }) {
+  const shown = useHostKey(host)
+  useHostLinks((links) => links)
   useLocale((state) => state.language)
+  const state = interrupted && <span className="host-mark-state">{t('HostMark.interrupted')}</span>
+  if (mark === 'hosts') {
+    const names = hosts.map(hostName).join(t('labels.listSeparator'))
+    return <span className="host-mark" role="img" aria-label={names} title={names}>{hosts.map((each) => <span key={each} className="host-mark-dot" data-project-color={hostColor(each)} aria-hidden="true" />)}</span>
+  }
   const name = hostName(shown)
-  return <span className="host-mark" data-project-color={hostColor(shown)} data-interrupted={interrupted || undefined} title={name}><span className="host-mark-dot" aria-hidden="true" /><span className="host-mark-name">{name}</span>{interrupted && <span className="host-mark-state">{t('HostMark.interrupted')}</span>}</span>
+  if (mark === 'state') return state && <span className="host-mark" data-interrupted title={name}>{state}</span>
+  return <span className="host-mark" data-project-color={hostColor(shown)} data-interrupted={interrupted || undefined} title={name}><span className="host-mark-dot" aria-hidden="true" /><span className="host-mark-name">{name}</span>{state}</span>
 }

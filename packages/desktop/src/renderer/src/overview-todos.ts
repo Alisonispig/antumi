@@ -1,4 +1,5 @@
 import type { HostKey } from '../../shared/backend-location'
+import { APART, type MergedProjects, type ProjectPlace } from './merged-projects'
 import { MAX_TODO_BATCH_ITEMS, conversationProject, isHelper, projectColorKey, type AgentKind, type Conversation, type Task, type TodoBatchFailure, type TodoGroup, type TodoItem, type TodoOwner } from '@antumi/protocol'
 
 // A list nobody has touched for this long is called out, so old ones do not bury new ones.
@@ -46,6 +47,8 @@ export type TodoProjectGroup = {
   // Whose project it is; null for what is of none.
   host: HostKey | null
   projectPath: string | null
+  // Where it is, on each host with a to-do here.
+  places: readonly ProjectPlace[]
   entries: TodoEntry[]
   items: TodoProjectItem[]
   mine: number
@@ -152,16 +155,19 @@ export function filterOverviewTodos(entries: readonly TodoEntry[], owner: TodoOw
 
 // Group conversations belonging to the same project into one card while preserving every item and
 // its source conversation so similar items stay individually actionable.
-// Two hosts may have a project at the same path, which are two.
-export function groupTodosByProject(entries: readonly TodoEntry[], hostOf: (conversationId: string) => HostKey | null = () => null): TodoProjectGroup[] {
-  const buckets = new Map<string, { host: HostKey | null; projectPath: string | null; entries: TodoEntry[] }>()
+// Two hosts may have a project at the same path, which are two unless `projects` has them as one.
+export function groupTodosByProject(entries: readonly TodoEntry[], hostOf: (conversationId: string) => HostKey | null = () => null, projects: MergedProjects = APART): TodoProjectGroup[] {
+  const buckets = new Map<string, { host: HostKey | null; projectPath: string | null; places: readonly ProjectPlace[]; entries: TodoEntry[] }>()
   for (const entry of entries) {
     const normalized = entry.projectPath ? projectColorKey(entry.projectPath) : ''
     const projectPath = normalized ? entry.projectPath : null
     const host = projectPath ? hostOf(entry.conversationId) : null
-    const key = host ? `${host} ${normalized}` : normalized
-    const bucket = buckets.get(key) ?? { host, projectPath, entries: [] }
+    const all = host && projectPath ? projects.places(host, projectPath) : []
+    const [lead] = all
+    const key = lead ? `${lead.host} ${projectColorKey(lead.project)}` : normalized
+    const bucket = buckets.get(key) ?? { host, projectPath, places: [], entries: [] }
     bucket.entries.push(entry)
+    bucket.places = all.filter((place) => place.host === host || bucket.places.some((known) => known.host === place.host))
     buckets.set(key, bucket)
   }
   const groups: TodoProjectGroup[] = []
@@ -179,8 +185,9 @@ export function groupTodosByProject(entries: readonly TodoEntry[], hostOf: (conv
     ]
     groups.push({
       key,
-      host: bucket.host,
-      projectPath: bucket.projectPath,
+      host: bucket.places[0]?.host ?? bucket.host,
+      projectPath: bucket.places[0]?.project ?? bucket.projectPath,
+      places: bucket.places,
       entries: bucket.entries,
       items,
       mine: bucket.entries.reduce((sum, entry) => sum + entry.mine, 0),

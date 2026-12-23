@@ -21,6 +21,8 @@ import { agentLabel, agoText, chatDayAndTime, dayWithWeekday, timeOfDay } from '
 import { laterByDay, waitBreakdown, type HostRow, type OverviewRow } from '../overview'
 import { markRoutineAllSeen, runRoutineNow } from '../routines'
 import { rescheduleRun, runScheduleNow, scheduleTime } from '../schedules'
+import { useMergedProjects } from '../merged-projects'
+import { placesName } from '../project-names'
 import { primaryProjectName, projectName } from './ProjectPicker'
 import { ProjectIcon } from './ProjectIcon'
 import { conversationActivity, latestSquadRun, taskActivity, type WorkActivity } from '../work-activity'
@@ -39,7 +41,9 @@ import { HostScope, useHostKeys, useHosts } from '../host-scope'
 import { rememberConfigurationHost, useFrontHost } from '../front-host'
 import { useMerged } from '../merged-hosts'
 import { EachHost, FrontScope, ItemScope } from './HostScopes'
-import { HostMark } from './HostMark'
+import { useInterruptedHosts } from '../host-links'
+import { useHostMarks, type HostMarks } from '../host-marks'
+import { HostMark, Mark, RowHostMark } from './HostMark'
 import { coreOf, hostOf } from '../hosts'
 import type { HostKey } from '../../../shared/backend-location'
 
@@ -61,9 +65,8 @@ function openRow(host: HostKey, row: OverviewRow): void {
   } else if (row.conversationId && state.conversations[row.conversationId]) {
     selectConversation(row.conversationId)
   } else {
-    if (row.routineId) setRoutinesOpen(true, 'routines')
-    else if (row.scheduleId) setSchedulesOpen(true)
-    rememberConfigurationHost(host)
+    if (row.routineId) setRoutinesOpen(true, 'routines', host)
+    else if (row.scheduleId) setSchedulesOpen(true, host)
   }
 }
 
@@ -192,7 +195,7 @@ function Meta({ row, reason = false }: { row: OverviewRow; reason?: boolean }) {
       {row.projectPaths.length > 0 && <span className="overview-project" title={row.projectPaths.join('\n')}>{primaryProjectName(host, row.projectPaths)}</span>}
       {reason && row.reason && <span>{row.reason}</span>}
       {row.detail && <span>{row.detail}</span>}
-      <HostMark />
+      <RowHostMark />
     </div>
   )
 }
@@ -229,9 +232,8 @@ function Row({ row, section }: { row: OverviewRow; section: 'mine' | 'running' |
         <div className="overview-actions">
           {section === 'mine' && (failure
             ? <button type="button" className="button" aria-label={t('OverviewView.viewFailed', { value1: KIND_LABEL[row.kind], value2: row.title })} onClick={() => {
-                if (row.kind === 'schedule') setSchedulesOpen(true)
-                else setRoutinesOpen(true, 'routines')
-                rememberConfigurationHost(host)
+                if (row.kind === 'schedule') setSchedulesOpen(true, host)
+                else setRoutinesOpen(true, 'routines', host)
               }}>{row.kind === 'schedule' ? t('OverviewView.goToSchedules') : t('EnvironmentNotice.view')}</button>
             : row.attention && <ApprovalActions item={row.attention} />)}
           {section === 'unread' && <>
@@ -313,7 +315,9 @@ type TodoBatchControl = {
 // One item: checked off here as in its conversation, and unchecked again while it is still on show;
 // in batch mode, selects the item instead of submitting immediately. One its agent can take on is
 // handed to it as the to-dos panel does, a quote waiting in that chat's input for the user to send.
-function TodoLineView({ entry, line, batch, showSource = false }: { entry: TodoEntry; line: TodoLine; batch: TodoBatchControl; showSource?: boolean }) {
+function TodoLineView({ entry, line, batch, markOf = () => null, showSource = false }: { entry: TodoEntry; line: TodoLine; batch: TodoBatchControl; markOf?: HostMarks['row']; showSource?: boolean }) {
+  const host = useHostKey()
+  const interrupted = useInterruptedHosts()
   const perform = usePerform()
   const [busy, setBusy] = useState(false)
   const keep = useContext(KeepChecked)
@@ -367,6 +371,7 @@ function TodoLineView({ entry, line, batch, showSource = false }: { entry: TodoE
               <span className="overview-todo-source-icon" aria-hidden="true"><AgentIcon agent={entry.agent} /></span>
               <span>{entry.title}</span>
             </button>
+            <Mark mark={markOf(host)} interrupted={interrupted(host)} />
             <span className="overview-todo-group">{line.group}{line.note ? ` · ${line.note}` : ''}</span>
           </div>
         </div>
@@ -415,7 +420,7 @@ function TodoEntryView({ entry, now, batch, expanded, onToggleExpand }: { entry:
           <span className="overview-avatar" aria-hidden="true"><AgentIcon agent={entry.agent} /></span>
           <span className="overview-todo-title">{entry.title}</span>
           <span className="overview-count">{entry.mine + entry.agents > 0 ? t('OverviewView.items', { value1: entry.mine + entry.agents }) : t('OverviewView.allDone')}</span>
-          <HostMark />
+          <RowHostMark />
           {entry.stale && <span className="overview-badge" title={chatDayAndTime(entry.updatedAt)}>{tr('OverviewView.inactiveForDays', { value1: Math.floor((now - entry.updatedAt) / 86_400_000) })}</span>}
         </button>
       </div>
@@ -430,7 +435,10 @@ function TodoEntryView({ entry, now, batch, expanded, onToggleExpand }: { entry:
 }
 
 function TodoProjectGroupView({ group, now, batch, expanded, onToggleExpand }: { group: TodoProjectGroup; now: number; batch: TodoBatchControl; expanded: boolean; onToggleExpand: () => void }) {
-  const label = group.projectPath ? projectName(group.host, group.projectPath) : t('ProjectPicker.noProject')
+  const label = group.places.length > 1 ? placesName(group.places) : group.projectPath ? projectName(group.host, group.projectPath) : t('ProjectPicker.noProject')
+  const hosts = group.places.map(({ host }) => host)
+  const marks = useHostMarks()('project', { hosts, project: group.projectPath })
+  const interrupted = useInterruptedHosts()
   const openCount = group.mine + group.agents
   const openKeys = group.items.filter((item) => !item.line.item.done).map((item) => item.key)
   const shown = expanded ? group.items : group.items.slice(0, SHOWN_PROJECT_TODOS)
@@ -447,12 +455,12 @@ function TodoProjectGroupView({ group, now, batch, expanded, onToggleExpand }: {
           <span className="overview-count">
             {t('OverviewView.fromConversations', { value1: group.conversationCount })} · {openCount > 0 ? t('OverviewView.items', { value1: openCount }) : t('OverviewView.allDone')}
           </span>
-          {group.host && <HostMark host={group.host} />}
+          {group.host && <Mark host={group.host} hosts={hosts} mark={marks.heading} interrupted={interrupted(group.host)} />}
           {group.stale && <span className="overview-badge" title={chatDayAndTime(group.updatedAt)}>{tr('OverviewView.inactiveForDays', { value1: Math.floor((now - group.updatedAt) / 86_400_000) })}</span>}
         </div>
       </div>
       <ul className="overview-todo-lines">
-        {shown.map(({ key, entry, line }) => <ItemScope key={key} id={entry.conversationId}><TodoLineView entry={entry} line={line} batch={batch} showSource /></ItemScope>)}
+        {shown.map(({ key, entry, line }) => <ItemScope key={key} id={entry.conversationId}><TodoLineView entry={entry} line={line} batch={batch} markOf={marks.row} showSource /></ItemScope>)}
       </ul>
       {more > 0 && (
         <button type="button" className="link-button overview-todo-more" onClick={onToggleExpand}>
@@ -578,9 +586,10 @@ export function OverviewView() {
   }), [data.running, tasks, conversations, runs, getLanguage()])
   // What is left to do across conversations: not waiting on anyone, so apart from 等我.
   const todos = overviewTodos(allTodos, conversations, tasks, now, withArchived, kept)
+  const projects = useMergedProjects()
   const filteredTodoEntries = filterOverviewTodos(todos.entries, todoOwner)
   const filteredTodoCount = filteredTodoEntries.reduce((sum, entry) => sum + entry.mine + entry.agents, 0)
-  const projectGroups = todoGrouping === 'project' ? groupTodosByProject(filteredTodoEntries, hostOf) : []
+  const projectGroups = todoGrouping === 'project' ? groupTodosByProject(filteredTodoEntries, hostOf, projects) : []
   const selectableTargets = selectableTodoTargets(filteredTodoEntries)
   const activeSelected = batchMode ? pruneTodoSelection(selectedTodos, selectableTargets) : new Set<string>()
   const selectedTargets = selectableTargets.filter((target) => activeSelected.has(target.key))

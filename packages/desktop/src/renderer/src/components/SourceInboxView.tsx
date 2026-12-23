@@ -11,7 +11,7 @@ import type { HostKey } from '../../../shared/backend-location'
 import { rememberConfigurationHost, useFrontHost } from '../front-host'
 import { HostScope, useHosts, useWorkedOut } from '../host-scope'
 import type { CoreState } from '../host-store'
-import { HostMark } from './HostMark'
+import { RowHostMark } from './HostMark'
 import { openConversationDraft, selectConversation, selectTask, setInboxOpen, useCore, useSourceInvestigateSupported, useHostKey, usePerform } from '../core-store'
 import { setInboxTab, setSettingsOpen, useWindow } from '../window-store'
 import { defaultAgent } from '../default-agent'
@@ -76,7 +76,7 @@ function InboxTabs({ active, selected }: { active: readonly HostInbox[]; selecte
       {active.map(({ host, key, inbox, name }) => (
         <button key={`${host} ${key}`} type="button" role="tab" aria-selected={key === selected.key && host === selected.host} onClick={() => setInboxTab(host, key)}>
           {name}
-          <HostMark host={host} />
+          <RowHostMark host={host} />
           {inbox.problem && <span className="inbox-tab-alert" role="img" aria-label={t('SourceInboxView.syncFailed')} />}
           {inbox.items.length > 0 && <span className="count">{inbox.items.length}</span>}
         </button>

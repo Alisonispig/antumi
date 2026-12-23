@@ -10,6 +10,7 @@ import { conversationGlyph, conversationState, shortTimeAgo } from '../conversat
 import { selectTask, useCore } from '../core-store'
 import { discussionProgress, renameDiscussion } from '../discussions'
 import { useHostPreferences } from '../host-preferences'
+import type { RowMark } from '../host-marks'
 import { HostScope, useHostKey } from '../host-scope'
 import { getLanguage, t } from '../i18n'
 import { agentLabel, STATUS_LABEL } from '../labels'
@@ -76,8 +77,8 @@ export type RowProps = {
   host: HostKey
   item: ListItem
   heading: GroupBy
-  // Whether there are several hosts, whose rows then say which they are of, and this one is out of reach.
-  marked: boolean
+  // How it says which computer it is on (host-marks.ts), and whether that one is out of reach.
+  mark: RowMark
   interrupted: boolean
   now: number
   // What the texts are in, for the row to be drawn anew when that changes.
@@ -261,8 +262,8 @@ function sameFamily(a: RowProps['family'], b: RowProps['family']): boolean {
   })
 }
 
-function ConversationRow({ conversation, host, heading, marked, interrupted, now, current, renaming, menuOpen, pane, origin, relation, family, expanded, underAgent, orderScope, project, query, hit, actions }: RowProps & { conversation: Conversation }) {
-  const meta = <span className="task-row-meta" data-source={Boolean(conversation.source || conversation.channel) || undefined}>{marked && <Mark interrupted={interrupted} />}<ConversationMeta conversation={conversation} heading={heading} origin={origin} /></span>
+function ConversationRow({ conversation, host, heading, mark, interrupted, now, current, renaming, menuOpen, pane, origin, relation, family, expanded, underAgent, orderScope, project, query, hit, actions }: RowProps & { conversation: Conversation }) {
+  const meta = <span className="task-row-meta" data-source={Boolean(conversation.source || conversation.channel) || undefined}><Mark mark={mark} interrupted={interrupted} /><ConversationMeta conversation={conversation} heading={heading} origin={origin} /></span>
   // A row that stands for itself carries its own project (null when it has none, as in 无项目); one
   // listed under a pinned agent belongs to that agent, and a task's or a group chat's chat has its
   // project where the task or chat stands.
@@ -314,8 +315,8 @@ function ConversationRow({ conversation, host, heading, marked, interrupted, now
 }
 
 // A group chat opens its page: it is not dragged into a split, as its members' conversations are not.
-function DiscussionRow({ discussion, host, heading, marked, interrupted, now, current, renaming, menuOpen, orderScope, actions }: RowProps & { discussion: Discussion }) {
-  const meta = <span className="task-row-meta">{marked && <Mark interrupted={interrupted} />}<DiscussionMeta discussion={discussion} heading={heading} /></span>
+function DiscussionRow({ discussion, host, heading, mark, interrupted, now, current, renaming, menuOpen, orderScope, actions }: RowProps & { discussion: Discussion }) {
+  const meta = <span className="task-row-meta"><Mark mark={mark} interrupted={interrupted} /><DiscussionMeta discussion={discussion} heading={heading} /></span>
   if (renaming) return <div className="task-row conversation-row" data-renaming>
     <DiscussionMark discussion={discussion} />
     <TitleEditor title={discussion.title} label={t('DiscussionView.groupChatTitle')} onSave={(title) => void renameDiscussion(discussion.id, title)} onDone={actions.endRename} />
@@ -342,8 +343,8 @@ function DiscussionRow({ discussion, host, heading, marked, interrupted, now, cu
 
 // A task's row opens the task on its chat, where the task's own header and toolbar are; it is not
 // dragged into a split, as its chat cannot stand beside a conversation.
-function TaskRow({ task, conversation, team, host, heading, marked, interrupted, now, current, renaming, menuOpen, origin, relation, family, expanded, orderScope, query, hit, actions }: RowProps & { task: Task; conversation: Conversation; team?: TeamStatus }) {
-  const meta = <span className="task-row-meta">{marked && <Mark interrupted={interrupted} />}<TaskMeta team={team} task={task} conversation={conversation} heading={heading} origin={origin} /></span>
+function TaskRow({ task, conversation, team, host, heading, mark, interrupted, now, current, renaming, menuOpen, origin, relation, family, expanded, orderScope, query, hit, actions }: RowProps & { task: Task; conversation: Conversation; team?: TeamStatus }) {
+  const meta = <span className="task-row-meta"><Mark mark={mark} interrupted={interrupted} /><TaskMeta team={team} task={task} conversation={conversation} heading={heading} origin={origin} /></span>
   if (renaming) return <div className="task-row conversation-row" data-renaming>
     <TaskMark team={team} task={task} conversation={conversation} />
     <span className="conversation-row-title">

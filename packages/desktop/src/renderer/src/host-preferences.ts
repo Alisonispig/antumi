@@ -4,7 +4,7 @@ import { create, type StoreApi, type UseBoundStore } from 'zustand'
 import type { HostKey } from '../../shared/backend-location'
 import { DanmakuModel } from './danmaku-preferences'
 import { useHostKey } from './host-scope'
-import { changesHostItem, heirNamed, isHeir, learnOwner, nameHeir, readHostItem, readJson, writeHostItem } from './host-storage'
+import { changesHostItem, heirNamed, HOST_PREFERENCES_ITEM, isHeir, learnOwner, nameHeir, readHostItem, readJson, writeHostItem } from './host-storage'
 import { hostKeys, perHost } from './hosts'
 import type { PerHostStore } from './per-host-store'
 import { migratePreferencesRecord, PREFERENCES_KEY } from './preferences'
@@ -41,10 +41,6 @@ export const HostPreferences = z.object({
   hiddenUsageProviders: z.array(z.string()).catch([]),
   // Quotas plugins read (plugin id/quota id) that stay off the status bar.
   hiddenUsagePluginQuotas: z.array(z.string()).catch([]),
-  // The permission mode a plan is carried out in, as last picked; where the stage lacks it, auto,
-  // then accepting edits. A host's, as every mode here: full access given on one machine says
-  // nothing of another.
-  planRunMode: z.enum(['auto', 'acceptEdits', 'ask', 'bypass']).catch('auto'),
   // The development permissions each team last started or ran in, by team.
   squadModes: z.record(z.string(), ChatPermissionMode).catch({}),
   // The mode each agent looks into an issue in, as last picked; until then, the one it only reads in.
@@ -81,7 +77,8 @@ export const HostPreferences = z.object({
   // the user picked one; otherwise its cheapest. Picked from what the agent offers on that host,
   // whose core is told of it as ChatSettings.titleModels.
   quickModels: z.partialRecord(AgentKind, z.string().min(1)).catch({}),
-  // The model that writes danmaku lines.
+  // The model that writes danmaku lines. A host's: its provider is an id of that host's own list, and the
+  // model a name only that provider or agent has there.
   danmakuModel: DanmakuModel,
   // The issues each inbox listed while the user had it in front of them (inbox-news.ts), by inboxKey.
   inboxSeen: z.record(z.string(), z.array(z.string())).catch({}),
@@ -96,7 +93,7 @@ export type HostPreferences = z.infer<typeof HostPreferences>
 
 export const DEFAULT_HOST_PREFERENCES: HostPreferences = HostPreferences.parse({})
 
-const ITEM = 'preferences'
+const ITEM = HOST_PREFERENCES_ITEM
 
 const isRecord = (value: unknown): value is object => typeof value === 'object' && value !== null && !Array.isArray(value)
 const fieldOf = (value: unknown, name: string): unknown => isRecord(value) ? Reflect.get(value, name) : undefined

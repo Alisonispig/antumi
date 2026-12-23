@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactN
 import type { ProjectFileMatch } from '@antumi/protocol'
 import { shallow } from 'zustand/shallow'
 import type { HostKey } from '../../../shared/backend-location'
-import { useInterruptedHosts, useSeveralHosts } from '../host-links'
+import { useInterruptedHosts } from '../host-links'
+import { useRowMark } from '../host-marks'
 import { HostScope, useHosts, useKept, useWorkedOut } from '../host-scope'
 import type { CoreState } from '../host-store'
 import { coreOf } from '../hosts'
@@ -69,7 +70,7 @@ export function SearchPalette({ initial }: { initial: SearchCategory }) {
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState<SearchCategory>(initial)
   const [selected, setSelected] = useState(0)
-  const several = useSeveralHosts()
+  const markOf = useRowMark()
   const interrupted = useInterruptedHosts()
   const each = useHosts(searched, shallow)
   const running = usePluginCommandRuns((s) => s.running)
@@ -227,7 +228,7 @@ export function SearchPalette({ initial }: { initial: SearchCategory }) {
             <span className="search-palette-title">{entry.title}</span>
             {entry.command && running[runningKey(entry.host ?? host, entry.command.pluginId, entry.command.id)] && <span className="search-palette-detail muted">{t('PluginCommands.runningShort')}</span>}
             {entry.detail && <span className="search-palette-detail muted" title={entry.detail}>{entry.detail}</span>}
-            {several && entry.host && <Mark host={entry.host} interrupted={interrupted(entry.host)} />}
+            {entry.host && <Mark host={entry.host} mark={markOf(entry.host)} interrupted={interrupted(entry.host)} />}
           </div>
         })}
       </section>)}

@@ -19,6 +19,11 @@ const HEIR = 'antumi.host-heir'
 
 const HOST_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
 
+// The host preferences' name (host-preferences.ts).
+export const HOST_PREFERENCES_ITEM = 'preferences'
+
+const isRecord = (value: unknown): value is object => typeof value === 'object' && value !== null && !Array.isArray(value)
+
 // What this window heard from the host itself, over what storage says: two backends may take turns
 // under one key (a second ANTUMI_HOME, an alias pointed elsewhere), each with a window open.
 const learned = perHost((): { id: string | null } => ({ id: null }))
@@ -36,6 +41,21 @@ function getItem(key: string): string | null {
     return localStorage.getItem(key)
   } catch {
     return null
+  }
+}
+
+// What each host keeps under `name`, whether or not it is connected, the owner's of what was saved
+// before values were kept by host first: for a value that turned out to be this computer's.
+export function savedOfEachHost(name: string): { key: string; value: object }[] {
+  try {
+    const keys = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i) ?? '').filter((key) => key.startsWith('antumi.host:') && key.endsWith(`:${name}`))
+    const heir = itemKey(getItem(HEIR) ?? '', name)
+    return keys.toSorted((a, b) => Number(b === heir) - Number(a === heir)).flatMap((key) => {
+      const value = readJson(getItem(key))
+      return isRecord(value) ? [{ key, value }] : []
+    })
+  } catch {
+    return []
   }
 }
 
@@ -74,8 +94,6 @@ export function writeHostItem(host: HostKey, name: string, value: string): void 
   }
   localStorage.setItem(itemKey(owner, name), value)
 }
-
-const isRecord = (value: unknown): value is object => typeof value === 'object' && value !== null && !Array.isArray(value)
 
 // The connected host told its id: what was kept under its key moves there. Copied, then named, then
 // removed, so another window never finds neither. Where the id has values already (the same machine

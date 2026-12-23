@@ -1,4 +1,4 @@
-import { useCallback, useSyncExternalStore } from 'react'
+import { useCallback, useRef, useSyncExternalStore } from 'react'
 import { create } from 'zustand'
 import type { HostKey } from '../../shared/backend-location'
 import type { CoreState } from './host-store'
@@ -51,11 +51,23 @@ export function hostInterrupted(state: CoreState, link: HostLink | undefined): b
   return state.attentionSummaryMode !== null && (state.rpc === null || link?.state === 'interrupted')
 }
 
-// Whether there is more than one host to tell apart: those that have said what they have. One the user
-// switched on and that never answered has no rows to be marked.
-export function severalHosts(): boolean {
-  return hostKeys().filter((host) => coreOf(host).getState().attentionSummaryMode !== null).length > 1
+// The hosts that have said what they have. One the user switched on and that never answered has no rows
+// to be marked.
+const listedHosts = (): HostKey[] => hostKeys().filter((host) => coreOf(host).getState().attentionSummaryMode !== null)
+const sameKeys = (a: readonly HostKey[], b: readonly HostKey[]) => a.length === b.length && a.every((host, i) => host === b[i])
+
+export function useListedHosts(): readonly HostKey[] {
+  const last = useRef<readonly HostKey[]>([])
+  const read = () => {
+    const next = listedHosts()
+    if (!sameKeys(last.current, next)) last.current = next
+    return last.current
+  }
+  return useSyncExternalStore(subscribeCores, read, read)
 }
+
+// Whether there is more than one host to tell apart.
+export const severalHosts = (): boolean => listedHosts().length > 1
 
 export const useSeveralHosts = (): boolean => useSyncExternalStore(subscribeCores, severalHosts, severalHosts)
 
