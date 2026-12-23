@@ -111,7 +111,8 @@ const watchHost = perHost((hostKey) => {
 }, (end) => end())
 
 const follow = (hostKey: HostKey) => coreOf(hostKey).subscribe((next, previous) => {
-  if (next.rpc !== previous.rpc && next.rpc !== poolRpcs.get(hostKey)) {
+  // Out of reach, what they show is kept for as long as it is all there is.
+  if (next.rpc !== null && next.rpc !== previous.rpc && next.rpc !== poolRpcs.get(hostKey)) {
     retire(hostKey)
     poolRpcs.set(hostKey, next.rpc)
     return
@@ -138,6 +139,9 @@ export function disposeAllPooledTerminals(): void {
   }
   poolRpcs.clear()
 }
+
+// The connection a terminal kept here was drawn over, for showing it again while there is no other.
+export const pooledRpc = (sessionId: string): RpcConnection | null => pool.get(sessionId)?.rpc ?? null
 
 export function pooledTerminalCount(): number {
   return pool.size

@@ -5,6 +5,7 @@ import { addQuote } from '../chat-quotes'
 import { closeTerminal, openTerminal, toggleTerminalPanel, useCore, useWindowAndCore, useTerminalCommandsSupported, type CoreState, useHostKey } from '../core-store'
 import { selectTerminal, setTerminalMaximized, useWindow, type WindowState } from '../window-store'
 import { hideThisPanel, quoteFromPanel, thisPanelKind } from '../panel-window-page'
+import { useOutOfReach } from '../host-links'
 import { RowHostMark } from './HostMark'
 import { ProfileAvatar } from './AgentAvatar'
 import { AgentIcon, CloseIcon, MaximizeIcon, PlusIcon, QuoteIcon, RestoreIcon } from './icons'
@@ -92,6 +93,7 @@ const TerminalTab = memo(function TerminalTab({ terminal, active }: { terminal: 
   const ownerTitle = useCore((s) => (terminal.conversationId ? s.conversations[terminal.conversationId]?.title ?? null : null))
   const ownerAgent = useCore((s) => (terminal.conversationId ? s.conversations[terminal.conversationId]?.agent ?? null : null))
   const ownerProfile = useCore((s) => (terminal.conversationId ? s.conversations[terminal.conversationId]?.profile ?? null : null))
+  const away = useOutOfReach()
   return (
     <div className="terminal-tab" data-active={active || undefined} data-agent={terminal.conversationId ? true : undefined}>
       <button
@@ -103,7 +105,7 @@ const TerminalTab = memo(function TerminalTab({ terminal, active }: { terminal: 
       >
         <TabLabel terminal={terminal} agent={ownerAgent} profile={ownerProfile} />
       </button>
-      <button type="button" className="terminal-tab-close" aria-label={t('TerminalPanel.closeTerminal', { value1: terminal.title })} title={t('TerminalPanel.closeEndThisTerminal')} onClick={() => closeTerminal(terminal.id)}>
+      <button type="button" className="terminal-tab-close" aria-label={t('TerminalPanel.closeTerminal', { value1: terminal.title })} title={away ?? t('TerminalPanel.closeEndThisTerminal')} disabled={away !== null} onClick={() => closeTerminal(terminal.id)}>
         ×
       </button>
     </div>
@@ -120,6 +122,7 @@ export function TerminalPanel({ windowed = false }: { windowed?: boolean }) {
   const activeId = useWindow((s) => s.activeTerminalId)
   const maximized = useWindow((s) => s.terminalMaximized)
   const commandsSupported = useTerminalCommandsSupported()
+  const away = useOutOfReach()
   const active = terminals.find((terminal) => terminal.id === activeId) ?? terminals.at(-1)
   return (
     <aside className="side-panel terminal-panel" aria-label={t('SettingsPage.terminal')} data-maximized={maximized || undefined}>
@@ -131,7 +134,7 @@ export function TerminalPanel({ windowed = false }: { windowed?: boolean }) {
               <TerminalTab key={terminal.id} terminal={terminal} active={terminal.id === active?.id} />
             ))}
           </div>
-          <button type="button" className="tool-button terminal-tab-add" aria-label={t('TerminalPanel.newTerminal')} data-tooltip={t('TerminalPanel.newTerminal')} onClick={() => void openTerminal(host)}>
+          <button type="button" className="tool-button terminal-tab-add" aria-label={t('TerminalPanel.newTerminal')} data-tooltip={away ?? t('TerminalPanel.newTerminal')} disabled={away !== null} onClick={() => void openTerminal(host)}>
             <PlusIcon />
           </button>
         </div>
