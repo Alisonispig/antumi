@@ -463,6 +463,8 @@ GitHub 在 设置 → 任务来源 → GitHub 中登录，登录时输入 Person
 
 工作树不是可选的项目：最近项目（`known_repos`）只留源项目。`ProjectRegistry.remember` 记下路径后在后台检查，是工作树就把这一行换成它的源目录并沿用使用时间；core 启动时对已有的行同样处理一遍，已确认是源项目的不再检查，目录已消失的工作树按缓存里记下的源目录处理。桌面端新建和会话中的项目选择只列源项目，旧 core 给出的工作树也只以它的源项目出现；已选的工作树（比如沿用工作树会话的配置新建）仍保留原路径并标「副本」，完整路径、源项目和关联会话放在悬停提示中。`project-choices` 能力提供 `projects.describe`：core 只检查请求目录，通过 Git 的工作树列表识别源目录，不扫描所有副本的改动和磁盘占用。源项目按路径去重，不按名称合并；选择子目录时，源项目也保持对应子目录。旧 core 沿用原来的最近目录列表。
 
+项目选择给出的每一项（`ProjectChoice`）带一个可选的 `projectKey`，说明它是哪个仓库：远程地址去掉协议、用户名和 `.git` 后的 `主机/路径`，先看 `origin` 再看 `upstream`，ssh 别名先用 `ssh -G` 查出真实主机名（`protocol/src/project-key.ts`、`core/src/project-keys.ts`）。只有检出和工作树的根目录有，工作树用它所属仓库的；读一次缓存十分钟，启动时不读。桌面端同时连着几台机器时靠它把同一个仓库合成一个项目组，见 [MULTI-HOST.md](MULTI-HOST.md)。旧 core 不给这个字段（特性 `project-key`）。
+
 ### 清理 worktree
 
 
