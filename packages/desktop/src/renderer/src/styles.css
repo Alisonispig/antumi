@@ -5537,7 +5537,7 @@ div.inspector-empty > p { margin: 0 0 8px; }
 }
 
 /* A sliding choice: one mark under the buttons moves to the selected one. */
-.segmented[data-slide] { position: relative; }
+.segmented[data-slide] { position: relative; touch-action: pan-y; user-select: none; }
 .segmented[data-slide] button { position: relative; z-index: 1; }
 .segmented[data-slide] button[aria-checked='true'] { background: transparent; box-shadow: none; }
 .segmented-thumb {

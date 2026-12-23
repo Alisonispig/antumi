@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { startTransition, useOptimistic, useState, type ReactNode } from 'react'
 import { getLocale, localized, t } from '../i18n'
 import { accountsSupported, agentBypassMode, agentDescriptor, permissionModesForClient, agentModeText, hasReadOnlyFence, helperAllowsMode, isHelper, readOnlyManaged, squadTeamModes, startModes, ChatPermissionMode, type AgentKind, type ChatItem, type ChatModel, type ChatOption, type Conversation } from '@antumi/protocol'
 import { perform, setConversationAccount, setSettingsOpen, showError, useCore } from '../core-store'
@@ -182,6 +182,7 @@ export function ChatOptionsBar({ conversation, state, compact = false, repairPer
   const tiersSupported = useCore((s) => s.rpc?.features.includes('chat-service-tier') ?? false)
   const providerModelsCurrent = useCore((s) => s.rpc?.features.includes('provider-models-current') ?? false)
   const [switchingProvider, setSwitchingProvider] = useState(false)
+  const [pendingEffort, showEffort] = useOptimistic<{ id: string; model: string | null; value: string } | null>(null)
   const providers = useCore((s) => s.modelProviders)
   const agentDefaultModels = useCore((s) => s.chatSettings?.agentDefaultModels)
   const accountsOn = useCore((s) => s.rpc?.features.includes('conversation-accounts') ?? false)
@@ -207,8 +208,7 @@ export function ChatOptionsBar({ conversation, state, compact = false, repairPer
   const idle = !running || conversation.chat?.turn === 'idle' || Boolean(conversation.chat?.betweenTurns)
   const set = (option: ChatOption, value: string) => {
     if (option !== 'permissionMode' || !running) {
-      void perform((rpc) => rpc.call('conversations.setOption', { id, option, value }))
-      return
+      return perform((rpc) => rpc.call('conversations.setOption', { id, option, value }))
     }
     beginPermissionSwitch(id, value)
     void perform((rpc) => rpc.call('conversations.setOption', { id, option, value }))
@@ -303,10 +303,14 @@ export function ChatOptionsBar({ conversation, state, compact = false, repairPer
     }),
     model: modelId,
     resolvedModel: defaultModelId,
-    effort,
+    effort: pendingEffort?.id === id && pendingEffort.model === modelId ? pendingEffort.value : effort,
     tier: serviceTier ?? (activeProvider ? 'inherit' : null),
     onModel: (value: string) => set('model', value),
-    onEffort: (value: string) => set('effort', value),
+    // Keep the released mark in place until core confirms the choice or rejects it.
+    onEffort: (value: string) => startTransition(async () => {
+      showEffort({ id, model: modelId, value })
+      await set('effort', value)
+    }),
     onTier: (value: string) => set('serviceTier', value),
     onRefresh: !routeLocked && optionsSupported ? refreshCatalog : undefined,
     refreshing: refreshingCatalog,
