@@ -7121,6 +7121,23 @@
     "dayTooltip": "{day} · {tokens} token · {cost}",
     "pricedCost": "金额（已计价的请求）"
   },
+  "Poster": {
+    "title": "生成海报",
+    "make": "生成海报",
+    "size": "尺寸",
+    "portrait": "3:4",
+    "story": "9:16",
+    "portraitHint": "适合小红书、公众号和朋友圈。",
+    "storyHint": "适合抖音图文：文字在上方，避开底部文案和右侧按钮。",
+    "showDescription": "显示说明",
+    "showModels": "显示模型",
+    "privacy": "海报只有名字、说明、所用工具、模型和完成次数，不含提示词、项目和会话内容。",
+    "finishedCalls": "{count, plural, other {完成 # 次委派}}",
+    "memberFinished": "{count, plural, other {完成 # 件}}",
+    "finishedTogether": "{count, plural, other {一起完成 # 件工作}}",
+    "teamOf": "{count, plural, other {# 人团队}}",
+    "moreMembers": "{count, plural, other {还有 # 位成员}}"
+  },
   "UsageShare": {
     "title": "分享用量",
     "content": "内容",
