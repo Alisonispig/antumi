@@ -36,6 +36,18 @@ export function codexEmail(auth: unknown): string | null {
   return claims.data?.email ?? null
 }
 
+// Whether auth.json is there and holds something else than JSON, or may not be read: a company's file
+// encryption hands other programs its ciphertext. A missing or empty file is only not signed in.
+export async function codexAuthUnreadable(home = codexDefaultHome()): Promise<boolean> {
+  try {
+    const raw = await readFile(path.join(home, 'auth.json'), 'utf8')
+    const auth = parseJson(raw)
+    return raw.trim() !== '' && (typeof auth !== 'object' || auth === null)
+  } catch (error) {
+    return !(error instanceof Error && 'code' in error && (error.code === 'ENOENT' || error.code === 'ENOTDIR'))
+  }
+}
+
 async function identity(home: string | undefined): Promise<{ email: string | null }> {
   return { email: codexEmail(parseJson(await readFile(path.join(home ?? codexDefaultHome(), 'auth.json'), 'utf8').catch(() => null))) }
 }
@@ -44,6 +56,7 @@ export const codexAccounts: AccountSupport = {
   env: (home) => ({ CODEX_HOME: home }),
   prepare,
   identity,
+  signInUnreadable: codexAuthUnreadable,
   login: ['login'],
   logout: ['logout']
 }

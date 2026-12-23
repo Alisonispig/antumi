@@ -6265,6 +6265,7 @@ export interface MessageValues {
   "AgentAccounts.browserWaiting": NoValues
   "AgentAccounts.browserDone": NoValues
   "AgentAccounts.browserFailed": { value1: unknown }
+  "AgentAccounts.signInUnreadable": { value1: unknown }
   "AgentAccounts.loginEnded": NoValues
   "AgentAccounts.loginRenewFailed": { value1: unknown }
   "AgentAccounts.browserClose": NoValues

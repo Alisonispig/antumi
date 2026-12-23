@@ -6850,6 +6850,7 @@
     "browserWaiting": "在浏览器里登录完成后，这里会自动继续（最多等 5 分钟）。",
     "browserDone": "登录成功，令牌由 Antumi 自动续期。",
     "browserFailed": "登录没有完成：{value1}",
+    "signInUnreadable": "读不出 {value1} 的登录文件，可能被这台电脑上的文件加密软件拦截。在加密软件里放行 Antumi 和 {value1} 后，再重新登录。",
     "loginEnded": "登录已失效，请重新在浏览器里登录",
     "loginRenewFailed": "令牌续期失败：{value1}。现在的令牌还能用，Antumi 会再试。",
     "browserClose": "关闭",

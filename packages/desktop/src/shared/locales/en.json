@@ -6850,6 +6850,7 @@
     "browserWaiting": "Finish signing in in the browser; this goes on by itself (up to 5 minutes).",
     "browserDone": "Signed in. Antumi renews the token by itself.",
     "browserFailed": "Sign-in did not finish: {value1}",
+    "signInUnreadable": "The {value1} sign-in file cannot be read. File encryption software on this computer may be blocking it: allow Antumi and {value1} there, then sign in again.",
     "loginEnded": "This sign-in has ended; sign in again in the browser",
     "loginRenewFailed": "Renewing the token failed: {value1}. The current token still works; Antumi will try again.",
     "browserClose": "Close",

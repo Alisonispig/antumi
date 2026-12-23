@@ -132,6 +132,8 @@ export type AccountSupport = {
   // site: for an agent with several (accountSites), the one the sign-in is at, where its file says; shown for an account with no
   // site saved, never used to sign it in or read it.
   checkIdentity?(home: string | undefined, options?: { fresh?: boolean; initial?: boolean }): Promise<{ email: string | null; identity: string | null; signedIn: boolean | null; site?: string | null }>
+  // Whether its sign-in file is there but cannot be read as one: signedIn then says null, and the user is told why.
+  signInUnreadable?(home: string | undefined): Promise<boolean>
   // Its CLI's arguments to sign in, and out, in the folder its env names.
   login: readonly string[]
   logout: readonly string[]
