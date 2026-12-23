@@ -690,7 +690,7 @@ if (host.has('conversations.archive')) await host.call('conversations.archive', 
 | `ui.setBadge`、`ui.clearBadge` | 在任务或会话上放一个徽标，或去掉它 | 无（对象要能读：`tasks:read` 或 `conversations:read`） | 见[徽标](#徽标) |
 | `chat.card` | 向会话里放一张给用户看的卡片 | `conversations:send` | 不发给智能体；按发一条消息计限额；见[聊天卡片](#聊天卡片) |
 
-读到的都是为插件定制的记录（`PluginTask`、`PluginConversation`、`PluginChatItem`、`PluginPullRequest` 等），不是 Antumi 内部的数据：没有凭据、账号、服务商的原始数据，也没有项目和它的 worktree 以外的路径。智能体的种类是字符串，Antumi 新增智能体不会让旧插件读不了。主要记录的字段：
+读到的都是为插件定制的记录（`PluginTask`、`PluginConversation`、`PluginChatItem`、`PluginPullRequest` 等），不是 Antumi 内部的数据：没有凭据、账号、模型服务商的原始数据，也没有项目和它的 worktree 以外的路径。智能体的种类是字符串，Antumi 新增智能体不会让旧插件读不了。主要记录的字段：
 
 - `PluginTask`：`id`、`title`、`details`、`status`（`pending`、`running`、`review`、`done`、`abandoned`）、`agent`、`profileName`、`projects`（`path`、`branch`、`worktreePath`、`reference`，第一个是主项目）、`dependsOn`、`source`（来源事项）、`conversationId`、`awaitingInput`、`plugin`、`createdAt`、`updatedAt`。
 - `PluginConversation`：`id`、`title`、`agent`、`profileName`、`projects`、`taskId`、`routineId`、`state`（`stopped`、`starting`、`idle`、`running`、`waiting`）、`lastTurn`（`completed`、`interrupted`、`failed`）、`archived`、`pinned`、`source`、`plugin`、`createdAt`、`updatedAt`。
@@ -1018,7 +1018,7 @@ Claude Code 不请求批准的操作，靠它自己的钩子问到 Antumi（用 
 
 ### 套餐额度
 
-需要 SDK 0.17.0。`contributes.quotas` 让插件读出一份额度（套餐窗口、余额，或两样都有），Antumi 把它显示在底部状态栏和「设置 → 额度」里，和内置的 Agent、服务商额度并排。适合 Antumi 自己读不到的套餐：本地代理后面的模型、只有命令行工具或内部接口能查的余额。
+需要 SDK 0.17.0。`contributes.quotas` 让插件读出一份额度（套餐窗口、余额，或两样都有），Antumi 把它显示在底部状态栏和「设置 → 额度」里，和内置的 Agent、模型服务商额度并排。适合 Antumi 自己读不到的套餐：本地代理后面的模型、只有命令行工具或内部接口能查的余额。
 
 下面的插件运行厂商的命令行工具 `plan-cli usage --json`，把输出换成读数：
 

@@ -1131,7 +1131,7 @@ const CONFIG_TRANSFER_SECTION: Section = localized(() => ({
   group: t('SettingsPage.extensions'),
   title: t('SettingsPage.configTransfer'),
   description: t('SettingsPage.configTransferDescription'),
-  keywords: ['export', 'import', 'config', 'migration', 'backup', '配置', '导出', '导入', '迁移', '备份', '智能体', '团队', 'MCP', '服务商', t('SettingsPage.import'), ...AGENT_KINDS],
+  keywords: ['export', 'import', 'config', 'migration', 'backup', '配置', '导出', '导入', '迁移', '备份', '智能体', '团队', 'MCP', '模型服务商', t('SettingsPage.import'), ...AGENT_KINDS],
   Icon: DownloadIcon,
   Body: ConfigTransferSettings,
   grouped: true

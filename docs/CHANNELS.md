@@ -224,7 +224,7 @@ claude -p --verbose --output-format stream-json --input-format stream-json --inc
 
 不加 `--add-dir`、`--plugin-dir`、`--append-system-prompt`。这些参数在本机 Claude Code 2.1.310 的 `--help` 里都存在。
 
-**账号和额度：不强制用模型服务商。** 和这个智能体的普通会话一样：智能体配了模型服务商就走服务商（`claudeProviderEnv`），没配就用 Claude 当前的账号（`accounts.launch(agent)` 给的 `CLAUDE_CONFIG_DIR`），用户不用为此多登录一次。隔离不靠换目录，靠上面的参数：`--setting-sources ""`、`--strict-mcp-config`、`--disable-slash-commands`、`--tools ""`、`--restricted` 让账号目录里用户的设置、MCP、技能、插件、`CLAUDE.md` 都不加载。验收测试读 Claude 启动时 `init` 消息里列出的 tools / mcp_servers / slash_commands / plugins，断言只有我们给的那几项。如果以后某个 CLI 版本让账号目录里的东西漏进来，退路是 core 备一个干净目录 `<home>/channels/homes/<agent>`，只带登录凭据。界面上在「聊天平台」区块提示：没配模型服务商时，同事的提问会用掉这个账号的额度，可用每天次数来限制。
+**账号和额度：不强制用模型服务商。** 和这个智能体的普通会话一样：智能体配了模型服务商就走模型服务商（`claudeProviderEnv`），没配就用 Claude 当前的账号（`accounts.launch(agent)` 给的 `CLAUDE_CONFIG_DIR`），用户不用为此多登录一次。隔离不靠换目录，靠上面的参数：`--setting-sources ""`、`--strict-mcp-config`、`--disable-slash-commands`、`--tools ""`、`--restricted` 让账号目录里用户的设置、MCP、技能、插件、`CLAUDE.md` 都不加载。验收测试读 Claude 启动时 `init` 消息里列出的 tools / mcp_servers / slash_commands / plugins，断言只有我们给的那几项。如果以后某个 CLI 版本让账号目录里的东西漏进来，退路是 core 备一个干净目录 `<home>/channels/homes/<agent>`，只带登录凭据。界面上在「聊天平台」区块提示：没配模型服务商时，同事的提问会用掉这个账号的额度，可用每天次数来限制。
 
 **环境变量**：daemon 多了一个方法 `spawnPipeClean`，只带 `CLEAN_ENV_KEYS`（`PATH`、`HOME`、语言、临时目录、Windows 启动进程要的几个、代理和 CA）和 core 显式给的变量。是单独的方法而不是 `spawnPipe` 的参数：旧 daemon 会忽略不认识的参数、把整个环境传下去，单独的方法它只会报不认识，core 就不启动这类会话。
 
@@ -236,7 +236,7 @@ claude -p --verbose --output-format stream-json --input-format stream-json --inc
 - `features.shell_tool=false`、`unified_exec=false`，同时关闭本地图片查看、浏览器、电脑操作、图片生成、子智能体、记忆、目标、code mode、插件、Apps 和 hooks；禁用 web search、宿主技能发现和 `AGENTS.md` 读取。命令行只配置 Antumi 的 channel MCP，`enabled_tools` 是登记表里的工具。
 - code mode 关闭，但保留它的宿主（`code_mode_host`）：0.172 起 gpt-6.2-astra 等模型标为 code-mode-only，只能写 JS 交给 `exec`、在宿主里调工具，关掉宿主就读不了项目。宿主里的 `tools` 只有上面开放的工具，没有 `exec_command`；`apply_patch` 因为 `environments: []` 没有执行环境，写不了文件；JS 跑在没有 Node、文件系统和网络的 V8 隔离环境里。普通模型拿到的工具列表不变。
 - Antumi 的 MCP 设 `default_tools_approval_mode="approve"`：`task_create` 不是只读工具，Codex 默认要人批准，而 `approval_policy="never"` 下批准请求会直接被拒。渠道里没人能批准，由 core 把关（只开放 `enabled_tools`、只读授权项目、建任务要看「允许创建任务」和项目名），和 Claude 的 `--allowedTools`、Pi 的 `--tools` 一样预先批准这份清单。
-- 每个 stage 的 `CODEX_HOME`、`HOME`（Windows 还有 `USERPROFILE`）都是私有启动目录。账号来源只共享 `auth.json`，硬链接让凭据刷新仍写回选中账号；跨卷时用文件链接，无法建立链接就拒绝启动。模型服务商仍走普通的服务商启动配置，不需要账号凭据。用户的配置、MCP、插件、技能和其他会话均不带入。
+- 每个 stage 的 `CODEX_HOME`、`HOME`（Windows 还有 `USERPROFILE`）都是私有启动目录。账号来源只共享 `auth.json`，硬链接让凭据刷新仍写回选中账号；跨卷时用文件链接，无法建立链接就拒绝启动。模型服务商仍走普通的模型服务商启动配置，不需要账号凭据。用户的配置、MCP、插件、技能和其他会话均不带入。
 - `sessions` 只链接到当前会话自己的持久目录，因此重启可继续原线程；启动目录随 stage 清理，历史随会话清理。Codex 自带的固定系统技能说明可能仍被注入，但没有读取技能或执行其指令的本机工具。
 - 线程新建和恢复都使用 channel 的完整 `baseInstructions`，清空额外 developer instructions，并强制 `approvalPolicy: never`、只读沙箱；新线程和每次 `turn/start` 都带 `environments: []`。图片由宿主传入 `localImage` 后直接转成模型图片内容，不开放本地图片读取工具。
 - 不请求 `skills/list`，不提供或执行斜杠命令。Codex 仍列出 `request_user_input`（普通模式下不可用，core 也会拒绝提问）和 MCP 资源读取入口（仅能访问此 channel MCP，它不提供资源）；它们不能读本机文件或增加服务器。
@@ -247,7 +247,7 @@ claude -p --verbose --output-format stream-json --input-format stream-json --inc
 - 仅聊天平台要求 CLI 1.3.0 起，普通 Pi 会话仍支持 0.99 起。版本探测也使用隔离目录。
 - 用 `--no-builtin-tools --tools mcp__antumi__project_list,...` 只声明登记表里的项目工具；`--no-extensions` 后显式载入 Pi 自带的 `builtin:mcp` 和 Antumi 扩展。Antumi 扩展的 `tool_call` 守卫再次检查精确白名单，无论权限模式如何都拒绝本地 read、bash、powershell、codemode、资源工具和其他 MCP 工具。
 - 用 `--no-skills --no-prompt-templates --no-themes --no-context-files --no-approve --offline` 关闭资源发现、上下文文件和启动网络操作；`--system-prompt` 是完整 channel 提示词，不追加普通会话的目录、知识库或待办说明。
-- `PI_CODING_AGENT_DIR`、`HOME`（Windows 还有 `USERPROFILE`）指向 stage 的私有启动目录，只共享原 Pi 目录的 `auth.json`，不复制 settings、models、mcp 或扩展。配置了模型服务商时只用该服务商，不带原账号凭据。`--session-dir` 指向当前会话的持久目录，stage 清理不影响续聊。
+- `PI_CODING_AGENT_DIR`、`HOME`（Windows 还有 `USERPROFILE`）指向 stage 的私有启动目录，只共享原 Pi 目录的 `auth.json`，不复制 settings、models、mcp 或扩展。配置了模型服务商时只用该模型服务商，不带原账号凭据。`--session-dir` 指向当前会话的持久目录，stage 清理不影响续聊。
 - 不注册 `/antumi-mode`，不请求命令列表，也不能更改权限模式。每条入站问题在发给 Pi 时加固定的普通文字前缀，防止 `/mcp` 等扩展命令先于工具守卫执行；聊天记录仍显示原文。截图以 base64 内容块直接发送，不需要 Pi 读取本机图片文件。
 - channel MCP 在收到 `tools/list` 时写就绪文件。核心给锁死会话的 MCP 同样经过适配器的启动包装；Pi 真正列出项目工具后，core 才发第一条问题。
 - `pi-lockdown-live.test.ts` 用真实 Pi 1.3.0、本地模拟模型和真实 channel MCP handler / 项目工具，验证工具清单、强行读取本机和执行 shell 被拒、项目读取、越界拒绝、图片输入、模式命令作为普通问题及跨进程恢复。设 `ANTUMI_LIVE_PI_LOCKDOWN=1` 才运行，不使用真实账号或付费模型。
@@ -460,7 +460,7 @@ claude -p --verbose --output-format stream-json --input-format stream-json --inc
 
 ## 已定的取舍
 
-- 不强制模型服务商：智能体配了就走服务商，没配就用 Agent 当前的账号，同事的提问会用掉这个账号的额度，靠每天次数来限制。
+- 不强制模型服务商：智能体配了就走模型服务商，没配就用 Agent 当前的账号，同事的提问会用掉这个账号的额度，靠每天次数来限制。
 - core 离线时消息会丢（Slack 不为 Socket Mode 补投离线期间的事件），不做补偿，引导里提醒把这点写进机器人简介。
 - 日志查询等能力一期没有，只能读代码、文档和看图；放在三期的固定查询工具里。
 

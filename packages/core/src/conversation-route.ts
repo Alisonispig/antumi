@@ -26,9 +26,9 @@ export function providerRoute(provider: ModelProvider, endpoint: ProviderEndpoin
 export function decideRoute(chosen: string | null, agent: AgentKind, previous: ConversationStage | null, resolved: ResolvedModelProvider | null): RouteDecision {
   if (chosen === null) return { kind: 'own', unsupported: false }
   if (previous && !previous.route) return { kind: 'own', unsupported: true }
-  if (!resolved) return { kind: 'unavailable', message: '这个会话的服务商已删除或没有 API Key，请在设置里补上后重试' }
+  if (!resolved) return { kind: 'unavailable', message: '这个会话的模型服务商已删除或没有 API Key，请在设置里补上后重试' }
   const endpoint = providerEndpoint(resolved.provider, agent)
-  if (!endpoint) return previous ? { kind: 'unavailable', message: `服务商「${resolved.provider.name}」不再服务这个 Agent` } : { kind: 'own', unsupported: true }
+  if (!endpoint) return previous ? { kind: 'unavailable', message: `模型服务商「${resolved.provider.name}」不再服务这个 Agent` } : { kind: 'own', unsupported: true }
   return { kind: 'provider', route: providerRoute(resolved.provider, endpoint), apiKey: resolved.apiKey }
 }
 

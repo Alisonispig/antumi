@@ -370,7 +370,7 @@ core：ChannelService ─ 入站、提问、发件队列（已有）
 
 ### 开始执行
 
-- 执行设置就是任务自己的：Agent、模型、推理强度、服务商都在 Antumi 的任务详情里，卡片上的「开始执行」按任务当时的设置开跑，和在 Antumi 里点开始一样。接入里不另设：只能选 Agent 的设置既不完整，又和任务的重复。
+- 执行设置就是任务自己的：Agent、模型、推理强度、模型服务商都在 Antumi 的任务详情里，卡片上的「开始执行」按任务当时的设置开跑，和在 Antumi 里点开始一样。接入里不另设：只能选 Agent 的设置既不完整，又和任务的重复。
 - 从消息建的任务，`createChannelTask` 时就填上 Agent：取 `latestStartedAgent`（你最近一次开工用的 Agent，和桌面端新建任务的默认值同一条规则，只认本机检测到的），主人可以先在任务详情里改。不让聊天里的智能体选：它被同事的话驱动，用哪个 Agent、花谁的额度是主人的事。
 - 权限模式按本机的「无人值守」设置（`conversations.unattendedStartMode`，见 `main.ts` 的 `validateSourceTaskProposal`）。主人不在电脑前，Agent 若要审批就会等着，所以界面上说明这一点。不像自动开的任务那样要求项目配好交付检查：主人点了开始，和在 Antumi 里点一样。
 - 动作：任务没有 Agent 时（旧任务）先补上默认的，再 `TaskService.start`。开不了（Agent 没装、依赖没完成、项目不在了）：卡片上写「没能开始：<本地化的原因>，请在 Antumi 里处理」，只给原因代码，不给本机诊断。

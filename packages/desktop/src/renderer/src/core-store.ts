@@ -341,7 +341,7 @@ export type CoreState = {
   skillRepos: SkillRepo[]
   // The user's MCP servers (Settings → MCP), on a core that keeps them.
   mcpServers: McpServer[]
-  // The user's model providers (Settings → 服务商), on a core that keeps them.
+  // The user's model providers (Settings → 模型服务商), on a core that keeps them.
   modelProviders: ModelProvider[]
   // Model provider ids currently running an on-demand New API quota refresh.
   refreshingProviderQuotas: string[]

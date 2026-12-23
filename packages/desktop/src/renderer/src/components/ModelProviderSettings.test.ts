@@ -130,7 +130,7 @@ describe('ModelProviderSettings Gemini support', () => {
     const html = renderToStaticMarkup(createElement(ProviderForm, { initial: draftOfPreset('custom'), onDone() {} }))
     expect(html).not.toContain('Gemini API 地址')
     expect(html).toContain('Cursor、Antigravity、Kimi Code')
-    expect(html).toContain('用不了这个服务商的接口')
+    expect(html).toContain('用不了这个模型服务商的接口')
   })
 })
 
@@ -334,13 +334,13 @@ describe('ModelProviderSettings quota refresh', () => {
     const provider = customProvider()
     useCore.setState({
       rpc: makeRpc(['new-api-quota-refresh'], (frame, client) => {
-        client.receive(JSON.stringify({ jsonrpc: '2.0', id: frame.id, error: { code: -32000, message: '没有这个服务商', data: { reason: 'model-provider-unknown' } } }))
+        client.receive(JSON.stringify({ jsonrpc: '2.0', id: frame.id, error: { code: -32000, message: '没有这个模型服务商', data: { reason: 'model-provider-unknown' } } }))
       }),
       modelProviders: [provider],
       error: null
     })
     await refreshModelProviderQuota(provider.id)
-    expect(useCore.getState().error).toBe('没有这个服务商')
+    expect(useCore.getState().error).toBe('没有这个模型服务商')
     expect(useCore.getState().refreshingProviderQuotas).toEqual([])
   })
 })
@@ -384,7 +384,7 @@ describe('ModelProviderSettings rows', () => {
     expect(main).toMatch(/aria-expanded="false" aria-controls="[^"]+"/)
     expect(main).not.toContain('删除')
     expect(body.startsWith('agent-item-body" hidden=""')).toBe(true)
-    expect(body).toContain('删除服务商')
+    expect(body).toContain('删除模型服务商')
   })
 
   it('opens a failed row on what the provider answered and names the retry', () => {
@@ -429,7 +429,7 @@ describe('ModelProviderSettings rows', () => {
     expect(head).toContain('已添加')
     expect(head).toContain('<span class="agent-list-count">2</span>')
     expect(head).toContain('class="button primary"')
-    expect(head).toContain('添加服务商')
+    expect(head).toContain('添加模型服务商')
     expect(head).toContain('从 CC Switch 导入')
     expect(head).toContain('本机配置')
     expect(html.match(/class="button primary"/g)).toHaveLength(1)

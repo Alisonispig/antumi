@@ -30,7 +30,7 @@ function QuotaAgentRow({ agent, disabled }: { agent: AgentKind; disabled: boolea
   )
 }
 
-// A provider's coding plan, read with the key saved under 服务商.
+// A provider's coding plan, read with the key saved under 模型服务商.
 function QuotaProviderRow({ provider, usage, disabled }: { provider: ModelProvider; usage: ProviderPlanUsage; disabled: boolean }) {
   const labelId = useId()
   const hidden = usePreferences((s) => s.hiddenUsageProviders)

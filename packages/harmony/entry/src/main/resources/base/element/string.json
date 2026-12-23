@@ -1162,7 +1162,7 @@
     },
     {
       "name": "provider",
-      "value": "服务商"
+      "value": "模型服务商"
     },
     {
       "name": "account",
@@ -1194,19 +1194,19 @@
     },
     {
       "name": "provider_unavailable",
-      "value": "服务商不可用，请检查电脑端设置"
+      "value": "模型服务商不可用，请检查电脑端设置"
     },
     {
       "name": "configure_providers_on_computer",
-      "value": "可在电脑端的「设置 → 服务商」中添加或管理服务商。"
+      "value": "可在电脑端的「设置 → 模型服务商」中添加或管理模型服务商。"
     },
     {
       "name": "provider_switch_confirm",
-      "value": "更换服务商将重新启动 Agent 并接续聊天记录，是否继续？"
+      "value": "更换模型服务商将重新启动 Agent 并接续聊天记录，是否继续？"
     },
     {
       "name": "switch_provider",
-      "value": "更换服务商"
+      "value": "更换模型服务商"
     },
     {
       "name": "permission_mode",
@@ -1238,7 +1238,7 @@
     },
     {
       "name": "options_busy",
-      "value": "回合进行中，结束后才能更换服务商。"
+      "value": "回合进行中，结束后才能更换模型服务商。"
     },
     {
       "name": "back",

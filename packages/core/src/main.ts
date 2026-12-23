@@ -1465,8 +1465,8 @@ async function validateSourceTaskProposal(proposal: SourceTaskProposal, run: Inv
   if (!check || check.status !== 'ok' || check.problem || chatSettings.current().disabledAgents?.includes(agent)) throw new Rejection('agent-unavailable', '中枢选择的执行 Agent 当前不可用')
   if (modelProvider) {
     const resolved = modelProviders.resolve(modelProvider)
-    if (!resolved) throw new Rejection('model-provider-unavailable', '中枢选择的服务商不存在或没有 API Key')
-    if (!providerEndpoint(resolved.provider, agent)) throw new Rejection('model-provider-agent-unsupported', '中枢选择的服务商不支持这个执行 Agent')
+    if (!resolved) throw new Rejection('model-provider-unavailable', '中枢选择的模型服务商不存在或没有 API Key')
+    if (!providerEndpoint(resolved.provider, agent)) throw new Rejection('model-provider-agent-unsupported', '中枢选择的模型服务商不支持这个执行 Agent')
   }
   const known = new Set(await Promise.all([...projects.recent(), ...(run.config?.projectPaths ?? [])].map((folder) => realpath(folder).catch(() => folder))))
   const picked = new Set<string>()
