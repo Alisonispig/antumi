@@ -29,8 +29,7 @@ export function HostMark({ host }: { host?: HostKey }) {
 // As HostMark, for a list that asked once for all its rows whether there are several. `interrupted`:
 // the host is out of reach, and what is shown is what it last said.
 export function Mark({ host, interrupted = false }: { host?: HostKey; interrupted?: boolean }) {
-  const scoped = useHostKey()
-  const shown = host ?? scoped
+  const shown = useHostKey(host)
   useHostLinks((links) => links[shown]?.name)
   useLocale((state) => state.language)
   const name = hostName(shown)

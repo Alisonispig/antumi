@@ -16,8 +16,10 @@ export function HostScope({ host, children }: { host: HostKey; children?: ReactN
 
 class UnscopedError extends Error {}
 
-export function useHostKey(): HostKey {
-  const host = useContext(ScopeContext)
+// `named`: the host itself, for what is told which one and may stand outside any scope.
+export function useHostKey(named?: HostKey): HostKey {
+  const scoped = useContext(ScopeContext)
+  const host = named ?? scoped
   if (host === null) throw new UnscopedError('no HostScope around this component')
   return host
 }

@@ -4,7 +4,7 @@ import type { HostKey } from '../../shared/backend-location'
 import type { CoreState } from './host-store'
 import { watchHosts } from './desktop-bridge'
 import { coreOf, hostKeys } from './hosts'
-import { subscribeCores } from './host-scope'
+import { subscribeCores, useHostKey } from './host-scope'
 import { t } from './i18n'
 
 // How main stands with a host, as it last told: `interrupted` was up and is being reached for again,
@@ -70,4 +70,11 @@ const interruptedKeys = (): string => severalHosts() ? hostKeys().filter((host) 
 export function useInterruptedHosts(): (host: HostKey) => boolean {
   const keys = useSyncExternalStore(subscribeInterrupted, interruptedKeys, interruptedKeys)
   return useCallback((host) => keys.split('\n').includes(host), [keys])
+}
+
+// Why nothing can be done on the host around a component now, for its actions to say; null while it
+// answers.
+export function useOutOfReach(): string | null {
+  const host = useHostKey()
+  return useInterruptedHosts()(host) ? t('HostMark.outOfReach', { host: hostName(host) }) : null
 }

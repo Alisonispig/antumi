@@ -8753,6 +8753,7 @@
     "interrupted": "Connection lost",
     "computer": "Computer",
     "allComputers": "All computers",
-    "showAllComputers": "Show every computer"
+    "showAllComputers": "Show every computer",
+    "outOfReach": "{host} can't be reached. This is what it last said; you can go on once it is back."
   }
 }

@@ -190,12 +190,12 @@ export function App() {
               <BackendLocationNotice />
               <FrontScope><StaleDaemonNotice /></FrontScope>
               {!menuCollapsed && <SidebarTasks />}
-              <FrontScope><ConversationList /></FrontScope>
+              <ConversationList />
             </Sidebar>
             {overviewOpen ? (
               guideOpen ? <FrontScope><GuideView /></FrontScope> : <OverviewView />
             ) : inboxOpen ? (
-              <FrontScope><SourceInboxView /></FrontScope>
+              <SourceInboxView />
             ) : worktreesOpen ? (
               <ConfigurationScope><WorktreeManager /></ConfigurationScope>
             ) : routinesOpen ? (
@@ -226,7 +226,7 @@ export function App() {
             ) : selectedId ? (
               <ItemScope id={selectedId}><TaskDetail key={selectedId} taskId={selectedId} /></ItemScope>
             ) : (
-              <FrontScope><TaskBoard /></FrontScope>
+              <TaskBoard />
             )}
           </>
         )}

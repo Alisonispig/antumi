@@ -8049,4 +8049,5 @@ export interface MessageValues {
   "HostMark.computer": NoValues
   "HostMark.allComputers": NoValues
   "HostMark.showAllComputers": NoValues
+  "HostMark.outOfReach": { host: unknown }
 }

@@ -8753,6 +8753,7 @@
     "interrupted": "连接中断",
     "computer": "电脑",
     "allComputers": "全部电脑",
-    "showAllComputers": "显示全部电脑"
+    "showAllComputers": "显示全部电脑",
+    "outOfReach": "连接不上 {host}，现在显示的是断开前的内容，恢复后可继续操作。"
   }
 }
