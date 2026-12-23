@@ -2,11 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AgentProfile, Discussion, DiscussionPreset, Squad, SquadRun, Task, createRpcClient, type Conversation, type RpcConnection } from '@antumi/protocol'
 import { actionableItems } from './attention'
 import {
-  conversationDraftKey, reusableAgentAccount, reusableAgentProfile, openAttentionItem, openConversationDraft, selectConversation, selectTask, openOverview, openStats, openGit, setGitLocation, setGitMaximized, toggleGitPanel, toggleFilesPanel, setFilesMaximized, toggleBrowserPanel, filesContext, setRoutinesOpen,
+  reusableAgentAccount, reusableAgentProfile, openAttentionItem, openConversationDraft, selectConversation, selectTask, openOverview, openStats, openGit, setGitLocation, setGitMaximized, toggleGitPanel, toggleFilesPanel, setFilesMaximized, toggleBrowserPanel, filesContext, setRoutinesOpen,
   openPluginPage, leavePluginPage, receivePlugins, receivePluginsState, refreshAttentionSummaries, setInboxOpen, setTaskStarting, openChatWhileStarting, setSchedulesOpen, setSettingsOpen, setWorktreesOpen, useCore,
-  clearInspectorFile, closeConversationDraft, installAgentCli, openConversationTarget, openDiscussionDraft, openDiscussionDraftPreset, openDiscussionPresets, switchDraftMode, showConversationChanges, showInspectorFile, showTaskChanges, selectSquad, selectDiscussion
+  clearInspectorFile, closeConversationDraft, installAgentCli, openConversationTarget, openDiscussionDraft, openDiscussionDraftPreset, openDiscussionPresets, showConversationChanges, showInspectorFile, showTaskChanges, selectSquad, selectDiscussion
 } from './core-store'
-import { closeSaveDiscussionPreset, openSaveDiscussionPreset, setOverviewFilter, setOverviewScroll, setOverviewView, useWindow } from './window-store'
+import { closeSaveDiscussionPreset, conversationDraftKey, openSaveDiscussionPreset, setOverviewFilter, setOverviewScroll, setOverviewView, switchDraftMode, useWindow } from './window-store'
 import { conversationSurface } from './components/chat-surface'
 import { PluginInfo } from '@antumi/protocol'
 import { PanelContext } from '../../shared/panel-window'
@@ -298,11 +298,12 @@ describe('overview navigation', () => {
 
   it('opens one new page for a conversation or a group chat, switching between them with what was written', () => {
     openDiscussionDraft()
-    expect(useCore.getState()).toMatchObject({ section: 'conversations', conversationDraft: true, conversationDraftMode: 'group', discussionDraftFrom: null })
+    expect(useCore.getState()).toMatchObject({ section: 'conversations', conversationDraft: true })
+    expect(useWindow.getState()).toMatchObject({ conversationDraftMode: 'group', discussionDraftFrom: null })
     switchDraftMode('single', { text: '要讨论的', projects: ['/p'], agent: 'codex', model: null })
-    expect(useCore.getState()).toMatchObject({ conversationDraftMode: 'single', conversationDraftCarry: { text: '要讨论的', projects: ['/p'], agent: 'codex' } })
+    expect(useWindow.getState()).toMatchObject({ conversationDraftMode: 'single', conversationDraftCarry: { text: '要讨论的', projects: ['/p'], agent: 'codex' } })
     openConversationDraft()
-    expect(useCore.getState()).toMatchObject({ conversationDraftMode: 'single', conversationDraftCarry: null })
+    expect(useWindow.getState()).toMatchObject({ conversationDraftMode: 'single', conversationDraftCarry: null })
   })
 
   it("opens a group chat member's notice on the group chat's page, a delegated agent's in its parent, and any other conversation on its own", () => {
@@ -445,11 +446,11 @@ describe('new conversation page', () => {
     const other = { ...profile, id: '22222222-2222-4222-8222-222222222222', audience: 'both' as const }
     useCore.setState({ agentProfiles: { [profile.id]: profile, [other.id]: other } })
     openConversationDraft(from.configuration.projectPaths, null, from)
-    expect(useCore.getState().draftProfileId).toBe(profile.id)
+    expect(useWindow.getState().draftProfileId).toBe(profile.id)
     openConversationDraft(from.configuration.projectPaths, null, from, other.id)
-    expect(useCore.getState().draftProfileId).toBe(other.id)
+    expect(useWindow.getState().draftProfileId).toBe(other.id)
     openConversationDraft(undefined, null, null, profile.id)
-    expect(useCore.getState().draftProfileId).toBe(profile.id)
+    expect(useWindow.getState().draftProfileId).toBe(profile.id)
   })
 
   it.each(['missing', 'archived', 'channels', 'agent-changed'] as const)('drops a %s profile without discarding copied settings', (change) => {
@@ -458,9 +459,10 @@ describe('new conversation page', () => {
       ...(change === 'channels' ? { audience: 'channels' as const } : {}),
       ...(change === 'agent-changed' ? { agent: 'claude' as const } : {})
     }
-    useCore.setState({ agentProfiles: change === 'missing' ? {} : { [current.id]: current }, draftProfileId: profile.id })
+    useCore.setState({ agentProfiles: change === 'missing' ? {} : { [current.id]: current } })
+    useWindow.setState({ draftProfileId: profile.id })
     openConversationDraft(from.configuration.projectPaths, null, from)
-    expect(useCore.getState()).toMatchObject({ draftProfileId: null, conversationDraftFrom: from, conversationDraftProjects: { paths: from.configuration.projectPaths } })
+    expect(useWindow.getState()).toMatchObject({ draftProfileId: null, conversationDraftFrom: from, conversationDraftProjects: { paths: from.configuration.projectPaths } })
     expect(reusableAgentProfile(useCore.getState().agentProfiles, profile.id, 'codex')).toBeNull()
   })
 
@@ -469,11 +471,11 @@ describe('new conversation page', () => {
     for (const projects of [undefined, ['/code/app']]) {
       openConversationDraft(undefined, null, null, profile.id)
       openConversationDraft(projects)
-      expect(useCore.getState().draftProfileId).toBeNull()
+      expect(useWindow.getState().draftProfileId).toBeNull()
     }
     openConversationDraft(undefined, null, from)
     openConversationDraft(['/code/issue'], { provider: 'github', instance: 'default', key: '1', title: 'Bug', url: 'https://example.com/1', source: 'GitHub' })
-    expect(useCore.getState()).toMatchObject({ draftProfileId: null, conversationDraftFrom: null })
+    expect(useWindow.getState()).toMatchObject({ draftProfileId: null, conversationDraftFrom: null })
   })
 
   it('remounts for every reuse even with the same profile, and when leaving a pinned draft', () => {
@@ -498,22 +500,23 @@ describe('new conversation page', () => {
   it('clears copied settings when opening an ordinary draft or an investigation', () => {
     const from = { key: 'copied', title: 'Source', configuration: { agent: 'codex' as const, projectPaths: ['/code/app'], model: 'gpt-6', effort: 'high', permissionMode: 'plan' } }
     openConversationDraft(from.configuration.projectPaths, null, from)
-    expect(useCore.getState().conversationDraftFrom).toEqual(from)
+    expect(useWindow.getState().conversationDraftFrom).toEqual(from)
     openConversationDraft()
-    expect(useCore.getState().conversationDraftFrom).toBeNull()
+    expect(useWindow.getState().conversationDraftFrom).toBeNull()
     openConversationDraft(from.configuration.projectPaths, null, from)
     openConversationDraft(['/code/issue'], { provider: 'github', instance: 'default', key: '1', title: 'Bug', url: 'https://example.com/1', source: 'GitHub' })
-    expect(useCore.getState().conversationDraftFrom).toBeNull()
+    expect(useWindow.getState().conversationDraftFrom).toBeNull()
   })
 
   it('starts with the projects it was opened for, anew each time, and with none otherwise', () => {
     openConversationDraft(['/code/antumi'])
-    const first = useCore.getState().conversationDraftProjects
-    expect(useCore.getState()).toMatchObject({ conversationDraft: true, conversationDraftProjects: { paths: ['/code/antumi'] } })
+    const first = useWindow.getState().conversationDraftProjects
+    expect(useCore.getState()).toMatchObject({ conversationDraft: true })
+    expect(useWindow.getState()).toMatchObject({ conversationDraftProjects: { paths: ['/code/antumi'] } })
     openConversationDraft(['/code/antumi'])
-    expect(useCore.getState().conversationDraftProjects).not.toBe(first)
+    expect(useWindow.getState().conversationDraftProjects).not.toBe(first)
     openConversationDraft()
-    expect(useCore.getState().conversationDraftProjects).toBeNull()
+    expect(useWindow.getState().conversationDraftProjects).toBeNull()
   })
 })
 
@@ -669,18 +672,13 @@ describe('group chat presets', () => {
 
   it('opens a fresh group chat draft per preset launch and clears preset state on ordinary/history/switch', () => {
     openDiscussionDraftPreset(preset)
-    const firstKey = useCore.getState().discussionDraftPreset?.key
-    expect(useCore.getState()).toMatchObject({
-      section: 'conversations',
-      conversationDraft: true,
-      conversationDraftMode: 'group',
-      discussionDraftFrom: null,
-      discussionDraftPreset: { key: firstKey, preset }
-    })
+    const firstKey = useWindow.getState().discussionDraftPreset?.key
+    expect(useCore.getState()).toMatchObject({ section: 'conversations', conversationDraft: true })
+    expect(useWindow.getState()).toMatchObject({ conversationDraftMode: 'group', discussionDraftFrom: null, discussionDraftPreset: { key: firstKey, preset } })
     expect(firstKey).toBeTruthy()
 
     openDiscussionDraftPreset(preset)
-    expect(useCore.getState().discussionDraftPreset?.key).not.toBe(firstKey)
+    expect(useWindow.getState().discussionDraftPreset?.key).not.toBe(firstKey)
 
     // Opening from Agents -> Group chat configs is a fresh draft and must clear previous draft projects.
     openConversationDraft(['/code/previous'], {
@@ -691,24 +689,14 @@ describe('group chat presets', () => {
       url: 'https://example.com/99',
       source: 'GitHub'
     })
-    expect(useCore.getState().conversationDraftProjects).toEqual({ paths: ['/code/previous'] })
+    expect(useWindow.getState().conversationDraftProjects).toEqual({ paths: ['/code/previous'] })
     openDiscussionDraftPreset(preset)
-    expect(useCore.getState()).toMatchObject({
-      section: 'conversations',
-      conversationDraft: true,
-      conversationDraftMode: 'group',
-      conversationDraftProjects: null,
-      conversationDraftCarry: null,
-      conversationDraftIssue: null,
-      conversationDraftFrom: null,
-      discussionDraftFrom: null,
-      draftProfileId: null,
-      discussionDraftPreset: { preset }
-    })
+    expect(useCore.getState()).toMatchObject({ section: 'conversations', conversationDraft: true })
+    expect(useWindow.getState()).toMatchObject({ conversationDraftMode: 'group', conversationDraftProjects: null, conversationDraftCarry: null, conversationDraftIssue: null, conversationDraftFrom: null, discussionDraftFrom: null, draftProfileId: null, discussionDraftPreset: { preset } })
 
     openConversationDraft(['/code/previous'])
     openDiscussionDraft()
-    expect(useCore.getState()).toMatchObject({
+    expect(useWindow.getState()).toMatchObject({
       conversationDraftMode: 'group',
       conversationDraftProjects: null,
       conversationDraftCarry: null,
@@ -717,11 +705,11 @@ describe('group chat presets', () => {
 
     openDiscussionDraftPreset(preset)
     switchDraftMode('single', { text: 'Topic', projects: ['/p'], agent: 'claude', model: null })
-    expect(useCore.getState()).toMatchObject({ conversationDraftMode: 'single', discussionDraftPreset: null })
+    expect(useWindow.getState()).toMatchObject({ conversationDraftMode: 'single', discussionDraftPreset: null })
 
     openDiscussionDraftPreset(preset)
     openConversationDraft()
-    expect(useCore.getState()).toMatchObject({ conversationDraftMode: 'single', discussionDraftPreset: null })
+    expect(useWindow.getState()).toMatchObject({ conversationDraftMode: 'single', discussionDraftPreset: null })
   })
 
   it('tracks the target discussion for Save as config and clears it on close', () => {

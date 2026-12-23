@@ -152,11 +152,8 @@ it('opens a conflict investigation handed back by the Git window', () => {
     context: panelContext(useCore.getState()), files: null, terminalId: null, browserTabId: null,
     gitNavigation: { type: 'conversation-draft', project: '/project/feature', text: 'Resolve this merge' }
   } } }])
-  expect(useCore.getState()).toMatchObject({
-    gitPanelOpen: true, conversationDraft: true, overviewOpen: false,
-    conversationDraftProjects: { paths: ['/project/feature'] },
-    conversationDraftCarry: { text: 'Resolve this merge', projects: ['/project/feature'] }
-  })
+  expect(useCore.getState()).toMatchObject({ gitPanelOpen: true, conversationDraft: true, overviewOpen: false })
+  expect(useWindow.getState()).toMatchObject({ conversationDraftProjects: { paths: ['/project/feature'] }, conversationDraftCarry: { text: 'Resolve this merge', projects: ['/project/feature'] } })
 })
 
 it('shows a conflict terminal handed back by the Git window alongside Git', () => {

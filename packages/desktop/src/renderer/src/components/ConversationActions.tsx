@@ -80,8 +80,8 @@ async function reusableConfiguration(conversation: Conversation) {
 export async function newConversationFrom(conversation: Conversation): Promise<void> {
   const reusable = await reusableConfiguration(conversation)
   if (!reusable) return
-  const { configuration, profile, state } = reusable
-  const previous = state.conversationDraftFrom
+  const { configuration, profile } = reusable
+  const previous = useWindow.getState().conversationDraftFrom
   if (previous) saveComposerDraft(previous.key, EMPTY_DRAFT)
   const key = `new-from:${crypto.randomUUID()}`
   openConversationDraft(configuration.projectPaths, null, { key, title: conversation.title, configuration }, profile?.id ?? null)

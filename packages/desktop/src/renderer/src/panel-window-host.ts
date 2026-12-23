@@ -7,7 +7,7 @@ import { focusPanelWindow, onPanelShortcut, onPanelWindows, openPanelWindow, pan
 import { exportFileTabs, importFileTabs } from './file-tabs'
 import { runForwardedShortcut } from './panel-shortcuts'
 import { hiddenUtilityPanel, openConversationDraft, shownUtilityPanel, showTerminal, useCore, type CoreState } from './core-store'
-import { showError } from './window-store'
+import { showError, useWindow } from './window-store'
 import { panelContext } from './panel-window-context'
 import { insertBrowserContext } from './browser-context'
 import { t } from './i18n'
@@ -91,7 +91,7 @@ function applyDelivery(action: PanelDelivery['action']): boolean {
     if (navigation.type === 'terminal') showTerminal(navigation.id)
     else {
       openConversationDraft([navigation.project])
-      useCore.setState({ conversationDraftCarry: { text: navigation.text, projects: [navigation.project], agent: null, model: null } })
+      useWindow.setState({ conversationDraftCarry: { text: navigation.text, projects: [navigation.project], agent: null, model: null } })
     }
   }
   return true

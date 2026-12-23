@@ -141,9 +141,10 @@ describe('source inbox', () => {
   it('opens the new-conversation page on the issue, with the projects asked for', () => {
     const picked = { provider: 'github', instance: 'default', key: '1', title: 'Bug 1', url: 'https://github.com/acme/app/issues/1', source: 'GitHub' }
     openConversationDraft(['/code/app'], picked)
-    expect(useCore.getState()).toMatchObject({ conversationDraft: true, section: 'conversations', conversationDraftIssue: picked, conversationDraftProjects: { paths: ['/code/app'] } })
+    expect(useCore.getState()).toMatchObject({ conversationDraft: true, section: 'conversations' })
+    expect(useWindow.getState()).toMatchObject({ conversationDraftIssue: picked, conversationDraftProjects: { paths: ['/code/app'] } })
     openConversationDraft()
-    expect(useCore.getState().conversationDraftIssue).toBeNull()
+    expect(useWindow.getState().conversationDraftIssue).toBeNull()
   })
 
   it('narrows the list to one type once an inbox holds two, falling back when that type is gone', () => {

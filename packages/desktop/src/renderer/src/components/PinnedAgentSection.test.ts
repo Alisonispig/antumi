@@ -63,7 +63,8 @@ it('marks the agent as the one in front while its home is, or a new conversation
   expect(render({ homes })).not.toContain('aria-current="true"')
   expect(render({ homes, current: home.id })).toContain('aria-current="true"')
   expect(render({ homes, current: conversation.id })).not.toContain('aria-current="true"')
-  useCore.setState({ section: 'conversations', conversationDraft: true, draftProfileId: id })
+  useCore.setState({ section: 'conversations', conversationDraft: true })
+  useWindow.setState({ draftProfileId: id })
   expect(render()).toContain('aria-current="true"')
 })
 

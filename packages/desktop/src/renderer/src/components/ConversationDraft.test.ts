@@ -86,8 +86,8 @@ vi.mock('react/jsx-dev-runtime', async (original) => {
 beforeEach(() => {
   const client = createRpcClient(() => {})
   const rpc: RpcConnection = { ...client, features: ['chat-images', 'source-investigate', 'source-investigate-images'], close() {}, closed: new Promise(() => {}) }
-  useCore.setState({ ...useCore.getInitialState(), rpc, conversationDraft: true, conversationDraftIssue: { provider: 'demo', instance: 'default', source: 'Demo', key: 'D-1', title: 'Issue', url: 'https://example.test/issues/D-1' } }, true)
-  useWindow.setState(useWindow.getInitialState(), true)
+  useCore.setState({ ...useCore.getInitialState(), rpc, conversationDraft: true }, true)
+  useWindow.setState({ ...useWindow.getInitialState(), conversationDraftIssue: { provider: 'demo', instance: 'default', source: 'Demo', key: 'D-1', title: 'Issue', url: 'https://example.test/issues/D-1' } }, true)
   saveComposerDraft(null, { ...EMPTY_DRAFT, images: [{ id: `${'a'.repeat(64)}.png`, width: 8, height: 6 }] })
 })
 
@@ -106,11 +106,8 @@ describe('new conversation permission on the wire', () => {
       }
       client.receive(JSON.stringify({ jsonrpc: '2.0', id: request.id, error: { code: -32603, message: 'stop after create' } }))
     })
-    useCore.setState({
-      rpc: { ...client, features, close() {}, closed: new Promise(() => {}) },
-      conversationDraftIssue: null,
-      conversationDraftCarry: { text: 'Hello', projects: [], agent: 'codex', model: null }
-    })
+    useCore.setState({ rpc: { ...client, features, close() {}, closed: new Promise(() => {}) } })
+    useWindow.setState({ conversationDraftIssue: null, conversationDraftCarry: { text: 'Hello', projects: [], agent: 'codex', model: null } })
     usePreferences.setState({ draftChoices: { codex: { mode: 'acceptEdits' } } })
     return sent
   }
@@ -161,10 +158,8 @@ describe('new conversation permission on the wire', () => {
         if (action === 'accept a late response') return new Promise((resolve) => setTimeout(() => resolve(catalog), 16_000))
         if (action === 'retry after an empty response') return null
       })
-      useCore.setState({
-        conversationDraftCarry: { text: 'Hello', projects: [], agent: 'claude', model: null },
-        chatSettingsStatus: 'ready', chatSettings: { promptSuggestions: true, defaultPermissionMode: 'auto' }
-      })
+      useCore.setState({ chatSettingsStatus: 'ready', chatSettings: { promptSuggestions: true, defaultPermissionMode: 'auto' } })
+      useWindow.setState({ conversationDraftCarry: { text: 'Hello', projects: [], agent: 'claude', model: null } })
       expect(sendButton(DraftWithCatalogEffect).disabled).toBe(true)
       cleanup = mountedDraft.read?.()
       await vi.advanceTimersByTimeAsync(15_000)
@@ -238,10 +233,8 @@ describe('new conversation permission on the wire', () => {
     ['agy-cli', 'plan'], ['managed-acp', 'ask']
   ] as const)('waits for the local backend and sends the mode it supports on %s', async (backend, mode) => {
     const sent = draft(['chat-options', 'prompt-suggestions', 'environment'])
-    useCore.setState({
-      conversationDraftCarry: { text: 'Hello', projects: [], agent: 'antigravity', model: null },
-      chatSettingsStatus: 'ready', chatSettings: { promptSuggestions: true, defaultPermissionMode: 'plan' }
-    })
+    useCore.setState({ chatSettingsStatus: 'ready', chatSettings: { promptSuggestions: true, defaultPermissionMode: 'plan' } })
+    useWindow.setState({ conversationDraftCarry: { text: 'Hello', projects: [], agent: 'antigravity', model: null } })
     const waiting = sendButton()
     expect(waiting.disabled).toBe(true)
     waiting.onClick()
@@ -261,11 +254,8 @@ describe('new conversation permission on the wire', () => {
 
   it('offers a retry and accepts an explicit mode when local backend detection fails', async () => {
     const sent = draft(['chat-options', 'prompt-suggestions', 'environment'])
-    useCore.setState({
-      conversationDraftCarry: { text: 'Hello', projects: [], agent: 'antigravity', model: null },
-      chatSettingsStatus: 'ready', chatSettings: { promptSuggestions: true, defaultPermissionMode: 'plan' },
-      environmentLoadFailed: true
-    })
+    useCore.setState({ chatSettingsStatus: 'ready', chatSettings: { promptSuggestions: true, defaultPermissionMode: 'plan' }, environmentLoadFailed: true })
+    useWindow.setState({ conversationDraftCarry: { text: 'Hello', projects: [], agent: 'antigravity', model: null } })
     expect(sendButton().disabled).toBe(true)
     const retry = captured.elements.find((element) => isValidElement<{ className?: string; children: string; onClick: () => void }>(element) &&
       element.type === 'button' && element.props.className === 'link-button' && element.props.children === t('ConversationDraft.retryPermissionSettings'))
@@ -285,10 +275,8 @@ describe('new conversation permission on the wire', () => {
       id: '11111111-1111-4111-8111-111111111111', name: 'Developer', agent: 'antigravity',
       capability: 'develop', permissions: { mode: 'auto' }, archivedAt: null, createdAt: 1, updatedAt: 1
     })
-    useCore.setState({
-      draftProfileId: profile.id, agentProfiles: { [profile.id]: profile },
-      chatSettingsStatus: 'ready', chatSettings: { promptSuggestions: true, defaultPermissionMode: null }
-    })
+    useCore.setState({ agentProfiles: { [profile.id]: profile }, chatSettingsStatus: 'ready', chatSettings: { promptSuggestions: true, defaultPermissionMode: null } })
+    useWindow.setState({ draftProfileId: profile.id })
     const waiting = sendButton()
     expect(waiting.disabled).toBe(true)
     waiting.onClick()
@@ -306,12 +294,10 @@ describe('new conversation permission on the wire', () => {
 
   it.each([false, true])('sends without a quota reading and ignores a repeated click (investigation: %s)', async (investigation) => {
     const sent = draft(['chat-options', 'prompt-suggestions', 'source-investigate', 'agent-accounts'])
-    useCore.setState({
-      chatSettingsStatus: 'ready', chatSettings: { promptSuggestions: true, defaultPermissionMode: 'ask' },
-      conversationDraftIssue: investigation ? {
+    useCore.setState({ chatSettingsStatus: 'ready', chatSettings: { promptSuggestions: true, defaultPermissionMode: 'ask' } })
+    useWindow.setState({ conversationDraftIssue: investigation ? {
         provider: 'demo', instance: 'default', source: 'Demo', key: 'D-1', title: 'Issue', url: 'https://example.test/issues/D-1'
-      } : null
-    })
+      } : null })
     const send = sendButton()
     expect(send.disabled).toBe(false)
     send.onClick()
@@ -383,12 +369,8 @@ describe('new conversation permission on the wire', () => {
 
   it('uses permissions for the selected provider before the provider list arrives', async () => {
     const sent = draft(['chat-options', 'prompt-suggestions', 'model-providers', 'model-provider-gemini', 'environment'])
-    useCore.setState({
-      conversationDraftCarry: { text: 'Hello', projects: [], agent: 'antigravity', modelProvider: 'gemini-custom', model: null },
-      chatSettingsStatus: 'ready', chatSettings: { promptSuggestions: true, defaultPermissionMode: 'plan' },
-      modelProviders: [],
-      environment: null
-    })
+    useCore.setState({ chatSettingsStatus: 'ready', chatSettings: { promptSuggestions: true, defaultPermissionMode: 'plan' }, modelProviders: [], environment: null })
+    useWindow.setState({ conversationDraftCarry: { text: 'Hello', projects: [], agent: 'antigravity', modelProvider: 'gemini-custom', model: null } })
     const send = sendButton()
     expect(send.disabled).toBe(false)
     send.onClick()
@@ -403,10 +385,8 @@ describe('new conversation permission on the wire', () => {
   ])('preserves reused coding rule choices with unavailable chat settings: %j', async (rules) => {
     // The static renderer does not fetch the chat catalog, which a reused draft otherwise waits for.
     const sent = draft(['prompt-suggestions', 'coding-rules'])
-    useCore.setState({
-      chatSettingsStatus: 'failed',
-      conversationDraftFrom: { key: 'copied', title: 'Original', configuration: { agent: 'codex', projectPaths: [], permissionMode: 'plan', model: null, effort: null, ...rules } }
-    })
+    useCore.setState({ chatSettingsStatus: 'failed' })
+    useWindow.setState({ conversationDraftFrom: { key: 'copied', title: 'Original', configuration: { agent: 'codex', projectPaths: [], permissionMode: 'plan', model: null, effort: null, ...rules } } })
     const send = sendButton()
     expect(send.disabled).toBe(false)
     send.onClick()
@@ -444,7 +424,7 @@ describe('investigation draft images', () => {
     useCore.setState({ rpc: { ...rpc, features: ['chat-images', 'source-investigate'] } })
     expect(render()).not.toContain('class="chat-add-button"')
     expect(render()).not.toContain('class="chat-images"')
-    useCore.setState({ conversationDraftIssue: null })
+    useWindow.setState({ conversationDraftIssue: null })
     expect(render()).toContain('class="chat-add-button"')
     expect(render()).toContain('class="chat-images"')
   })
@@ -454,7 +434,8 @@ it('opens an agent-specific draft without agent selection or group chat controls
   const profile = AgentProfile.parse({ id: '11111111-1111-4111-8111-111111111111', name: '代码审查', description: '检查代码并提出建议', agent: 'codex', capability: 'readOnly', archivedAt: null, createdAt: 1, updatedAt: 1 })
   const rpc = useCore.getState().rpc
   if (!rpc) throw new Error('missing test connection')
-  useCore.setState({ rpc: { ...rpc, features: [...rpc.features, 'discussions'] }, conversationDraftIssue: null, draftProfileId: profile.id, agentProfiles: { [profile.id]: profile } })
+  useCore.setState({ rpc: { ...rpc, features: [...rpc.features, 'discussions'] }, agentProfiles: { [profile.id]: profile } })
+  useWindow.setState({ conversationDraftIssue: null, draftProfileId: profile.id })
   captured.elements.length = 0
   const html = renderToStaticMarkup(createElement(ConversationDraft))
   expect(html).toContain('代码审查</h2>')
@@ -467,7 +448,7 @@ it('opens an agent-specific draft without agent selection or group chat controls
   expect(route.props.agents.map((each) => each.value)).toEqual(['codex'])
   expect(route.props.onAgent).toBeUndefined()
 
-  useCore.setState({ draftProfileId: null })
+  useWindow.setState({ draftProfileId: null })
   captured.elements.length = 0
   const ordinary = renderToStaticMarkup(createElement(ConversationDraft))
   expect(ordinary).toContain(`aria-label="${t('ModelRoutePicker.agentLabel')}：`)
@@ -481,15 +462,12 @@ it.each(['archived', 'channels', 'agent-changed', 'deleted'] as const)('degrades
   const profile = AgentProfile.parse({ id: '11111111-1111-4111-8111-111111111111', name: '代码审查', agent: 'codex', archivedAt: null, createdAt: 1, updatedAt: 1 })
   const rpc = useCore.getState().rpc
   if (!rpc) throw new Error('missing test connection')
-  useCore.setState({
-    rpc: { ...rpc, features: [...rpc.features, 'chat-options'] }, conversationDraftIssue: null, draftProfileId: profile.id,
-    agentProfiles: change === 'deleted' ? {} : { [profile.id]: { ...profile,
+  useCore.setState({ rpc: { ...rpc, features: [...rpc.features, 'chat-options'] }, agentProfiles: change === 'deleted' ? {} : { [profile.id]: { ...profile,
       ...(change === 'archived' ? { archivedAt: 2 } : {}),
       ...(change === 'channels' ? { audience: 'channels' as const } : {}),
       ...(change === 'agent-changed' ? { agent: 'claude' as const } : {})
-    } },
-    conversationDraftFrom: { key: 'copied', title: 'Original', configuration: { agent: 'codex', projectPaths: [], permissionMode: 'plan', model: 'gpt-6', effort: 'high', profileId: profile.id } }
-  })
+    } } })
+  useWindow.setState({ conversationDraftIssue: null, draftProfileId: profile.id, conversationDraftFrom: { key: 'copied', title: 'Original', configuration: { agent: 'codex', projectPaths: [], permissionMode: 'plan', model: 'gpt-6', effort: 'high', profileId: profile.id } } })
   const html = renderToStaticMarkup(createElement(ConversationDraft))
   expect(html).not.toContain('代码审查</h2>')
   expect(html).not.toContain('class="agent-avatar"')
@@ -621,14 +599,8 @@ describe('installed agent default models in ConversationDraft', () => {
       }
       client.receive(JSON.stringify({ jsonrpc: '2.0', id: request.id, error: { code: -32603, message: 'stop after create' } }))
     })
-    useCore.setState({
-      rpc: { ...client, features: ['chat-options', 'prompt-suggestions'], close() {}, closed: new Promise(() => {}) },
-      conversationDraft: true,
-      conversationDraftIssue: null,
-      conversationDraftCarry: { text: 'Hello', projects: [], agent: 'claude', model: null },
-      chatSettingsStatus: 'ready',
-      chatSettings: { promptSuggestions: true, agentDefaultModels: { claude: { model: 'sonnet', effort: 'high' } } }
-    })
+    useCore.setState({ rpc: { ...client, features: ['chat-options', 'prompt-suggestions'], close() {}, closed: new Promise(() => {}) }, conversationDraft: true, chatSettingsStatus: 'ready', chatSettings: { promptSuggestions: true, agentDefaultModels: { claude: { model: 'sonnet', effort: 'high' } } } })
+    useWindow.setState({ conversationDraftIssue: null, conversationDraftCarry: { text: 'Hello', projects: [], agent: 'claude', model: null } })
     usePreferences.setState({ ...usePreferences.getState(), draftChoices: { claude: { mode: 'acceptEdits', model: 'opus', effort: 'low' } } })
 
     const renderMounted = () => {
@@ -696,19 +668,13 @@ it('restores remembered permission mode and uses the agy-cli backend modes for A
   }
   const rpc = useCore.getState().rpc
   if (!rpc) throw new Error('missing test connection')
-  useCore.setState({
-    rpc: { ...rpc, features: [...rpc.features, 'chat-options', 'model-providers', 'model-provider-gemini'] },
-    conversationDraftIssue: null,
-    chatSettingsStatus: 'unsupported',
-    modelProviders: [provider],
-    environment: {
+  useCore.setState({ rpc: { ...rpc, features: [...rpc.features, 'chat-options', 'model-providers', 'model-provider-gemini'] }, chatSettingsStatus: 'unsupported', modelProviders: [provider], environment: {
       checkedAt: 1,
       searchPath: [],
       checks: [{ tool: 'antigravity', status: 'ok', version: '1.0.0', path: '/bin/agy', signedIn: false, runtime: { active: 'managed-acp', available: ['agy-cli', 'managed-acp'] } }],
       detectedAgents: []
-    },
-    conversationDraftCarry: { text: '', projects: [], agent: 'antigravity', modelProvider: provider.id, model: null }
-  })
+    } })
+  useWindow.setState({ conversationDraftIssue: null, conversationDraftCarry: { text: '', projects: [], agent: 'antigravity', modelProvider: provider.id, model: null } })
   usePreferences.setState({
     ...usePreferences.getState(),
     draftChoices: { antigravity: { mode: 'ask' } },
@@ -783,13 +749,8 @@ describe('default permission mode in ConversationDraft', () => {
     setLocale('zh-CN')
     const rpc = useCore.getState().rpc
     if (!rpc) throw new Error('missing test connection')
-    useCore.setState({
-      rpc: { ...rpc, features: [...rpc.features, 'chat-options'] },
-      conversationDraftIssue: null,
-      conversationDraftCarry: { text: '', projects: [], agent: 'codex', model: null },
-      chatSettingsStatus: 'ready',
-      chatSettings: { promptSuggestions: true, defaultPermissionMode: 'plan' }
-    })
+    useCore.setState({ rpc: { ...rpc, features: [...rpc.features, 'chat-options'] }, chatSettingsStatus: 'ready', chatSettings: { promptSuggestions: true, defaultPermissionMode: 'plan' } })
+    useWindow.setState({ conversationDraftIssue: null, conversationDraftCarry: { text: '', projects: [], agent: 'codex', model: null } })
     usePreferences.setState({ ...usePreferences.getState(), draftChoices: { codex: { mode: 'bypass' } } })
 
     // Supported global default ('plan') overrides remembered 'bypass'.
@@ -818,7 +779,7 @@ describe('default permission mode in ConversationDraft', () => {
     expect(bypassHtml).toContain('全部放行：什么都不问，也不受沙箱限制')
 
     // Reused configuration keeps its own permissionMode instead of global 'bypass'.
-    useCore.setState({
+    useWindow.setState({
       conversationDraftFrom: { key: 'reused', title: 'Old', configuration: { agent: 'codex', projectPaths: [], permissionMode: 'ask', model: null, effort: null } }
     })
     const reusedHtml = renderToStaticMarkup(createElement(ConversationDraft))

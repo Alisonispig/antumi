@@ -2,6 +2,7 @@ import { forChannels } from '@antumi/protocol'
 import type { AgentProfile, Conversation } from '@antumi/protocol'
 import { openAgentHome } from './agent-home'
 import { openConversationDraft, selectConversation, useCore } from './core-store'
+import { useWindow } from './window-store'
 import { setPreference, usePreferences } from './preferences'
 import { isListedConversation } from './search-palette'
 
@@ -30,14 +31,15 @@ export function newAgentConversation(id: string): void {
   const profile = useCore.getState().agentProfiles[id]
   if (!profile || profile.archivedAt !== null) return
   openConversationDraft()
-  useCore.setState({ draftProfileId: id })
+  useWindow.setState({ draftProfileId: id })
 }
 
 export function openPinnedAgent(id: string): void {
   const state = useCore.getState()
+  const view = useWindow.getState()
   const profile = state.agentProfiles[id]
   if (!profile || profile.archivedAt !== null) return
-  if (state.section === 'conversations' && state.conversationDraft && state.draftProfileId === id) {
+  if (state.section === 'conversations' && state.conversationDraft && view.draftProfileId === id) {
     useCore.setState({ settingsOpen: false, overviewOpen: false, inboxOpen: false, worktreesOpen: false, routinesOpen: false })
     return
   }

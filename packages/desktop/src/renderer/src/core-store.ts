@@ -118,7 +118,7 @@ import { actionableItems, type ActionableItem } from './attention'
 import { overview, type Overview } from './overview'
 import { attentionSummaryMode, fetchAttentionSummaries, replaySummaryChanges, type AttentionSummaryMode } from './attention-summaries'
 import { lastTurnKey, workFailureRecovered } from './pet-dismissed-failures'
-import { closeSaveDiscussionPreset, showError, useWindow } from './window-store'
+import { closeSaveDiscussionPreset, showError, useWindow, type DraftCarry, type DraftIssue, type WindowState } from './window-store'
 
 export type RoutinesTab = 'routines' | 'schedules'
 
@@ -165,13 +165,8 @@ export type CoreState = {
   unseen: Readonly<Record<string, true>>
   section: Section
   selectedConversationId: string | null
-  // The page a new conversation starts from while chats are the default (see ConversationDraft), and
-  // whether it starts one agent or a group chat.
+  // The page a new conversation starts from while chats are the default (see ConversationDraft).
   conversationDraft: boolean
-  conversationDraftMode: DraftMode
-  // What the page carries over when it switches between one agent and a group: what was written,
-  // the projects, and the agent picked. A new object each time, so each switch applies.
-  conversationDraftCarry: DraftCarry | null
   // Group chats as core keeps them; empty on a core without them.
   agentProfiles: Record<string, AgentProfile>
   agentProfilesUnavailable: boolean
@@ -184,7 +179,6 @@ export type CoreState = {
   // again; gone once one is asked for.
   agentMemoryProblems: Record<string, string>
   agentProfilesTab: 'profiles' | 'squads' | 'discussions'
-  draftProfileId: string | null
   squads: Record<string, Squad>
   squadRuns: Record<string, SquadRun>
   selectedSquadId: string | null
@@ -198,17 +192,6 @@ export type CoreState = {
   plugins: PluginInfo[] | null
   // What core says of them all together; null on a core that does not (feature plugin-state).
   pluginsState: PluginsState | null
-  // The group a new group chat copies, if any: a new object each time, so the page starts over.
-  discussionDraftFrom: { discussion: Discussion } | null
-  // The saved preset a new group chat starts from, if any: a new object each time, so the page starts over.
-  discussionDraftPreset: { key: string; preset: DiscussionPreset } | null
-  // The projects the new-conversation page was last asked to start with; a new object each time, so
-  // asking again applies again.
-  conversationDraftProjects: { paths: readonly string[] } | null
-  // The inbox issue the new conversation is to look into; null for an ordinary one.
-  conversationDraftIssue: DraftIssue | null
-  // A fresh settings snapshot; its key also keeps this composer's input separate from other drafts.
-  conversationDraftFrom: { key: string; title: string; configuration: ConversationConfiguration } | null
   taskMemberConversationId: string | null
   selectedId: string | null
   view: TaskView
@@ -344,16 +327,12 @@ export const useCore = create<CoreState>()(() => ({
   section: 'tasks',
   selectedConversationId: null,
   conversationDraft: false,
-  conversationDraftProjects: null,
-  conversationDraftIssue: null,
-  conversationDraftFrom: null,
   agentProfiles: {},
   agentProfilesUnavailable: false,
   agentGroups: [],
   agentMemories: {},
   agentMemoryProblems: {},
   agentProfilesTab: 'profiles',
-  draftProfileId: null,
   squads: {},
   squadRuns: {},
   selectedSquadId: null,
@@ -364,10 +343,6 @@ export const useCore = create<CoreState>()(() => ({
   pluginPage: null,
   plugins: null,
   pluginsState: null,
-  discussionDraftFrom: null,
-  discussionDraftPreset: null,
-  conversationDraftMode: 'single',
-  conversationDraftCarry: null,
   taskMemberConversationId: null,
   selectedId: null,
   view: 'detail',
@@ -1104,13 +1079,12 @@ function finishedUnseen(s: CoreState, previous: Conversation | undefined, next: 
   return previous !== undefined && conversationFinished(previous, next) && !looking
 }
 
-// An issue as the new-conversation page shows it: which inbox it is in, and what to call it.
-export type DraftIssue = { provider: string; instance: string; key: string; title: string; url: string; source: string }
-
 // `projects`: what the page starts with, as from a project's group; without, it starts with none.
 // `issue`: the inbox issue the conversation is opened to look into.
-export function openConversationDraft(projects?: readonly string[], issue: DraftIssue | null = null, from: CoreState['conversationDraftFrom'] = null, profileId: string | null = null, carry: DraftCarry | null = null): void {
-  useCore.setState((s) => ({ selectedConversationId: null, section: 'conversations', settingsOpen: false, worktreesOpen: false, routinesOpen: false, overviewOpen: false, inboxOpen: false, conversationDraft: true, conversationDraftMode: 'single', conversationDraftCarry: carry, conversationDraftProjects: projects ? { paths: [...projects] } : null, conversationDraftIssue: issue, conversationDraftFrom: from, discussionDraftFrom: null, discussionDraftPreset: null, draftProfileId: reusableAgentProfile(s.agentProfiles, profileId ?? from?.configuration.profileId, from?.configuration.agent)?.id ?? null }))
+export function openConversationDraft(projects?: readonly string[], issue: DraftIssue | null = null, from: WindowState['conversationDraftFrom'] = null, profileId: string | null = null, carry: DraftCarry | null = null): void {
+  const profile = reusableAgentProfile(useCore.getState().agentProfiles, profileId ?? from?.configuration.profileId, from?.configuration.agent)
+  useWindow.setState({ conversationDraftMode: 'single', conversationDraftCarry: carry, conversationDraftProjects: projects ? { paths: [...projects] } : null, conversationDraftIssue: issue, conversationDraftFrom: from, discussionDraftFrom: null, discussionDraftPreset: null, draftProfileId: profile?.id ?? null })
+  useCore.setState({ selectedConversationId: null, section: 'conversations', conversationDraft: true, ...PAGES_CLOSED })
 }
 
 export function reusableAgentProfile(profiles: Readonly<Record<string, AgentProfile>>, profileId: string | null | undefined, agent?: AgentKind): AgentProfile | null {
@@ -1122,19 +1096,6 @@ export function reusableAgentAccount(accounts: AgentAccounts | null, agent: Agen
   if (!account || modelProvider) return null
   if (accounts && !accounts.accounts.some((each) => each.agent === agent && each.id === account)) return null
   return account
-}
-
-export function conversationDraftKey(draftProfileId: string | null, from: CoreState['conversationDraftFrom']): string {
-  return from ? `${from.key}:${draftProfileId ?? ''}` : draftProfileId ?? 'blank'
-}
-
-export type DraftMode = 'single' | 'group'
-// format: the group chat format the page is to start set to, where one is asked for.
-export type DraftCarry = { text: string; projects: readonly string[]; agent: AgentKind | null; modelProvider?: string | null; model: string | null; format?: DiscussionFormat; productHelp?: true }
-
-// The new page switching between one agent and a group chat, taking along what was written.
-export function switchDraftMode(mode: DraftMode, carry: DraftCarry): void {
-  useCore.setState({ conversationDraftMode: mode, conversationDraftCarry: { ...carry, projects: [...carry.projects] }, discussionDraftFrom: null, discussionDraftPreset: null })
 }
 
 export function useSourceInvestigateSupported(): boolean {
@@ -1202,17 +1163,19 @@ export function selectDiscussion(id: string | null): void {
 // where one is asked for: going on from what a group chat produced.
 export function openDiscussionDraftWith(from: Discussion, text: string, format?: DiscussionFormat): void {
   openDiscussionDraft(from)
-  useCore.setState({ conversationDraftCarry: { text, projects: [...from.projectPaths], agent: null, model: null, ...(format ? { format } : {}) } })
+  useWindow.setState({ conversationDraftCarry: { text, projects: [...from.projectPaths], agent: null, model: null, ...(format ? { format } : {}) } })
 }
 
 // The new page, set to a group chat. from: a group whose members, projects and options it starts with.
 export function openDiscussionDraft(from?: Discussion): void {
-  useCore.setState({ selectedConversationId: null, selectedDiscussionId: null, section: 'conversations', conversationDraft: true, conversationDraftMode: 'group', conversationDraftCarry: null, conversationDraftProjects: null, conversationDraftIssue: null, conversationDraftFrom: null, discussionDraftFrom: from ? { discussion: from } : null, discussionDraftPreset: null, draftProfileId: null, ...PAGES_CLOSED })
+  useWindow.setState({ conversationDraftMode: 'group', conversationDraftCarry: null, conversationDraftProjects: null, conversationDraftIssue: null, conversationDraftFrom: null, discussionDraftFrom: from ? { discussion: from } : null, discussionDraftPreset: null, draftProfileId: null })
+  useCore.setState({ selectedConversationId: null, selectedDiscussionId: null, section: 'conversations', conversationDraft: true, ...PAGES_CLOSED })
 }
 
 // Opens a fresh group chat draft prefilled from a saved config. Topic and projects stay per-session.
 export function openDiscussionDraftPreset(preset: DiscussionPreset): void {
-  useCore.setState({ selectedConversationId: null, selectedDiscussionId: null, section: 'conversations', conversationDraft: true, conversationDraftMode: 'group', conversationDraftCarry: null, conversationDraftProjects: null, conversationDraftIssue: null, conversationDraftFrom: null, discussionDraftFrom: null, discussionDraftPreset: { key: crypto.randomUUID(), preset }, draftProfileId: null, ...PAGES_CLOSED })
+  useWindow.setState({ conversationDraftMode: 'group', conversationDraftCarry: null, conversationDraftProjects: null, conversationDraftIssue: null, conversationDraftFrom: null, discussionDraftFrom: null, discussionDraftPreset: { key: crypto.randomUUID(), preset }, draftProfileId: null })
+  useCore.setState({ selectedConversationId: null, selectedDiscussionId: null, section: 'conversations', conversationDraft: true, ...PAGES_CLOSED })
 }
 
 // Whether core runs group chats (discussions.*).

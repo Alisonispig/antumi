@@ -1,5 +1,6 @@
 import type { GitAction } from '@antumi/protocol'
 import { openConversationDraft, useCore } from './core-store'
+import { useWindow } from './window-store'
 import { t } from './i18n'
 import { dockGitWithNavigation, thisPanelKind } from './panel-window-page'
 import { labelValue } from './text-punctuation'
@@ -97,5 +98,5 @@ export async function handGitProblemToAgent(problem: GitProblem, where: { direct
     return
   }
   openConversationDraft([where.directory])
-  useCore.setState({ conversationDraftCarry: { text, projects: [where.directory], agent: null, model: null } })
+  useWindow.setState({ conversationDraftCarry: { text, projects: [where.directory], agent: null, model: null } })
 }

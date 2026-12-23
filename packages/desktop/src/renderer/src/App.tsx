@@ -1,8 +1,8 @@
 import { AgentsView } from './components/AgentProfiles'
 import { t, useLocale } from './i18n'
 import { useEffect } from 'react'
-import { conversationDraftKey, maximizedUtilityPanel, selectTask, setSettingsOpen, useCore, useSplitPanes } from './core-store'
-import { useWindow } from './window-store'
+import { maximizedUtilityPanel, selectTask, setSettingsOpen, useCore, useSplitPanes } from './core-store'
+import { conversationDraftKey, useWindow } from './window-store'
 import { NewTaskDialog } from './components/NewTaskDialog'
 import { SettingsPage } from './components/SettingsPage'
 import { SourceInboxView } from './components/SourceInboxView'
@@ -86,14 +86,14 @@ export function App() {
   const selectedConversationId = useCore((s) => s.selectedConversationId)
   const splitPanes = useSplitPanes()
   const conversationDraft = useCore((s) => s.conversationDraft)
-  const conversationDraftFrom = useCore((s) => s.conversationDraftFrom)
-  const draftProfileId = useCore((s) => s.draftProfileId)
-  const productHelpDraft = useCore((s) => s.conversationDraftCarry?.productHelp === true)
+  const conversationDraftFrom = useWindow((s) => s.conversationDraftFrom)
+  const draftProfileId = useWindow((s) => s.draftProfileId)
+  const productHelpDraft = useWindow((s) => s.conversationDraftCarry?.productHelp === true)
   const selectedDiscussionId = useCore((s) => s.selectedDiscussionId)
   const pluginPage = useCore((s) => s.pluginPage)
-  const draftMode = useCore((s) => s.conversationDraftMode)
-  const discussionDraftFrom = useCore((s) => s.discussionDraftFrom)
-  const discussionDraftPreset = useCore((s) => s.discussionDraftPreset)
+  const draftMode = useWindow((s) => s.conversationDraftMode)
+  const discussionDraftFrom = useWindow((s) => s.discussionDraftFrom)
+  const discussionDraftPreset = useWindow((s) => s.discussionDraftPreset)
   const saveDiscussionPresetTarget = useWindow((s) => s.saveDiscussionPresetTarget)
   const view = useCore((s) => s.view)
   const error = useWindow((s) => s.error)

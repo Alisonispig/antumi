@@ -58,12 +58,15 @@ describe('pinned agents', () => {
 
   it('opens an agent draft when no ordinary chat exists and preserves an existing draft', () => {
     openPinnedAgent(agent.id)
-    expect(useCore.getState()).toMatchObject({ section: 'conversations', draftProfileId: agent.id, conversationDraft: true, selectedConversationId: null })
+    expect(useCore.getState()).toMatchObject({ section: 'conversations', conversationDraft: true, selectedConversationId: null })
+    expect(useWindow.getState()).toMatchObject({ draftProfileId: agent.id })
     const carry = { text: '还没发送的内容', projects: ['/project'], agent: null, model: null }
-    useCore.setState({ conversationDraftCarry: carry, worktreesOpen: true })
+    useCore.setState({ worktreesOpen: true })
+    useWindow.setState({ conversationDraftCarry: carry })
     openPinnedAgent(agent.id)
-    expect(useCore.getState().conversationDraftCarry).toEqual(carry)
-    expect(useCore.getState()).toMatchObject({ conversationDraft: true, draftProfileId: agent.id, worktreesOpen: false })
+    expect(useWindow.getState().conversationDraftCarry).toEqual(carry)
+    expect(useCore.getState()).toMatchObject({ conversationDraft: true, worktreesOpen: false })
+    expect(useWindow.getState()).toMatchObject({ draftProfileId: agent.id })
   })
 
   it('can explicitly start another chat and does nothing for a missing or archived agent', () => {
@@ -71,7 +74,8 @@ describe('pinned agents', () => {
     useCore.setState({ conversations: { [conversation.id]: conversation } })
     openPinnedAgent(agent.id)
     newAgentConversation(agent.id)
-    expect(useCore.getState()).toMatchObject({ draftProfileId: agent.id, conversationDraft: true, selectedConversationId: null })
+    expect(useCore.getState()).toMatchObject({ conversationDraft: true, selectedConversationId: null })
+    expect(useWindow.getState()).toMatchObject({ draftProfileId: agent.id })
     useCore.setState({ agentProfiles: { [agent.id]: { ...agent, archivedAt: 20 } }, overviewOpen: true })
     openPinnedAgent(agent.id)
     openPinnedAgent(id(99))

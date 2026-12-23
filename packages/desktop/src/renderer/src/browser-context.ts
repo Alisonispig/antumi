@@ -67,7 +67,7 @@ export function insertBrowserContext(tab: BrowserTab, text: string, images: read
   const state = useCore.getState()
   const target = browserConversationTarget(state, tab)
   if (!target && !state.conversationDraft) openConversationDraft()
-  const key = target ?? (state.conversationDraft ? state.conversationDraftFrom?.key ?? null : null)
+  const key = target ?? (state.conversationDraft ? useWindow.getState().conversationDraftFrom?.key ?? null : null)
   const draft = composerDraft(key)
   if (draft.images.length + images.filter((image) => !draft.images.some((known) => known.id === image.id)).length > MAX_CHAT_IMAGES) {
     useWindow.setState({ error: t('ChatImages.upToImagesPerMessage', { MAX_CHAT_IMAGES }) })

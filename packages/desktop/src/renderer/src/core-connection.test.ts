@@ -174,7 +174,8 @@ describe('core connection startup', () => {
       finishProfiles()
       await vi.advanceTimersByTimeAsync(0)
       await newConversationFrom(conversation)
-      expect(useCore.getState()).toMatchObject({ conversationDraft: true, draftProfileId: profile.id })
+      expect(useCore.getState()).toMatchObject({ conversationDraft: true })
+      expect(useWindow.getState()).toMatchObject({ draftProfileId: profile.id })
       return
     }
     await vi.advanceTimersByTimeAsync(15_001)
@@ -190,7 +191,8 @@ describe('core connection startup', () => {
       expect(useCore.getState().conversationDraft).toBe(false)
       expect(calls.mock.calls.some(([method]) => method === 'conversations.create')).toBe(false)
     } else if (path === 'retry opening the draft') {
-      expect(useCore.getState()).toMatchObject({ conversationDraft: true, draftProfileId: profile.id })
+      expect(useCore.getState()).toMatchObject({ conversationDraft: true })
+      expect(useWindow.getState()).toMatchObject({ draftProfileId: profile.id })
     } else {
       expect(calls).toHaveBeenCalledWith('conversations.create', expect.objectContaining({ profileId: profile.id }))
     }

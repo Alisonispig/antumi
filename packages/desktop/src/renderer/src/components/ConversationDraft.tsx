@@ -4,8 +4,8 @@ import { useShortcutLabel } from '../keyboard-shortcuts'
 import { getLanguage, t, tr } from '../i18n'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { accountsSupported, activeAccount, agentDescriptor, isAuthoritativeCatalog, permissionModesForClient, restorePermissionMode, agentMode, offersServiceTier, agentSupportsReadOnly, ChatPermissionMode, heldMode, needsCatalogForMode, quotaVerdict, resolveDefaultPermissionMode, RPC_ERROR, RpcError, type AgentKind, type AgentProfile, type ChatCatalog, type ConversationConfiguration } from '@antumi/protocol'
-import { closeConversationDraft, perform, retryChatSettings, retryEnvironment, setSettingsOpen, startupDeadline, useReadsByInstruction, reusableAgentAccount, reusableAgentProfile, selectConversation, switchDraftMode, type DraftCarry, useChatImagesSupported, useChatOptionsSupported, useConversationWorktreesSupported, useCore, useDiscussionModelProvidersSupported, useFileMentionsSupported, usePastedTextSupported, useProductHelpEnabled, useSourceInvestigateSupported, useStartBranchSupported } from '../core-store'
-import { showError, useWindow } from '../window-store'
+import { closeConversationDraft, perform, retryChatSettings, retryEnvironment, setSettingsOpen, startupDeadline, useReadsByInstruction, reusableAgentAccount, reusableAgentProfile, selectConversation, useChatImagesSupported, useChatOptionsSupported, useConversationWorktreesSupported, useCore, useDiscussionModelProvidersSupported, useFileMentionsSupported, usePastedTextSupported, useProductHelpEnabled, useSourceInvestigateSupported, useStartBranchSupported } from '../core-store'
+import { type DraftCarry, showError, switchDraftMode, useWindow } from '../window-store'
 import { DraftRulesControl, type DraftCodingRulesSelection } from './DraftRulesControl'
 import { keepHeldPastes, lostPastes, useComposerFiles } from '../composer-files'
 import { OtherProjectsHint } from './OtherProjectsHint'
@@ -160,7 +160,7 @@ export function resolveDraftPermissionMode(input: {
 // Opened on an inbox issue, it looks into that issue: the agent reads it first, in a mode that only
 // reads and plans unless another is picked, and the message is what the user adds, if anything.
 export function ConversationDraft() {
-  const [carry] = useState(() => useCore.getState().conversationDraftCarry)
+  const [carry] = useState(() => useWindow.getState().conversationDraftCarry)
   const helpDraft = carry?.productHelp === true
   const helpEnabled = useProductHelpEnabled()
   const title = helpDraft ? t('ProductHelp.ask') : t('ConversationDraft.newConversation')
@@ -171,8 +171,8 @@ export function ConversationDraft() {
   const available = useInstalledAgents()
   const installed = useMemo(() => helpDraft ? available.filter(supportsProductHelp) : available, [available, helpDraft])
   const recommendation = useRecommendation(installed)
-  const from = useCore((s) => s.conversationDraftFrom)
-  const draftProfileId = useCore((state) => state.draftProfileId)
+  const from = useWindow((s) => s.conversationDraftFrom)
+  const draftProfileId = useWindow((state) => state.draftProfileId)
   const profiles = useCore((state) => state.agentProfiles)
   const accounts = useCore((state) => state.accounts)
   const initial = from?.configuration
@@ -185,11 +185,11 @@ export function ConversationDraft() {
   const [agent, setAgent] = useState<AgentKind | null>(() => draftProfile?.agent ?? initial?.agent ?? carry?.agent ?? defaultAgent(useCore.getState().tasks, useCore.getState().conversations))
   const profile = draftProfile?.agent === agent ? draftProfile : null
   // Asked for again while the page is open (another project's ＋), it takes the new ones.
-  const requested = useCore((s) => s.conversationDraftProjects)
+  const requested = useWindow((s) => s.conversationDraftProjects)
   const [projectPaths, setProjectPaths] = useState<string[]>(() => [...(carry?.projects ?? requested?.paths ?? [])])
   useEffect(() => { if (requested) setProjectPaths([...requested.paths]) }, [requested])
   const investigateSupported = useSourceInvestigateSupported()
-  const draftIssue = useCore((s) => s.conversationDraftIssue)
+  const draftIssue = useWindow((s) => s.conversationDraftIssue)
   const issue = investigateSupported ? draftIssue : null
   const [worktree, setWorktree] = useState(false)
   const [codingRulesSelection, setCodingRulesSelection] = useState<DraftCodingRulesSelection>(() => ({
@@ -469,9 +469,10 @@ export function ConversationDraft() {
   const quotaAllows = (kind: AgentKind) => providerId ? true : confirmQuota(kind, modelFor(kind), pickedAccount)
   const canSubmit = (connection: typeof rpc) => {
     const current = useCore.getState()
+    const w = useWindow.getState()
     if (!agent || connection !== rpc || current.rpc !== connection || !current.conversationDraft ||
-      current.conversationDraftMode !== 'single' || current.conversationDraftFrom !== from ||
-      current.conversationDraftIssue !== draftIssue || current.draftProfileId !== draftProfileId) return false
+      w.conversationDraftMode !== 'single' || w.conversationDraftFrom !== from ||
+      w.conversationDraftIssue !== draftIssue || w.draftProfileId !== draftProfileId) return false
     if (usesDefaultPermission && (current.chatSettingsStatus !== chatSettingsStatus ||
       current.chatSettings?.defaultPermissionMode !== globalDefaultPermission)) return false
     if (needsBackend && (current.environment?.checks.find((check) => check.tool === agent)?.runtime?.active ?? null) !== activeBackend) return false
@@ -512,7 +513,8 @@ export function ConversationDraft() {
     if (!opened) return
     rememberInvestigationProjects(inboxKey(issue), projectPaths)
     saveComposerDraft(composerId, imagesSupported ? EMPTY_DRAFT : { ...EMPTY_DRAFT, images: attached.images })
-    useCore.setState((state) => ({ conversations: { ...state.conversations, [opened.id]: opened }, conversationDraftIssue: null }))
+    useCore.setState((state) => ({ conversations: { ...state.conversations, [opened.id]: opened } }))
+    useWindow.setState({ conversationDraftIssue: null })
     selectConversation(opened.id)
   }
   // Open before launching; the first message keeps its own delivery and retry state.
@@ -671,7 +673,7 @@ export function ConversationDraft() {
                   </div>
                   <h1 className="chat-draft-source-title" title={issue.title}>{issue.title}</h1>
                   <button type="button" className="tool-button chat-draft-source-remove" aria-label={t('ConversationDraft.stopInvestigatingThisIssue')} data-tooltip={t('ConversationDraft.switchToRegularConversation')} disabled={busy}
-                    onClick={() => useCore.setState({ conversationDraftIssue: null })}><CloseIcon /></button>
+                    onClick={() => useWindow.setState({ conversationDraftIssue: null })}><CloseIcon /></button>
                 </section>
               )}
               {profile ? (
