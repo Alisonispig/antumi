@@ -124,7 +124,6 @@ export function ChatPreviewSet({ conversationId, name, status, title, files, lay
 }) {
   const host = useHostKey()
   const shorten = useContext(ChatPaths)
-  const host = useHostKey()
   const browserSupported = useBrowserSupported()
   const placed = previewLayout(files.map((file) => file.path), layout)
   const pictures = files.every((file) => !isPreviewPage(file.path))

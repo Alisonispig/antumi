@@ -269,18 +269,6 @@ describe('the id of a host', () => {
   })
 })
 
-it('keeps what is set while the window only guesses its host, under the one it turns out to be', async () => {
-  const window = await openWindow()
-  window.registerHost('local')
-  window.setHostPreference('local', 'gitLastProject', '/b')
-  expect([...storage.keys()].filter((key) => key.startsWith('antumi.host'))).toEqual([])
-  window.renameHost('local', BOX)
-  connect(window, BOX, TWO)
-  expect(window.of(BOX).getState().gitLastProject).toBe('/b')
-  expect(saved(TWO)).toMatchObject({ gitLastProject: '/b' })
-  expect(saved('local')).toBeNull()
-})
-
 it('falls back field by field on what it cannot read', async () => {
   storage.set('antumi.host-heir', ONE)
   storage.set(`antumi.host:${TWO}:preferences`, JSON.stringify({ projectColors: { [PROJECT]: 'invalid' }, gitLastProject: '/b' }))

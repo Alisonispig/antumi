@@ -1,4 +1,3 @@
-import { useHostKey } from '../host-scope'
 import { t } from '../i18n'
 import { useRef, useState } from 'react'
 import { canAddConversationProject, checkEditAdditionalProjects, checkSwitchBranch, MAX_TASK_REPOS, type Conversation, type ProjectChoice } from '@antumi/protocol'

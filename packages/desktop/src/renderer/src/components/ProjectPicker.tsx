@@ -1,5 +1,4 @@
 import type { HostKey } from '../../../shared/backend-location'
-import { useHostKey } from '../host-scope'
 import { t, tr } from '../i18n'
 import { useCallback, useState, type FormEvent } from 'react'
 import { MAX_TASK_REPOS, type TaskRepo, type ProjectChoice } from '@antumi/protocol'
