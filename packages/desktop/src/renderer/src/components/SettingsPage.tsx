@@ -9,7 +9,8 @@ import { useProviderCatalog } from '../agent-models'
 import { AGENT_KINDS, ANTUMI_TOOL_COUNTS, ANTUMI_TOOL_GROUPS, agentDescriptor, antumiToolsOn, isManagementToolGroup, MANAGEMENT_TOOL_GROUPS, DEFAULT_AGENT_CONCURRENCY, HISTORY_TOOLS, LANGUAGE_NAMES, PROTOCOL_VERSION, quickModel, TODO_TOOLS, TRANSLATE_LANGUAGES, UNATTENDED_MODES, type AgentKind, type AntumiToolGroup, type SourceDescriptor, type UnattendedMode } from '@antumi/protocol'
 import packageJson from '../../../../package.json'
 import { setAwakeMode, setChatSettings, useAwakeSupported, useCore, useBrowserSupported, useChatCommandsSupported, useCodingRulesSupported, useConfigTransferSupported, useConversationArchiveSupported, useKnowledgeBaseSupported, useMcpServersSupported, useModelProvidersSupported, useSessionImportSupported, useWorkbenchImportSupported, useAccountsSupported, useAgentProxySupported, useProjectConfigEditSupported, useSkillsSupported, useTranslateSupported, useWireLogSupported, useHostKey, usePerform } from '../core-store'
-import { openProjectCodingRules, setSettingsOpen, useWindow } from '../window-store'
+import { setSettingsOpen, useWindow } from '../window-store'
+import { openHostSettings } from '../front-host'
 import { MAX_PROJECT_NAME, setHostPreference, useHostPreferences } from '../host-preferences'
 import { setPreference, usePreferences, type Preferences } from '../preferences'
 import { renameProject } from '../project-names'
@@ -718,7 +719,7 @@ function ProjectRow({ projectPath, onForget }: { projectPath: string; onForget: 
       <ProjectColorPicker path={projectPath} />
       <span className="settings-project-actions">
         <button type="button" className="tool-button" aria-label={t('ConversationActions.rename')} data-tooltip={t('ConversationActions.rename')} onClick={() => setRenaming(true)}><PenLineIcon /></button>
-        {codingRules && !editable && <button type="button" className="tool-button" aria-label={t('CodingRules.title')} data-tooltip={t('CodingRules.title')} onClick={() => openProjectCodingRules(host, projectPath)}><RulesIcon /></button>}
+        {codingRules && !editable && <button type="button" className="tool-button" aria-label={t('CodingRules.title')} data-tooltip={t('CodingRules.title')} onClick={() => openHostSettings(host, 'coding-rules', { host, path: projectPath })}><RulesIcon /></button>}
         {editable && <button type="button" className="tool-button" aria-label={t('ProjectConfigDialog.projectConfiguration')} data-tooltip={t('ProjectConfigDialog.projectConfiguration')} onClick={() => setEditing(true)}><NutIcon /></button>}
         <button type="button" className="tool-button" aria-label={t('ChatQuoteCards.remove')} data-tooltip={t('ChatQuoteCards.remove')} data-tooltip-side="top-end" onClick={onForget}><CloseCircleIcon /></button>
       </span>

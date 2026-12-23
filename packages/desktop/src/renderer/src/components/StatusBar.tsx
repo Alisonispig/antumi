@@ -2,6 +2,7 @@ import { localized, t, tr, useLocale } from '../i18n'
 import { useEffect, useId, useRef, useState } from 'react'
 import { openConversationDraft, setAwakeMode, toggleTerminalPanel, useAwakeSupported, useFilesScope, useBrowserSupported, useCore, useDashboardSupported, useSchedulesSupported, useWorktreesSupported, useProductHelpEnabled, useHostKey } from '../core-store'
 import { useHostKeys } from '../host-scope'
+import { openHostSettings } from '../front-host'
 import type { ConnectionState } from '../host-store'
 import { openGuide, openStats, setOverviewView, setSchedulesOpen, setSettingsOpen, setWorktreesOpen, toggleBrowserPanel, toggleFilesPanel, toggleGitPanel, togglePluginPanel, togglePortsPanel, useSchedulesOpen, useStatsOpen, useWindow } from '../window-store'
 import { ALL_TABS, useBrowserTabs } from '../browser-state'
@@ -513,6 +514,7 @@ function ScheduleButton() {
 }
 
 function DanmakuButton() {
+  const host = useHostKey()
   const danmaku = usePreferences((s) => s.danmaku)
   const [open, setOpen] = useState(false)
   const patch = (next: Partial<typeof danmaku>) => setPreference('danmaku', { ...usePreferences.getState().danmaku, ...next })
@@ -569,7 +571,7 @@ function DanmakuButton() {
             </button>
           ))}
           <div className="menu-separator" role="separator" />
-          <button type="button" className="menu-item" onClick={() => { setOpen(false); setSettingsOpen(true, 'danmaku') }}>
+          <button type="button" className="menu-item" onClick={() => { setOpen(false); openHostSettings(host, 'danmaku') }}>
             <span>{t('Danmaku.openSettings')}</span>
           </button>
         </Popover>

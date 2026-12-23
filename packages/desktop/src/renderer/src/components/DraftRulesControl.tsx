@@ -7,7 +7,7 @@ import {
   watchCodingRules,
   useHostKey
 } from '../core-store'
-import { openCodingRulesSettings } from '../window-store'
+import { openHostSettings } from '../front-host'
 import { deliveryLabel, precedenceLabel, scopeLabel } from '../coding-rules-presentation'
 import { t } from '../i18n'
 import { Popover } from './Popover'
@@ -176,7 +176,7 @@ export function DraftRulesControl({
           <div className="draft-rules-popover">
             <div className="draft-rules-popover-head">
               <strong>{t('CodingRules.draftPopoverTitle')}</strong>
-              <button type="button" className="link-button" onClick={() => { close(); openCodingRulesSettings() }}>
+              <button type="button" className="link-button" onClick={() => { close(); openHostSettings(host, 'coding-rules') }}>
                 {t('CodingRules.inspectorManage')}
               </button>
             </div>

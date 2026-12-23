@@ -3,7 +3,7 @@ import { quotaAlertText } from '@antumi/protocol'
 import { getLocale, t } from './i18n'
 import { attentionCount, newSquadQuestions, noticesBetween, unseenConversations, type Notice } from './attention'
 import { openConversationTarget, selectTask, setInboxOpen, type CoreState } from './core-store'
-import { openUsageCard, setInboxTab, setInspectorOpen, setRoutinesOpen, setSettingsOpen, setTaskInspectorTab } from './window-store'
+import { openUsageCard, setInboxTab, setInspectorOpen, setRoutinesOpen, setTaskInspectorTab } from './window-store'
 import { pluginNotice } from './plugin-notification'
 import { prNoticesBetween } from './pr-notices'
 import { canNotify, canShowDesktopPet, canShowIsland, canShowRequestPopup, notify, onNotificationClick, setBadge, setRequestPopupMode, tellRequestPopupAttention, wantRequestPopup } from './desktop-bridge'
@@ -18,7 +18,7 @@ import { scheduleNoticesBetween } from './schedules'
 import { activeInboxes } from './source-inboxes'
 import { REWORK_TOLD_MAX, untoldReworkNotices } from './source-automation'
 import { expiredQuestion, noticeTarget, runNotice, runStopNotice } from './source-run-stop'
-import { rememberConfigurationHost } from './front-host'
+import { openHostSettings, rememberConfigurationHost } from './front-host'
 import { onHost } from './host-links'
 import { coreOf, followCores, hostKeys } from './hosts'
 import type { HostKey } from '../../shared/backend-location'
@@ -32,8 +32,7 @@ function openTarget(host: HostKey, target: Notice['target']): void {
   else if (target.kind === 'pullRequest') { selectTask(target.taskId); setInspectorOpen(true); setTaskInspectorTab('pullRequest') }
   else if (target.kind === 'conversation') openConversationTarget(target.id)
   else if (target.kind === 'providers') {
-    setSettingsOpen(true, 'model-providers')
-    rememberConfigurationHost(host)
+    openHostSettings(host, 'model-providers')
   } else if (target.kind === 'usage') openUsageCard(host, target.agent)
   else if (target.kind === 'inbox') {
     setInboxOpen(true)

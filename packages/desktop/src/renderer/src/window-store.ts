@@ -142,6 +142,8 @@ export type WindowState = {
   lastHost: HostKey | null
   // The host whose agents, routines, worktrees and settings the pages of those show.
   configurationHost: HostKey | null
+  // The one the user last chose on one of them, over whichever they were opened on.
+  configurationChoice: HostKey | null
 }
 
 export const useWindow = create<WindowState>()(() => ({
@@ -217,7 +219,8 @@ export const useWindow = create<WindowState>()(() => ({
   saveDiscussionPresetTarget: null,
   error: null,
   lastHost: null,
-  configurationHost: null
+  configurationHost: null,
+  configurationChoice: null
 }))
 
 // --- Pages, and what is selected on them ---
@@ -247,14 +250,6 @@ useWindow.subscribe((next, previous) => {
   const patch = exclusivePanels(next, previous)
   if (patch) useWindow.setState(patch)
 })
-
-export function openCodingRulesSettings(): void {
-  setSettingsOpen(true, 'coding-rules')
-}
-
-export function openProjectCodingRules(host: HostKey, projectPath: string): void {
-  setSettingsOpen(true, 'coding-rules', { host, path: projectPath })
-}
 
 export function setSettingsOpen(open: boolean, section: string | null = null, codingRulesProject: WindowState['settingsCodingRulesProject'] = null): void {
   useWindow.setState({ settingsOpen: open, settingsSection: section, settingsCodingRulesProject: codingRulesProject, ...(open ? { overviewOpen: false } : {}) })

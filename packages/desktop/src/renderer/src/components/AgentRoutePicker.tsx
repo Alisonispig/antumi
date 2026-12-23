@@ -3,7 +3,7 @@ import { useHostKey } from '../host-scope'
 import { t } from '../i18n'
 import { resolveModel, type ModelChoice } from '../agent-models'
 import { useCore } from '../core-store'
-import { setSettingsOpen } from '../window-store'
+import { openHostSettings } from '../front-host'
 import { servingProviders } from '../model-provider-choice'
 import { setHostPreference, useHostPreferences } from '../host-preferences'
 import { effortLabel } from './ChatOptionsBar'
@@ -100,7 +100,7 @@ export function AgentRoutePicker({ agent, agents, onAgent, agentBlocker, catalog
         if (remember) setHostPreference(host, 'defaultProviders', { ...useHostPreferences.of(host).getState().defaultProviders, [agent]: provider })
         onProvider?.(provider)
       }}
-      onManage={takesProviders ? () => setSettingsOpen(true, 'model-providers') : undefined}
+      onManage={takesProviders ? () => openHostSettings(host, 'model-providers') : undefined}
       providersLocked={providerLocked}
       placeholder={catalog === undefined || refreshing ? t('AgentModelPicker.loadingModels') : t('AgentModelPicker.agentDefaultModel')}
       models={models}

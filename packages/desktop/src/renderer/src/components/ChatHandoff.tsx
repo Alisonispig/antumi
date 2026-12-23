@@ -4,7 +4,7 @@ import { agentDefaultModelChoice, resolveEffectiveModelChoice, resolveModel, use
 import { providerFor, servingProviders } from '../model-provider-choice'
 import { cancelHandoff, chooseHandoffAccount, chooseHandoffModel, chooseHandoffProvider, useHandoffs, type PendingHandoff } from '../chat-handoff'
 import { useCore, useTaskHandoffSupported, useHostKey, usePerform } from '../core-store'
-import { setSettingsOpen } from '../window-store'
+import { openHostSettings } from '../front-host'
 import { useInstalledAgents } from '../installed-agents'
 import { agentLabel, reasonText } from '../labels'
 import { useNow } from '../usage-format'
@@ -112,6 +112,7 @@ export function handoffModelChoice(next: Pick<ChatModel, 'id' | 'efforts' | 'ser
 // The route of the agent picked to take over, read from its catalog on the provider or account it
 // would run on. supported: what the core takes with a handoff.
 function useHandoffRoute(conversation: Conversation, picked: PendingHandoff | null, supported: { models: boolean; provider: boolean; route: boolean }) {
+  const host = useHostKey()
   const { id } = conversation
   const providers = useCore((s) => s.modelProviders)
   const agentDefaultModels = useCore((s) => s.chatSettings?.agentDefaultModels)
@@ -152,7 +153,7 @@ function useHandoffRoute(conversation: Conversation, picked: PendingHandoff | nu
     accounts: accountChoice?.options ?? [],
     account: accountChoice?.picked ?? '',
     onAccount: (value) => chooseHandoffAccount(id, value || null),
-    onManage: takesProviders ? () => setSettingsOpen(true, 'model-providers') : undefined,
+    onManage: takesProviders ? () => openHostSettings(host, 'model-providers') : undefined,
     placeholder: supported.models && catalog === undefined ? t('AgentModelPicker.loadingModels') : t('AgentModelPicker.agentDefaultModel'),
     models: [
       ...(unlisted ? [{ value: unlisted, label: unlisted, description: t('AgentModelPicker.unlisted'), efforts: resolved.effort ? [effortOption(resolved.effort)] : [] }] : []),

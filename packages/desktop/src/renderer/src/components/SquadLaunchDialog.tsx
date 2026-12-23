@@ -15,6 +15,7 @@ import { useEditsInPlace } from './TaskLaunch'
 import { ChatPicker } from './ChatPicker'
 import { CloseIcon, SquadIcon } from './icons'
 import { coreOf, hostOf } from '../hosts'
+import { rememberConfigurationHost } from '../front-host'
 
 export type SquadLaunchRequest = {
   taskId: string
@@ -130,7 +131,7 @@ export function SquadLaunchDialog({ task, onSingle }: { task: Task; onSingle(): 
       )}
       {resolvedSquad && <p className="muted">{tr('SquadLaunchDialog.coordinatesMembersUsingTheSquadSModelsAnd', { value1: resolvedSquad.members.find((member) => member.id === resolvedSquad.leaderId)?.name, value2: resolvedSquad.members.length - 1, value3: planning ? t('SquadLaunchDialog.developmentPermissionsApplyAfterPlanApproval') : '' })}</p>}
       {inPlace && <p className="muted">{t('SquadLaunchDialog.thisProjectIsNotAGitRepositoryChanges')}</p>}
-      {!available.length && <button type="button" className="button" onClick={() => { close(); selectSquad(null, true) }}>{t('SquadLaunchDialog.createADevelopmentSquadFirst')}</button>}
+      {!available.length && <button type="button" className="button" onClick={() => { close(); selectSquad(null, true); rememberConfigurationHost(hostOf(task.id)) }}>{t('SquadLaunchDialog.createADevelopmentSquadFirst')}</button>}
       {readOnlyIssue && squad ? (
         <p className="modal-error" role="alert">{squadReadOnlyIssueText(readOnlyIssue)}<button type="button" className="link-button" onClick={() => { close(); selectSquad(squad.id) }}>{t('SquadLaunchDialog.editSquad')}</button></p>
       ) : blocker ? <p className="modal-error" role="alert">{reasonText(blocker, blocker)}</p>

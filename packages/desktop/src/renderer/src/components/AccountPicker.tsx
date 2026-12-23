@@ -1,7 +1,7 @@
 import { getLocale, t } from '../i18n'
 import { accountAuthState, accountsSupported, activeAccount, agentDescriptor, type AgentAccount, type AgentAccounts, type AgentKind } from '@antumi/protocol'
-import { useCore } from '../core-store'
-import { setSettingsOpen } from '../window-store'
+import { useCore, useHostKey } from '../core-store'
+import { openHostSettings } from '../front-host'
 import { accountName, accountsOf } from '../agent-accounts'
 import { ChatPicker, type PickerOption, type PickerSize } from './ChatPicker'
 
@@ -61,6 +61,7 @@ export function AccountPicker({ agent, value, onChange, disabled = false, title,
   placement?: 'above' | 'below'
   size?: PickerSize
 }) {
+  const host = useHostKey()
   const supported = useCore((s) => s.rpc?.features.includes('conversation-accounts') ?? false)
   const accounts = useCore((s) => s.accounts)
   if (!supported || !accounts || !accountsSupported(agent)) return null
@@ -78,7 +79,7 @@ export function AccountPicker({ agent, value, onChange, disabled = false, title,
       options={resolved.options}
       onChange={(next) => onChange(next || null)}
       footer={(close) => (
-        <button type="button" role="menuitem" className="menu-item" onClick={() => { close(); setSettingsOpen(true, 'accounts') }}>{t('AgentAccounts.manage')}</button>
+        <button type="button" role="menuitem" className="menu-item" onClick={() => { close(); openHostSettings(host, 'accounts') }}>{t('AgentAccounts.manage')}</button>
       )}
     />
   )

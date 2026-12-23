@@ -2,7 +2,7 @@ import { SupportActions } from './ContactAuthor'
 import { useState } from 'react'
 import { AGENT_KINDS, type AgentKind, type PluginInfo } from '@antumi/protocol'
 import { receivePlugins, upgradeAgentCli, useCore, useHostKey } from '../core-store'
-import { setSettingsOpen } from '../window-store'
+import { openHostSettings } from '../front-host'
 import { cliErrorText, cliStatusText } from '../agent-cli-text'
 import { agentLabel } from '../labels'
 import { t } from '../i18n'
@@ -39,7 +39,7 @@ export function UpdatesButton() {
   })
   const appUpdate = updateOffered(state)
   const count = Number(appUpdate) + pluginUpdates.length + agentUpdates.length
-  const details = (section: string) => { setOpen(false); setSettingsOpen(true, section) }
+  const details = (section: string) => { setOpen(false); openHostSettings(host, section) }
   const backendLabel = place ? hostLabel(place) : t('BackendLocation.local')
   const updateAgent = async (agent: AgentKind) => {
     if (pending) return

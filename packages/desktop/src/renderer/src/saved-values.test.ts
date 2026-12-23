@@ -50,6 +50,7 @@ const OWN_KEYS: Record<string, string> = {
   'host-storage.ts': 'each host\'s values, by host',
   'host-preferences.ts': 'reads the keys of before values were kept by host',
   'preferences.ts': 'this computer\'s preferences',
+  'new-work-host.ts': 'which host new things start on, by the host\'s id',
   'web/main.ts': 'the browser\'s sign-in to the web gateway it was served by',
   'web/gateway-api.ts': 'the same sign-in',
   // By the id of a conversation, message, task or group chat, which no two hosts share: whose they are

@@ -5,7 +5,8 @@ import { getLanguage, t, tr } from '../i18n'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { accountsSupported, activeAccount, agentDescriptor, isAuthoritativeCatalog, permissionModesForClient, restorePermissionMode, agentMode, offersServiceTier, agentSupportsReadOnly, ChatPermissionMode, heldMode, needsCatalogForMode, quotaVerdict, resolveDefaultPermissionMode, RPC_ERROR, RpcError, type AgentKind, type AgentProfile, type ChatCatalog, type ConversationConfiguration } from '@antumi/protocol'
 import { retryChatSettings, retryEnvironment, startupDeadline, useReadsByInstruction, reusableAgentAccount, reusableAgentProfile, selectConversation, useChatImagesSupported, useChatOptionsSupported, useConversationWorktreesSupported, useCore, useDiscussionModelProvidersSupported, useFileMentionsSupported, usePastedTextSupported, useProductHelpEnabled, useSourceInvestigateSupported, useStartBranchSupported, useHostKey, usePerform } from '../core-store'
-import { type DraftCarry, closeConversationDraft, setSettingsOpen, showError, switchDraftMode, useWindow } from '../window-store'
+import { type DraftCarry, closeConversationDraft, showError, switchDraftMode, useWindow } from '../window-store'
+import { openHostSettings } from '../front-host'
 import { DraftRulesControl, type DraftCodingRulesSelection } from './DraftRulesControl'
 import { keepHeldPastes, lostPastes, useComposerFiles } from '../composer-files'
 import { OtherProjectsHint } from './OtherProjectsHint'
@@ -629,7 +630,7 @@ export function ConversationDraft() {
           return remaining
         })
       }}
-      onManage={takesProviders && !profile ? () => setSettingsOpen(true, 'model-providers') : undefined}
+      onManage={takesProviders && !profile ? () => openHostSettings(host, 'model-providers') : undefined}
       providerFixed={Boolean(profile && providerId)}
       split
       placeholder={!agent ? t('ConversationDraft.chooseAnAgent') : optionsSupported && catalog === undefined ? t('AgentModelPicker.loadingModels') : t('AgentModelPicker.agentDefaultModel')}

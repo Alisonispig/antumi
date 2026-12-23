@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { tidyProjectConfig, type ProjectConfig } from '@antumi/protocol'
 import { useOccludesBrowser } from '../browser-occlusion'
 import { useCodingRulesSupported, useCore, usePerform, useHostKey } from '../core-store'
-import { openProjectCodingRules } from '../window-store'
+import { openHostSettings } from '../front-host'
 import { CloseIcon, SparkIcon } from './icons'
 
 // Commands stay as written; only the separator follows the interface language.
@@ -138,7 +138,7 @@ export function ProjectConfigDialog({ projectPath, onClose, onSaved }: { project
       </label>
       <p className="project-trust-note">{t('ProjectConfigDialog.commandsRunInYourLoginShellAtThe')}</p>
       {codingRules && (
-        <button type="button" className="link-button" disabled={saving} onClick={() => { onClose(); openProjectCodingRules(host, projectPath) }}>
+        <button type="button" className="link-button" disabled={saving} onClick={() => { onClose(); openHostSettings(host, 'coding-rules', { host, path: projectPath }) }}>
           {t('CodingRules.title')}
         </button>
       )}

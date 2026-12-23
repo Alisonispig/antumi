@@ -3,6 +3,7 @@ import type { AgentProfileFields, AgentProfile, AgentProfileDeletionBlocker, Age
 import { agentProfileTemplateSeed, type AgentProfileTemplate } from '../agent-profile-templates'
 import { useAgentGroupsSupported, useCore, useDiscussionPresetsSupported, useHostKey, usePerform } from '../core-store'
 import { selectSquad, useWindow } from '../window-store'
+import { rememberConfigurationHost } from '../front-host'
 import { askConfirm } from '../confirm-dialog'
 import { agentProfileCopySeed } from '../configuration-copy'
 import { PROFILE_DRAFTED_KEY, PROFILE_IMPORT_DRAFT_KEY, profileCopyDraftKey, saveProfileDraft } from '../agent-profile-drafts'
@@ -53,17 +54,20 @@ export function openAgentProfile(host: HostKey, id: string, section?: ProfileEdi
   if (!profile) return
   selectSquad(null)
   useWindow.setState({ agentProfilesTab: 'profiles' })
+  rememberConfigurationHost(host)
   useProfileEditor.of(host).setState({ editorKey: crypto.randomUUID(), view: 'editor', templatesOpen: false, importOpen: false, profile, seed: null, template: null, copyFrom: null, imported: null, drafted: null, section })
 }
 export function editAgentProfile(host: HostKey, seed: AgentProfileFields): void {
   selectSquad(null)
   useWindow.setState({ agentProfilesTab: 'profiles' })
+  rememberConfigurationHost(host)
   useProfileEditor.of(host).setState({ editorKey: crypto.randomUUID(), view: 'editor', templatesOpen: false, importOpen: false, profile: null, seed, template: null, copyFrom: null, imported: null, drafted: null, section: undefined, newGroupId: null })
 }
 // As the page's own 新建智能体, from elsewhere: the agents page, with its templates to start from.
 export function createAgentProfile(host: HostKey): void {
   selectSquad(null)
   useWindow.setState({ agentProfilesTab: 'profiles' })
+  rememberConfigurationHost(host)
   useProfileEditor.of(host).setState({ templatesOpen: true, importOpen: false })
 }
 export function AgentsView() {

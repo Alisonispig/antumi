@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { DEFAULT_DISCUSSION_REQUIREMENTS, MAX_DISCUSSION_MEMBERS, MAX_DISCUSSION_TEXT, MIN_DISCUSSION_MEMBERS, type AgentKind, type Discussion, type DiscussionFormat, type DiscussionPreset } from '@antumi/protocol'
 import { useCore, useDiscussionFormatsSupported, useDiscussionFreeSupported, useDiscussionMemberModesSupported, useDiscussionModelProvidersSupported, useDiscussionPresetsSupported, useDiscussionProfilesSupported, useDiscussionRequirementsSupported, useHostKey } from '../core-store'
 import { type DraftCarry, closeConversationDraft, openDiscussionPresets, selectDiscussion, useWindow } from '../window-store'
+import { rememberConfigurationHost } from '../front-host'
 import { composerDraft, newConversationSlot } from '../composer-drafts'
 import { createDiscussion, defaultMemberName, discussionPresetDraftSettings, loadDiscussionPosts, memberAsJoining, memberProfileUnavailable, type DiscussionDraftSettings, type DiscussionMemberDraft } from '../discussions'
 import { useInstalledAgents } from '../installed-agents'
@@ -315,7 +316,7 @@ export function DiscussionDraft({ from, preset = null }: { from: Discussion | nu
           onChange={selectPreset}
         />
       )}
-      <button type="button" className="discussion-draft-chip" data-dashed="" disabled={busy} onClick={openDiscussionPresets}>
+      <button type="button" className="discussion-draft-chip" data-dashed="" disabled={busy} onClick={() => { openDiscussionPresets(); rememberConfigurationHost(host) }}>
         {t('DiscussionDraft.managePresets')}
       </button>
     </div>

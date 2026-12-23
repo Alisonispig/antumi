@@ -33,6 +33,7 @@ import { startDisabledAgentsMirror } from './installed-agents'
 import { startUnattendedWidenedNotice } from './unattended-widened'
 import { startProjectColorsMirror } from './project-colors'
 import { followHostPreferences } from './host-preferences'
+import { followNewWorkHost } from './new-work-host'
 import { followPreferences } from './preferences'
 import { followDismissedPetFailures } from './pet-dismissed-failures'
 import { startUnsavedEditRetries } from './unsaved-edits'
@@ -57,6 +58,7 @@ if (window.antumi?.platform) document.documentElement.dataset.platform = window.
 startUiLanguage()
 followPreferences()
 followHostPreferences()
+followNewWorkHost()
 followDismissedPetFailures()
 
 onHostLeaving(closeAllOf)

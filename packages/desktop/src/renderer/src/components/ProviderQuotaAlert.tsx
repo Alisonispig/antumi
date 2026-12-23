@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { quotaAlertText, type QuotaAlert } from '@antumi/protocol'
 import { clearProviderQuotaAlerts, dismissProviderQuotaAlert, useCore, useHostKey } from '../core-store'
-import { setSettingsOpen, useWindow } from '../window-store'
+import { useWindow } from '../window-store'
+import { openHostSettings } from '../front-host'
 import { getLocale, t } from '../i18n'
 import { usePreferences } from '../preferences'
 import { scheduleErrorToastDismiss } from './ErrorToast'
@@ -99,7 +100,7 @@ export function ProviderQuotaAlert() {
       alert={alert}
       onView={() => {
         clearProviderQuotaAlerts(host)
-        setSettingsOpen(true, 'model-providers')
+        openHostSettings(host, 'model-providers')
       }}
     />
   )
