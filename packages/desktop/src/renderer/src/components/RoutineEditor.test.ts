@@ -4,12 +4,12 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { AGENT_KINDS, agentDescriptor, createRpcClient, Routine, rpcSchemas, AgentProfile, Squad, type ChatCatalog, type RpcConnection } from '@antumi/protocol'
 import { routineCopySeed } from '../configuration-copy'
-import { useCore } from '../core-store'
 import { useWindow } from '../window-store'
 import { usePreferences } from '../preferences'
 import { ROUTINE_TEMPLATES } from '../routine-templates'
 import { filterPickerOptions } from './ChatPicker'
 import { RoutineEditor } from './RoutineEditor'
+import { testCore } from '../test-host'
 
 const captured = vi.hoisted(() => ({ nodes: [] as { type: unknown; props: Record<string, unknown> }[] }))
 const catalogs = vi.hoisted(() => ({ value: undefined as ChatCatalog | null | undefined }))
@@ -71,7 +71,7 @@ function connect(extra: readonly string[] = []) {
   sent = []
   const client = createRpcClient((frame) => sent.push(JSON.parse(frame)))
   const rpc: RpcConnection = { ...client, features: ['routines', 'routine-cron', 'routine-conversation-mode', 'provider-selection-v2', 'chat-options', ...extra], close: () => {}, closed: new Promise(() => {}) }
-  useCore.setState({ rpc, connection: 'connected' })
+  testCore.setState({ rpc, connection: 'connected' })
 }
 
 function render(seed = routineCopySeed(cronRoutine, [cronRoutine])) {
@@ -126,7 +126,7 @@ const handoffRoutine = Routine.parse({
 })
 
 beforeEach(() => {
-  useCore.setState(useCore.getInitialState(), true)
+  testCore.setState(testCore.getInitialState(), true)
   useWindow.setState(useWindow.getInitialState(), true)
   usePreferences.setState({ defaultProviders: {} })
   catalogs.value = undefined
@@ -222,7 +222,7 @@ it('drops a copied routine effort its model no longer takes', () => {
 
 it('searches the handoff target over saved agents, bare agents and teams', () => {
   connect(['routine-handoff', 'routine-profiles'])
-  useCore.setState({ agentProfiles: { [developer.id]: developer }, squads: { [team.id]: team } })
+  testCore.setState({ agentProfiles: { [developer.id]: developer }, squads: { [team.id]: team } })
   captured.nodes = []
   renderToStaticMarkup(createElement(RoutineEditor, { routine: handoffRoutine, seed: null, onClose: vi.fn() }))
 
@@ -239,7 +239,7 @@ it('searches the handoff target over saved agents, bare agents and teams', () =>
 
 it('searches the runner picker over saved agents and bare agents', () => {
   connect(['routine-profiles'])
-  useCore.setState({ agentProfiles: { [developer.id]: developer } })
+  testCore.setState({ agentProfiles: { [developer.id]: developer } })
   render()
   const picker = node((props) => props.placeholder === '由谁执行')
   expect(picker.search).toEqual({ label: '搜索智能体', empty: '没有匹配的智能体' })

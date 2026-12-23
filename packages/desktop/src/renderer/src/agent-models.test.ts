@@ -110,11 +110,11 @@ vi.mock('./components/ChatPicker', async (importOriginal) => ({
 }))
 vi.mock('./components/ModelRoutePicker', () => ({ ModelRoutePicker: vi.fn(() => null) }))
 
-import { useCore } from './core-store'
 import { useWindow } from './window-store'
 import { useProviderCatalogState, type AgentCatalogState } from './agent-models'
 import { ModelRoutePicker } from './components/ModelRoutePicker'
 import { ChatOptionsBar } from './components/ChatOptionsBar'
+import { testCore } from './test-host'
 
 type PendingRequest = {
   id: number
@@ -190,7 +190,7 @@ async function flush() {
 
 beforeEach(() => {
   latest = null
-  useCore.setState({ ...useCore.getInitialState(), modelProviders: [makeProvider(1)] }, true)
+  testCore.setState({ ...testCore.getInitialState(), modelProviders: [makeProvider(1)] }, true)
   useWindow.setState(useWindow.getInitialState(), true)
 })
 
@@ -206,7 +206,7 @@ afterEach(() => {
 describe('useProviderCatalogState', () => {
   it('re-fetches when a member editor re-opens or rpc reconnects without clearing the known list', async () => {
     const { rpc, requests } = makeRpc()
-    useCore.setState({ rpc })
+    testCore.setState({ rpc })
 
     renderHarness({ agent: 'opencode', selected: null, enabled: true })
     expect(latest?.catalog).toBeUndefined()
@@ -227,7 +227,7 @@ describe('useProviderCatalogState', () => {
 
     // Reconnecting rpc keeps the previous list visible (never flashes undefined) while fetching freshly.
     const reconnected = makeRpc(['chat-catalog-refresh'])
-    act(() => { useCore.setState({ rpc: reconnected.rpc }) })
+    act(() => { testCore.setState({ rpc: reconnected.rpc }) })
     expect(latest?.catalog?.models.map((each) => each.id)).toEqual(['local/v1', 'local/v2'])
     expect(reconnected.requests.map((each) => each.params)).toEqual([{ agent: 'opencode' }])
     reconnected.requests[0]!.resolve(catalogOf('local/v1', 'local/v2', 'local/v3'))
@@ -237,7 +237,7 @@ describe('useProviderCatalogState', () => {
 
   it('triggers refresh: true for native agents, degrades on old cores and omits refresh for providers', async () => {
     const { rpc, requests } = makeRpc(['chat-catalog-refresh'])
-    useCore.setState({ rpc })
+    testCore.setState({ rpc })
 
     renderHarness({ agent: 'opencode', selected: null, enabled: true })
     requests[0]!.resolve(catalogOf('local/v1'))
@@ -262,7 +262,7 @@ describe('useProviderCatalogState', () => {
     expect(requests[2]!.params).toEqual({ agent: 'opencode', modelProvider: 'gw' })
     requests[2]!.resolve(catalogOf('antumi-gw/gw-model'))
     await flush()
-    act(() => { useCore.setState({ modelProviders: [makeProvider(1)] }) })
+    act(() => { testCore.setState({ modelProviders: [makeProvider(1)] }) })
     expect(requests).toHaveLength(3)
 
     // Missing provider id also keeps manual refresh hidden.
@@ -272,14 +272,14 @@ describe('useProviderCatalogState', () => {
     // Old core without chat-catalog-refresh hides manual refresh while keeping the last loaded list visible during reconnect.
     renderHarness({ agent: 'opencode', selected: null, enabled: true })
     const oldCore = makeRpc([])
-    act(() => { useCore.setState({ rpc: oldCore.rpc }) })
+    act(() => { testCore.setState({ rpc: oldCore.rpc }) })
     expect(latest?.refresh).toBeUndefined()
     expect(latest?.catalog?.models.map((each) => each.id)).toEqual(['local/v1', 'local/fresh'])
     expect(oldCore.requests.map((each) => each.params)).toEqual([{ agent: 'opencode' }])
 
     // A failed manual refresh settles back to refreshing: false and keeps the list it had.
     const failing = makeRpc(['chat-catalog-refresh'])
-    act(() => { useCore.setState({ rpc: failing.rpc }) })
+    act(() => { testCore.setState({ rpc: failing.rpc }) })
     failing.requests[0]!.resolve(catalogOf('local/v1'))
     await flush()
     act(() => { latest?.refresh?.() })
@@ -293,7 +293,7 @@ describe('useProviderCatalogState', () => {
 
   it('keeps a native list when its CLI answers nothing, and clears the failure on the next answer', async () => {
     const { rpc, requests } = makeRpc(['chat-catalog-refresh'])
-    useCore.setState({ rpc })
+    testCore.setState({ rpc })
 
     // Nothing known yet: null is the answer, shown as the agent's default.
     renderHarness({ agent: 'opencode', selected: null, enabled: true })
@@ -340,7 +340,7 @@ describe('useProviderCatalogState', () => {
 
   it('silently discards stale responses when switching agents, switching providers, or unmounting mid-flight', async () => {
     const { rpc, requests } = makeRpc(['chat-catalog-refresh'])
-    useCore.setState({ rpc })
+    testCore.setState({ rpc })
 
     renderHarness({ agent: 'opencode', selected: null, enabled: true })
     requests[0]!.resolve(catalogOf('local/v1'))
@@ -404,14 +404,14 @@ describe('a conversation left open on a model provider (#544)', () => {
   it.each(['running', null])('offers the models saved in settings since, without reopening the chat (session %s)', async (sessionId) => {
     vi.mocked(ModelRoutePicker).mockClear()
     const { rpc, requests } = makeRpc(['provider-models-current'])
-    useCore.setState({ rpc, modelProviders: [provider(1, 'gw-model', 'gw-old')] })
+    testCore.setState({ rpc, modelProviders: [provider(1, 'gw-model', 'gw-old')] })
     mount(sessionId)
     catalogAsks(requests)[0]!.resolve(catalogOf('gw-model', 'gw-old'))
     await flush()
     expect(offered()).toEqual(['gw-model', 'gw-old'])
 
     // Saved in settings: one added, one removed; modelProviders.changed brings the new revision.
-    act(() => { useCore.setState({ modelProviders: [provider(2, 'gw-model', 'gw-new')] }) })
+    act(() => { testCore.setState({ modelProviders: [provider(2, 'gw-model', 'gw-new')] }) })
     expect(catalogAsks(requests)).toHaveLength(2)
     catalogAsks(requests)[1]!.resolve(catalogOf('gw-model', 'gw-new'))
     await flush()
@@ -421,7 +421,7 @@ describe('a conversation left open on a model provider (#544)', () => {
   it('keeps to the stage\'s list on an older core, whose next start would not take the new ones', async () => {
     vi.mocked(ModelRoutePicker).mockClear()
     const { rpc, requests } = makeRpc([])
-    useCore.setState({ rpc, modelProviders: [provider(2, 'gw-model', 'gw-new')] })
+    testCore.setState({ rpc, modelProviders: [provider(2, 'gw-model', 'gw-new')] })
     mount()
     await flush()
     expect(catalogAsks(requests)).toHaveLength(0)

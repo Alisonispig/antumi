@@ -5,6 +5,7 @@ import { usePreferences } from '../preferences'
 import { PROJECT_COLORS } from '../project-colors'
 import { MenuCheckboxItem, MenuItem, MenuRadioItem, MenuSubmenu } from './ContextMenu'
 import { ArchiveMenu, metaProjects, ProjectContextMenu } from './ConversationList'
+import { insideTestHost } from '../test-host'
 
 vi.mock('react', async (importOriginal) => {
   const actual = await importOriginal<typeof import('react')>()
@@ -66,7 +67,7 @@ describe('ProjectContextMenu', () => {
   it('offers project color choices alongside rename and updates preferences immediately', () => {
     const onRename = vi.fn()
     const onClose = vi.fn()
-    const render = () => ProjectContextMenu({ path: '/code/antumi/', at: { x: 10, y: 20 }, conversations: [], onRename, onClose })
+    const render = () => insideTestHost(() => ProjectContextMenu({ path: '/code/antumi/', at: { x: 10, y: 20 }, conversations: [], onRename, onClose }))
 
     const items = collect(render())
     const rename = items.find((node): node is ReactElement<ComponentProps<typeof MenuItem>> => node.type === MenuItem)

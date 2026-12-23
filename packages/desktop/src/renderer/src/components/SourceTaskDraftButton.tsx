@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from 'react'
 import { ChatPermissionMode, checkStartMode, defaultStartMode, sourceStartMode, squadModes, squadTeamModes, startModes, type SourceTaskDraft, type TaskSource } from '@antumi/protocol'
 import { agentDefaultModelChoice, resolveEffectiveModelChoice, resolveModel, useProviderCatalog } from '../agent-models'
-import { perform, selectTask, useCore } from '../core-store'
+import { selectTask, useCore, usePerform } from '../core-store'
 import { setNewTaskOpen } from '../window-store'
 import { t } from '../i18n'
 import { agentLabel } from '../labels'
@@ -51,6 +51,7 @@ export function SourceTaskDraftLink({ id, source }: { id: string; source: TaskSo
 
 // hubMode: the mode the analysis conversation is in, which a task given to an agent with none set follows.
 export function useSourceRepair(id: string, source: TaskSource | null, started: boolean, blocked: boolean, hubMode: string | null) {
+  const perform = usePerform()
   const rpc = useCore((s) => s.rpc)
   const canStart = Boolean(source && rpc?.features.includes('source-start-repair'))
   const draft = useSourceTaskDraft(canStart && !started ? id : null)

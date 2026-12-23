@@ -3,10 +3,10 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { createRpcClient, type RpcConnection } from '@antumi/protocol'
-import { useCore } from '../core-store'
 import { useWindow } from '../window-store'
 import { setLocale } from '../i18n'
 import { DefaultPermissionModeSettings } from './DefaultPermissionModeSettings'
+import { testCore } from '../test-host'
 
 const hoisted = vi.hoisted(() => ({
   select: (_value: string) => {},
@@ -42,18 +42,18 @@ const render = () => renderToStaticMarkup(createElement(DefaultPermissionModeSet
 beforeEach(() => {
   setLocale('zh-CN')
   hoisted.confirm.mockReset()
-  useCore.setState(useCore.getInitialState(), true)
+  testCore.setState(testCore.getInitialState(), true)
   useWindow.setState(useWindow.getInitialState(), true)
 })
 
 describe('default permission mode settings', () => {
   it('stays hidden against older cores without defaultPermissionMode', () => {
-    useCore.setState({ chatSettings: { promptSuggestions: true } })
+    testCore.setState({ chatSettings: { promptSuggestions: true } })
     expect(render()).toBe('')
   })
 
   it('shows fallback notes for installed agents that do not support the selected default mode', () => {
-    useCore.setState({
+    testCore.setState({
       chatSettings: { promptSuggestions: true, defaultPermissionMode: 'auto' },
       environment: {
         checkedAt: 1,
@@ -76,7 +76,7 @@ describe('default permission mode settings', () => {
     const sent: unknown[] = []
     const client = createRpcClient((frame) => sent.push(JSON.parse(frame)))
     const rpc: RpcConnection = { ...client, features: [], close: () => {}, closed: new Promise(() => {}) }
-    useCore.setState({ rpc, chatSettings: { promptSuggestions: true, defaultPermissionMode: null } })
+    testCore.setState({ rpc, chatSettings: { promptSuggestions: true, defaultPermissionMode: null } })
     render()
     hoisted.select('plan')
     await Promise.resolve()
@@ -92,7 +92,7 @@ describe('default permission mode settings', () => {
     const sent: unknown[] = []
     const client = createRpcClient((frame) => sent.push(JSON.parse(frame)))
     const rpc: RpcConnection = { ...client, features: [], close: () => {}, closed: new Promise(() => {}) }
-    useCore.setState({ rpc, chatSettings: { promptSuggestions: true, defaultPermissionMode: null } })
+    testCore.setState({ rpc, chatSettings: { promptSuggestions: true, defaultPermissionMode: null } })
     render()
 
     hoisted.confirm.mockResolvedValueOnce(false)

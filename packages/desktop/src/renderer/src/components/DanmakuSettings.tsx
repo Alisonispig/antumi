@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { MAX_DANMAKU_CUSTOM_PROMPT, type DanmakuCorpusInfo, type DanmakuEventKind, type DanmakuVariant } from '@antumi/protocol'
-import { clearDanmakuCorpus, loadDanmakuCorpus, useDanmakuSupported } from '../core-store'
+import { clearDanmakuCorpus, loadDanmakuCorpus, useDanmakuSupported, useHostKey } from '../core-store'
 import type { DanmakuActivity } from '../danmaku-events'
 import { pickDanmakuSkin } from '../danmaku-lanes'
 import { CUSTOM_PERSONA_PRESETS, fillDanmakuLine, LocalDanmakuBank } from '../danmaku-local'
@@ -48,6 +48,7 @@ function sampleActivity(): DanmakuActivity {
 }
 
 export function DanmakuSettings() {
+  const host = useHostKey()
   const prefs = usePreferences((s) => s.danmaku)
   const locale = useLocale((s) => s.locale)
   const reduced = useReducedMotion()
@@ -68,24 +69,24 @@ export function DanmakuSettings() {
   const refreshCorpus = useCallback(async () => {
     if (!aiSupported) return
     setCorpusBusy(true)
-    const info = await loadDanmakuCorpus({ limit: PREVIEW_CORPUS_LINES })
+    const info = await loadDanmakuCorpus(host, { limit: PREVIEW_CORPUS_LINES })
     if (info) {
       setCorpus(info)
       bankRef.current.replaceSavedCorpus(info.entries)
     }
     setCorpusBusy(false)
-  }, [aiSupported])
+  }, [aiSupported, host])
 
   const clearCorpus = useCallback(async () => {
     if (!aiSupported) return
     setCorpusBusy(true)
-    const info = await clearDanmakuCorpus({})
+    const info = await clearDanmakuCorpus(host, {})
     if (info) {
       setCorpus(info)
       bankRef.current.replaceSavedCorpus([])
     }
     setCorpusBusy(false)
-  }, [aiSupported])
+  }, [aiSupported, host])
 
   const fireSample = useCallback((variant: DanmakuVariant) => {
     const stage = previewRef.current

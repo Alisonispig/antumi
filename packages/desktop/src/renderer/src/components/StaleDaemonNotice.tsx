@@ -2,12 +2,14 @@ import { useEffect, useState } from 'react'
 import { askConfirm } from '../confirm-dialog'
 import { t } from '../i18n'
 import { describeBlocker } from '../blocker-label'
-import { useCore } from '../core-store'
+import { useHostKey } from '../core-store'
 import { appVersion } from '../desktop-bridge'
 import { leftoverName, replaceStaleDaemon, useStaleDaemon } from '../stale-daemon-state'
 import { WarningIcon } from './icons'
+import { coreOf } from '../hosts'
 
 export function StaleDaemonNotice() {
+  const host = useHostKey()
   const state = useStaleDaemon((s) => s.state)
   const name = leftoverName(state)
   const [current, setCurrent] = useState<string | null>(null)
@@ -18,7 +20,7 @@ export function StaleDaemonNotice() {
   const otherVersion = state.version !== null && current !== null && state.version !== current
   const replace = async () => {
     if (state.busy) {
-      const { terminals, conversations, tasks } = useCore.getState()
+      const { terminals, conversations, tasks } = coreOf(host).getState()
       const rows = state.blockers.map((blocker) => describeBlocker(blocker, { terminals, conversations, tasks }))
       const content = rows.length > 0 && <ul className="update-blockers">{rows.map(({ sessionId, label }) => <li key={sessionId}><span className="update-blocker-label">{label}</span></li>)}</ul>
       if (!(await askConfirm({ message: t('StaleDaemon.confirmStop'), content, confirm: t('StaleDaemon.confirmAction'), danger: true }))) return

@@ -4,7 +4,7 @@ import { useShortcutLabel } from '../keyboard-shortcuts'
 import { getLanguage, t, tr } from '../i18n'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { accountsSupported, activeAccount, agentDescriptor, isAuthoritativeCatalog, permissionModesForClient, restorePermissionMode, agentMode, offersServiceTier, agentSupportsReadOnly, ChatPermissionMode, heldMode, needsCatalogForMode, quotaVerdict, resolveDefaultPermissionMode, RPC_ERROR, RpcError, type AgentKind, type AgentProfile, type ChatCatalog, type ConversationConfiguration } from '@antumi/protocol'
-import { perform, retryChatSettings, retryEnvironment, startupDeadline, useReadsByInstruction, reusableAgentAccount, reusableAgentProfile, selectConversation, useChatImagesSupported, useChatOptionsSupported, useConversationWorktreesSupported, useCore, useDiscussionModelProvidersSupported, useFileMentionsSupported, usePastedTextSupported, useProductHelpEnabled, useSourceInvestigateSupported, useStartBranchSupported } from '../core-store'
+import { retryChatSettings, retryEnvironment, startupDeadline, useReadsByInstruction, reusableAgentAccount, reusableAgentProfile, selectConversation, useChatImagesSupported, useChatOptionsSupported, useConversationWorktreesSupported, useCore, useDiscussionModelProvidersSupported, useFileMentionsSupported, usePastedTextSupported, useProductHelpEnabled, useSourceInvestigateSupported, useStartBranchSupported, useHostKey, usePerform } from '../core-store'
 import { type DraftCarry, closeConversationDraft, setSettingsOpen, showError, switchDraftMode, useWindow } from '../window-store'
 import { DraftRulesControl, type DraftCodingRulesSelection } from './DraftRulesControl'
 import { keepHeldPastes, lostPastes, useComposerFiles } from '../composer-files'
@@ -49,6 +49,7 @@ import { useNow } from '../usage-format'
 import { ModelsUnavailableNote } from './ModelsUnavailableNote'
 import { DraftModeSwitch } from './DraftModeSwitch'
 import { AgentAvatar } from './AgentAvatar'
+import { coreOf } from '../hosts'
 
 type DraftPicks = Record<string, { model?: string; effort?: string; serviceTier?: string }>
 type DraftCatalog = ChatCatalog | null | 'failed' | 'retrying' | 'unsupported'
@@ -160,6 +161,8 @@ export function resolveDraftPermissionMode(input: {
 // Opened on an inbox issue, it looks into that issue: the agent reads it first, in a mode that only
 // reads and plans unless another is picked, and the message is what the user adds, if anything.
 export function ConversationDraft() {
+  const host = useHostKey()
+  const perform = usePerform()
   const [carry] = useState(() => useWindow.getState().conversationDraftCarry)
   const helpDraft = carry?.productHelp === true
   const helpEnabled = useProductHelpEnabled()
@@ -182,7 +185,7 @@ export function ConversationDraft() {
   // The title greets by the time of day until the user picks an agent, then names it.
   const [agentPicked, setAgentPicked] = useState(false)
   const [hour] = useState(() => new Date().getHours())
-  const [agent, setAgent] = useState<AgentKind | null>(() => draftProfile?.agent ?? initial?.agent ?? carry?.agent ?? defaultAgent(useCore.getState().tasks, useCore.getState().conversations))
+  const [agent, setAgent] = useState<AgentKind | null>(() => draftProfile?.agent ?? initial?.agent ?? carry?.agent ?? defaultAgent(host, coreOf(host).getState().tasks, coreOf(host).getState().conversations))
   const profile = draftProfile?.agent === agent ? draftProfile : null
   // Asked for again while the page is open (another project's ＋), it takes the new ones.
   const requested = useWindow((s) => s.conversationDraftProjects)
@@ -233,7 +236,7 @@ export function ConversationDraft() {
   const providerOf = (kind: AgentKind | null) => providerFor(providers, providerId, kind)
   // The account picked for each agent, kept for the conversation; unpicked follows the active one.
   const [accountPicks, setAccountPicks] = useState<Partial<Record<AgentKind, string>>>(() => {
-    const initialAccount = initial ? reusableAgentAccount(useCore.getState().accounts, initial.agent, initial.account, providerId) : null
+    const initialAccount = initial ? reusableAgentAccount(coreOf(host).getState().accounts, initial.agent, initial.account, providerId) : null
     return initial && initialAccount ? { [initial.agent]: initialAccount } : {}
   })
   const pickedAccount = agent ? reusableAgentAccount(accounts, agent, accountPicks[agent], providerId) : null
@@ -402,7 +405,7 @@ export function ConversationDraft() {
   const tierOptions = agent && !profile ? serviceTierOptions(tiersSupported, agent, Boolean(providerId), model) : null
   const serviceTier = tierOptions && pick.serviceTier && offersServiceTier(model, pick.serviceTier) ? pick.serviceTier : null
   // The agent will work in the first project picked.
-  const mentionMenu = useChatMentionMenu({ value, setText, setValue, roots: projectPaths, cwd: projectPaths[0] ?? null, agent, draft: { profileId: profile?.id, permissionMode: mode ?? undefined, ...startOptions() } })
+  const mentionMenu = useChatMentionMenu({ value, setText, setValue, roots: projectPaths, cwd: projectPaths[0] ?? null, agent, draft: { profileId: profile?.id, permissionMode: mode ?? undefined, ...startOptions(host) } })
   const voice = useVoiceInput({ input: mentionMenu.inputProps.input, setText, disabled: busy })
   const enhance = usePromptEnhance({ value, setValue, input: mentionMenu.inputProps.input, agent, modelProvider: providerId, disabled: busy || voice.active })
   const discoveredCommands = useAgentCommands(agent ? {
@@ -466,9 +469,9 @@ export function ConversationDraft() {
     ...(profile ? { profileId: profile.id } : {})
   }
   // A start on a provider spends its plan, not the agent's own quota.
-  const quotaAllows = (kind: AgentKind) => providerId ? true : confirmQuota(kind, modelFor(kind), pickedAccount)
+  const quotaAllows = (kind: AgentKind) => providerId ? true : confirmQuota(host, kind, modelFor(kind), pickedAccount)
   const canSubmit = (connection: typeof rpc) => {
-    const current = useCore.getState()
+    const current = coreOf(host).getState()
     const w = useWindow.getState()
     if (!agent || connection !== rpc || current.rpc !== connection || !w.conversationDraft ||
       w.conversationDraftMode !== 'single' || w.conversationDraftFrom !== from ||
@@ -499,7 +502,7 @@ export function ConversationDraft() {
     return perform(async (connection) => {
       // Quota and project-trust prompts can outlive the settings or connection the draft used.
       if (!canSubmit(connection)) return null
-      return connection.call('conversations.create', { agent, ...where, ...(deferStart ? { deferStart: true, ...(connection.features.includes('deferred-workspace') ? { deferWorkspace: true } : {}) } : {}), ...ruleSelectionParams, ...startOptions(), ...chosen, ...(serviceTier ? { serviceTier } : {}) })
+      return connection.call('conversations.create', { agent, ...where, ...(deferStart ? { deferStart: true, ...(connection.features.includes('deferred-workspace') ? { deferWorkspace: true } : {}) } : {}), ...ruleSelectionParams, ...startOptions(host), ...chosen, ...(serviceTier ? { serviceTier } : {}) })
     })
   }
   // A current core answers at once and fetches the issue behind the open conversation; an older
@@ -508,12 +511,12 @@ export function ConversationDraft() {
     if (!agent || !issue || !await quotaAllows(agent)) return
     const note = written.trim()
     const opened = await perform(async (rpc) => canSubmit(rpc) ? rpc.call('sources.investigate', {
-      provider: issue.provider, instance: issue.instance, key: issue.key, agent, ...where, ...(note ? { note } : {}), ...(imagesSupported && attached.images.length > 0 ? { images: attached.images.map((image) => image.id) } : {}), ...(rpc.features.includes('chat-references') ? { references: messageReferences(writtenMessage, note) } : {}), ...startOptions(), ...chosen
+      provider: issue.provider, instance: issue.instance, key: issue.key, agent, ...where, ...(note ? { note } : {}), ...(imagesSupported && attached.images.length > 0 ? { images: attached.images.map((image) => image.id) } : {}), ...(rpc.features.includes('chat-references') ? { references: messageReferences(writtenMessage, note) } : {}), ...startOptions(host), ...chosen
     }) : null)
     if (!opened) return
     rememberInvestigationProjects(inboxKey(issue), projectPaths)
     saveComposerDraft(composerId, imagesSupported ? EMPTY_DRAFT : { ...EMPTY_DRAFT, images: attached.images })
-    useCore.setState((state) => ({ conversations: { ...state.conversations, [opened.id]: opened } }))
+    coreOf(host).setState((state) => ({ conversations: { ...state.conversations, [opened.id]: opened } }))
     useWindow.setState({ conversationDraftIssue: null })
     selectConversation(opened.id)
   }
@@ -542,7 +545,7 @@ export function ConversationDraft() {
       // The long pastes go to the conversation now that there is one, their paths into the message.
       const kept = agent ? writeMentionedText(await keepHeldPastes(created.id, value), agent) : writtenMessage
       const message = (helpDraft ? productHelpPrompt(kept.text) : typedProductHelp(kept.text, commandEntries)) ?? kept.text.trim()
-      if (await openWithFirstMessage(created, message, attached.images, deferStart, messageReferences(kept, message))) saveComposerDraft(composerId, EMPTY_DRAFT)
+      if (await openWithFirstMessage(host, created, message, attached.images, deferStart, messageReferences(kept, message))) saveComposerDraft(composerId, EMPTY_DRAFT)
     } finally {
       sending.current = false
       setBusy(false)
@@ -807,7 +810,7 @@ export function ConversationDraft() {
                 {chatSettingsStatus === 'failed' ? (
                   <>
                     {t('ConversationDraft.permissionSettingsFailed')}{' '}
-                    <button type="button" className="link-button" onClick={retryChatSettings}>{t('ConversationDraft.retryPermissionSettings')}</button>
+                    <button type="button" className="link-button" onClick={() => retryChatSettings(host)}>{t('ConversationDraft.retryPermissionSettings')}</button>
                   </>
                 ) : t('ConversationDraft.permissionSettingsLoading')}
               </p>
@@ -817,7 +820,7 @@ export function ConversationDraft() {
                 {environmentLoadFailed ? (
                   <>
                     {t('ConversationDraft.permissionBackendFailed')}{' '}
-                    <button type="button" className="link-button" onClick={retryEnvironment}>{t('ConversationDraft.retryPermissionSettings')}</button>
+                    <button type="button" className="link-button" onClick={() => retryEnvironment(host)}>{t('ConversationDraft.retryPermissionSettings')}</button>
                   </>
                 ) : t('ConversationDraft.permissionBackendLoading')}
               </p>

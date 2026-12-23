@@ -2,11 +2,12 @@ import { useState, type ClipboardEvent, type Dispatch, type DragEvent, type SetS
 import { ATTACHMENT_CHUNK_BYTES, DISCUSSION_TEXT_EXTENSIONS, DiscussionTextName, IMAGE_MIME_TYPES, MAX_ATTACHMENT_BYTES, MAX_DISCUSSION_FILES, type ChatImage, type DiscussionTextFile } from '@antumi/protocol'
 import { uploadAttachment } from '../attachment-images'
 import { base64ToBytes } from '../base64'
-import { perform, useCore } from '../core-store'
+import { perform, useCore, usePerform } from '../core-store'
 import { useWindow } from '../window-store'
 import { t } from '../i18n'
 import { ChatAddMenu, ChatImageStrip, useImageUploads } from './ChatImages'
 import { CloseIcon, DocumentIcon } from './icons'
+import { hostOf } from '../hosts'
 
 const ACCEPT = [...IMAGE_MIME_TYPES, ...DISCUSSION_TEXT_EXTENSIONS].join(',')
 const image = (file: File) => IMAGE_MIME_TYPES.some((mime) => file.type === mime)
@@ -21,6 +22,7 @@ type DraftAttachments = {
 }
 
 export function useDiscussionAttachments(busy: boolean, draft?: DraftAttachments) {
+  const perform = usePerform()
   const enabled = useCore((state) => state.rpc?.features.includes('discussion-attachments') ?? false)
   const [localImages, setLocalImages] = useState<ChatImage[]>([])
   const [localFiles, setLocalFiles] = useState<DiscussionTextFile[]>([])
@@ -103,7 +105,8 @@ export function useDiscussionAttachments(busy: boolean, draft?: DraftAttachments
 type Attachments = { postId: string; images?: readonly ChatImage[]; files?: readonly DiscussionTextFile[] }
 
 async function downloadText(id: string, postId: string, file: DiscussionTextFile) {
-  const parts = await perform(async (rpc) => {
+  const host = hostOf(id)
+  const parts = await perform(host, async (rpc) => {
     const parts: Uint8Array<ArrayBuffer>[] = []
     for (let offset = 0; offset <= MAX_ATTACHMENT_BYTES; offset += ATTACHMENT_CHUNK_BYTES) {
       const { data } = await rpc.call('discussions.readText', { id, postId, fileId: file.id, offset, length: ATTACHMENT_CHUNK_BYTES })

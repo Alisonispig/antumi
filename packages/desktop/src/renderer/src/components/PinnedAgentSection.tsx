@@ -15,6 +15,7 @@ import { ContextMenu, MenuItem, menuPoint, type MenuPoint } from './ContextMenu'
 import { ConversationGroupActivity } from './ConversationGroupActivity'
 import { AgentsIcon, ChevronDownIcon, PencilIcon, PinIcon, PlusIcon, RefreshIcon } from './icons'
 import './pinned-agent-section.css'
+import { useHostKey } from '../core-store'
 
 // Its fold is kept beside the groups', whatever they are grouped by.
 const SECTION_FOLD = 'pinnedAgents'
@@ -76,6 +77,7 @@ function PinnedAgentRow({ entry, home, now, active, open, menuOpen, onToggle, on
   entry: PinnedAgentEntry; home: Conversation | null; now: number; active: boolean; open: boolean; menuOpen: boolean
   onToggle: () => void; onMenu: (profile: AgentProfile, event: MouseEvent<HTMLElement>) => void; rows: (entry: PinnedAgentEntry) => ReactNode
 }) {
+  const host = useHostKey()
   const { profile, items } = entry
   const summary = usePinnedAgentSummary(profile)
   const label = [t(STATE_LABEL[summary.state]), ...(summary.unread ? [t('PinnedAgentSection.unread')] : [])].join(' · ')
@@ -85,7 +87,7 @@ function PinnedAgentRow({ entry, home, now, active, open, menuOpen, onToggle, on
   // stepping in under it with the family's elbows.
   return <li className={folds ? 'pinned-agent conversation-family' : 'pinned-agent'} data-menu-open={menuOpen || undefined}>
     <button type="button" className="task-row conversation-row pinned-agent-row" aria-current={active} title={home && home.title !== profile.name ? `${profile.name} · ${home.title}` : profile.name}
-      data-menu-open={menuOpen || undefined} onClick={() => openPinnedAgent(profile.id)} onContextMenu={(event) => onMenu(profile, event)}>
+      data-menu-open={menuOpen || undefined} onClick={() => openPinnedAgent(host, profile.id)} onContextMenu={(event) => onMenu(profile, event)}>
       <span className="agent-status-mark" data-glyph={summary.state} role="img" aria-label={label} title={label}>
         <AgentAvatar id={profile.id} />
         {summary.state !== 'idle' && <span className="agent-status-ring" aria-hidden="true" />}
@@ -108,12 +110,13 @@ function PinnedAgentRow({ entry, home, now, active, open, menuOpen, onToggle, on
 
 // As the agent's card offers: talk to it anew, start its home over, edit it, or unpin it.
 function PinnedAgentMenu({ profile, home, at, onClose }: { profile: AgentProfile; home: Conversation | null; at: MenuPoint; onClose: () => void }) {
+  const host = useHostKey()
   const homes = useAgentHomeSupported()
   const pick = (action: () => void) => () => { onClose(); action() }
   return <ContextMenu at={at} label={t('AgentProfiles.agentActions', { name: profile.name })} onClose={onClose}>
-    <MenuItem label={t('AgentProfiles.chat')} icon={<PlusIcon />} onSelect={pick(() => newAgentConversation(profile.id))} />
-    {homes && home && <MenuItem label={t('AgentHome.reset')} icon={<RefreshIcon />} onSelect={pick(() => void resetAgentHome(profile.id))} />}
-    <MenuItem label={t('AgentProfiles.editAgent')} icon={<PencilIcon />} onSelect={pick(() => openAgentProfile(profile.id))} />
+    <MenuItem label={t('AgentProfiles.chat')} icon={<PlusIcon />} onSelect={pick(() => newAgentConversation(host, profile.id))} />
+    {homes && home && <MenuItem label={t('AgentHome.reset')} icon={<RefreshIcon />} onSelect={pick(() => void resetAgentHome(host, profile.id))} />}
+    <MenuItem label={t('AgentProfiles.editAgent')} icon={<PencilIcon />} onSelect={pick(() => openAgentProfile(host, profile.id))} />
     <div className="menu-separator" role="separator" />
     <MenuItem label={t('AgentProfiles.unpinFromSidebar')} icon={<PinIcon />} onSelect={pick(() => pinAgent(profile.id, false))} />
   </ContextMenu>

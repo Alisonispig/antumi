@@ -2,7 +2,7 @@ import { SupportActions } from './ContactAuthor'
 import { useEffect, useId, useRef, useState } from 'react'
 import { AgentKind, AutoInvestigationConfig, ChatPermissionMode, DEFAULT_INVESTIGATION_PROMPT, SOURCE_RUN_AWAITING_REPLY, SOURCE_RUN_STOPPED, agentDescriptor, agentSupportsReadOnly, checkHubProfile, checkHubSquad, hubLeader, isFilterSet, type AutoInvestigationFilter, type Squad, type AgentProfile, type AutoInvestigationInfo, type AutoInvestigationRun } from '@antumi/protocol'
 import { getLanguage, getLocale, t } from '../i18n'
-import { perform, selectConversation, useCore } from '../core-store'
+import { selectConversation, useCore, usePerform } from '../core-store'
 import { useInstalledAgents } from '../installed-agents'
 import { useOccludesBrowser } from '../browser-occlusion'
 import { agentLabel } from '../labels'
@@ -61,6 +61,7 @@ export function AutoInvestigationSummary({ info }: { info: AutoInvestigationInfo
 }
 
 export function AutoInvestigationHistory({ provider, instance, onClose }: { provider: string; instance: string; onClose: () => void }) {
+  const perform = usePerform()
   const dialog = useRef<HTMLDialogElement>(null)
   const rpc = useCore((s) => s.rpc)
   const [items, setItems] = useState<AutoInvestigationRun[]>([])
@@ -314,6 +315,7 @@ function FilterDialog({ filter, onApply, onClose }: { filter: AutoInvestigationF
 }
 
 export function AutoInvestigationSettings({ provider, instance, info, connected }: { provider: string; instance: string; info: AutoInvestigationInfo | undefined; connected: boolean }) {
+  const perform = usePerform()
   const id = useId()
   const rpc = useCore((s) => s.rpc)
   const taskFirst = rpc?.features.includes('source-investigation-tasks') ?? false

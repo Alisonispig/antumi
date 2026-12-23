@@ -3,11 +3,11 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRpcClient, type ChatItem, type Conversation } from '@antumi/protocol'
 import { useAgentCatalog } from '../agent-models'
-import { useCore } from '../core-store'
 import { useWindow } from '../window-store'
 import { t } from '../i18n'
 import { ChatOptionsBar, effortOption, serviceTierOptions, switchesProvider } from './ChatOptionsBar'
 import type { ComposerHandoff } from './ChatHandoff'
+import { testCore } from '../test-host'
 
 vi.mock('../agent-models', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../agent-models')>()
@@ -42,7 +42,7 @@ const state: Extract<ChatItem, { kind: 'state' }> = {
 const model = { id: 'zai/flash', label: 'GLM Flash', description: null, efforts: [], isDefault: true }
 
 beforeEach(() => {
-  useCore.setState(useCore.getInitialState(), true)
+  testCore.setState(testCore.getInitialState(), true)
   useWindow.setState(useWindow.getInitialState(), true)
   vi.mocked(useAgentCatalog).mockReset().mockReturnValue({ models: [model] })
 })
@@ -186,7 +186,7 @@ describe('speed tier', () => {
   it('uses the current provider declaration for a stopped chat even when the stage has the same model', () => {
     const id = '00000000-0000-4000-8000-000000000123'
     const sol = { ...model, id: 'gpt-6.3-astra', label: 'gpt-6.3-astra', efforts: ['low', 'high'] }
-    useCore.setState({
+    testCore.setState({
       rpc: { ...createRpcClient(() => {}), features: ['chat-service-tier', 'provider-models-current'], close() {}, closed: new Promise(() => {}) },
       modelProviders: [{ id, name: 'Example', agents: ['codex'], preset: 'custom', hasKey: true, revision: 1, createdAt: 0, updatedAt: 0,
         anthropic: null, openai: { responsesUrl: 'https://example.org/v1/responses', chatUrl: null },
@@ -202,7 +202,7 @@ describe('speed tier', () => {
   })
 
   it('lights a bolt of its own for the fast tier only once Codex reports it', () => {
-    useCore.setState({
+    testCore.setState({
       rpc: { ...createRpcClient(() => {}), features: ['chat-service-tier'], close() {}, closed: new Promise(() => {}) }
     })
     const sol = { ...model, id: 'sol', label: 'Sol', serviceTiers: tiers }
@@ -257,13 +257,13 @@ describe('installed-agent default models on stopped conversations', () => {
   it('displays agentDefaultModels on own account, falls back only on authoritative catalogs, and isolates providers', () => {
     const now = Date.now()
     vi.mocked(useAgentCatalog).mockReturnValue({ models, source: 'probe', complete: true, observedAt: now })
-    useCore.setState({ chatSettings: { promptSuggestions: true, agentDefaultModels: { claude: { model: 'opus', effort: 'high' } } } })
+    testCore.setState({ chatSettings: { promptSuggestions: true, agentDefaultModels: { claude: { model: 'opus', effort: 'high' } } } })
     const configured = renderToStaticMarkup(createElement(ChatOptionsBar, { conversation: unpicked, state: null }))
     expect(configured).toContain('Claude Opus')
     expect(configured).toContain('高')
 
     // Authoritative catalog omitting the configured default falls back instead of showing the retired ID.
-    useCore.setState({ chatSettings: { promptSuggestions: true, agentDefaultModels: { claude: { model: 'retired', effort: 'high' } } } })
+    testCore.setState({ chatSettings: { promptSuggestions: true, agentDefaultModels: { claude: { model: 'retired', effort: 'high' } } } })
     const retired = renderToStaticMarkup(createElement(ChatOptionsBar, { conversation: unpicked, state: null }))
     expect(retired).not.toContain('retired')
 
@@ -275,7 +275,7 @@ describe('installed-agent default models on stopped conversations', () => {
 
     // Provider routes ignore native agentDefaultModels.
     vi.mocked(useAgentCatalog).mockReturnValue({ models, source: 'provider', complete: true })
-    useCore.setState({ chatSettings: { promptSuggestions: true, agentDefaultModels: { claude: { model: 'opus', effort: 'high' } } } })
+    testCore.setState({ chatSettings: { promptSuggestions: true, agentDefaultModels: { claude: { model: 'opus', effort: 'high' } } } })
     const onProvider = renderToStaticMarkup(createElement(ChatOptionsBar, { conversation: { ...unpicked, modelProvider: '00000000-0000-4000-8000-000000000123' }, state: null }))
     expect(onProvider).toContain('Claude Haiku')
     expect(onProvider).not.toContain('Claude Opus')

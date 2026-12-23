@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from 'react'
 import type { PetMetadata, PluginContribution, PluginInfo } from '@antumi/protocol'
-import { useCore, usePluginPagesSupported, type perform } from '../core-store'
+import { useCore, usePluginPagesSupported, type Perform } from '../core-store'
 import { setSettingsOpen as openSettings } from '../window-store'
 import { contentText, t, translation } from '../i18n'
 import { pluginOrigin } from '../plugin-installed-view'
@@ -37,7 +37,7 @@ function contributionName(plugin: PluginInfo, pets: readonly PetMetadata[], look
   }
 }
 
-type Run = (action: Parameters<typeof perform>[0], message: string, at?: { pluginId: string }) => Promise<void>
+type Run = (action: Parameters<Perform>[0], message: string, at?: { pluginId: string }) => Promise<void>
 
 // One installed plugin: name, who it is from, what it is, its marks and access on the left; the
 // menu of what can be done to it and the enable switch on the right. A problem or a flagged

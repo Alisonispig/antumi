@@ -5,6 +5,8 @@ import type { Conversation, ListeningPort, PortList, RpcConnection, Task, Termin
 import { followedBrowserScope } from './browser-state'
 import { perform, showBrowserTab, useCore } from './core-store'
 import { showBrowserPanel, useWindow } from './window-store'
+import { coreOf } from './hosts'
+import type { HostKey } from '../../shared/backend-location'
 
 export const usePorts = create<{ list: PortList; loading: boolean }>()(() => ({ list: { ports: [], problem: null }, loading: true }))
 
@@ -59,10 +61,10 @@ export function portGroups(ports: readonly ListeningPort[], tasks: Record<string
   return [...groups.values()]
 }
 
-export async function openPort(port: ListeningPort): Promise<void> {
-  const scope = followedBrowserScope()
+export async function openPort(host: HostKey, port: ListeningPort): Promise<void> {
+  const scope = followedBrowserScope(host)
   showBrowserPanel(null)
-  const tab = await perform(async (rpc) => {
+  const tab = await perform(host, async (rpc) => {
     const url = portUrl(port)
     const tabs = await rpc.call('browser.watchAll', {})
     const existing = tabs.find((each) => each.url === url && each.conversationId === port.conversationId)
@@ -70,19 +72,19 @@ export async function openPort(port: ListeningPort): Promise<void> {
       ? rpc.call('browser.userNavigate', { tabId: existing.id, to: { history: 'reload' } })
       : rpc.call('browser.newTab', { ...(port.conversationId ? { conversationId: port.conversationId } : {}), url })
   })
-  if (tab) showBrowserTab(tab.id, scope)
+  if (tab) showBrowserTab(host, tab.id, scope)
 }
 
-export async function stopPort(port: ListeningPort): Promise<boolean> {
-  const stopped = await perform((rpc) => rpc.call('ports.stop', { sessionId: port.sessionId, pid: port.pid, startedAt: port.startedAt, port: port.port, address: port.address }))
+export async function stopPort(host: HostKey, port: ListeningPort): Promise<boolean> {
+  const stopped = await perform(host, (rpc) => rpc.call('ports.stop', { sessionId: port.sessionId, pid: port.pid, startedAt: port.startedAt, port: port.port, address: port.address }))
   if (!stopped) return false
   // A process may take a moment to close its sockets; the next scan will show it until it does.
-  await refreshPorts(useCore.getState().rpc)
+  await refreshPorts(host, coreOf(host).getState().rpc)
   return true
 }
 
-async function refreshPorts(rpc: RpcConnection | null): Promise<void> {
+async function refreshPorts(host: HostKey, rpc: RpcConnection | null): Promise<void> {
   if (!rpc) return
   const list = await rpc.call('ports.list', {}).catch(() => null)
-  if (list && useCore.getState().rpc === rpc) usePorts.setState({ list, loading: false })
+  if (list && coreOf(host).getState().rpc === rpc) usePorts.setState({ list, loading: false })
 }

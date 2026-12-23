@@ -1,7 +1,6 @@
 import type { RpcConnection } from '@antumi/protocol'
 import type { FitAddon } from '@xterm/addon-fit'
 import type { Terminal } from '@xterm/xterm'
-import { useCore } from '../core-store'
 import { createTerminalSessionState, type TerminalSessionState } from './terminal-session'
 import {
   attachWebglRenderer,
@@ -11,6 +10,8 @@ import {
   unregisterShownTerminal,
   type WebglHandle
 } from './terminal-surface'
+import { coreOf } from '../hosts'
+import type { HostKey } from '../../../shared/backend-location'
 
 // Keeps recently used terminals warm across panel hides and tab switches so reopening is instant.
 const MAX_POOLED_TERMINALS = 12
@@ -98,9 +99,9 @@ function trimPoolSize(): void {
   }
 }
 
-function ensureStoreWatcher(): void {
+function ensureStoreWatcher(host: HostKey): void {
   if (stopStoreWatcher) return
-  stopStoreWatcher = useCore.subscribe((next, previous) => {
+  stopStoreWatcher = coreOf(host).subscribe((next, previous) => {
     if (next.rpc !== previous.rpc && next.rpc !== poolRpc) {
       retireAll()
       poolRpc = next.rpc
@@ -137,8 +138,8 @@ export function pooledTerminalCount(): number {
   return pool.size
 }
 
-export function acquirePooledTerminal(rpc: RpcConnection, sessionId: string, slot: Pick<HTMLElement, 'replaceChildren'>): AcquiredTerminal {
-  ensureStoreWatcher()
+export function acquirePooledTerminal(host: HostKey, rpc: RpcConnection, sessionId: string, slot: Pick<HTMLElement, 'replaceChildren'>): AcquiredTerminal {
+  ensureStoreWatcher(host)
   if (poolRpc !== rpc) {
     retireAll()
     poolRpc = rpc

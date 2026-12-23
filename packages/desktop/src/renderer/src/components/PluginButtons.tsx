@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import type { PluginCommandTarget } from '@antumi/protocol'
-import { useCore } from '../core-store'
+import { useCore, useHostKey } from '../core-store'
 import { t, useLocale } from '../i18n'
 import { pluginButtons, type PluginButtonPlace } from '../plugin-buttons'
 import { commandArgs, commandKey, PLUGIN_COMMANDS_FEATURE, runPluginCommand, usePluginCommandRuns } from '../plugin-command-run'
@@ -16,6 +16,7 @@ import './plugin-buttons.css'
 // and one menu of them all where they do not all fit. Which is which in a narrow window is the
 // stylesheet's: a second button or more gives way to the menu.
 export function PluginButtons({ place, target, side }: { place: PluginButtonPlace; target?: PluginCommandTarget; side?: 'top' | 'top-end' }) {
+  const host = useHostKey()
   const running = usePluginCommandRuns((state) => state.running)
   const trigger = useRef<HTMLButtonElement>(null)
   const [at, setAt] = useState<MenuPoint | null>(null)
@@ -28,7 +29,7 @@ export function PluginButtons({ place, target, side }: { place: PluginButtonPlac
       // Not disabled while it runs: that would drop the focus, and a second start is refused anyway.
       return <button key={commandKey(pluginId, command)} type="button" className="tool-button" aria-label={t('PluginButtons.of', { title, plugin })}
         aria-busy={busy} aria-disabled={busy} data-tooltip={busy ? t('PluginCommands.running', { title }) : `${title} · ${plugin}`} data-tooltip-side={side}
-        onClick={() => void runPluginCommand({ pluginId, command, title }, commandArgs(target))}>
+        onClick={() => void runPluginCommand(host, { pluginId, command, title }, commandArgs(target))}>
         {busy ? <Spinner /> : <PluginIconMark icon={icon} />}
       </button>
     })}

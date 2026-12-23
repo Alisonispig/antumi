@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { activatedSkillNames, agentDescriptor, AGENT_KINDS, type AgentKind, type LocalSkillFolder, type SkillRef, type SkillRepo } from '@antumi/protocol'
-import { perform } from '../core-store'
+import { usePerform } from '../core-store'
 import { t } from '../i18n'
 import { agentLabel } from '../labels'
 
@@ -23,6 +23,7 @@ export function antumiSkillAgents(repos: readonly SkillRepo[], fallback: readonl
 // The skills agents load by themselves from the user's own folders: read here, changed by the user
 // in those folders, as Antumi never touches them.
 export function LocalSkillsList({ repos, fallback }: { repos: readonly SkillRepo[]; fallback: readonly SkillRef[] }) {
+  const perform = usePerform()
   const [folders, setFolders] = useState<LocalSkillFolder[] | null>(null)
   const [loading, setLoading] = useState(false)
   const load = async () => {

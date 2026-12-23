@@ -1,10 +1,11 @@
 import { useEffect } from 'react'
 import { create } from 'zustand'
 import type { AgentCliStatus, AgentKind } from '@antumi/protocol'
-import type { BackendLocationState } from '../../shared/backend-location'
+import type { BackendLocationState, HostKey } from '../../shared/backend-location'
 import { mergeCliStatuses } from './agent-cli-state'
-import { receivePlugins, useCore } from './core-store'
+import { receivePlugins, useCore, useHostKey } from './core-store'
 import { setPreference, usePreferences, type Preferences } from './preferences'
+import { coreOf } from './hosts'
 
 export const useMaintenanceUpdates = create<{ checking: boolean; error: string | null }>(() => ({ checking: false, error: null }))
 let checkingRpc: ReturnType<typeof useCore.getState>['rpc'] = null
@@ -29,24 +30,24 @@ export function ignoreAgentUpdate(scope: string, agent: AgentKind, version: stri
   })
 }
 
-export async function checkMaintenanceUpdates(refresh = false): Promise<void> {
-  const rpc = useCore.getState().rpc
+export async function checkMaintenanceUpdates(host: HostKey, refresh = false): Promise<void> {
+  const rpc = coreOf(host).getState().rpc
   if (!rpc || checkingRpc === rpc) return
   checkingRpc = rpc
   useMaintenanceUpdates.setState({ checking: true, error: null })
   try {
     const results = await Promise.allSettled([
       rpc.features.includes('agent-cli-maintenance') ? rpc.call('system.agentCliStatus', { refresh }).then((statuses) => {
-        if (useCore.getState().rpc === rpc) useCore.setState((s) => ({ agentCli: mergeCliStatuses(s.agentCli, statuses) }))
+        if (coreOf(host).getState().rpc === rpc) coreOf(host).setState((s) => ({ agentCli: mergeCliStatuses(s.agentCli, statuses) }))
       }) : undefined,
-      rpc.features.includes('plugin-update-check') && !useCore.getState().pluginsState?.unreadable ? rpc.call('plugins.checkUpdates', { refresh }).then((plugins) => {
-        if (useCore.getState().rpc === rpc) receivePlugins(plugins)
+      rpc.features.includes('plugin-update-check') && !coreOf(host).getState().pluginsState?.unreadable ? rpc.call('plugins.checkUpdates', { refresh }).then((plugins) => {
+        if (coreOf(host).getState().rpc === rpc) receivePlugins(host, plugins)
       }) : undefined
     ])
     const failure = results.find((result) => result.status === 'rejected')
     if (failure?.status === 'rejected') throw failure.reason
   } catch (error) {
-    if (useCore.getState().rpc === rpc) useMaintenanceUpdates.setState({ error: error instanceof Error ? error.message : String(error) })
+    if (coreOf(host).getState().rpc === rpc) useMaintenanceUpdates.setState({ error: error instanceof Error ? error.message : String(error) })
   } finally {
     if (checkingRpc === rpc) {
       checkingRpc = null
@@ -57,11 +58,12 @@ export async function checkMaintenanceUpdates(refresh = false): Promise<void> {
 
 // Only the workspace subscribes, so panel windows never start another polling loop.
 export function useMaintenancePolling(): void {
+  const host = useHostKey()
   const rpc = useCore((s) => s.rpc)
   useEffect(() => {
     if (!rpc) return
-    const first = setTimeout(() => void checkMaintenanceUpdates(), 8000)
-    const interval = setInterval(() => void checkMaintenanceUpdates(), 60 * 60_000)
+    const first = setTimeout(() => void checkMaintenanceUpdates(host), 8000)
+    const interval = setInterval(() => void checkMaintenanceUpdates(host), 60 * 60_000)
     return () => { clearTimeout(first); clearInterval(interval) }
-  }, [rpc])
+  }, [rpc, host])
 }

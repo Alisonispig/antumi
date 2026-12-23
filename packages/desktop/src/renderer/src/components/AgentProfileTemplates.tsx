@@ -3,7 +3,7 @@ import type { AgentProfileDraft } from '@antumi/protocol'
 import { AGENT_PROFILE_TEMPLATES, AGENT_PROFILE_TEMPLATE_SCENES, startingAgent, templatesIn, type AgentProfileTemplate, type AgentProfileTemplateTab } from '../agent-profile-templates'
 import { draftAskers, requestAgentProfileDraft, type DraftFailure } from '../agent-profile-drafting'
 import { useOccludesBrowser } from '../browser-occlusion'
-import { openConversationDraft, useCore } from '../core-store'
+import { openConversationDraft, useCore, useHostKey } from '../core-store'
 import { useInstalledAgents } from '../installed-agents'
 import { usePreferences } from '../preferences'
 import { t } from '../i18n'
@@ -27,6 +27,7 @@ export function AgentProfileTemplatesDialog({ description, onDescriptionChange, 
   onImportMarkdown?: () => void
   onClose: () => void
 }) {
+  const host = useHostKey()
   useOccludesBrowser()
   const dialog = useRef<HTMLDialogElement>(null)
   const titleId = useId()
@@ -83,7 +84,7 @@ export function AgentProfileTemplatesDialog({ description, onDescriptionChange, 
           <button type="button" className="button primary" disabled={!text || asking || !rpc} onClick={() => void generate()}>{asking ? <><Spinner />{t('AgentDraft.generating')}</> : <><SparkIcon />{t('AgentDraft.generate')}</>}</button>
         </div>
       </section>
-        : <p className="agent-template-dialog-description muted">{t('AgentTemplates.chooseHint')}<button type="button" className="link-button" onClick={() => choose(() => { onClose(); openConversationDraft() })}>{t('AgentsPageHeader.openNewConversation')}</button></p>}
+        : <p className="agent-template-dialog-description muted">{t('AgentTemplates.chooseHint')}<button type="button" className="link-button" onClick={() => choose(() => { onClose(); openConversationDraft(host) })}>{t('AgentsPageHeader.openNewConversation')}</button></p>}
       <section className="agent-profile-templates" aria-labelledby={templatesId} inert={asking} data-busy={asking || undefined}>
         <div className="agent-template-head">
           <h3 id={templatesId}>{t(draftSupported ? 'AgentTemplates.orTemplate' : 'AgentTemplates.fromTemplateHeading')}</h3>

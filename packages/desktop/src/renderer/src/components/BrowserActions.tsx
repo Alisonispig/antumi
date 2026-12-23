@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { BrowserCaptureMode, BrowserTab } from '@antumi/protocol'
 import { browserContextText, browserConversationChoices, browserConversationTarget, sendBrowserContextToComposer, shownChoices } from '../browser-context'
-import { perform, useCore, useWindowAndCore } from '../core-store'
+import { useCore, useWindowAndCore, useHostKey, usePerform } from '../core-store'
 import { useWindow } from '../window-store'
 import { t } from '../i18n'
 import { setPreference, usePreferences } from '../preferences'
@@ -12,13 +12,15 @@ import { BrowserDiagnostics } from './BrowserDiagnostics'
 import './browser-actions.css'
 
 export function BrowserCaptureButton({ tab }: { tab: BrowserTab }) {
+  const host = useHostKey()
+  const perform = usePerform()
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState<BrowserCaptureMode | null>(null)
   const [done, setDone] = useState(false)
   const includeStyles = usePreferences((state) => state.browserCaptureStyles)
   const active = useRef(false)
   const close = useCallback(() => setOpen(false), [])
-  const cancel = useCallback(() => { void perform((rpc) => rpc.call('browser.cancelCapture', { tabId: tab.id })) }, [tab.id])
+  const cancel = useCallback(() => { void perform((rpc) => rpc.call('browser.cancelCapture', { tabId: tab.id })) }, [tab.id, perform])
   useEffect(() => {
     if (!busy) return
     const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') { event.preventDefault(); cancel() } }
@@ -35,7 +37,7 @@ export function BrowserCaptureButton({ tab }: { tab: BrowserTab }) {
     try {
       const context = await perform((rpc) => rpc.call('browser.capture', { tabId: tab.id, mode, accent }))
       if (!context) { if (mode === 'selection') useWindow.setState({ error: t('BrowserActions.noSelection') }); return }
-      setDone(await sendBrowserContextToComposer(tab, browserContextText(context, tab.id, { includeStyles: usePreferences.getState().browserCaptureStyles }), context.image ? [context.image] : []))
+      setDone(await sendBrowserContextToComposer(host, tab, browserContextText(context, tab.id, { includeStyles: usePreferences.getState().browserCaptureStyles }), context.image ? [context.image] : []))
     } finally { active.current = false; setBusy(null) }
   }
   return <>
@@ -64,6 +66,7 @@ export function BrowserCaptureButton({ tab }: { tab: BrowserTab }) {
 const CHOICES_PAGE = 15
 
 export function BrowserShareButton({ tab }: { tab: BrowserTab }) {
+  const perform = usePerform()
   const [open, setOpen] = useState(false)
   const close = useCallback(() => setOpen(false), [])
   const conversations = useCore((state) => state.conversations)
@@ -105,6 +108,7 @@ export function BrowserShareButton({ tab }: { tab: BrowserTab }) {
 }
 
 export function BrowserDeveloperButton({ tab }: { tab: BrowserTab }) {
+  const perform = usePerform()
   const [open, setOpen] = useState(false)
   const [diagnostics, setDiagnostics] = useState(false)
   const close = useCallback(() => setOpen(false), [])

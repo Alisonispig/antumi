@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
 import { AGENT_KINDS, type AgentKind, type ModelProvider, type ProviderPlanUsage } from '@antumi/protocol'
 import { t } from '../i18n'
-import { refreshUsage, setChatSettings, useAccountsSupported, useCore } from '../core-store'
+import { refreshUsage, setChatSettings, useAccountsSupported, useCore, useHostKey } from '../core-store'
 import { setSettingsOpen } from '../window-store'
 import { setPreference, usePreferences } from '../preferences'
 import { agentLabel } from '../labels'
@@ -68,13 +68,14 @@ function QuotaPluginRow({ quota, disabled }: { quota: ShownPluginQuota; disabled
 }
 
 export function UsageSettings() {
+  const host = useHostKey()
   const showUsage = usePreferences((s) => s.showUsage)
   const usage = useCore((s) => s.usage)
   const connected = useCore((s) => s.connection === 'connected')
   const accountsSupported = useAccountsSupported()
   const automation = useCore((s) => s.rpc?.features.includes('usage-analytics') ?? false)
   const [refreshing, setRefreshing] = useState(false)
-  const refresh = async () => { setRefreshing(true); try { await refreshUsage() } finally { setRefreshing(false) } }
+  const refresh = async () => { setRefreshing(true); try { await refreshUsage(host) } finally { setRefreshing(false) } }
   const disabled = usePreferences((s) => s.disabledAgents)
   const agents = AGENT_KINDS.filter((agent) => usage?.[agent] !== undefined && !disabled.includes(agent))
   const providers = useCore((s) => s.modelProviders)
@@ -138,7 +139,7 @@ export function UsageSettings() {
           label={t('SettingsPage.showServiceWideResetAnnouncements')}
           description={t('SettingsPage.showUpcomingAndRecentResetsWhenServicesSuch')}
           control={(labelId) => (
-            <Toggle labelId={labelId} checked={announcements} onChange={(next) => void setChatSettings({ resetAnnouncements: next })} />
+            <Toggle labelId={labelId} checked={announcements} onChange={(next) => void setChatSettings(host, { resetAnnouncements: next })} />
           )}
         />
       )}

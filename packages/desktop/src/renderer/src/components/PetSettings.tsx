@@ -18,7 +18,7 @@ import {
 } from '../pet-library'
 import { playPetSound } from '../pet-sound'
 import { pluginOwnerName } from '../plugin-owner-name'
-import { useCore } from '../core-store'
+import { useCore, useHostKey } from '../core-store'
 import { DEFAULT_PREFERENCES, setPreference, usePreferences } from '../preferences'
 import { PetCommunityBrowser } from './PetCommunityBrowser'
 import { PetCreationGuide } from './PetCreationGuide'
@@ -54,6 +54,7 @@ export function nextPreviewAfterRemove(preview: PetPreviewTarget | null, removed
 }
 
 export function PetStylePicker({ labelId }: { labelId: string }) {
+  const host = useHostKey()
   const selected = usePreferences((s) => s.petStyle)
   useLocale((s) => s.language)
   const { state, ready, supported, ecosystemSupported } = usePetLibrary()
@@ -64,7 +65,7 @@ export function PetStylePicker({ labelId }: { labelId: string }) {
   const [modalBusy, setModalBusy] = useState(false)
   const [modalError, setModalError] = useState<{ target: PetPreviewTarget; message: string } | null>(null)
 
-  useEffect(() => { if (supported) void refreshPets().catch(() => {}) }, [supported])
+  useEffect(() => { if (supported) void refreshPets(host).catch(() => {}) }, [supported, host])
 
   const builtin = builtinEntry()
   const officialEntries: PetMetadata[] = [
@@ -79,7 +80,7 @@ export function PetStylePicker({ labelId }: { labelId: string }) {
   const choose = async (id: string, update = false) => {
     const request = nextPetSelectionIntent(); setProblem(null)
     try {
-      if (id !== 'clay' && (update || !state.installed.some((p) => p.id === id))) await installPet(id)
+      if (id !== 'clay' && (update || !state.installed.some((p) => p.id === id))) await installPet(host, id)
       if (isLatestPetSelectionIntent(request)) setPreference('petStyle', id)
     } catch (error) {
       if (error instanceof RpcError && error.reason === 'pet-cancelled') return
@@ -97,7 +98,7 @@ export function PetStylePicker({ labelId }: { labelId: string }) {
       setProblem(null)
     }
     try {
-      await removePet(id)
+      await removePet(host, id)
       if (usePreferences.getState().petStyle === id) setPreference('petStyle', 'clay')
       setPreview((current) => nextPreviewAfterRemove(current, id))
     } catch {
@@ -117,10 +118,10 @@ export function PetStylePicker({ labelId }: { labelId: string }) {
     setModalBusy(true); setModalError(null)
     try {
       if (preview.kind === 'community') {
-        const result = await installCommunityPet(preview.entry.slug, preview.entry, 'rename')
+        const result = await installCommunityPet(host, preview.entry.slug, preview.entry, 'rename')
         if (isLatestPetSelectionIntent(request)) setPreference('petStyle', result.pet.id)
       } else {
-        await installPet(preview.entry.id)
+        await installPet(host, preview.entry.id)
         if (isLatestPetSelectionIntent(request)) setPreference('petStyle', preview.entry.id)
       }
     } catch (error) {
@@ -187,7 +188,7 @@ export function PetStylePicker({ labelId }: { labelId: string }) {
             <button
               type="button"
               className="button ghost"
-              onClick={() => { nextPetSelectionIntent(); void cancelPet(entry.id).catch(() => setProblem(t('Pet.downloadFailed'))) }}
+              onClick={() => { nextPetSelectionIntent(); void cancelPet(host, entry.id).catch(() => setProblem(t('Pet.downloadFailed'))) }}
             >
               {t('Pet.cancelDownload')}
             </button>
@@ -322,7 +323,7 @@ export function PetStylePicker({ labelId }: { labelId: string }) {
             setPreview(null)
           }}
           onInstall={() => void handleModalInstall()}
-          onCancelDownload={(id) => { nextPetSelectionIntent(); void cancelPet(id).catch(() => {}) }}
+          onCancelDownload={(id) => { nextPetSelectionIntent(); void cancelPet(host, id).catch(() => {}) }}
           onRemove={(id) => void remove(id, preview)}
         />
       )}

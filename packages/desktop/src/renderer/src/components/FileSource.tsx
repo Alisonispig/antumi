@@ -8,7 +8,7 @@ import { Compartment, EditorState, Prec, type Text } from '@codemirror/state'
 import { drawSelection, EditorView, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers } from '@codemirror/view'
 import { indentationMarkers } from '@replit/codemirror-indentation-markers'
 import { tags } from '@lezer/highlight'
-import { perform } from '../core-store'
+import { usePerform } from '../core-store'
 import { dropFileDraft, fileDraft, fileScopeKey, fileScopeParams, keepFileDraft, markedDirty, registerFileDraft, saveFileScroll, updateFileTabs, useFileTabs, type FileScope, type FileTab } from '../file-tabs'
 import { copyFileText } from '../file-actions'
 import { fileQuoteText, quoteFileInChat, selectedFilePassage, useFileQuoteTarget } from '../file-quotes'
@@ -92,6 +92,7 @@ type Notice = 'disk' | 'conflict' | null
 export function FileSource({ scope, tab, disk, wrap, writable, preview, ref }: {
   scope: FileScope; tab: FileTab; disk: FileDisk; wrap: boolean; writable: boolean; preview: boolean; ref?: Ref<FileSourceHandle>
 }) {
+  const perform = usePerform()
   const key = fileScopeKey(scope)
   const markdownTheme = usePreferences((state) => state.markdownTheme)
   const markdownThemePacks = useMarkdownThemePacks()

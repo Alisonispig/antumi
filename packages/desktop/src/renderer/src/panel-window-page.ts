@@ -6,6 +6,7 @@ import { showFilesPanel } from './core-store'
 import { useWindow } from './window-store'
 import { FilesSnapshot, PanelCommand, panelKindFromHash, type PanelHandoff, type PanelKind } from '../../shared/panel-window'
 import { panelContext } from './panel-window-context'
+import type { HostKey } from '../../shared/backend-location'
 
 export function thisPanelKind(): PanelKind | null {
   return panelKindFromHash(location.hash)
@@ -51,7 +52,7 @@ function focusAddress(): void {
   focus(20)
 }
 
-function apply(command: PanelCommand): void {
+function apply(host: HostKey, command: PanelCommand): void {
   if (command.type === 'context') {
     useWindow.setState({
       section: command.section,
@@ -75,11 +76,11 @@ function apply(command: PanelCommand): void {
     return
   }
   if (command.type === 'focus-conversation') {
-    focusBrowserConversation(command.conversationId)
+    focusBrowserConversation(host, command.conversationId)
     return
   }
   if (command.type === 'focus-tab') {
-    focusBrowserTab(command.tabId, ALL_TABS)
+    focusBrowserTab(host, command.tabId, ALL_TABS)
     return
   }
   if (command.type === 'select-terminal') {
@@ -87,16 +88,16 @@ function apply(command: PanelCommand): void {
     return
   }
   if (command.type === 'show-files') {
-    showFilesPanel(command.scope)
+    showFilesPanel(host, command.scope)
     return
   }
   if (command.type === 'open-file') {
-    showResolvedFile(command.scope, command.file, command.line)
+    showResolvedFile(host, command.scope, command.file, command.line)
     return
   }
   if (command.type === 'reveal-folder') {
     updateFileTabs(fileScopeKey(command.scope), (state) => revealedFolder({ ...state, tree: true }, command.scope.roots, command.folder))
-    showFilesPanel(command.scope)
+    showFilesPanel(host, command.scope)
     return
   }
   importFileTabs(command.snapshot)
@@ -104,12 +105,12 @@ function apply(command: PanelCommand): void {
 }
 
 // Commands from the main window. Registered before the first paint, so the opening snapshot is not missed.
-export function startPanelWindowPage(): void {
+export function startPanelWindowPage(host: HostKey): void {
   if (!thisPanelKind()) return
   document.documentElement.dataset.window = 'panel'
   onPanelCommand((raw) => {
     const parsed = PanelCommand.safeParse(raw)
-    if (parsed.success) apply(parsed.data)
+    if (parsed.success) apply(host, parsed.data)
   })
   onPanelRequestClose(() => hideThisPanel())
 }

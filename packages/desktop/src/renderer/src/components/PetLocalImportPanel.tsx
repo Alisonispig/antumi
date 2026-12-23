@@ -6,6 +6,7 @@ import { importLocalPet, isLatestPetSelectionIntent, nextPetSelectionIntent, sca
 import { setPreference } from '../preferences'
 import { formatBadgeLabel } from './PetDetailModal'
 import { DownloadIcon, FolderIcon, SearchIcon } from './icons'
+import { useHostKey } from '../core-store'
 
 export function describePetImportError(error: unknown): string {
   if (error instanceof RpcError) {
@@ -33,6 +34,7 @@ export function PetLocalImportPanel({ ecosystemSupported, onImported }: {
   ecosystemSupported: boolean
   onImported?: (result: PetImportResult) => void
 }) {
+  const host = useHostKey()
   const [scanning, setScanning] = useState(false)
   const [scannedOnce, setScannedOnce] = useState(false)
   const [candidates, setCandidates] = useState<PetLocalScanCandidate[]>([])
@@ -56,7 +58,7 @@ export function PetLocalImportPanel({ ecosystemSupported, onImported }: {
     setNotice(null)
     setPendingConflict(null)
     try {
-      const result = await importLocalPet(sourcePath, conflict, source)
+      const result = await importLocalPet(host, sourcePath, conflict, source)
       if (isLatestPetSelectionIntent(token)) setPreference('petStyle', result.pet.id)
       onImported?.(result)
       const localizedName = contentText(result.pet.name)
@@ -66,7 +68,7 @@ export function PetLocalImportPanel({ ecosystemSupported, onImported }: {
           : t('Pet.importSuccess', { name: localizedName || result.pet.id })
       )
       if (scannedOnce) {
-        const refreshed = await scanLocalPets().catch(() => null)
+        const refreshed = await scanLocalPets(host).catch(() => null)
         if (refreshed) setCandidates(refreshed)
       }
     } catch (caught) {
@@ -99,7 +101,7 @@ export function PetLocalImportPanel({ ecosystemSupported, onImported }: {
     setNotice(null)
     setPendingConflict(null)
     try {
-      const found = await scanLocalPets()
+      const found = await scanLocalPets(host)
       setCandidates(found)
       setScannedOnce(true)
     } catch (caught) {

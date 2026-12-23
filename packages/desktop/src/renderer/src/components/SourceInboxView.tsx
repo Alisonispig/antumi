@@ -6,7 +6,7 @@ import { SourceCommentBadge } from './SourceUpdatesPanel'
 import { getLanguage, t, tr } from '../i18n'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import type { SourceInbox, SourceIssue, Task } from '@antumi/protocol'
-import { openConversationDraft, perform, selectConversation, selectTask, setInboxOpen, useCore, useSourceInvestigateSupported } from '../core-store'
+import { openConversationDraft, selectConversation, selectTask, setInboxOpen, useCore, useSourceInvestigateSupported, useHostKey, usePerform } from '../core-store'
 import { setInboxTab, setSettingsOpen, useWindow } from '../window-store'
 import { defaultAgent } from '../default-agent'
 import { sourceProblemText } from '../labels'
@@ -105,6 +105,8 @@ function InboxSection({
   tabs?: ReactNode
   onImported: (task: Task) => void
 }) {
+  const host = useHostKey()
+  const perform = usePerform()
   const tasks = useCore((s) => s.tasks)
   const conversations = useCore((s) => s.conversations)
   const investigateSupported = useSourceInvestigateSupported()
@@ -151,14 +153,14 @@ function InboxSection({
   }
   const importIssue = (key: string) =>
     act(key, async () => {
-      const task = await perform((rpc) => rpc.call('sources.import', { ...target, key, agent: defaultAgent(tasks, conversations) }))
+      const task = await perform((rpc) => rpc.call('sources.import', { ...target, key, agent: defaultAgent(host, tasks, conversations) }))
       if (task) {
         setSelectedKey((selected) => selected === key ? null : selected)
         onImported(task)
       }
     })
   // The new-conversation page, with the issue on it: the agent, projects and mode are picked there.
-  const investigate = (issue: SourceIssue) => openConversationDraft(investigationProjects(inboxKey(inbox)),
+  const investigate = (issue: SourceIssue) => openConversationDraft(host, investigationProjects(inboxKey(inbox)),
     { provider: inbox.provider, instance: inbox.instance, key: issue.key, title: issue.title, url: issue.url, source: name })
   // The conversation looking into it, while it is still here to open.
   const lookedInto = (issue: SourceIssue) => (issue.conversationId && conversations[issue.conversationId] ? issue.conversationId : null)

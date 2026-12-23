@@ -2,7 +2,7 @@ import { localized, t, tr, useLocale } from '../i18n'
 import { useChatTypeface } from '../chat-typeface'
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { agentDescriptor, checkDiscussionAction, checkEditDiscussionProjects, checkRemoveDiscussionMember, currentTopic, memberLetter, researchRound, researchSteps, reviewRound, reviewSteps, stepwise, type ChatImage, type Discussion, type DiscussionAction, type DiscussionMember, type DiscussionPost, type DiscussionTextFile, type ReviewStep } from '@antumi/protocol'
-import { useCore, useDiscussionFormatsSupported, useDiscussionMembersSupported, useDiscussionPresetsSupported, useDiscussionProjectBindSupported, useDiscussionProjectsSupported } from '../core-store'
+import { useCore, useDiscussionFormatsSupported, useDiscussionMembersSupported, useDiscussionPresetsSupported, useDiscussionProjectBindSupported, useDiscussionProjectsSupported, useHostKey } from '../core-store'
 import { openDiscussionDraft, openDiscussionDraftWith, openOverview, openSaveDiscussionPreset, setNewTaskOpen } from '../window-store'
 import { archiveDiscussion, controlDiscussion, discussionProgress, EVERYONE, loadDiscussionPosts, removeDiscussionMember, setDiscussionProjects, MEMBER_STATUS_LABEL, renameDiscussion, useDiscussionPosts } from '../discussions'
 import { useDiscussionComposer } from '../discussion-composer-drafts'
@@ -103,6 +103,7 @@ function MemberChip({ member, chair, seat, onMention, leaveBlocker, onLeave }: {
   leaveBlocker: string | null
   onLeave: (() => void) | null
 }) {
+  const host = useHostKey()
   const status = MEMBER_STATUS_LABEL[member.status]
   return (
     <li className="discussion-member" data-status={member.status}>
@@ -110,7 +111,7 @@ function MemberChip({ member, chair, seat, onMention, leaveBlocker, onLeave }: {
         type="button"
         className="discussion-member-open"
         data-tooltip={t('DiscussionView.clickToViewToolCallsAndApprovalRequests', { value1: member.role ? t('DiscussionView.position', { value1: member.role }) : '' })}
-        onClick={() => void openMember(member)}
+        onClick={() => void openMember(host, member)}
       >
         <span className="discussion-member-mark"><DiscussionMemberMark member={member} /></span>
         <span className="discussion-member-name">{member.name}</span>

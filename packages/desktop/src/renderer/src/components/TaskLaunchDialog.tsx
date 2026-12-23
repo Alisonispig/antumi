@@ -4,7 +4,7 @@ import { t } from '../i18n'
 import { useEffect, useRef, useState } from 'react'
 import { agentDescriptor, ChatPermissionMode, checkStart, checkStartMode, heldMode, isAuthoritativeCatalog, type AgentKind, type Task } from '@antumi/protocol'
 import { agentDefaultModelChoice, resolveEffectiveModelChoice, resolveModel, useAgentCatalog, type ModelChoice } from '../agent-models'
-import { openChatWhileStarting, updateTask, useCore } from '../core-store'
+import { openChatWhileStarting, updateTask, useCore, useHostKey } from '../core-store'
 import { dismissError, useWindow } from '../window-store'
 import { performStart } from '../start-report'
 import { useInstalledAgents } from '../installed-agents'
@@ -21,6 +21,7 @@ import { OtherProjectsHint } from './OtherProjectsHint'
 import { providerFor } from '../model-provider-choice'
 import { taskProfile } from '../task-profile'
 import { executorValue, pickedExecutor, profileOptions, useTaskProfiles } from './TaskExecutorPicker'
+import { coreOf } from '../hosts'
 
 
 function closeTaskLaunch() {
@@ -37,6 +38,7 @@ export function TaskLaunchDialog({ taskId }: { taskId: string }) {
 }
 
 function LaunchForm({ task, onSquad }: { task: Task; onSquad(): void }) {
+  const host = useHostKey()
   useOccludesBrowser()
   const dialog = useRef<HTMLDialogElement>(null)
   const installed = useInstalledAgents()
@@ -125,7 +127,7 @@ function LaunchForm({ task, onSquad }: { task: Task; onSquad(): void }) {
   // from then on is the app's, not the closed dialog's.
   const submit = async () => {
     // On a provider it spends the provider's plan, not the agent's own quota.
-    if (!agent || busy || blocker || (!providerId && !await confirmQuota(agent, modelText(model)))) return
+    if (!agent || busy || blocker || (!providerId && !await confirmQuota(host, agent, modelText(model)))) return
     setBusy(true)
     dismissError()
     const moved = profileId ? profileId !== task.profileId : agent !== task.agent || Boolean(task.profileId)
@@ -141,7 +143,7 @@ function LaunchForm({ task, onSquad }: { task: Task; onSquad(): void }) {
       ...(providersSupported && !providerFixed && !profileId ? { modelProvider: providerId } : {})
     }
     closeTaskLaunch()
-    await openChatWhileStarting(task.id, () => performStart(() => useCore.getState().tasks[task.id]?.conversationId, (connection) => connection.call('tasks.start', params)))
+    await openChatWhileStarting(task.id, () => performStart(host, () => coreOf(host).getState().tasks[task.id]?.conversationId, (connection) => connection.call('tasks.start', params)))
   }
 
   return (

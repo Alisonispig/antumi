@@ -8,6 +8,8 @@ import { useNearView } from '../near-view'
 import { CheckIcon, CloseIcon, CopyIcon, DocumentIcon, ImageIcon, PlusIcon, SearchIcon } from './icons'
 import { ImageViewer } from './ImageViewer'
 import { Popover } from './Popover'
+import type { HostKey } from '../../../shared/backend-location'
+import { useHostKey } from '../core-store'
 
 // Images the composer holds for its next message, uploaded as they come from a paste, a drop or
 // the picker, so that sending only names them. `initial`: those of a draft kept from before.
@@ -17,11 +19,12 @@ export function useComposerImages(initial: readonly ChatImage[] = []) {
 }
 
 export function useImageUploads(images: ChatImage[], setImages: Dispatch<SetStateAction<ChatImage[]>>) {
+  const host = useHostKey()
   const [uploading, setUploading] = useState(0)
-  return { images, uploading, ...composerImageInput(images, setImages, uploading, setUploading) }
+  return { images, uploading, ...composerImageInput(host, images, setImages, uploading, setUploading) }
 }
 
-export function composerImageInput(
+export function composerImageInput(host: HostKey, 
   images: readonly ChatImage[],
   setImages: (update: (current: readonly ChatImage[]) => ChatImage[]) => void,
   uploading: number,
@@ -34,7 +37,7 @@ export function composerImageInput(
     }
     setUploading((count) => count + files.length)
     try {
-      const uploaded = await uploadImageFiles(await Promise.all(files.map(fitChatImage)))
+      const uploaded = await uploadImageFiles(host, await Promise.all(files.map(fitChatImage)))
       setImages((current) => {
         const known = new Set(current.map((image) => image.id))
         const fresh = uploaded.filter((image) => !known.has(image.id)).map(({ id, width, height }) => ({ id, width, height }))

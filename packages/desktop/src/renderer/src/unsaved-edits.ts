@@ -2,9 +2,10 @@ import { t } from './i18n'
 import { z } from 'zod'
 import { create } from 'zustand'
 import { RpcError } from '@antumi/protocol'
-import { useCore } from './core-store'
 import { useWindow } from './window-store'
 import { reasonText } from './labels'
+import { coreOf } from './hosts'
+import type { HostKey } from '../../shared/backend-location'
 
 // Task text typed here that core hasn't confirmed yet. It is kept in localStorage and resent
 // until core takes it, so a save that fails (core down, connection dropped) is not lost, even
@@ -61,10 +62,10 @@ function drop(key: string): void {
 
 const inFlight = new Set<string>()
 
-async function send(key: string): Promise<void> {
+async function send(host: HostKey, key: string): Promise<void> {
   const edit = useUnsavedEdits.getState().edits[key]
   if (!edit || inFlight.has(key)) return
-  const { rpc } = useCore.getState()
+  const { rpc } = coreOf(host).getState()
   if (!rpc) {
     setSaveState(key, 'failed')
     return
@@ -96,13 +97,13 @@ async function send(key: string): Promise<void> {
   }
   // Typing went on while this one was in flight.
   const latest = useUnsavedEdits.getState().edits[key]
-  if (latest && latest.value !== edit.value) void send(key)
+  if (latest && latest.value !== edit.value) void send(host, key)
 }
 
-export function saveTaskText(taskId: string, field: Field, value: string): void {
+export function saveTaskText(host: HostKey, taskId: string, field: Field, value: string): void {
   const key = keyOf(taskId, field)
   useUnsavedEdits.setState((s) => ({ edits: { ...s.edits, [key]: { taskId, field, value } } }))
-  void send(key)
+  void send(host, key)
 }
 
 // What the user typed last, if core has not confirmed it yet; show it instead of core's copy.
@@ -119,14 +120,14 @@ export function useTaskSaveState(taskId: string): SaveState | null {
 }
 
 // Resends whatever is waiting once core is back, and every few seconds while it keeps failing.
-export function startUnsavedEditRetries(): void {
-  const retryAll = () => Object.keys(useUnsavedEdits.getState().edits).forEach((key) => void send(key))
-  useCore.subscribe((next, previous) => {
+export function startUnsavedEditRetries(host: HostKey): void {
+  const retryAll = () => Object.keys(useUnsavedEdits.getState().edits).forEach((key) => void send(host, key))
+  coreOf(host).subscribe((next, previous) => {
     if (next.rpc && next.rpc !== previous.rpc) retryAll()
   })
   setInterval(() => {
     const { edits, states } = useUnsavedEdits.getState()
-    Object.keys(edits).filter((key) => states[key] !== 'saving').forEach((key) => void send(key))
+    Object.keys(edits).filter((key) => states[key] !== 'saving').forEach((key) => void send(host, key))
   }, RETRY_MS)
   retryAll()
 }

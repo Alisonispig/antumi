@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { create } from 'zustand'
 import type { Channel, ChannelReadiness, ChannelTaskFeedback, ChannelTaskReport } from '@antumi/protocol'
-import { perform, useCore } from './core-store'
+import { useCore, usePerform } from './core-store'
 
 // Agents' channels on chat platforms (docs/CHANNELS.md), as core holds them: read once per
 // connection, then kept current by core's own word of every change.
@@ -71,6 +71,7 @@ export function setChannels(channels: Channel[]): void {
 
 // Every channel, or none where core has no channels.
 export function useChannels(): Channel[] {
+  const perform = usePerform()
   const rpc = useCore((state) => state.rpc)
   const supported = useChannelsSupported()
   useEffect(() => {
@@ -82,7 +83,7 @@ export function useChannels(): Channel[] {
       live = false
       off()
     }
-  }, [rpc, supported])
+  }, [rpc, supported, perform])
   return useChannelStore((state) => state.channels)
 }
 

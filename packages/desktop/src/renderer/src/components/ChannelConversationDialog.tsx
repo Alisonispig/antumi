@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { Conversation } from '@antumi/protocol'
 import { useOccludesBrowser } from '../browser-occlusion'
-import { perform } from '../core-store'
+import { usePerform } from '../core-store'
 import { useWindow } from '../window-store'
 import { t } from '../i18n'
 import { agentLabel } from '../labels'
@@ -14,6 +14,7 @@ import './agent-channels.css'
 // The whole of a conversation locked down for a chat platform's asker, read over the agent's page:
 // core lists no such conversation, so it is fetched by id and shown with nothing to answer in it.
 export function ChannelConversationDialog({ conversationId, onClose }: { conversationId: string; onClose: () => void }) {
+  const perform = usePerform()
   useOccludesBrowser()
   const dialog = useRef<HTMLDialogElement>(null)
   const titleId = useId()
@@ -32,7 +33,7 @@ export function ChannelConversationDialog({ conversationId, onClose }: { convers
       else setError(useWindow.getState().error ?? t('ChannelConversation.loadFailed'))
     })
     return () => { live = false }
-  }, [conversationId])
+  }, [conversationId, perform])
   const surface = useMemo(() => (conversation ? readOnlySurface(conversation) : null), [conversation])
   const close = () => {
     dialog.current?.close()

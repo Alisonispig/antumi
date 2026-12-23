@@ -1,7 +1,7 @@
 import { getLanguage, t, tr } from '../i18n'
 import { useCallback, useMemo, useState, type FormEvent, type KeyboardEvent } from 'react'
 import type { Terminal, TerminalCommand } from '@antumi/protocol'
-import { deleteTerminalCommand, saveTerminalCommand, useCore } from '../core-store'
+import { deleteTerminalCommand, saveTerminalCommand, useCore, useHostKey } from '../core-store'
 import { showError } from '../window-store'
 import { isShortcut, useShortcutLabel } from '../keyboard-shortcuts'
 import { commandTitle, offeredCommands, terminalProject } from '../terminal-commands'
@@ -26,6 +26,7 @@ function moveFocus(event: KeyboardEvent<HTMLElement>) {
 }
 
 function CommandRow({ command, onSend, onEdit }: { command: TerminalCommand; onSend: () => void; onEdit: () => void }) {
+  const host = useHostKey()
   const [confirming, setConfirming] = useState(false)
   const title = commandTitle(command)
   return (
@@ -52,7 +53,7 @@ function CommandRow({ command, onSend, onEdit }: { command: TerminalCommand; onS
         data-confirming={confirming || undefined}
         aria-label={confirming ? t('TerminalCommandsMenu.confirmDeletionOf', { title: title }) : t('TerminalCommandsMenu.delete', { title: title })}
         title={confirming ? t('TerminalCommandsMenu.clickAgainToDelete') : t('ChatCommandSettings.delete')}
-        onClick={() => (confirming ? deleteTerminalCommand(command.id) : setConfirming(true))}
+        onClick={() => (confirming ? deleteTerminalCommand(host, command.id) : setConfirming(true))}
         onBlur={() => setConfirming(false)}
       >
         {confirming ? t('ChatCommandSettings.delete') : '×'}
@@ -73,6 +74,7 @@ function CommandForm({
   onSaved: () => void
   onCancel: () => void
 }) {
+  const host = useHostKey()
   const submitKey = useShortcutLabel('submit-form')
   const [label, setLabel] = useState(draft.label)
   const [command, setCommand] = useState(draft.command)
@@ -85,7 +87,7 @@ function CommandForm({
     event?.preventDefault()
     if (!canSave) return
     setSaving(true)
-    const saved = await saveTerminalCommand({ id: draft.id, label: label.trim(), command: command.trim(), run, projectPath })
+    const saved = await saveTerminalCommand(host, { id: draft.id, label: label.trim(), command: command.trim(), run, projectPath })
     setSaving(false)
     if (saved) onSaved()
   }

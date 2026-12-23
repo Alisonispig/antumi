@@ -1,12 +1,14 @@
 import { MAX_CHAT_IMAGES, type BrowserPageContext, type BrowserTab, type ChatImage } from '@antumi/protocol'
 import { t } from './i18n'
 import { insertIntoComposer } from './composer-insertions'
-import { openConversationDraft, selectConversation, selectTask, useCore, type CoreState } from './core-store'
+import { openConversationDraft, selectConversation, selectTask, type CoreState } from './core-store'
 import { useWindow, type WindowState } from './window-store'
 import { focusChatInput } from './helper-conversations'
 import { composerDraft } from './composer-drafts'
 import { sendPanelBrowserContext } from './desktop-bridge'
 import { panelKindFromHash } from '../../shared/panel-window'
+import { coreOf } from './hosts'
+import type { HostKey } from '../../shared/backend-location'
 
 export function browserConversationTarget(w: WindowState, state: Pick<CoreState, 'conversations' | 'tasks'>, tab: BrowserTab): string | null {
   if (!w.overviewOpen && w.section === 'conversations' && w.conversationDraft) return null
@@ -51,8 +53,8 @@ export function mergeComposerImages(current: readonly ChatImage[], incoming: rea
   return [...current, ...incoming.filter((image) => !current.some((known) => known.id === image.id))].slice(0, MAX_CHAT_IMAGES)
 }
 
-export async function sendBrowserContextToComposer(tab: BrowserTab, text: string, images: readonly ChatImage[] = []): Promise<boolean> {
-  if (typeof location === 'undefined' || !panelKindFromHash(location.hash)) return insertBrowserContext(tab, text, images)
+export async function sendBrowserContextToComposer(host: HostKey, tab: BrowserTab, text: string, images: readonly ChatImage[] = []): Promise<boolean> {
+  if (typeof location === 'undefined' || !panelKindFromHash(location.hash)) return insertBrowserContext(host, tab, text, images)
   try {
     if (await sendPanelBrowserContext({ tab, text, images: [...images] })) return true
     useWindow.setState({ error: t('PanelWindow.sendFailed') })
@@ -63,11 +65,11 @@ export async function sendBrowserContextToComposer(tab: BrowserTab, text: string
 }
 
 // Only the main renderer owns composers and their pending insertions.
-export function insertBrowserContext(tab: BrowserTab, text: string, images: readonly ChatImage[] = []): boolean {
-  const state = useCore.getState()
+export function insertBrowserContext(host: HostKey, tab: BrowserTab, text: string, images: readonly ChatImage[] = []): boolean {
+  const state = coreOf(host).getState()
   const w = useWindow.getState()
   const target = browserConversationTarget(w, state, tab)
-  if (!target && !w.conversationDraft) openConversationDraft()
+  if (!target && !w.conversationDraft) openConversationDraft(host)
   const key = target ?? (w.conversationDraft ? w.conversationDraftFrom?.key ?? null : null)
   const draft = composerDraft(key)
   if (draft.images.length + images.filter((image) => !draft.images.some((known) => known.id === image.id)).length > MAX_CHAT_IMAGES) {

@@ -4,7 +4,7 @@ import { t, tr } from '../i18n'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { create } from 'zustand'
 import type { AgentKind } from '@antumi/protocol'
-import { perform, useCore } from '../core-store'
+import { useCore, useHostKey, usePerform } from '../core-store'
 import { setNewTaskOpen } from '../window-store'
 import { isShortcut, useShortcutLabel } from '../keyboard-shortcuts'
 import { defaultAgent } from '../default-agent'
@@ -15,6 +15,8 @@ import { ChatPicker } from './ChatPicker'
 import { FolderIcon } from './icons'
 import { parentDir, projectName, projectNames } from './ProjectPicker'
 import { executorOptions, executorValue, pickedExecutor, useTaskProfiles } from './TaskExecutorPicker'
+import { coreOf } from '../hosts'
+import type { HostKey } from '../../../shared/backend-location'
 
 // What is being written, kept while the board is away so a half-written title is still there.
 // Projects and agent are null until the first open, which takes them from the latest task; after
@@ -22,18 +24,20 @@ import { executorOptions, executorValue, pickedExecutor, useTaskProfiles } from 
 type QuickAdd = { open: boolean; title: string; repos: readonly string[] | null; agent: AgentKind | null | undefined; squadId: string | null; profileId: string | null }
 const useQuickAdd = create<QuickAdd>(() => ({ open: false, title: '', repos: null, agent: undefined, squadId: null, profileId: null }))
 
-export function openQuickAdd(): void {
-  const { tasks, conversations } = useCore.getState()
+export function openQuickAdd(host: HostKey): void {
+  const { tasks, conversations } = coreOf(host).getState()
   useQuickAdd.setState((s) => ({
     open: true,
     repos: s.repos ?? latestProjects(Object.values(tasks)),
-    agent: s.agent === undefined ? defaultAgent(tasks, conversations) : s.agent
+    agent: s.agent === undefined ? defaultAgent(host, tasks, conversations) : s.agent
   }))
 }
 
 // Writing a task down at the top of the pending column: Enter creates it and leaves the field for
 // the next, Shift+Enter carries it into the full dialog, Esc or a click elsewhere folds it away.
 export function TaskQuickAdd({ onCreated }: { onCreated: (id: string) => void }) {
+  const host = useHostKey()
+  const perform = usePerform()
   const quickAddKey = useShortcutLabel('quick-add-task')
   const submitKey = useShortcutLabel('quick-add-submit')
   const expandKey = useShortcutLabel('quick-add-expand')
@@ -71,7 +75,7 @@ export function TaskQuickAdd({ onCreated }: { onCreated: (id: string) => void })
 
   if (!open) {
     return (
-      <button type="button" className="task-quick-add-row" onClick={openQuickAdd}>{tr('TaskQuickAdd.writeATask', { value1: quickAddKey && <kbd>{quickAddKey}</kbd> })}</button>
+      <button type="button" className="task-quick-add-row" onClick={() => openQuickAdd(host)}>{tr('TaskQuickAdd.writeATask', { value1: quickAddKey && <kbd>{quickAddKey}</kbd> })}</button>
     )
   }
 
@@ -130,10 +134,11 @@ export function TaskQuickAdd({ onCreated }: { onCreated: (id: string) => void })
 // One project for the new task, from those used lately; several, or none, in the full dialog too.
 // What it has now stays a choice, even several at once, as the latest task may have left it.
 function ProjectPick({ repos }: { repos: readonly string[] }) {
+  const perform = usePerform()
   const [recent, setRecent] = useState<readonly string[]>([])
   useEffect(() => {
     void perform((rpc) => rpc.call('projects.recent', {})).then((found) => setRecent(found ?? []))
-  }, [])
+  }, [perform])
   const current = repos.join('\n')
   const browse = async () => {
     const picked = await pickFolder(repos[0] ? parentDir(repos[0]) : undefined)

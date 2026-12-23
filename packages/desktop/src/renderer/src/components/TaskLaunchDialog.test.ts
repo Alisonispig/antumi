@@ -2,10 +2,9 @@ import { Children, createElement, isValidElement, type ReactNode } from 'react'
 import type { StateCreator } from 'zustand'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Discussion, createRpcClient, AgentProfile, Squad, Task, type ChatCatalog, type ModelProvider, type RpcConnection } from '@antumi/protocol'
-import { useCore } from '../core-store'
 import { useWindow } from '../window-store'
 import { setLocale } from '../i18n'
-import { insideTestHost, renderToStaticMarkup } from '../test-host'
+import { insideTestHost, renderToStaticMarkup, testCore } from '../test-host'
 import { DEFAULT_PREFERENCES, usePreferences } from '../preferences'
 import { AgentRoutePicker } from './AgentRoutePicker'
 import { DelegationDialog } from './AgentDelegation'
@@ -175,7 +174,7 @@ describe('TaskLaunchDialog and DelegationDialog default model alignment', () => 
       client.receive(JSON.stringify({ jsonrpc: '2.0', id: request.id, result: saved ? null : draft }))
     })
     const rpc: RpcConnection = { ...client, features: ['source-start-repair', 'source-repair-permission', 'source-task-drafts', 'source-squads', 'squad-member-modes'], close() {}, closed: new Promise(() => {}) }
-    useCore.setState({ ...useCore.getInitialState(), rpc, squads: { [squad.id]: squad }, chatSettings: { promptSuggestions: true, unattendedMode: 'bypass' } }, true)
+    testCore.setState({ ...testCore.getInitialState(), rpc, squads: { [squad.id]: squad }, chatSettings: { promptSuggestions: true, unattendedMode: 'bypass' } }, true)
     useWindow.setState(useWindow.getInitialState(), true)
     function render() {
       let repair!: ReturnType<typeof useSourceRepair>
@@ -196,7 +195,7 @@ describe('TaskLaunchDialog and DelegationDialog default model alignment', () => 
     before.onChange('acceptEdits')
     const task = Task.parse({ ...draft.task, id: id(7), squadId: squad.id, sourceInvestigationConversationId: id(6),
       repos: [], dependsOn: [], status: 'pending', createdAt: 1, updatedAt: 1 })
-    useCore.setState({ tasks: { [task.id]: task } })
+    testCore.setState({ tasks: { [task.id]: task } })
     saved = true
     render()
     for (const effect of hookState.effects) effect()
@@ -214,13 +213,13 @@ describe('TaskLaunchDialog and DelegationDialog default model alignment', () => 
     const source = { provider: 'github' as const, instance: 'default', name: 'GitHub', key: 'repo/#42', title: 'Issue', url: 'https://example.test/42' }
     const investigation = '22222222-2222-4222-8222-222222222222'
     const task = Task.parse({ id: 'repair-task', title: 'Repair', details: '', repos: [], dependsOn: [], status: 'pending', agent: 'claude', createdAt: 1, updatedAt: 1, sourceInvestigationConversationId: investigation })
-    useCore.setState({ ...useCore.getInitialState(), rpc, tasks: {} }, true)
+    testCore.setState({ ...testCore.getInitialState(), rpc, tasks: {} }, true)
     useWindow.setState(useWindow.getInitialState(), true)
     const renderRepair = () => renderStateful(() => { useSourceRepair(investigation, source, false, false, null); return createElement('div') })
     hookState.coreCalls = 0
     renderRepair()
     const before = hookState.coreCalls
-    useCore.setState({ tasks: { [task.id]: task } })
+    testCore.setState({ tasks: { [task.id]: task } })
     hookState.coreCalls = 0
     renderRepair()
     expect(hookState.coreCalls).toBe(before)
@@ -242,8 +241,8 @@ describe('TaskLaunchDialog and DelegationDialog default model alignment', () => 
       id: 'task-1', title: 'Ship default model', details: '', repos: [{ path: '/repo', branch: null, worktreePath: null, reference: false }], dependsOn: [],
       status: 'pending', agent: 'claude', createdAt: 1, updatedAt: 1
     })
-    useCore.setState({
-      ...useCore.getInitialState(),
+    testCore.setState({
+      ...testCore.getInitialState(),
       rpc,
       tasks: { [task.id]: task },
       modelProviders: [provider],
@@ -309,12 +308,12 @@ describe('TaskLaunchDialog and DelegationDialog default model alignment', () => 
     hookState.values.clear()
     const defaultProfile = AgentProfile.parse({ id: '11111111-1111-4111-8111-111111111111', name: 'Dev', agent: 'claude', archivedAt: null, createdAt: 1, updatedAt: 1 })
     const taskWithProfile = { ...task, profileId: defaultProfile.id }
-    useCore.setState({ tasks: { [task.id]: taskWithProfile }, agentProfiles: { [defaultProfile.id]: defaultProfile } })
+    testCore.setState({ tasks: { [task.id]: taskWithProfile }, agentProfiles: { [defaultProfile.id]: defaultProfile } })
     expect(renderStateful(() => createElement(TaskLaunchDialog, { taskId: task.id }))).toContain('Claude Sonnet')
 
     hookState.values.clear()
     const pinnedProfile = { ...defaultProfile, model: 'haiku', effort: null }
-    useCore.setState({ agentProfiles: { [defaultProfile.id]: pinnedProfile } })
+    testCore.setState({ agentProfiles: { [defaultProfile.id]: pinnedProfile } })
     const pinnedHtml = renderStateful(() => createElement(TaskLaunchDialog, { taskId: task.id }))
     expect(pinnedHtml).toContain('Claude Haiku')
     expect(pinnedHtml).not.toContain('高')
@@ -322,7 +321,7 @@ describe('TaskLaunchDialog and DelegationDialog default model alignment', () => 
     // Provider route ignores native agentDefaultModels.
     hookState.values.clear()
     const providerTask = { ...task, profileId: null, launch: { modelProvider: 'gw' } }
-    useCore.setState({ tasks: { [task.id]: providerTask }, agentProfiles: {} })
+    testCore.setState({ tasks: { [task.id]: providerTask }, agentProfiles: {} })
     const providerHtml = renderStateful(() => createElement(TaskLaunchDialog, { taskId: task.id }))
     expect(providerHtml).toContain('Proxy Default')
     expect(providerHtml).not.toContain('Claude Sonnet')
@@ -376,8 +375,8 @@ describe('TaskLaunchDialog and DelegationDialog default model alignment', () => 
       id: '22222222-2222-4222-8222-222222222222', title: 'Main', titleLocked: false, agent: 'claude' as const,
       workspacePath: '/w', projectPaths: [], managedWorkspace: true, sessionId: null, createdAt: 0, updatedAt: 0
     }
-    useCore.setState({
-      ...useCore.getInitialState(),
+    testCore.setState({
+      ...testCore.getInitialState(),
       rpc,
       modelProviders: [provider],
       conversations: { [conversation.id]: conversation },
@@ -393,11 +392,11 @@ describe('TaskLaunchDialog and DelegationDialog default model alignment', () => 
     expect(html).toContain('Claude Sonnet')
     expect(html).toContain('高')
 
-    useCore.setState({ chatSettings: { promptSuggestions: true, agentDefaultModels: { claude: { model: 'retired', effort: 'high' } } } })
+    testCore.setState({ chatSettings: { promptSuggestions: true, agentDefaultModels: { claude: { model: 'retired', effort: 'high' } } } })
     const retiredHtml = renderStateful(() => createElement(DelegationDialog, { conversation, onClose() {}, onHistory() {}, initial: { target: 'agent:claude', goal: 'Audit changes' } }))
     expect(retiredHtml).toContain('Claude Opus')
     expect(retiredHtml).not.toContain('retired')
-    useCore.setState({ chatSettings: { promptSuggestions: true, agentDefaultModels: { claude: { model: 'sonnet', effort: 'high' } } } })
+    testCore.setState({ chatSettings: { promptSuggestions: true, agentDefaultModels: { claude: { model: 'sonnet', effort: 'high' } } } })
     renderStateful(() => createElement(DelegationDialog, { conversation, onClose() {}, onHistory() {}, initial: { target: 'agent:claude', goal: 'Audit changes' } }))
 
     // Dispatching without explicit pick omits model/effort so core applies agentDefaultModels.
@@ -500,8 +499,8 @@ describe('TaskLaunchDialog and DelegationDialog default model alignment', () => 
       id: 'task-effort', title: 'Effort override', details: '', repos: [{ path: '/repo', branch: null, worktreePath: null, reference: false }], dependsOn: [],
       status: 'pending', agent: 'claude', createdAt: 1, updatedAt: 1
     })
-    useCore.setState({
-      ...useCore.getInitialState(),
+    testCore.setState({
+      ...testCore.getInitialState(),
       rpc,
       tasks: { [task.id]: task },
       environment: { checkedAt: 1, searchPath: [], checks: [{ tool: 'claude', status: 'ok', signedIn: true, version: '1.0.0', path: '/bin/claude' }], detectedAgents: [] },
@@ -546,7 +545,7 @@ describe('TaskLaunchDialog and DelegationDialog default model alignment', () => 
       id: 'task-retired',
       launch: { model: 'retired-model', effort: 'low' }
     })
-    useCore.setState({ tasks: { [retiredTask.id]: retiredTask } })
+    testCore.setState({ tasks: { [retiredTask.id]: retiredTask } })
     renderStateful(() => createElement(TaskLaunchDialog, { taskId: retiredTask.id }))
     const retiredPicker = state.elements.find((el) => isValidElement(el) && el.type === AgentRoutePicker)
     if (!isValidElement<{ choice: unknown }>(retiredPicker)) throw new Error('missing retired task picker')
@@ -567,7 +566,7 @@ describe('TaskLaunchDialog and DelegationDialog default model alignment', () => 
 
     const profile = AgentProfile.parse({ id: '11111111-1111-4111-8111-111111111111', name: 'Dev', agent: 'claude', archivedAt: null, createdAt: 1, updatedAt: 1 })
     const assigned = { ...retiredTask, profileId: profile.id }
-    useCore.setState({ agentProfiles: { [profile.id]: profile } })
+    testCore.setState({ agentProfiles: { [profile.id]: profile } })
     renderStateful(() => {
       computedLaunch = useTaskLaunch(assigned, [], true)
       return createElement('div')
@@ -602,6 +601,7 @@ describe('TaskLaunchDialog and DelegationDialog default model alignment', () => 
 
     // TaskModelPicker: changing effort without explicit task.launch.model omits model; picking model ignores agentDefault effort.
     sent.length = 0
+    testCore.setState({ tasks: { [task.id]: task } })
     let unpickedLaunch: TaskLaunch | null = null
     renderStateful(() => {
       unpickedLaunch = useTaskLaunch(task, [], true)
@@ -629,7 +629,7 @@ describe('TaskLaunchDialog and DelegationDialog default model alignment', () => 
       id: '22222222-2222-4222-8222-222222222222', title: 'Main', titleLocked: false, agent: 'claude' as const,
       workspacePath: '/w', projectPaths: [], managedWorkspace: true, sessionId: null, createdAt: 0, updatedAt: 0
     }
-    useCore.setState({ conversations: { [conversation.id]: conversation } })
+    testCore.setState({ conversations: { [conversation.id]: conversation } })
     renderStateful(() => createElement(DelegationDialog, { conversation, onClose() {}, onHistory() {}, initial: { target: 'agent:claude', goal: 'Audit changes' } }))
     for (const effect of hookState.effects) effect()
     await new Promise<void>((resolve) => setImmediate(resolve))
@@ -695,8 +695,8 @@ describe('TaskLaunchDialog and DelegationDialog default model alignment', () => 
       id: 'task-schedule', title: 'Schedule me', details: '', repos: [{ path: '/repo', branch: null, worktreePath: null, reference: false }], dependsOn: [],
       status: 'pending', agent: 'claude', createdAt: 1, updatedAt: 1
     })
-    useCore.setState({
-      ...useCore.getInitialState(),
+    testCore.setState({
+      ...testCore.getInitialState(),
       rpc,
       tasks: { [task.id]: task },
       environment: { checkedAt: 1, searchPath: [], checks: [{ tool: 'claude', status: 'ok', signedIn: true, version: '1.0.0', path: '/bin/claude' }], detectedAgents: [] },
@@ -735,7 +735,7 @@ describe('TaskLaunchDialog and DelegationDialog default model alignment', () => 
     expect(cardHtml).toContain('Claude Opus')
     expect(cardHtml).not.toContain('Claude Haiku')
 
-    useCore.setState({ chatSettings: { promptSuggestions: true, agentDefaultModels: { claude: { model: 'retired', effort: 'high' } } } })
+    testCore.setState({ chatSettings: { promptSuggestions: true, agentDefaultModels: { claude: { model: 'retired', effort: 'high' } } } })
     hookState.values.clear()
     renderStateful(() => createElement(ScheduleButton, { task, dependencies: [], labelled: true }))
     const openRetiredSchedule = state.elements.find((el) => isValidElement<{ onClick?: () => void }>(el) && el.type === 'button' && typeof el.props.onClick === 'function')
@@ -754,7 +754,7 @@ describe('TaskLaunchDialog and DelegationDialog default model alignment', () => 
     const retiredLaunch = renderStateful(() => createElement(TaskLaunchDialog, { taskId: task.id }))
     expect(retiredLaunch).toContain('Claude Haiku')
     expect(retiredLaunch).not.toContain('retired')
-    useCore.setState({ chatSettings: { promptSuggestions: true, agentDefaultModels: { claude: { model: 'opus', effort: 'high' } } } })
+    testCore.setState({ chatSettings: { promptSuggestions: true, agentDefaultModels: { claude: { model: 'opus', effort: 'high' } } } })
 
     // DiscussionMemberForm (MemberForm): selecting only effort 'max' (supported by Opus, not Haiku) survives submission.
     hookState.values.clear()
@@ -779,6 +779,7 @@ describe('TaskLaunchDialog and DelegationDialog default model alignment', () => 
       createdAt: 1,
       updatedAt: 1
     })
+    testCore.setState({ discussions: { [discussion.id]: discussion } })
     renderStateful(() => createElement(MemberForm, { discussion, onDone() {} }))
     const memberRoute = state.elements.find((el) => isValidElement(el) && el.type === AgentRoutePicker)
     if (!isValidElement(memberRoute)) throw new Error('missing MemberForm AgentRoutePicker')

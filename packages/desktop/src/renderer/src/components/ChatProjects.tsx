@@ -1,7 +1,7 @@
 import { t } from '../i18n'
 import { useRef, useState } from 'react'
 import { canAddConversationProject, checkEditAdditionalProjects, checkSwitchBranch, MAX_TASK_REPOS, type Conversation, type ProjectChoice } from '@antumi/protocol'
-import { perform, useCore } from '../core-store'
+import { useCore, usePerform } from '../core-store'
 import { askConfirm } from '../confirm-dialog'
 import { canPickFolder, pickFolder } from '../desktop-bridge'
 import { reasonText } from '../labels'
@@ -25,6 +25,7 @@ function sameProjects(a: readonly string[], b: readonly string[]): boolean {
 }
 
 function AddConversationProject({ conversation }: { conversation: Conversation }) {
+  const perform = usePerform()
   const supported = useCore((s) => s.rpc?.features.includes('conversation-add-project') ?? false)
   const [adding, setAdding] = useState(false)
   if (!supported || !canAddConversationProject(conversation)) return null
@@ -59,6 +60,7 @@ function AddConversationProject({ conversation }: { conversation: Conversation }
 // began in; the others come and go from the menu, which restarts an idle agent on its session.
 // Ticks wait for the menu to close, so picking several restarts the agent once and the rows hold still.
 export function ChatProjects({ conversation }: { conversation: Conversation }) {
+  const perform = usePerform()
   const supported = useCore((s) => s.rpc?.features.includes('conversation-projects') ?? false)
   const location = useProjectLocation()
   const button = useRef<HTMLButtonElement>(null)

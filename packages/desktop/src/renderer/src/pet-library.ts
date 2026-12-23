@@ -25,6 +25,8 @@ import typingBase from './assets/pets/clay-typing-base.webp'
 import { base64ToBytes } from './base64'
 import { useCore } from './core-store'
 import { PetResourceCache, type AntumiPetResource, type PetResource } from './pet-resource-cache'
+import { coreOf } from './hosts'
+import type { HostKey } from '../../shared/backend-location'
 
 export const BUILTIN_PET: AntumiPetResource = {
   format: 'antumi',
@@ -59,51 +61,51 @@ export function usePetLibrary(): { state: PetLibraryState; ready: boolean; suppo
   return { state, ready: supported && ready, supported, ecosystemSupported }
 }
 
-function connection(feature: 'pets' | 'pets-ecosystem' = 'pets'): RpcConnection {
-  const rpc = useCore.getState().rpc
+function connection(host: HostKey, feature: 'pets' | 'pets-ecosystem' = 'pets'): RpcConnection {
+  const rpc = coreOf(host).getState().rpc
   if (!rpc?.features.includes(feature)) throw new Error('pets-unavailable')
   return rpc
 }
 
-export async function refreshPets(): Promise<void> {
-  const state = await connection().call('pets.list', { refresh: true }); usePetLibraryStore.setState({ state, ready: true })
+export async function refreshPets(host: HostKey): Promise<void> {
+  const state = await connection(host).call('pets.list', { refresh: true }); usePetLibraryStore.setState({ state, ready: true })
 }
-export async function installPet(id: string): Promise<void> {
-  const state = await connection().call('pets.install', { id }); usePetLibraryStore.setState({ state })
+export async function installPet(host: HostKey, id: string): Promise<void> {
+  const state = await connection(host).call('pets.install', { id }); usePetLibraryStore.setState({ state })
 }
-export async function cancelPet(id: string): Promise<void> { await connection().call('pets.cancel', { id }) }
-export function removePet(id: string): Promise<void> {
-  return connection().call('pets.remove', { id }).then((state) => { usePetLibraryStore.setState({ state }) })
+export async function cancelPet(host: HostKey, id: string): Promise<void> { await connection(host).call('pets.cancel', { id }) }
+export function removePet(host: HostKey, id: string): Promise<void> {
+  return connection(host).call('pets.remove', { id }).then((state) => { usePetLibraryStore.setState({ state }) })
 }
 
 let petSelectionIntent = 0
 export function nextPetSelectionIntent(): number { return ++petSelectionIntent }
 export function isLatestPetSelectionIntent(token: number): boolean { return token === petSelectionIntent }
 
-export async function importLocalPet(
+export async function importLocalPet(host: HostKey, 
   sourcePath: string,
   conflict: PetConflictStrategy = 'reject',
   source: 'local' | 'codex' = 'local'
 ): Promise<PetImportResult> {
-  const result = await connection('pets-ecosystem').call('pets.importLocal', { path: sourcePath, conflict, source })
+  const result = await connection(host, 'pets-ecosystem').call('pets.importLocal', { path: sourcePath, conflict, source })
   usePetLibraryStore.setState({ state: result.state, ready: true })
   return result
 }
 
-export async function scanLocalPets(): Promise<PetLocalScanCandidate[]> {
-  return connection('pets-ecosystem').call('pets.scanLocal', {})
+export async function scanLocalPets(host: HostKey): Promise<PetLocalScanCandidate[]> {
+  return connection(host, 'pets-ecosystem').call('pets.scanLocal', {})
 }
 
-export async function searchCommunityPets(params: PetCommunitySearchParams): Promise<PetCommunitySearchResult> {
-  return connection('pets-ecosystem').call('pets.communitySearch', params)
+export async function searchCommunityPets(host: HostKey, params: PetCommunitySearchParams): Promise<PetCommunitySearchResult> {
+  return connection(host, 'pets-ecosystem').call('pets.communitySearch', params)
 }
 
-export async function installCommunityPet(
+export async function installCommunityPet(host: HostKey, 
   slug: string,
   entry?: PetCommunityEntry,
   conflict: PetConflictStrategy = 'reject'
 ): Promise<PetImportResult> {
-  const result = await connection('pets-ecosystem').call('pets.communityInstall', { slug, ...(entry ? { entry } : {}), conflict })
+  const result = await connection(host, 'pets-ecosystem').call('pets.communityInstall', { slug, ...(entry ? { entry } : {}), conflict })
   usePetLibraryStore.setState({ state: result.state, ready: true })
   return result
 }

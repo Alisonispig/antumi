@@ -3,10 +3,10 @@ import type { EditorView } from '@codemirror/view'
 import { ATTACHMENT_CHUNK_BYTES, IMAGE_MIME_TYPES, MAX_ATTACHMENT_BYTES, type PastedTextOrigin } from '@antumi/protocol'
 import { bytesToBase64 } from './base64'
 import { CLIPBOARD_TYPE, heldPastePath, isHeldPaste, pathTarget, placeTargets, type Mention, type MentionedText, type MentionTarget } from './chat-mentions'
-import { useCore } from './core-store'
 import { useWindow } from './window-store'
 import { canPathFiles, pathForFile, putDropped } from './desktop-bridge'
 import { t } from './i18n'
+import { coreOf, hostOf } from './hosts'
 
 // Past this many characters a paste goes to the agent as a file it reads rather than in the
 // message: an agent takes only so much in one message, and the input stays readable.
@@ -19,8 +19,9 @@ export function pastedLines(text: string): number {
 // The text kept by core as a file of the conversation's, as the input shows it; null where it was not.
 // origin: the plugin it came from, which the reference carries so the chip can say so.
 async function keepPastedText(conversationId: string, text: string, origin?: PastedTextOrigin): Promise<MentionTarget | null> {
+  const host = hostOf(conversationId)
   const bytes = new TextEncoder().encode(text)
-  const { rpc } = useCore.getState()
+  const { rpc } = coreOf(host).getState()
   if (!rpc || bytes.byteLength > MAX_ATTACHMENT_BYTES) return null
   try {
     const { uploadId } = await rpc.call('attachments.begin', { size: bytes.byteLength })

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { RpcConnection, WebAccessStatus } from '@antumi/protocol'
 
 const core = vi.hoisted(() => ({ rpc: null as unknown }))
-vi.mock('./core-store', () => ({ useCore: { getState: () => core, subscribe: vi.fn() } }))
+vi.mock('./hosts', async (load) => ({ ...await load<typeof import('./hosts')>(), coreOf: () => ({ getState: () => core, subscribe: vi.fn() }) }))
 
 const missing: WebAccessStatus = { enabled: true, port: 7840, state: 'missing-files', error: null, origins: [], devices: [] }
 const put = vi.fn()
@@ -14,7 +14,7 @@ async function start(status: WebAccessStatus) {
   core.rpc = { features: ['web-access'], call, on: (_name: string, listener: (params: { status: WebAccessStatus }) => void) => { changed = (next) => listener({ status: next }) } } satisfies Partial<Record<keyof RpcConnection, unknown>>
   vi.stubGlobal('window', { antumi: { putWebFiles: put } })
   const files = await import('./web-files')
-  files.startWebFiles()
+  files.startWebFiles('local')
   await vi.waitFor(() => expect(call).toHaveBeenCalledWith('web.status', {}))
   return files
 }

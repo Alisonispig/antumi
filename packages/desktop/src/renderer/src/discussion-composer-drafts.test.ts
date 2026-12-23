@@ -23,10 +23,10 @@ vi.mock('zustand', async (importOriginal) => {
 })
 
 import { DiscussionView } from './components/DiscussionView'
-import { useCore } from './core-store'
 import { useWindow } from './window-store'
 import { discussionComposerDraft, EMPTY_DISCUSSION_DRAFT, saveDiscussionComposerDraft, sendDiscussionDraft, uploadDiscussionDraft, useDiscussionComposer } from './discussion-composer-drafts'
 import { setLocale } from './i18n'
+import { testCore } from './test-host'
 
 const IMAGE = { id: `${'a'.repeat(64)}.png`, width: 640, height: 480 }
 const TEXT_FILE = { id: `${'b'.repeat(64)}.discussion-text`, name: 'spec.md' }
@@ -166,8 +166,8 @@ describe('discussion composer drafts', () => {
       createdAt: 1,
       updatedAt: 2
     })
-    useCore.setState({
-      ...useCore.getInitialState(),
+    testCore.setState({
+      ...testCore.getInitialState(),
       rpc: connection(['discussion-topics', 'discussion-attachments']),
       discussions: { [discussion.id]: discussion }
     }, true)

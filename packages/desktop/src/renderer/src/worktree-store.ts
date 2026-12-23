@@ -1,7 +1,9 @@
 import { create } from 'zustand'
 import type { ManagedWorktree, WorktreeCleanResult } from '@antumi/protocol'
-import { perform, useCore } from './core-store'
+import { perform } from './core-store'
 import { useWindow } from './window-store'
+import { coreOf } from './hosts'
+import type { HostKey } from '../../shared/backend-location'
 
 // null until core answers, and for an older core without worktrees. external: the projects' worktrees
 // Antumi did not lay out, read only while the page that shows them is open.
@@ -16,55 +18,55 @@ let pending: ReturnType<typeof setTimeout> | null = null
 // Cleans under way, each of which reads the list once at its end rather than after every worktree.
 let cleaning = 0
 
-async function load(): Promise<void> {
+async function load(host: HostKey | null): Promise<void> {
   if (cleaning > 0) return
-  const { rpc } = useCore.getState()
+  const { rpc } = coreOf(host).getState()
   if (!rpc?.features.includes('worktrees')) {
     useWorktrees.setState({ list: null, external: [] })
     return
   }
   const external = useWindow.getState().worktreesOpen && rpc.features.includes('external-worktrees')
   const list = await rpc.call('worktrees.list', external ? { external } : {}).catch(() => null)
-  if (!list || useCore.getState().rpc !== rpc) return
+  if (!list || coreOf(host).getState().rpc !== rpc) return
   useWorktrees.setState({ list: list.filter((each) => !each.place), ...(external ? { external: list.filter((each) => each.place) } : {}) })
 }
 
-export function refreshWorktrees(delay = SETTLE_MS): void {
+export function refreshWorktrees(host: HostKey | null, delay = SETTLE_MS): void {
   if (pending) clearTimeout(pending)
   pending = setTimeout(() => {
     pending = null
-    void load()
+    void load(host)
   }, delay)
 }
 
 // Reads the list on each connection and when core says it changed, when tasks change, when the
 // window comes back, and every few minutes.
-export function startWorktreeUpdates(): void {
-  useCore.subscribe((state, previous) => {
+export function startWorktreeUpdates(host: HostKey): void {
+  coreOf(host).subscribe((state, previous) => {
     if (state.rpc && state.rpc !== previous.rpc) {
-      state.rpc.on('worktrees.changed', () => refreshWorktrees(0))
-      refreshWorktrees(0)
+      state.rpc.on('worktrees.changed', () => refreshWorktrees(host, 0))
+      refreshWorktrees(host, 0)
     } else if (state.tasks !== previous.tasks) {
-      refreshWorktrees()
+      refreshWorktrees(host)
     }
   })
-  window.addEventListener('focus', () => refreshWorktrees(0))
-  setInterval(() => refreshWorktrees(0), REFRESH_MS)
+  window.addEventListener('focus', () => refreshWorktrees(host, 0))
+  setInterval(() => refreshWorktrees(host, 0), REFRESH_MS)
 }
 
 // Holds the list as it is while `run` cleans one worktree after another, then reads it.
-export async function whileCleaning<T>(run: () => Promise<T>): Promise<T> {
+export async function whileCleaning<T>(host: HostKey, run: () => Promise<T>): Promise<T> {
   cleaning += 1
   try {
     return await run()
   } finally {
     cleaning -= 1
-    await load()
+    await load(host)
   }
 }
 
-export async function cleanWorktrees(paths: readonly string[], deleteBranch = false): Promise<WorktreeCleanResult[] | null> {
-  const results = await perform((rpc) => rpc.call('worktrees.clean', { paths: [...paths], ...(deleteBranch && rpc.features.includes('worktree-branch-clean') ? { deleteBranch } : {}) }))
-  await load()
+export async function cleanWorktrees(host: HostKey | null, paths: readonly string[], deleteBranch = false): Promise<WorktreeCleanResult[] | null> {
+  const results = await perform(host, (rpc) => rpc.call('worktrees.clean', { paths: [...paths], ...(deleteBranch && rpc.features.includes('worktree-branch-clean') ? { deleteBranch } : {}) }))
+  await load(host)
   return results
 }

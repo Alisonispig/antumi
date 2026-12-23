@@ -6,7 +6,8 @@ import {
   openConversationTarget,
   selectTask,
   useCore,
-  visibleConversationIds
+  visibleConversationIds,
+  useHostKey
 } from '../core-store'
 import { openOverview, setSettingsOpen, useWindow } from '../window-store'
 import { pickFolder } from '../desktop-bridge'
@@ -53,6 +54,7 @@ function toInAppOverlayStyle(
 }
 
 export function AppPet() {
+  const host = useHostKey()
   const petMode = usePreferences((s) => s.petMode)
   const style = usePreferences((s) => s.petStyle)
   const size = usePreferences((s) => s.petSize)
@@ -419,9 +421,9 @@ export function AppPet() {
               dnd={dnd}
               miniEdge={null}
               onOpenMain={() => openOverview()}
-              onNewConversation={(projectPath) => openConversationDraft(projectPath ? [projectPath] : undefined)}
+              onNewConversation={(projectPath) => openConversationDraft(host, projectPath ? [projectPath] : undefined)}
               onPickProject={() => {
-                void pickFolder().then((picked) => { if (picked) openConversationDraft([picked]) }).catch(() => {})
+                void pickFolder().then((picked) => { if (picked) openConversationDraft(host, [picked]) }).catch(() => {})
               }}
               onViewPending={openPendingRequests}
               onToggleHud={() => setHudMode((mode) => (mode === 'closed' ? 'pinned' : 'closed'))}
@@ -450,7 +452,7 @@ export function AppPet() {
               onDismissFailure={dismissFailureEntry}
               onOpenPermission={openPendingRequests}
               onOpenMain={() => openOverview()}
-              onNewConversation={() => openConversationDraft()}
+              onNewConversation={() => openConversationDraft(host)}
               onToggleDnd={() => setPreference('petDnd', !usePreferences.getState().petDnd)}
               onOpenSettings={() => setSettingsOpen(true, 'pet')}
               onClose={() => setHudMode('closed')}

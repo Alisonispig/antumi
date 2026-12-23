@@ -1,11 +1,12 @@
 import { useEffect, useId, useState } from 'react'
 import { AGENT_START_TIMEOUT_MAX, AGENT_START_TIMEOUT_MIN, type AgentKind } from '@antumi/protocol'
-import { setChatSettings, useCore } from '../core-store'
+import { setChatSettings, useCore, useHostKey } from '../core-store'
 import { t } from '../i18n'
 
 // How long this agent's start may take before it counts as failed, in the agent's runtime dialog.
 // Empty follows the adapter's own wait; a core without the setting leaves the field out of its settings.
 export function StartupTimeoutControl({ kind }: { kind: AgentKind }) {
+  const host = useHostKey()
   const labelId = useId()
   const timeouts = useCore((s) => s.chatSettings?.agentStartTimeoutSeconds)
   const value = timeouts?.[kind]
@@ -22,7 +23,7 @@ export function StartupTimeoutControl({ kind }: { kind: AgentKind }) {
     }
     if ((seconds ?? undefined) === value) return
     setSaving(true)
-    try { await setChatSettings({ agentStartTimeoutSeconds: { [kind]: seconds } }) } finally { setSaving(false) }
+    try { await setChatSettings(host, { agentStartTimeoutSeconds: { [kind]: seconds } }) } finally { setSaving(false) }
   }
   return (
     <div>

@@ -1,7 +1,7 @@
 import { SupportActions } from './ContactAuthor'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { MAX_PLUGIN_PAGE_PARAMS, PLUGIN_PAGE_SCHEME, PluginPageFrameMessage, pluginPageState, type PluginPageHostMessage, type PluginViewTarget } from '@antumi/protocol'
-import { useCore } from '../core-store'
+import { useCore, useHostKey } from '../core-store'
 import { leavePluginPage } from '../window-store'
 import { getLanguage, getLocale, t, useLocale } from '../i18n'
 import { usePreferences } from '../preferences'
@@ -15,6 +15,7 @@ import { snapshotPluginPageTheme } from '../plugin-page-theme'
 import { openWebPage } from '../browser-state'
 import { runShortcutChord } from '../panel-shortcuts'
 import './plugin-page.css'
+import { coreOf } from '../hosts'
 
 // The frame's script alone decides how often it asks: a page gone wrong must not open a tab or
 // run a shortcut on every message. Human clicks and key presses are never this close together.
@@ -43,6 +44,7 @@ const MAX_FRAME_MESSAGE = MAX_PLUGIN_PAGE_PARAMS + 1024
 // embedded: drawn inside another surface (a plugin's settings dialog) rather than the main pane,
 // sized by it; the page's leave() closes that surface rather than leaving a sidebar page.
 export function PluginPageView({ plugin, page, visible = true, target = null, embedded = null }: PluginPageRef & { visible?: boolean; target?: PluginViewTarget | null; embedded?: { onLeave: () => void } | null }) {
+  const host = useHostKey()
   const rpc = useCore((s) => s.rpc)
   const language = useLocale((s) => s.language)
   const version = useCore((s) => findFramedSurface(s.plugins, { plugin, page }, language)?.version ?? null)
@@ -103,7 +105,7 @@ export function PluginPageView({ plugin, page, visible = true, target = null, em
     const turnAway = (message: Call) => post({ kind: 'response', id: message.id, error: t('PluginPage.heldInBackground') })
     const call = (message: Call) => {
       // The page shows its own failures; the app's error toast stays out of it.
-      const connection = useCore.getState().rpc
+      const connection = coreOf(host).getState().rpc
       if (!connection) { post({ kind: 'response', id: message.id, error: t('coreStore.notConnectedToAntumiCore') }); return }
       connection.call('plugins.pageCall', { id: plugin, page, method: message.method, params: message.params, locale: getLocale(), language: getLanguage() }).then(
         (answer) => { if (!canceled) post({ kind: 'response', id: message.id, result: answer.result }) },
@@ -159,7 +161,7 @@ export function PluginPageView({ plugin, page, visible = true, target = null, em
         const now = Date.now()
         if (!webAddress(message.url) || now - opened < OPEN_SPACING_MS) return
         opened = now
-        void openWebPage(message.url)
+        void openWebPage(host, message.url)
       } else if (message.kind === 'state') {
         const state = pluginPageState(message.value)
         if (message.value !== null && state === null) return
@@ -168,7 +170,7 @@ export function PluginPageView({ plugin, page, visible = true, target = null, em
         const now = Date.now()
         if (now - keyed < KEY_SPACING_MS) return
         keyed = now
-        runShortcutChord({ key: message.key, code: message.code, metaKey: message.meta, ctrlKey: message.ctrl, altKey: message.alt, shiftKey: message.shift })
+        runShortcutChord(host, { key: message.key, code: message.code, metaKey: message.meta, ctrlKey: message.ctrl, altKey: message.alt, shiftKey: message.shift })
       } else if (message.kind === 'leave') {
         leave.current()
       }
@@ -189,7 +191,7 @@ export function PluginPageView({ plugin, page, visible = true, target = null, em
       appearance.removeEventListener('change', onAppearance)
       if (pageUrl) void window.antumi?.pluginPageRemove?.(pageUrl)
     }
-  }, [rpc, plugin, page, version, generation, token, supported])
+  }, [rpc, plugin, page, version, generation, token, supported, host])
 
   // The chat's typeface lives in the preferences, drawn onto the probe: send it once it is.
   useEffect(() => { sendTheme.current?.() }, [reading, width])

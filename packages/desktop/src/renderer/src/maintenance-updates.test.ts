@@ -3,10 +3,12 @@ import { initialAgentCliStatus, type AgentCliStatus } from '@antumi/protocol'
 import type { BackendLocationState } from '../../shared/backend-location'
 
 const core = vi.hoisted(() => ({ getState: vi.fn(), setState: vi.fn(), receivePlugins: vi.fn() }))
-vi.mock('./core-store', () => ({ useCore: { getState: core.getState, setState: core.setState }, receivePlugins: core.receivePlugins }))
+vi.mock('./core-store', () => ({ receivePlugins: core.receivePlugins }))
+vi.mock('./hosts', async (load) => ({ ...await load<typeof import('./hosts')>(), coreOf: () => core }))
 
 import { agentUpdateOffered, agentUpdateScope, checkMaintenanceUpdates, ignoreAgentUpdate, useMaintenanceUpdates } from './maintenance-updates'
 import { setPreference, usePreferences } from './preferences'
+import { TEST_HOST } from './test-host'
 
 afterEach(() => {
   vi.clearAllMocks()
@@ -38,7 +40,7 @@ it('hides just the ignored release for the same agent on the same backend', () =
 it('uses feature negotiation and never calls a new method on an older core', async () => {
   const rpc = { features: [], call: vi.fn() }
   core.getState.mockReturnValue({ rpc })
-  await checkMaintenanceUpdates()
+  await checkMaintenanceUpdates(TEST_HOST)
   expect(rpc.call).not.toHaveBeenCalled()
 })
 
@@ -48,8 +50,8 @@ it('checks both kinds, deduplicates in-flight requests and keeps errors local', 
   const call = vi.fn((method: string) => method === 'plugins.checkUpdates' ? plugins : Promise.resolve([initialAgentCliStatus('codex')]))
   const rpc = { features: ['agent-cli-maintenance', 'plugin-update-check'], call }
   core.getState.mockReturnValue({ rpc, agentCli: {} })
-  const first = checkMaintenanceUpdates()
-  await checkMaintenanceUpdates()
+  const first = checkMaintenanceUpdates(TEST_HOST)
+  await checkMaintenanceUpdates(TEST_HOST)
   expect(call).toHaveBeenCalledTimes(2)
   expect(useMaintenanceUpdates.getState().checking).toBe(true)
   fail(new Error('offline'))
@@ -64,10 +66,10 @@ it('discards replies from the previous backend without blocking a new backend ch
   const previous = new Promise<[]>((resolve) => { finish = resolve })
   const rpc = { features: ['plugin-update-check'], call: vi.fn(() => previous) }
   core.getState.mockReturnValue({ rpc })
-  const checking = checkMaintenanceUpdates()
+  const checking = checkMaintenanceUpdates(TEST_HOST)
   const next = { features: ['plugin-update-check'], call: vi.fn(async () => []) }
   core.getState.mockReturnValue({ rpc: next })
-  await checkMaintenanceUpdates(true)
+  await checkMaintenanceUpdates(TEST_HOST, true)
   expect(next.call).toHaveBeenCalledWith('plugins.checkUpdates', { refresh: true })
   finish([])
   await checking

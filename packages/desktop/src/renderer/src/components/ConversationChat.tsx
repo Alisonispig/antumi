@@ -19,7 +19,7 @@ import { ChatDisclosureScope, ChatFindExpansion, setOpened, useDisclosure } from
 import { isCompaction, noticeSummary, readableNotice } from '../chat-notices'
 import { parseQuotes, withoutQuoteMarkers } from '../chat-quotes'
 import { formatTokens, isSubagent, thoughtFor, workedFor } from '../chat-tools'
-import { perform, useCodingRulesEnabled, useConversationArchiveSupported, useConversationRuleSnapshots, useCore } from '../core-store'
+import { useCodingRulesEnabled, useConversationArchiveSupported, useConversationRuleSnapshots, useCore, usePerform, useHostKey } from '../core-store'
 import { clearChatTodoReveal, showConversationRules, showTaskRules, useWindow } from '../window-store'
 import { briefError, performStart } from '../start-report'
 import { stageSnapshotForDivider } from '../coding-rules-presentation'
@@ -308,6 +308,7 @@ function UserQuotes({ quotes }: { quotes: ReturnType<typeof parseQuotes>['quotes
 }
 
 function ChatDeliveryStatus({ conversationId, message }: { conversationId: string; message: ChatDelivery }) {
+  const perform = usePerform()
   const surface = useChatSurface()
   const rpc = useCore((state) => state.rpc)
   const conversation = useCore((state) => state.conversations[conversationId])
@@ -397,6 +398,7 @@ function UserMessage({ conversationId, item, pending = false }: { conversationId
 }
 
 function InitialMessageEntry({ id, agent, message, inHistory }: { id: string; agent: AgentKind; message: InitialMessage; inHistory: boolean }) {
+  const perform = usePerform()
   const rpc = useCore((state) => state.rpc)
   return (
     <>
@@ -444,6 +446,7 @@ function InitialMessageEntry({ id, agent, message, inHistory }: { id: string; ag
 type NoticeItem = Extract<ChatItem, { kind: 'notice' }>
 
 function RetryTurnButton({ conversationId, item, inline = false }: { conversationId: string; item: NoticeItem; inline?: boolean }) {
+  const host = useHostKey()
   const [retrying, setRetrying] = useState(false)
   const retryLock = useRef(false)
   const rpc = useCore((state) => state.rpc)
@@ -462,7 +465,7 @@ function RetryTurnButton({ conversationId, item, inline = false }: { conversatio
     retryLock.current = true
     setRetrying(true)
     try {
-      await performStart(() => conversationId, (connection) => {
+      await performStart(host, () => conversationId, (connection) => {
         if ((task && !connection.features.includes('task-turn-retry')) ||
           (action.sync && !connection.features.includes('chat-turn-retry-receipt'))) return Promise.resolve(null)
         return connection.call('conversations.retryTurn', {
@@ -873,6 +876,7 @@ function ConversationExitNotice({ conversation }: { conversation: Conversation }
 // What it does beyond itself comes from the surface it is shown on: a free conversation's own
 // unless another is given, as a task's chat does.
 export function ConversationChat({ conversation, surface, onHandoff, variant = 'full' }: { conversation: Conversation; surface?: ChatSurface; onHandoff?: (agent?: AgentKind) => void; variant?: 'full' | 'compact' }) {
+  const perform = usePerform()
   const { id } = conversation
   const initialMessage = useInitialMessages((messages) => messages[id])
   const deliveries = useChatDeliveries((messages) => messages[id] ?? NO_DELIVERIES)
@@ -1191,7 +1195,7 @@ export function ConversationChat({ conversation, surface, onHandoff, variant = '
     const promise = load().finally(() => { if (olderRequest.current?.promise === promise) olderRequest.current = null })
     olderRequest.current = { id, promise }
     return promise
-  }, [id])
+  }, [id, perform])
 
   // Inspector to-dos locate their creating user_todo_add call (loading older history as needed),
   // falling back to in-chat keyword find for manually added or unlinked items.
@@ -1292,7 +1296,7 @@ export function ConversationChat({ conversation, surface, onHandoff, variant = '
     }
   }, [codingRulesEnabled, ruleSnapshots, stages, redoneAt, shown.inspector])
   const contextMenu = useChatContextMenu(list, fileScope)
-  const stopBackground = useCallback(async (tool: { id: string }) => (await perform((rpc) => rpc.call('conversations.stopBackground', { id, itemId: tool.id }))) !== null, [id])
+  const stopBackground = useCallback(async (tool: { id: string }) => (await perform((rpc) => rpc.call('conversations.stopBackground', { id, itemId: tool.id }))) !== null, [id, perform])
   return (
     <ChatVariant.Provider value={variant}>
     <InvestigationPrompt.Provider value={investigation}>

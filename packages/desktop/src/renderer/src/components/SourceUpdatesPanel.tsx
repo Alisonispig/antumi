@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { SourceComment, SourceUpdateTarget, SourceUpdates, TaskSource } from '@antumi/protocol'
-import { perform, useCore } from '../core-store'
+import { perform, useCore, usePerform, useHostKey } from '../core-store'
 import { showSourceUpdates, useWindow } from '../window-store'
 import { askConfirm } from '../confirm-dialog'
 import { t } from '../i18n'
@@ -12,6 +12,7 @@ import { ChatIcon, PauseIcon, WarningIcon } from './icons'
 import { SourceMark } from './SourceMark'
 import { SourceLink } from './SourceLink'
 import { Spinner } from './Spinner'
+import type { HostKey } from '../../../shared/backend-location'
 
 const ignore = () => {}
 
@@ -21,15 +22,16 @@ export function SourceCommentBadge({ target }: { target: SourceUpdateTarget }) {
 }
 
 // Asked first: it holds for every issue of the source, until the user removes them in its settings.
-export async function allowReplies(source: Pick<TaskSource, 'provider' | 'instance'>, person: { id: string; name: string }): Promise<void> {
+export async function allowReplies(host: HostKey, source: Pick<TaskSource, 'provider' | 'instance'>, person: { id: string; name: string }): Promise<void> {
   const name = person.name || person.id
   if (!await askConfirm({ message: t('SourceUpdates.allowRepliesConfirm', { name }), confirm: t('SourceUpdates.allowRepliesButton') })) return
-  await perform((rpc) => rpc.call('sources.allowReplies', { provider: source.provider, instance: source.instance, person }))
+  await perform(host, (rpc) => rpc.call('sources.allowReplies', { provider: source.provider, instance: source.instance, person }))
 }
 
 // Lets the author of a comment wake a run waiting on a question on the issue, as its reporter's
 // reply does. Only where the source asks on issues and the plugin says who wrote the comment.
 export function AllowReplies({ source, comment }: { source: Pick<TaskSource, 'provider' | 'instance'>; comment: Pick<SourceComment, 'author' | 'authorId' | 'bot'> }) {
+  const host = useHostKey()
   const supported = useCore((state) => state.rpc?.features.includes('source-tracker-questions') ?? false)
   const options = useCore((state) => state.sources?.find((each) => each.provider === source.provider)?.instances.find((each) => each.instance === source.instance)?.writebackOptions)
   const [busy, setBusy] = useState(false)
@@ -38,7 +40,7 @@ export function AllowReplies({ source, comment }: { source: Pick<TaskSource, 'pr
   if (options.responders?.some((person) => person.id === authorId)) return <span className="source-update-allow">{t('SourceUpdates.repliesAllowed')}</span>
   const allow = async () => {
     setBusy(true)
-    try { await allowReplies(source, { id: authorId, name: comment.author }) }
+    try { await allowReplies(host, source, { id: authorId, name: comment.author }) }
     finally { setBusy(false) }
   }
   return <button type="button" className="link-button source-update-allow" disabled={busy} onClick={() => void allow()}>{t('SourceUpdates.allowReplies')}</button>
@@ -77,6 +79,7 @@ export function SourceUpdatesButton({ target }: { target: SourceUpdateTarget }) 
 }
 
 export function SourceUpdatesPanel({ target, inspector = false }: { target: SourceUpdateTarget; inspector?: boolean }) {
+  const perform = usePerform()
   const supported = useCore((state) => state.rpc?.features.includes('source-comments-v1') ?? false)
   const summary = useCore((state) => state.sourceUpdates[`${target.kind}:${target.id}`])
   const source = useCore((state) => target.kind === 'task' ? state.tasks[target.id]?.source : state.conversations[target.id]?.source)
@@ -105,7 +108,7 @@ export function SourceUpdatesPanel({ target, inspector = false }: { target: Sour
       }
     })
     return () => { current = false }
-  }, [supported, visible, scope, summary?.revision, summary?.through, summary?.pending, summary?.refreshedAt, summary?.refreshing])
+  }, [supported, visible, scope, summary?.revision, summary?.through, summary?.pending, summary?.refreshedAt, summary?.refreshing, perform])
   if (!supported || !summary) return null
   const action = async (run: () => Promise<unknown>) => { setBusy(true); try { await run() } finally { setBusy(false) } }
   const send = (requestId?: string) => action(async () => {

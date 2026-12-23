@@ -3,10 +3,10 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { AgentProfile, Conversation, createRpcClient, type RpcConnection } from '@antumi/protocol'
-import { useCore } from '../core-store'
 import { useWindow } from '../window-store'
 import { usePreferences } from '../preferences'
 import { ConversationList } from './ConversationList'
+import { testCore } from '../test-host'
 
 // Read the live store instead of Zustand's fixed SSR hydration snapshot.
 vi.mock('zustand', async (importOriginal) => {
@@ -24,11 +24,11 @@ const chat = (n: number, title: string, patch: Partial<Conversation> = {}) => Co
 })
 
 beforeEach(() => {
-  useCore.setState(useCore.getInitialState(), true)
+  testCore.setState(testCore.getInitialState(), true)
   useWindow.setState(useWindow.getInitialState(), true)
   const client = createRpcClient(() => {})
   const rpc: RpcConnection = { ...client, features: ['conversation-archive'], close: () => {}, closed: new Promise(() => {}) }
-  useCore.setState({
+  testCore.setState({
     connection: 'connected', rpc,
     conversations: {
       [id(1)]: chat(1, '主会话'),
@@ -78,10 +78,10 @@ describe('families in the conversation list', () => {
     const profile = AgentProfile.parse({ id: id(9), name: '代码审查', agent: 'claude', archivedAt: null, createdAt: 1, updatedAt: 1 })
     const client = createRpcClient(() => {})
     const rpc: RpcConnection = { ...client, features: ['conversation-archive', 'agent-profiles'], close: () => {}, closed: new Promise(() => {}) }
-    useCore.setState({
+    testCore.setState({
       rpc, agentProfiles: { [profile.id]: profile },
       conversations: {
-        ...useCore.getState().conversations,
+        ...testCore.getState().conversations,
         [id(5)]: chat(5, '审查会话', { profile }),
         [id(6)]: chat(6, '审查的分叉', { profile, forkedFromId: id(5) }),
         [id(7)]: chat(7, '审查的委派', { profile, parentConversationId: id(1) })

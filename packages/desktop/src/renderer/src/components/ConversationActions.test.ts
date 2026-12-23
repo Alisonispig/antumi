@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { agentDescriptor, AgentProfile, createRpcClient, type AgentAccounts, type Conversation, type ConversationConfiguration, type RpcConnection } from '@antumi/protocol'
-import { openConversationDraft, useCore } from '../core-store'
+import { openConversationDraft } from '../core-store'
 import { conversationDraftKey, useWindow } from '../window-store'
 import { composerDraft, EMPTY_DRAFT, saveComposerDraft } from '../composer-drafts'
 import { useInitialMessages } from '../initial-messages'
@@ -13,6 +13,7 @@ import { t } from '../i18n'
 import { archiveConversation, continueConversation, ConversationContextMenu, deleteConversation, copyConversationId, newConversationFrom, sendToNewConversation } from './ConversationActions'
 import { ConversationDraft } from './ConversationDraft'
 import { ConversationView } from './ConversationView'
+import { TEST_HOST, testCore } from '../test-host'
 
 vi.hoisted(() => {
   vi.stubGlobal('window', { antumi: undefined, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) })
@@ -57,13 +58,13 @@ function connect(features = ['conversation-configuration', 'chat-options']) {
   const sent: Array<{ id: number; method: string; params: unknown }> = []
   const client = createRpcClient((frame) => sent.push(JSON.parse(frame)))
   const rpc: RpcConnection = { ...client, features, close() {}, closed: new Promise(() => {}) }
-  useCore.setState({ rpc, conversations: { [source.id]: source } })
+  testCore.setState({ rpc, conversations: { [source.id]: source } })
   useWindow.setState({ section: 'conversations', selectedConversationId: source.id })
   return { rpc, sent }
 }
 
 beforeEach(() => {
-  useCore.setState(useCore.getInitialState(), true)
+  testCore.setState(testCore.getInitialState(), true)
   useWindow.setState(useWindow.getInitialState(), true)
   resetDismissedPetFailures()
 })
@@ -78,7 +79,7 @@ afterEach(() => {
 describe('new conversation from current settings', () => {
   it.each(['develop', 'readOnly'] as const)('opens a %s profile draft with its avatar, controls and selected account', async (capability) => {
     const { rpc, sent } = connect(['conversation-configuration', 'chat-options', 'conversation-accounts'])
-    useCore.setState({ agentProfiles: { [profile.id]: { ...profile, capability } }, accounts })
+    testCore.setState({ agentProfiles: { [profile.id]: { ...profile, capability } }, accounts })
     const opening = newConversationFrom(source)
     rpc.receive(JSON.stringify({ jsonrpc: '2.0', id: sent[0]?.id, result: { ...configuration, profileId: profile.id, account: 'work', permissionMode: 'acceptEdits' } }))
     await opening
@@ -99,7 +100,7 @@ describe('new conversation from current settings', () => {
   it.each(['provider', 'profile-provider', 'removed-account'] as const)('drops the copied account for %s', async (change) => {
     const { rpc, sent } = connect(['conversation-configuration', 'chat-options', 'conversation-accounts'])
     const provider = '44444444-4444-4444-8444-444444444444'
-    useCore.setState({ accounts, agentProfiles: { [profile.id]: { ...profile, modelProvider: change === 'profile-provider' ? provider : null } } })
+    testCore.setState({ accounts, agentProfiles: { [profile.id]: { ...profile, modelProvider: change === 'profile-provider' ? provider : null } } })
     const opening = newConversationFrom(source)
     rpc.receive(JSON.stringify({ jsonrpc: '2.0', id: sent[0]?.id, result: {
       ...configuration, ...(change === 'provider' ? { modelProvider: provider } : { profileId: profile.id }), account: change === 'removed-account' ? 'removed' : 'work'
@@ -113,7 +114,7 @@ describe('new conversation from current settings', () => {
 
   it.each(['missing', 'archived', 'channels', 'agent-changed'] as const)('opens an ordinary draft when its local profile is %s', async (change) => {
     const { rpc, sent } = connect(['conversation-configuration', 'chat-options', 'conversation-accounts'])
-    useCore.setState({ agentProfiles: localProfile(change), accounts })
+    testCore.setState({ agentProfiles: localProfile(change), accounts })
     const reused = { ...configuration, profileId: profile.id, account: 'work' }
     const opening = newConversationFrom(source)
     rpc.receive(JSON.stringify({ jsonrpc: '2.0', id: sent[0]?.id, result: reused }))
@@ -126,8 +127,8 @@ describe('new conversation from current settings', () => {
 
   it('uses distinct component and composer keys for reused configurations sharing a profile', async () => {
     const { rpc, sent } = connect(['conversation-configuration', 'chat-options', 'conversation-accounts'])
-    useCore.setState({ agentProfiles: { [profile.id]: { ...profile, capability: 'develop' } }, accounts })
-    openConversationDraft(undefined, null, null, profile.id)
+    testCore.setState({ agentProfiles: { [profile.id]: { ...profile, capability: 'develop' } }, accounts })
+    openConversationDraft(TEST_HOST, undefined, null, null, profile.id)
     const pinned = conversationDraftKey(profile.id, null)
     const first = newConversationFrom(source)
     rpc.receive(JSON.stringify({ jsonrpc: '2.0', id: sent[0]?.id, result: { ...configuration, profileId: profile.id, account: 'work' } }))
@@ -137,7 +138,9 @@ describe('new conversation from current settings', () => {
     const firstKey = conversationDraftKey(profile.id, previous)
     saveComposerDraft(previous.key, { ...EMPTY_DRAFT, text: 'old composer' })
     const next = { ...configuration, profileId: profile.id, account: 'personal', model: 'other-model', effort: 'low', permissionMode: 'acceptEdits' }
-    const second = newConversationFrom({ ...source, id: '55555555-5555-4555-8555-555555555555', title: 'Another' })
+    const another = { ...source, id: '55555555-5555-4555-8555-555555555555', title: 'Another' }
+    testCore.setState({ conversations: { [source.id]: source, [another.id]: another } })
+    const second = newConversationFrom(another)
     rpc.receive(JSON.stringify({ jsonrpc: '2.0', id: sent[1]?.id, result: next }))
     await second
     const current = useWindow.getState().conversationDraftFrom
@@ -160,7 +163,7 @@ describe('new conversation from current settings', () => {
     expect(sent).toMatchObject([{ method: 'conversations.configuration', params: { id: source.id } }])
     rpc.receive(JSON.stringify({ jsonrpc: '2.0', id: sent[0]?.id, result: configuration }))
     await opening
-    const state = useCore.getState()
+    const state = testCore.getState()
     const { conversationDraftFrom } = useWindow.getState()
     expect(useWindow.getState()).toMatchObject({ conversationDraft: true, selectedConversationId: null, conversationDraftIssue: null, conversationDraftProjects: { paths: configuration.projectPaths }, conversationDraftFrom: { title: source.title, configuration } })
     expect(state.conversations).toEqual({ [source.id]: source })
@@ -203,7 +206,7 @@ describe('new conversation from current settings', () => {
     expect(render()).not.toContain('aria-label="沿用配置开新会话"')
     connect()
     for (const patch of [{ taskId: 'task' }, { discussionId: 'group' }, { routineId: 'routine' }, { squadRunId: 'squad' }, { helperOf: 'parent' }]) {
-      useCore.setState({ conversations: { [source.id]: { ...source, ...patch } } })
+      testCore.setState({ conversations: { [source.id]: { ...source, ...patch } } })
       expect(render()).not.toContain('aria-label="沿用配置开新会话"')
     }
   })
@@ -215,7 +218,7 @@ describe('send to a new conversation', () => {
 
   it.each(['develop', 'readOnly'] as const)('sends with a %s profile, its mode and account', async (capability) => {
     const { rpc, sent } = connect()
-    useCore.setState({ agentProfiles: { [profile.id]: { ...profile, capability } }, accounts })
+    testCore.setState({ agentProfiles: { [profile.id]: { ...profile, capability } }, accounts })
     const sending = sendToNewConversation(source, 'next task', [])
     rpc.receive(JSON.stringify({ jsonrpc: '2.0', id: sent[0]?.id, result: { ...configuration, profileId: profile.id, account: 'work', permissionMode: 'acceptEdits' } }))
     await vi.waitFor(() => expect(sent).toHaveLength(2))
@@ -236,7 +239,7 @@ describe('send to a new conversation', () => {
   ])('reconciles a changed local profile provider with model $model and effort $effort', async ({ model, effort }) => {
     const { rpc, sent } = connect()
     const provider = 'provider-b'
-    useCore.setState({ accounts, agentProfiles: { [profile.id]: { ...profile, capability: 'develop', modelProvider: provider, model, effort } } })
+    testCore.setState({ accounts, agentProfiles: { [profile.id]: { ...profile, capability: 'develop', modelProvider: provider, model, effort } } })
     const sending = sendToNewConversation(source, 'next task', [])
     rpc.receive(JSON.stringify({ jsonrpc: '2.0', id: sent[0]?.id, result: {
       ...configuration, profileId: profile.id, modelProvider: 'provider-a', model: 'model-a', effort: 'high', account: 'work'
@@ -254,7 +257,7 @@ describe('send to a new conversation', () => {
   it.each(['provider', 'profile-provider', 'removed-account'] as const)('sends without account for %s', async (change) => {
     const { rpc, sent } = connect()
     const provider = '44444444-4444-4444-8444-444444444444'
-    useCore.setState({ accounts, agentProfiles: { [profile.id]: { ...profile, modelProvider: change === 'profile-provider' ? provider : null } } })
+    testCore.setState({ accounts, agentProfiles: { [profile.id]: { ...profile, modelProvider: change === 'profile-provider' ? provider : null } } })
     const sending = sendToNewConversation(source, 'next task', [])
     rpc.receive(JSON.stringify({ jsonrpc: '2.0', id: sent[0]?.id, result: {
       ...configuration, ...(change === 'provider' ? { modelProvider: provider } : { profileId: profile.id }), account: change === 'removed-account' ? 'removed' : 'work'
@@ -268,7 +271,7 @@ describe('send to a new conversation', () => {
 
   it.each(['missing', 'archived', 'channels', 'agent-changed', 'no-profile-id'] as const)('still creates without profileId when the profile is %s', async (change) => {
     const { rpc, sent } = connect()
-    useCore.setState({ accounts, agentProfiles: change === 'no-profile-id' ? { [profile.id]: profile } : localProfile(change) })
+    testCore.setState({ accounts, agentProfiles: change === 'no-profile-id' ? { [profile.id]: profile } : localProfile(change) })
     const sending = sendToNewConversation(source, 'next task', [])
     rpc.receive(JSON.stringify({ jsonrpc: '2.0', id: sent[0]?.id, result: { ...configuration, ...(change === 'no-profile-id' ? {} : { profileId: profile.id }), account: 'work' } }))
     await vi.waitFor(() => expect(sent).toHaveLength(2))
@@ -367,7 +370,7 @@ describe('send to a new conversation', () => {
   it('dismisses only the failures captured before continueConversation started, keeping newer workFailures alive', async () => {
     const crashed: Conversation = { ...source, sessionId: null, chat: { turn: 'idle' }, lastExit: { code: 1, at: 55 } }
     const { rpc, sent } = connect(['chat-options'])
-    useCore.setState({
+    testCore.setState({
       conversations: { [crashed.id]: crashed },
       workFailure: { id: 'wf-55', conversationId: crashed.id, kind: 'turn' }
     })
@@ -382,7 +385,7 @@ describe('send to a new conversation', () => {
     const okAttempt = continueConversation(crashed.id)
     await vi.waitFor(() => expect(sent).toHaveLength(2))
     // A brand-new failure arrives on the same conversation while continueConversation is in flight.
-    useCore.setState({ workFailure: { id: 'wf-99', conversationId: crashed.id, kind: 'turn' } })
+    testCore.setState({ workFailure: { id: 'wf-99', conversationId: crashed.id, kind: 'turn' } })
     rpc.receive(JSON.stringify({ jsonrpc: '2.0', id: sent[1]?.id, result: restarted }))
     expect(await okAttempt).toEqual(restarted)
     expect([...useDismissedPetFailures.getState().keys]).toEqual([`crash:${crashed.id}:55:1`, 'work:wf-55'])
@@ -408,7 +411,7 @@ describe('archive a conversation', () => {
 
   it.each([true, false])('offers to stop its running terminals, stopping them when ticked (%s)', async (tick) => {
     const { rpc, sent } = connect(['conversation-archive'])
-    useCore.setState({ terminals: [live, terminal('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', source.id, true), terminal('cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'other', false)] })
+    testCore.setState({ terminals: [live, terminal('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', source.id, true), terminal('cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'other', false)] })
     const archiving = archiveConversation(source.id, true)
     await vi.waitFor(() => expect(useConfirmDialog.getState().asking).not.toBeNull())
     expect(useConfirmDialog.getState().asking?.options).toEqual([{ label: '同时停止它的 1 个后台终端', checked: true }])
@@ -422,7 +425,7 @@ describe('archive a conversation', () => {
   it('offers its members\' running terminals too, as core names the members', async () => {
     const { rpc, sent } = connect(['conversation-archive', 'conversation-retire-impact'])
     const member = terminal('dddddddd-dddd-4ddd-8ddd-dddddddddddd', 'member', false)
-    useCore.setState({ terminals: [live, member] })
+    testCore.setState({ terminals: [live, member] })
     const archiving = archiveConversation(source.id, true)
     await vi.waitFor(() => expect(sent[0]).toMatchObject({ method: 'conversations.retireImpact', params: { ids: [source.id] } }))
     rpc.receive(JSON.stringify({ jsonrpc: '2.0', id: sent[0]?.id, result: { delegates: ['member'], runningDelegates: 0, dispatched: 0, terminals: 2 } }))
@@ -436,7 +439,7 @@ describe('archive a conversation', () => {
 
   it('does not promise to lay a member\'s worktree out again when only members have one', async () => {
     const { rpc, sent } = connect(['conversation-archive', 'conversation-retire-impact', 'archived-worktrees'])
-    useCore.setState({ terminals: [] })
+    testCore.setState({ terminals: [] })
     const archiving = archiveConversation(source.id, true)
     await vi.waitFor(() => expect(sent[0]).toMatchObject({ method: 'conversations.retireImpact' }))
     rpc.receive(JSON.stringify({ jsonrpc: '2.0', id: sent[0]?.id, result: { delegates: ['member'], runningDelegates: 0, dispatched: 0, terminals: 0 } }))
@@ -454,7 +457,7 @@ describe('archive a conversation', () => {
 
   it('says delegations are still running before asking anything, as core would refuse it', async () => {
     const { rpc, sent } = connect(['conversation-archive', 'conversation-retire-impact'])
-    useCore.setState({ terminals: [live] })
+    testCore.setState({ terminals: [live] })
     const archiving = archiveConversation(source.id, true)
     await vi.waitFor(() => expect(sent[0]).toMatchObject({ method: 'conversations.retireImpact' }))
     rpc.receive(JSON.stringify({ jsonrpc: '2.0', id: sent[0]?.id, result: { delegates: ['member'], runningDelegates: 1, dispatched: 0, terminals: 1 } }))

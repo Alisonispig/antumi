@@ -2,7 +2,7 @@ import { SourceUpdatesPanel, SourceCommentBadge } from './SourceUpdatesPanel'
 import { getLanguage, localized, t, tr } from '../i18n'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { checkMoveConversationProject, conversationProject, ConversationSort, sourceLabel, type Conversation, type ConversationSearchHit, type Discussion, type ItemOrigin, type LineageNode, type OriginKind, type SquadRun, type Task } from '@antumi/protocol'
-import { openBeside, perform, selectConversation, selectTask, useCore, useDiscussionsSupported, useSplitPanes, useTaskRowsSupported } from '../core-store'
+import { openBeside, selectConversation, selectTask, useCore, useDiscussionsSupported, useSplitPanes, useTaskRowsSupported, useHostKey, usePerform } from '../core-store'
 import { selectDiscussion, useWindow } from '../window-store'
 import { arrangeItems, conversationItem, discussionItem, GROUP_LIMIT, itemArchived, itemConversation, itemMatches, itemOrigin, itemShown, itemSourceKey, itemTitle, shownFamilies, shownRows, sortItems, taskItem, type ItemGroup, type ListItem } from '../conversation-list-items'
 import { familySummary, foldedChildren, listCandidate, originSource, pinnedAgentFamilies, pinnedAgentRows, relationLabel, visibleItems, type OriginTarget } from '../conversation-list-lineage'
@@ -46,6 +46,7 @@ import { assignProjectMarks } from '../project-marks'
 import { ContextUsage } from './ContextUsage'
 import { ChannelOrigin } from './ChannelOrigin'
 import { PluginBadges } from './PluginBadges'
+import { coreOf } from '../hosts'
 
 type GroupBy = Preferences['conversationGroup']
 type SortBy = Preferences['conversationSort']
@@ -260,6 +261,7 @@ export function ProjectContextMenu({ path, at, conversations, onRename, onClose 
   onRename: () => void
   onClose: () => void
 }) {
+  const host = useHostKey()
   const [colorOpen, setColorOpen] = useState(false)
   const key = projectColorKey(path)
   const chosen = usePreferences((state) => state.projectColors[key])
@@ -309,7 +311,7 @@ export function ProjectContextMenu({ path, at, conversations, onRename, onClose 
         }} />
         <MenuItem label={t('ConversationActions.deleteAllInProject')} icon={<TrashIcon />} danger onSelect={() => {
           onClose()
-          void deleteConversations(conversations.map((each) => each.id))
+          void deleteConversations(host, conversations.map((each) => each.id))
         }} />
       </>}
     </ContextMenu>
@@ -495,6 +497,8 @@ function ArchiveGroup({ items, defaultSort, query, row, current, monthly = false
 }
 
 export function ConversationList() {
+  const host = useHostKey()
+  const perform = usePerform()
   const now = useMinute()
   const conversations = useCore((s) => s.conversations)
   const discussions = useCore((s) => s.discussions)
@@ -666,7 +670,7 @@ export function ConversationList() {
   // A family (a row with what came from it) stays folded until the user opens it.
   const expandedFamilies = usePreferences((p) => p.expandedConversationFamilies)
   const toggleFamily = (id: string) => {
-    const { conversations, tasks } = useCore.getState()
+    const { conversations, tasks } = coreOf(host).getState()
     // Forget rows that are gone, so the list does not grow forever.
     const kept = expandedFamilies.filter((each) => each !== id && (conversations[each] || tasks[each]))
     setPreference('expandedConversationFamilies', expandedFamilies.includes(id) ? kept : [...kept, id])
@@ -814,7 +818,7 @@ export function ConversationList() {
         ? <div className="task-row conversation-row" data-renaming>
           <TaskMark team={team} task={task} conversation={conversation} />
           <span className="conversation-row-title">
-            <TitleEditor title={task.title} label={t('NewTaskDialog.taskTitle')} onSave={(title) => saveTaskText(task.id, 'title', title)} onDone={() => setRenamingId(null)} />
+            <TitleEditor title={task.title} label={t('NewTaskDialog.taskTitle')} onSave={(title) => saveTaskText(host, task.id, 'title', title)} onDone={() => setRenamingId(null)} />
           </span>
           <span className="task-row-meta"><TaskMeta team={team} task={task} conversation={conversation} heading={heading} origin={origin} /></span>
         </div>
@@ -925,7 +929,7 @@ export function ConversationList() {
         <ViewMenuButton label={t('ConversationList.groupAndSort')}>
           {(props) => <ViewMenu {...props} archived={free.filter(itemArchived).length} kinds={kindChoices} />}
         </ViewMenuButton>
-        <button type="button" className="icon-button task-list-add sidebar-add" aria-label={t('ConversationList.newConversation')} data-tour-target="new-conversation" onClick={() => newConversation()}><PlusIcon /></button>
+        <button type="button" className="icon-button task-list-add sidebar-add" aria-label={t('ConversationList.newConversation')} data-tour-target="new-conversation" onClick={() => newConversation(host)}><PlusIcon /></button>
       </header>
       {query !== null && (
         <SidebarSearchField label={t('ConversationList.searchConversations')} placeholder={t('ConversationList.titleProjectNameOrChatContent')} query={query} onChange={setQuery} />
@@ -987,7 +991,7 @@ export function ConversationList() {
                   className="icon-button conversation-group-new sidebar-add"
                   aria-label={t('ConversationList.newConversationIn', { value1: group.label })}
                   title={t('ConversationList.newConversationIn', { value1: group.label })}
-                  onClick={() => group.project && void newConversationInProject(group.project)}
+                  onClick={() => group.project && void newConversationInProject(host, group.project)}
                 >
                   <PlusIcon />
                 </button>

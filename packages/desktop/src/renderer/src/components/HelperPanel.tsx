@@ -2,7 +2,7 @@ import { useShortcutHint } from '../keyboard-shortcuts'
 import { t } from '../i18n'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Conversation } from '@antumi/protocol'
-import { perform, useCore } from '../core-store'
+import { useCore, usePerform, useHostKey } from '../core-store'
 import { ensureHelper, helperDraftKey, helperModel, helperProvider, useHelper } from '../helper-conversations'
 import { keepInitialMessage, sendInitialMessage } from '../initial-messages'
 import { useChat } from '../chat-state'
@@ -23,6 +23,7 @@ import { useVoiceInput } from '../voice/use-voice-input'
 import { VoiceErrorNotice, VoiceInputButton, VoicePreviewBar } from './VoiceInputButton'
 
 function HelperDraft({ parent }: { parent: Conversation }) {
+  const host = useHostKey()
   const sendLabel = useShortcutHint('send-message', t('ChatComposer.send'))
   const draftKey = helperDraftKey(parent.id)
   const [text, setText] = useState(() => composerDraft(draftKey).text)
@@ -52,7 +53,7 @@ function HelperDraft({ parent }: { parent: Conversation }) {
   const permissionMode = helperMode(offered, picked)
   const empty = !text.trim() && quotes.length === 0
   const send = async () => {
-    if (busy || voice.active || empty || !rpc || catalog === undefined || !await confirmQuota(parent.agent, model)) return
+    if (busy || voice.active || empty || !rpc || catalog === undefined || !await confirmQuota(host, parent.agent, model)) return
     setBusy(true)
     // Taken out first: once the helper exists, what the draft still quotes moves to its input.
     const sent = quotes
@@ -94,6 +95,7 @@ function HelperDraft({ parent }: { parent: Conversation }) {
 }
 
 export function HelperPanel({ parent }: { parent: Conversation }) {
+  const perform = usePerform()
   const helper = useHelper(parent.id)
   const [busy, setBusy] = useState(false)
   const quotes = useQuotes(helper?.id ?? helperDraftKey(parent.id))

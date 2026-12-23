@@ -2,7 +2,7 @@ import { getLanguage, t } from '../i18n'
 import { useId, useRef, useState, type FormEvent } from 'react'
 import { AGENT_KINDS, agentDescriptor, knowledgeBaseSkillRefs, skillRepositoryUrl, type RecommendedSkillRepo, type SkillRepo, type SkillSearchResult } from '@antumi/protocol'
 import { useEffect } from 'react'
-import { perform, setChatSettings, useCore } from '../core-store'
+import { setChatSettings, useCore, usePerform, useHostKey } from '../core-store'
 import { useWindow } from '../window-store'
 import { canPickFolder, pickFolder } from '../desktop-bridge'
 import { agentLabel } from '../labels'
@@ -35,6 +35,7 @@ export function activeSkillAddTab(tabs: readonly SkillAddTab[], tab: SkillAddTab
 }
 
 function RecommendedRow({ repo, installed, canManage, blocked, onManage }: { repo: RecommendedSkillRepo; installed: SkillRepo | undefined; canManage: boolean; blocked: boolean; onManage: (id: string) => void }) {
+  const perform = usePerform()
   const [busy, setBusy] = useState(false)
   const install = async () => {
     setBusy(true)
@@ -58,6 +59,7 @@ function RecommendedRow({ repo, installed, canManage, blocked, onManage }: { rep
 
 // One skills.sh hit: the repository a skill lives in, installed over the same git path as the rest.
 function SearchRow({ result, installed, canManage, blocked, onManage }: { result: SkillSearchResult; installed: SkillRepo | undefined; canManage: boolean; blocked: boolean; onManage: (id: string) => void }) {
+  const perform = usePerform()
   const [busy, setBusy] = useState(false)
   const install = async () => {
     setBusy(true)
@@ -86,6 +88,7 @@ function SearchRow({ result, installed, canManage, blocked, onManage }: { result
 // clones and pins the whole thing, exactly like a recommendation or a hand-typed URL. Clearing
 // drops the query and the hits, and ignores a search that was already in flight.
 function SearchMarket({ repos, canManage, blocked, onManage }: { repos: readonly SkillRepo[]; canManage: boolean; blocked: boolean; onManage: (id: string) => void }) {
+  const perform = usePerform()
   const [query, setQuery] = useState('')
   const [searching, setSearching] = useState(false)
   const [results, setResults] = useState<SkillSearchResult[] | null>(null)
@@ -130,6 +133,8 @@ function SearchMarket({ repos, canManage, blocked, onManage }: { repos: readonly
 // Agent Skills Antumi installs for its agents, a card each: what is installed and pinned where,
 // what Antumi suggests that is not installed yet, and any other repository by its address.
 export function SkillsSettingsSection() {
+  const host = useHostKey()
+  const perform = usePerform()
   const connected = useCore((s) => s.connection === 'connected')
   const searchSupported = useCore((s) => s.rpc?.features.includes('skills-search') ?? false)
   const managed = useCore((s) => s.rpc?.features.includes('skills-activation') ?? false)
@@ -155,7 +160,7 @@ export function SkillsSettingsSection() {
 
   useEffect(() => {
     if (connected) void perform((rpc) => rpc.call('skills.recommended', {})).then((found) => setRecommended(found ?? []))
-  }, [connected])
+  }, [connected, perform])
 
   const install = async (event: FormEvent) => {
     event.preventDefault()
@@ -216,7 +221,7 @@ export function SkillsSettingsSection() {
           <SettingsRow label={t('ProductHelp.setting')} description={t('ProductHelp.settingDescription')} control={(labelId) => (
             <Toggle labelId={labelId} checked={productHelpEnabled} disabled={savingProductHelp} onChange={(enabled) => {
               setSavingProductHelp(true)
-              void setChatSettings({ productHelpEnabled: enabled }).finally(() => setSavingProductHelp(false))
+              void setChatSettings(host, { productHelpEnabled: enabled }).finally(() => setSavingProductHelp(false))
             }} />
           )} />
         </SettingsGroup>

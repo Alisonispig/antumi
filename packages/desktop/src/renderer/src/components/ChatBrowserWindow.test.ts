@@ -6,7 +6,7 @@ import { ChatBrowserWindow } from './ChatBrowserWindow'
 import { ChatBrowserTabs } from '../browser-state'
 
 const connected = vi.hoisted(() => ({ features: ['browser'] }))
-vi.mock('../core-store', () => ({ showBrowserTab: vi.fn(), useCore: (select: (state: { rpc: typeof connected }) => unknown) => select({ rpc: connected }) }))
+vi.mock('../core-store', () => ({ showBrowserTab: vi.fn(), useHostKey: () => 'local', useCore: (select: (state: { rpc: typeof connected }) => unknown) => select({ rpc: connected }) }))
 
 type ToolItem = Extract<ChatItem, { kind: 'tool' }>
 const tabId = '10dbacd0-d598-495a-997a-498a87d1e70e'

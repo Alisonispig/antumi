@@ -2,7 +2,7 @@ import { t, tr } from '../i18n'
 import { agentLabel } from '../labels'
 import { useCallback, useEffect, useState } from 'react'
 import type { ListeningPort } from '@antumi/protocol'
-import { useCore } from '../core-store'
+import { useCore, useHostKey } from '../core-store'
 import { setPortsMaximized, showTerminal, togglePortsPanel, useWindow } from '../window-store'
 import { openPort, portGroups, portKey, stopPort, usePorts } from '../port-state'
 import { ChatPicker } from './ChatPicker'
@@ -12,6 +12,7 @@ import { AgentIcon, CloseIcon, GlobeIcon, MaximizeIcon, PortsIcon, RestoreIcon, 
 import './ports-panel.css'
 
 function PortRow({ port }: { port: ListeningPort }) {
+  const host = useHostKey()
   const [confirm, setConfirm] = useState(false)
   const [busy, setBusy] = useState(false)
   const browserSupported = useCore((s) => s.rpc?.features.includes('browser') ?? false)
@@ -22,14 +23,14 @@ function PortRow({ port }: { port: ListeningPort }) {
   const closeConfirm = useCallback(() => setConfirm(false), [])
   const stop = async () => {
     setBusy(true)
-    try { if (await stopPort(port)) setConfirm(false) } finally { setBusy(false) }
+    try { if (await stopPort(host, port)) setConfirm(false) } finally { setBusy(false) }
   }
   return (
     <div className="port-row">
       <div className="port-row-title"><span className="port-listening-dot" aria-hidden="true" /><span className="port-number">{port.port}</span><span>{port.label ?? processName}</span><span className="port-state">{t('PortsPanel.listening')}</span></div>
       <div className="port-process" data-tooltip={port.command}>{port.address} · PID {port.pid} · {processName}</div>
       <div className="port-actions">
-        {browserSupported && <button type="button" className="link-button" disabled={busy || !connected} onClick={() => void openPort(port)}>{tr('PortsPanel.openPage', { value1: <GlobeIcon /> })}</button>}
+        {browserSupported && <button type="button" className="link-button" disabled={busy || !connected} onClick={() => void openPort(host, port)}>{tr('PortsPanel.openPage', { value1: <GlobeIcon /> })}</button>}
         {port.terminalId && <button type="button" className="link-button" disabled={busy || !terminalExists} onClick={() => port.terminalId && showTerminal(port.terminalId)}>{tr('PortsPanel.terminal', { value1: <TerminalIcon /> })}</button>}
         <span className="menu-anchor">
           <button type="button" className="link-button port-stop" aria-haspopup="dialog" aria-expanded={confirm} disabled={busy || !connected || !port.canStop} data-tooltip={!port.canStop ? t('PortsPanel.thisIsAnAgentProcessAndCannotBe') : undefined} onClick={() => setConfirm(!confirm)}>{busy ? t('ConversationChat.stopping') : t('DiscussionView.stop')}</button>

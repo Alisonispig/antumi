@@ -1,8 +1,9 @@
 import { RpcError, type RpcConnection, type WebAccessStatus } from '@antumi/protocol'
 import { create } from 'zustand'
-import { useCore } from './core-store'
 import { putWebFiles } from './desktop-bridge'
 import { t } from './i18n'
+import { coreOf } from './hosts'
+import type { HostKey } from '../../shared/backend-location'
 
 // A backend on another machine has no interface files to serve to browsers until this app gives it its
 // own (docs/WEB.md, 版本): when web access is turned on there, and once after an update.
@@ -42,7 +43,7 @@ function follow(rpc: RpcConnection, status: WebAccessStatus): void {
   void sendWebFiles(rpc)
 }
 
-export function startWebFiles(): void {
+export function startWebFiles(host: HostKey): void {
   if (!window.antumi?.putWebFiles) return
   let followed: RpcConnection | null = null
   const watch = (rpc: RpcConnection | null) => {
@@ -52,6 +53,6 @@ export function startWebFiles(): void {
     rpc.on('web.changed', ({ status }) => follow(rpc, status))
     void rpc.call('web.status', {}).then((status) => follow(rpc, status), () => {})
   }
-  watch(useCore.getState().rpc)
-  useCore.subscribe((next) => watch(next.rpc))
+  watch(coreOf(host).getState().rpc)
+  coreOf(host).subscribe((next) => watch(next.rpc))
 }

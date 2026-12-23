@@ -24,7 +24,7 @@ const store = vi.hoisted(() => {
   return { conversations, squadRuns: { 'run-1': { taskId: 'task-1' } }, schedules: [], usage: null, accounts: null, chatSettings: null }
 })
 vi.mock('./core-store', () => ({
-  perform: vi.fn(),
+  usePerform: () => vi.fn(),
   setSchedulesOpen: vi.fn(),
   useCore: (select: (state: typeof store) => unknown) => select(store),
   useUsageLimitSupported: () => true

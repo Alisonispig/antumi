@@ -7,7 +7,7 @@ import {
   AGENT_KINDS, MODEL_PROVIDER_PRESETS, MODEL_PROVIDER_PRESET_IDS, agentDescriptor, newApiQuotaText, newApiUsageUrl, providerUrlProblem, providerWireFor, sameModels,
   type AgentKind, type GeminiAuth, type GeminiProxy, type ModelProvider, type ModelProviderInput, type ModelProviderModels, type ProviderSmallJobs, type ModelProviderPreset, type ModelProviderPresetId, type ModelProviderProbe, type ProviderModel, type ProviderWire
 } from '@antumi/protocol'
-import { perform, refreshModelProviderQuota, useAccountsSupported, useCore } from '../core-store'
+import { refreshModelProviderQuota, useAccountsSupported, useCore, usePerform, useHostKey } from '../core-store'
 import { setSettingsOpen } from '../window-store'
 import { agentLabel } from '../labels'
 import { formatTokens, pickedIds } from '../provider-model-limits'
@@ -297,6 +297,7 @@ const ROWS_SHOWN_FOLDED = 8
 
 // choosing: the plan is the form's default rather than one the user picked, so the picker starts open.
 export function ProviderForm({ initial, choosing = false, onDone }: { initial: Draft; choosing?: boolean; onDone: (saved: ModelProvider | null, retest?: boolean) => void }) {
+  const perform = usePerform()
   const [draft, setDraft] = useState(initial)
   const [saving, setSaving] = useState(false)
   const [listing, setListing] = useState<Listing | 'running' | null>(null)
@@ -680,6 +681,7 @@ function ProviderRow({ provider, probe, canRefreshQuota, refreshingQuota, onProb
   provider: ModelProvider; probe: ModelProviderProbe | 'running' | undefined; canRefreshQuota: boolean; refreshingQuota: boolean
   onProbe: () => void; onRefreshQuota: () => void; onEdit: () => void
 }) {
+  const perform = usePerform()
   const bodyId = useId()
   const [expanded, setExpanded] = useState<boolean | null>(null)
   const [removing, setRemoving] = useState(false)
@@ -774,6 +776,7 @@ function ProviderRow({ provider, probe, canRefreshQuota, refreshingQuota, onProb
 // Third-party coding plans an agent can be started on in place of its own account. Nothing goes into
 // the agents' own configuration; the key stays in Antumi's credentials.
 export function ModelProviderSettings() {
+  const host = useHostKey()
   const connected = useCore((s) => s.connection === 'connected')
   const providers = useCore((s) => s.modelProviders)
   const [draft, setDraft] = useState<Draft | null>(null)
@@ -789,7 +792,7 @@ export function ModelProviderSettings() {
 
   if (!connected) return <SettingsEmptyState icon={<CloudIcon />} title={t('SettingsPage.providersDisconnected')}>{t('ChatCommandSettings.connectToAntumiCoreToView')}</SettingsEmptyState>
   if (importing && canImport) return <CcSwitchImportSettings onDone={() => setImporting(false)} />
-  if (draft) return <ProviderForm key={draft.id ?? 'new'} initial={draft} choosing={choosing} onDone={(saved, retest) => { setDraft(null); if (saved && retest) void probeProvider(saved.id); else if (saved) keepProbe(saved.id, saved.revision - 1, saved.revision) }} />
+  if (draft) return <ProviderForm key={draft.id ?? 'new'} initial={draft} choosing={choosing} onDone={(saved, retest) => { setDraft(null); if (saved && retest) void probeProvider(host, saved.id); else if (saved) keepProbe(saved.id, saved.revision - 1, saved.revision) }} />
   const importButton = canImport && (
     <button type="button" className="button" title={t('CcSwitchImport.entryHint')} onClick={() => setImporting(true)}>{t('CcSwitchImport.title')}</button>
   )
@@ -845,8 +848,8 @@ export function ModelProviderSettings() {
               probe={probes[provider.id]?.revision === provider.revision ? probes[provider.id]?.result : undefined}
               canRefreshQuota={canRefreshProviderQuota(provider, canRefreshQuota)}
               refreshingQuota={refreshingQuotas.includes(provider.id)}
-              onProbe={() => void probeProvider(provider.id)}
-              onRefreshQuota={() => void refreshModelProviderQuota(provider.id)}
+              onProbe={() => void probeProvider(host, provider.id)}
+              onRefreshQuota={() => void refreshModelProviderQuota(host, provider.id)}
               onEdit={() => { setChoosing(false); setDraft(draftOf(provider)) }}
             />
           ))}

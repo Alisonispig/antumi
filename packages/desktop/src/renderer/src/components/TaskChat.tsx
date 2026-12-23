@@ -6,7 +6,7 @@ import { useHelperSupported } from '../helper-conversations'
 import { useEffect, useMemo, useState } from 'react'
 import { checkChatResume, shortTaskId, type AgentKind, type Squad, type Task } from '@antumi/protocol'
 import { usePlans, type PlanItem } from '../chat-state'
-import { loadConversation, useChatOptionsSupported, useCodingRulesEnabled, useConversationRuleSnapshots, useCore, useWireLogShown } from '../core-store'
+import { loadConversation, useChatOptionsSupported, useCodingRulesEnabled, useConversationRuleSnapshots, useCore, useWireLogShown, useHostKey } from '../core-store'
 import { showBrowserPanel, showInspectorFile, showTaskChanges, showTaskPlan, showTaskRules, useWindow } from '../window-store'
 import { performStart } from '../start-report'
 import { summarizeConversationRules } from '../coding-rules-presentation'
@@ -35,6 +35,7 @@ import { WorkingSummary } from './WorkingSummary'
 import { squadStatusLabel, useTaskActivity } from '../work-activity'
 import { conversationFailureKeys, dismissPetFailures } from '../pet-dismissed-failures'
 import { PluginBadges } from './PluginBadges'
+import { coreOf, hostOf } from '../hosts'
 
 // What the task kept of a plan in its chat: saved for when it can run. An approved one reads as its
 // answer already does, so it needs no word.
@@ -51,6 +52,7 @@ function planNote(task: Task, item: PlanItem): string | null {
 // what it may do, lays its worktrees out and goes back to running. A planning agent is checked every
 // time, as the task's projects may change while it plans and it should follow them.
 function taskSurface(task: Task, tasks: Record<string, Task>, planOnly: boolean, bypassable: boolean, handoff: ((agent?: AgentKind) => void) | null, squad: Squad | null): ChatSurface {
+  const host = hostOf(task.id)
   const dependencies = task.dependsOn.map((id) => tasks[id]).filter((dependency) => dependency !== undefined)
   const blocker = checkChatResume(task, dependencies)
   return {
@@ -59,14 +61,14 @@ function taskSurface(task: Task, tasks: Record<string, Task>, planOnly: boolean,
     showPlan: showTaskPlan,
     showChanges: showTaskChanges,
     showFileChange: (path, edit) => {
-      const conversation = task.conversationId ? useCore.getState().conversations[task.conversationId] : undefined
+      const conversation = task.conversationId ? coreOf(host).getState().conversations[task.conversationId] : undefined
       if (!conversation) return
       const projects = task.repos.flatMap((repo) => repo.worktreePath ? [{ project: repo.path, folder: repo.worktreePath }] : [])
       const found = locateInspectorFile(path, conversation.workspacePath, projects)
       if (found) showInspectorFile('task', task.id, found.project, found.file, edit)
     },
     inProject: (path) => {
-      const conversation = task.conversationId ? useCore.getState().conversations[task.conversationId] : undefined
+      const conversation = task.conversationId ? coreOf(host).getState().conversations[task.conversationId] : undefined
       const folders = task.repos.flatMap((repo) => repo.worktreePath ? [repo.worktreePath] : [])
       return conversation ? insideProjects(path, conversation.workspacePath, folders) : false
     },
@@ -75,18 +77,18 @@ function taskSurface(task: Task, tasks: Record<string, Task>, planOnly: boolean,
     changesHint: t('TaskChat.uncommittedTaskWorktreeChangesClickToViewIn'),
     prepareSend: async (stopped) => {
       if (!stopped && task.status === 'running') return true
-      const state = useCore.getState()
+      const state = coreOf(host).getState()
       const beforeId = state.tasks[task.id]?.conversationId ?? task.conversationId
       const before = beforeId ? state.conversations[beforeId] : undefined
       const failureKeys = before ? conversationFailureKeys(before, state.workFailure) : []
-      if (stopped && task.agent && !await confirmQuota(task.agent)) return false
+      if (stopped && task.agent && !await confirmQuota(host, task.agent)) return false
       const allowBypass = bypassable ? { allowBypass: true } : {}
-      const resumed = Boolean(await performStart(() => useCore.getState().tasks[task.id]?.conversationId, (rpc) => rpc.call('tasks.resumeChat', { id: task.id, ...allowBypass })))
+      const resumed = Boolean(await performStart(host, () => coreOf(host).getState().tasks[task.id]?.conversationId, (rpc) => rpc.call('tasks.resumeChat', { id: task.id, ...allowBypass })))
       if (resumed && failureKeys.length > 0) void dismissPetFailures(failureKeys)
       return resumed
     },
     sendBlocker: blocker && reasonText(blocker, blocker),
-    handoffPlan: !task.squadId && useCore.getState().rpc?.features.includes('squads') ? (item) => useWindow.setState({ taskLaunchId: task.id, squadPlan: { stageId: item.stageId, requestId: item.requestId } }) : undefined,
+    handoffPlan: !task.squadId && coreOf(host).getState().rpc?.features.includes('squads') ? (item) => useWindow.setState({ taskLaunchId: task.id, squadPlan: { stageId: item.stageId, requestId: item.requestId } }) : undefined,
     ...taskPlanActions(task, tasks, planOnly, squad, showSquadRun),
     planNote: (item) => planNote(task, item),
     handoff,
@@ -97,6 +99,7 @@ function taskSurface(task: Task, tasks: Record<string, Task>, planOnly: boolean,
 // A started task: its chat, the task's own header and toolbar above, and the task's inspector beside
 // it with the plans its agent proposed.
 export function TaskChat({ taskId }: { taskId: string }) {
+  const host = useHostKey()
   const task = useCore((s) => s.tasks[taskId])
   const tasks = useCore((s) => s.tasks)
   const runs = useSquadRuns(taskId)
@@ -125,9 +128,9 @@ export function TaskChat({ taskId }: { taskId: string }) {
   const handoffNow = handoff.available && handoff.blocker === null
 
   useEffect(() => {
-    if (memberChatId && !memberConversation) void loadConversation(memberChatId)
-    if (conversationId && !conversation) void loadConversation(conversationId)
-  }, [conversationId, conversation, memberChatId, memberConversation])
+    if (memberChatId && !memberConversation) void loadConversation(host, memberChatId)
+    if (conversationId && !conversation) void loadConversation(host, conversationId)
+  }, [conversationId, conversation, memberChatId, memberConversation, host])
 
   // Handed in for review, the task opens on what it changed.
   const status = task?.status

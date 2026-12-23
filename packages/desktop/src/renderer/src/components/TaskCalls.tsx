@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { taskCallOpen, type Conversation, type TaskCall } from '@antumi/protocol'
-import { perform, selectTask, useCore } from '../core-store'
+import { selectTask, useCore, usePerform } from '../core-store'
 import { useWindow } from '../window-store'
 import { useTaskCalls, tasksToReview, reviewFocus } from '../task-calls'
 import { t } from '../i18n'
@@ -25,6 +25,7 @@ function TaskCallAvatar({ call }: { call: Pick<TaskCall, 'profileId' | 'agent'> 
 // A board task the conversation handed out: beside its dispatch in the chat, and on its record in
 // the inspector (detail), where its brief and result read in full.
 export function TaskCallCard({ call, detail = false }: { call: TaskCall; detail?: boolean }) {
+  const perform = usePerform()
   const [cancelling, setCancelling] = useState(false)
   const focused = useWindow((state) => state.agentCallFocus === call.id)
   const record = useRef<HTMLElement>(null)
@@ -102,6 +103,7 @@ export function TaskReviews({ conversation }: { conversation: Conversation }) {
 }
 
 function TaskReview({ call, acceptable }: { call: TaskCall; acceptable: boolean }) {
+  const perform = usePerform()
   const [sending, setSending] = useState(false)
   const [busy, setBusy] = useState(false)
   const [word, setWord] = useState('')

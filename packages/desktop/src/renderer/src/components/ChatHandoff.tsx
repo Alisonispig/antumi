@@ -3,7 +3,7 @@ import { accountsSupported, agentDescriptor, checkTaskHandoff, offersServiceTier
 import { agentDefaultModelChoice, resolveEffectiveModelChoice, resolveModel, useAgentCatalogState } from '../agent-models'
 import { providerFor, servingProviders } from '../model-provider-choice'
 import { cancelHandoff, chooseHandoffAccount, chooseHandoffModel, chooseHandoffProvider, useHandoffs, type PendingHandoff } from '../chat-handoff'
-import { perform, useCore, useTaskHandoffSupported } from '../core-store'
+import { useCore, useTaskHandoffSupported, useHostKey, usePerform } from '../core-store'
 import { setSettingsOpen } from '../window-store'
 import { useInstalledAgents } from '../installed-agents'
 import { agentLabel, reasonText } from '../labels'
@@ -191,6 +191,8 @@ function useHandoffRoute(conversation: Conversation, picked: PendingHandoff | nu
 // The composer's switch of agent: picking another agent readies a handoff, which the next send
 // carries out; picking the agent at work again calls it off.
 export function useComposerHandoff(conversation: Conversation, images: readonly ChatImage[] = []): ComposerHandoff {
+  const host = useHostKey()
+  const perform = usePerform()
   const { id } = conversation
   const task = useCore((s) => (conversation.taskId ? s.tasks[conversation.taskId] : undefined))
   const tasks = useCore((s) => s.tasks)
@@ -254,14 +256,14 @@ export function useComposerHandoff(conversation: Conversation, images: readonly 
   const send = async (note: string, references?: ChatReference[]) => {
     if (!target || blocker) return false
     if (stopsRunning && !await askConfirm({ message: t('ChatHandoff.stopTheCurrentAndHandOffTo', { value1: agentLabel(from), value2: agentLabel(target.agent) }), confirm: t('ConfirmDialog.stopAndHandOff') })) return false
-    if (!target.options.modelProvider && !handing?.onProvider && !await confirmQuota(target.agent, modelText(target.model), target.route.account || null)) return false
+    if (!target.options.modelProvider && !handing?.onProvider && !await confirmQuota(host, target.agent, modelText(target.model), target.route.account || null)) return false
     const attachments = images.length ? { images: images.map((image) => image.id) } : {}
     const { model, effort, modelProvider } = target.options
     const result = member
       ? await perform((rpc) => rpc.call('squads.handoffMember', { id, agent: target.agent, note, model, effort, ...(modelProvider !== undefined ? { modelProvider } : {}) }))
       : task
-      ? await perform((rpc) => rpc.call('tasks.handoff', { id: task.id, agent: target.agent, note, ...attachments, ...(rpc.features.includes('chat-references') ? { references } : {}), ...startOptions(), ...target.options }))
-      : await perform((rpc) => rpc.call('conversations.handoff', { id, agent: target.agent, note, ...attachments, ...(rpc.features.includes('chat-references') ? { references } : {}), stopRunning: stopsRunning, ...startOptions(), ...target.options }))
+      ? await perform((rpc) => rpc.call('tasks.handoff', { id: task.id, agent: target.agent, note, ...attachments, ...(rpc.features.includes('chat-references') ? { references } : {}), ...startOptions(host), ...target.options }))
+      : await perform((rpc) => rpc.call('conversations.handoff', { id, agent: target.agent, note, ...attachments, ...(rpc.features.includes('chat-references') ? { references } : {}), stopRunning: stopsRunning, ...startOptions(host), ...target.options }))
     if (result) cancelHandoff(id)
     return result !== null
   }

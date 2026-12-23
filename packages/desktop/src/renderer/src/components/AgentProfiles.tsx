@@ -2,7 +2,7 @@ import { useEffect, useId, useState } from 'react'
 import { create } from 'zustand'
 import type { AgentProfileFields, AgentProfile, AgentProfileDeletionBlocker, AgentProfileDraft } from '@antumi/protocol'
 import { agentProfileTemplateSeed, type AgentProfileTemplate } from '../agent-profile-templates'
-import { perform, useAgentGroupsSupported, useCore, useDiscussionPresetsSupported } from '../core-store'
+import { useAgentGroupsSupported, useCore, useDiscussionPresetsSupported, useHostKey, usePerform } from '../core-store'
 import { selectSquad, useWindow } from '../window-store'
 import { askConfirm } from '../confirm-dialog'
 import { agentProfileCopySeed } from '../configuration-copy'
@@ -38,6 +38,8 @@ import { ALL_GROUPS, UNGROUPED, currentGroupFilter, groupOf, inGroupFilter, type
 import { AgentGroupBar, MoveToGroupMenu, menuBelow } from './AgentGroups'
 import { ContextMenu, MenuItem, type MenuPoint } from './ContextMenu'
 import './agent-profiles.css'
+import { coreOf } from '../hosts'
+import type { HostKey } from '../../../shared/backend-location'
 
 // section: the one the editor opens on, where something led here about it (an agent's memory).
 // groupFilter: the group the list shows, kept while the user goes to other tabs and back.
@@ -46,8 +48,8 @@ import './agent-profiles.css'
 // point. drafted: the words the form's draft came from.
 type ImportedOrigin = { sourceName: string | null; warnings: readonly AgentProfileMarkdownWarning[] }
 const useProfileEditor = create<{ editorKey: string; view: 'list' | 'editor'; templatesOpen: boolean; importOpen: boolean; profile: AgentProfile | null; seed: AgentProfileFields | null; template: AgentProfileTemplate | null; copyFrom: string | null; imported: ImportedOrigin | null; drafted: string | null; describing: string; section?: ProfileEditorSection; groupFilter: GroupFilter; newGroupId: string | null }>(() => ({ editorKey: crypto.randomUUID(), view: 'list', templatesOpen: false, importOpen: false, profile: null, seed: null, template: null, copyFrom: null, imported: null, drafted: null, describing: '', groupFilter: ALL_GROUPS, newGroupId: null }))
-export function openAgentProfile(id: string, section?: ProfileEditorSection): void {
-  const profile = useCore.getState().agentProfiles[id]
+export function openAgentProfile(host: HostKey, id: string, section?: ProfileEditorSection): void {
+  const profile = coreOf(host).getState().agentProfiles[id]
   if (!profile) return
   selectSquad(null)
   useWindow.setState({ agentProfilesTab: 'profiles' })
@@ -107,6 +109,8 @@ async function showDeletionBlockers(blockers: AgentProfileDeletionBlocker[]): Pr
 }
 
 function ProfilesView() {
+  const host = useHostKey()
+  const perform = usePerform()
   const installed = useInstalledAgents()
   const profiles = useCore((state) => state.agentProfiles)
   const squads = useCore((state) => state.squads)
@@ -207,7 +211,7 @@ function ProfilesView() {
     setBusy(true)
     await runLimited(ids, 3, async (id) => {
       const saved = await perform((rpc) => rpc.call('agentProfiles.archive', { id, archived: true }))
-      if (saved) useCore.setState((state) => ({ agentProfiles: { ...state.agentProfiles, [saved.id]: saved } }))
+      if (saved) coreOf(host).setState((state) => ({ agentProfiles: { ...state.agentProfiles, [saved.id]: saved } }))
     })
     setBusy(false)
     stopSelecting()
@@ -248,7 +252,7 @@ function ProfilesView() {
     if (running > 0 && !await askConfirm({ message: t('AgentProfiles.archiveWithRoutines', { name: item.name, count: running }), confirm: t('AgentProfiles.archive') })) return
     setBusy(true)
     const saved = await perform((rpc) => rpc.call('agentProfiles.archive', { id: item.id, archived: item.archivedAt === null }))
-    if (saved) useCore.setState((state) => ({ agentProfiles: { ...state.agentProfiles, [saved.id]: saved } }))
+    if (saved) coreOf(host).setState((state) => ({ agentProfiles: { ...state.agentProfiles, [saved.id]: saved } }))
     setBusy(false)
   }
   const deleteProfile = async (item: AgentProfile) => {
@@ -312,8 +316,8 @@ function ProfilesView() {
             onClick={(event) => { const trigger = event.currentTarget; setCardMenu(cardMenu ? null : { at: { ...menuBelow(trigger), x: trigger.getBoundingClientRect().right }, trigger, item }) }}><MoreIcon /></button>}
           {!selecting && <footer className="agent-profile-card-actions">
             {item.archivedAt === null && !forChannels(item) && <>
-              {homes && <button type="button" className="tool-button" aria-label={t('AgentHome.title')} data-tooltip={t('AgentHome.title')} onClick={() => void openAgentHome(item.id)}><ChatIcon /></button>}
-              <button type="button" className="tool-button" aria-label={t('AgentProfiles.chat')} data-tooltip={t('AgentProfiles.chat')} onClick={() => newAgentConversation(item.id)}><CommentAddIcon /></button>
+              {homes && <button type="button" className="tool-button" aria-label={t('AgentHome.title')} data-tooltip={t('AgentHome.title')} onClick={() => void openAgentHome(host, item.id)}><ChatIcon /></button>}
+              <button type="button" className="tool-button" aria-label={t('AgentProfiles.chat')} data-tooltip={t('AgentProfiles.chat')} onClick={() => newAgentConversation(host, item.id)}><CommentAddIcon /></button>
               <button type="button" className="tool-button" aria-label={t(pinned.includes(item.id) ? 'AgentProfiles.unpinFromSidebar' : 'AgentProfiles.pinToSidebar')} data-tooltip={t(pinned.includes(item.id) ? 'AgentProfiles.unpinFromSidebar' : 'AgentProfiles.pinToSidebar')} aria-pressed={pinned.includes(item.id)} onClick={() => pinAgent(item.id, !pinned.includes(item.id))}><PinIcon /></button>
             </>}
             <button type="button" className="tool-button" aria-label={t('AgentProfiles.edit')} data-tooltip={t('AgentProfiles.edit')} onClick={() => edit(item)}><PencilIcon /></button>

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { useCore } from '../core-store'
+import { useCore, useHostKey } from '../core-store'
 import { acquirePooledTerminal, type AcquiredTerminal } from './terminal-pool'
 import { attachTerminalSession } from './terminal-session'
 import { terminalSelectionPlace, trackTerminalSelection, type TerminalSelectionPoint } from './terminal-selection'
@@ -10,6 +10,7 @@ const ignore = () => {}
 // scrolls or the user types; dismiss puts it away. hidden keeps the terminal, and what it shows, for
 // when it is shown again.
 export function SessionTerminal({ sessionId, hidden = false, selectionAction }: { sessionId: string; hidden?: boolean; selectionAction?: (dismiss: () => void) => ReactNode }) {
+  const hostKey = useHostKey()
   const slot = useRef<HTMLDivElement>(null)
   const frame = useRef<HTMLDivElement>(null)
   const acquiredRef = useRef<AcquiredTerminal | null>(null)
@@ -25,7 +26,7 @@ export function SessionTerminal({ sessionId, hidden = false, selectionAction }: 
     if (!slotElement || !bounds || !rpc) {
       return
     }
-    const acquired = acquirePooledTerminal(rpc, sessionId, slotElement)
+    const acquired = acquirePooledTerminal(hostKey, rpc, sessionId, slotElement)
     acquiredRef.current = acquired
     const { host, term, sessionState, sendSize } = acquired
     // Opened by the user, so keystrokes should reach the shell at once.
@@ -48,7 +49,7 @@ export function SessionTerminal({ sessionId, hidden = false, selectionAction }: 
       acquired.release()
       acquiredRef.current = null
     }
-  }, [rpc, sessionId])
+  }, [rpc, sessionId, hostKey])
 
   useEffect(() => {
     if (hidden) {

@@ -4,7 +4,8 @@ import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRe
 import { RpcError, type ChatDecision } from '@antumi/protocol'
 import { quickApproval, type ActionableItem } from '../attention'
 import {
-  openAttentionItem, perform, refreshAttentionSummaries, selectConversation, selectTask, showView, useDashboardSupported, useOverview, useCore
+  openAttentionItem, refreshAttentionSummaries, selectConversation, selectTask, showView, useDashboardSupported,
+  useOverview, useCore, usePerform, useHostKey
 } from '../core-store'
 import { type OverviewFilter, setConversationInspectorOpen, setConversationInspectorTab, setInspectorOpen, setOverviewFilter, setOverviewScroll, setOverviewView, setRoutinesOpen, setSchedulesOpen, setSettingsOpen, setTaskInspectorTab, useWindow } from '../window-store'
 import { DashboardPanel } from './DashboardPanel'
@@ -32,13 +33,15 @@ import { useExternalSessionsWhen } from '../external-sessions'
 import { usePreferences } from '../preferences'
 import { useProviderProbes } from '../provider-probes'
 import { labelValue } from '../text-punctuation'
+import { coreOf } from '../hosts'
+import type { HostKey } from '../../../shared/backend-location'
 
 const KIND_ICON = { task: BoardIcon, conversation: ChatIcon, squad: SquadIcon, routine: RefreshIcon, schedule: ClockIcon }
 const KIND_LABEL = localized(() => ({ task: t('GitInspector.task'), conversation: t('BrowserPanel.conversation'), squad: t('NewTaskDialog.developmentSquad'), routine: t('OverviewView.routines'), schedule: t('OverviewView.schedules') }))
 
-function openRow(row: OverviewRow): void {
+function openRow(host: HostKey, row: OverviewRow): void {
   if (row.attention) return openAttentionItem(row.attention)
-  const state = useCore.getState()
+  const state = coreOf(host).getState()
   const run = state.schedules.find((run) => run.id === row.scheduleId)
   const taskId = row.kind === 'task' || row.kind === 'squad' ? row.key.slice('task:'.length)
     : run?.target.kind === 'task' ? run.target.taskId : undefined
@@ -54,12 +57,12 @@ function openRow(row: OverviewRow): void {
   else if (row.scheduleId) setSchedulesOpen(true)
 }
 
-function markSeen(row: OverviewRow): void {
+function markSeen(host: HostKey, row: OverviewRow): void {
   if (row.routineId) {
-    markRoutineAllSeen(row.routineId)
+    markRoutineAllSeen(host, row.routineId)
     return
   }
-  useCore.setState((state) => {
+  coreOf(host).setState((state) => {
     const ids = new Set([row.conversationId])
     if (row.kind === 'task' || row.kind === 'squad') {
       const taskId = row.key.slice('task:'.length)
@@ -83,6 +86,7 @@ function GoTo({ item, ghost = false }: { item: ActionableItem; ghost?: boolean }
 
 // An approval that can be answered here gets its answers, and the chat only on hover.
 function ApprovalActions({ item }: { item: ActionableItem }) {
+  const perform = usePerform()
   const [busy, setBusy] = useState(false)
   const { request, conversationId } = item
   const quick = conversationId && quickApproval(request) ? request : null
@@ -104,6 +108,7 @@ function ApprovalActions({ item }: { item: ActionableItem }) {
 }
 
 function Reschedule({ id }: { id: string }) {
+  const host = useHostKey()
   const run = useCore((s) => s.schedules.find((run) => run.id === id))
   const [open, setOpen] = useState(false)
   const close = useCallback(() => setOpen(false), [])
@@ -112,7 +117,7 @@ function Reschedule({ id }: { id: string }) {
     <span className="menu-anchor">
       <button type="button" className="button ghost" aria-label={t('OverviewView.reschedule_1284', { value1: run.title })} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)}>{t('OverviewView.reschedule')}</button>
       {open && <SchedulePicker title={t('OverviewView.changeScheduledTime')} initial={run.notBefore} submitLabel={t('FileEditor.save')} align="end"
-        onSchedule={async (notBefore) => (await rescheduleRun(id, notBefore)) !== null} onClose={close} />}
+        onSchedule={async (notBefore) => (await rescheduleRun(host, id, notBefore)) !== null} onClose={close} />}
     </span>
   )
 }
@@ -151,6 +156,7 @@ function Avatar({ row }: { row: OverviewRow }) {
 }
 
 function useRunNow(row: OverviewRow) {
+  const host = useHostKey()
   const [busy, setBusy] = useState(false)
   const runningNow = useRef(false)
   const runNow = async () => {
@@ -158,8 +164,8 @@ function useRunNow(row: OverviewRow) {
     runningNow.current = true
     setBusy(true)
     try {
-      if (row.kind === 'schedule' && row.scheduleId) await runScheduleNow(row.scheduleId)
-      else if (row.routineId) await runRoutineNow(row.routineId)
+      if (row.kind === 'schedule' && row.scheduleId) await runScheduleNow(host, row.scheduleId)
+      else if (row.routineId) await runRoutineNow(host, row.routineId)
     } finally {
       runningNow.current = false
       setBusy(false)
@@ -182,14 +188,15 @@ function Meta({ row, reason = false }: { row: OverviewRow; reason?: boolean }) {
 // A row in a panel: who, what and why on the left, when and what to do on the right; what is
 // done less often shows on hover.
 function Row({ row, section }: { row: OverviewRow; section: 'mine' | 'running' | 'unread' }) {
+  const host = useHostKey()
   const activity = useRowActivity(row)
   const failure = row.failed
   const opens = section === 'running'
   return (
     <li>
       <div className="overview-row" role={opens ? 'button' : undefined} tabIndex={opens ? 0 : undefined}
-        onClick={opens ? () => openRow(row) : undefined}
-        onKeyDown={opens ? (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openRow(row) } } : undefined}>
+        onClick={opens ? () => openRow(host, row) : undefined}
+        onKeyDown={opens ? (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openRow(host, row) } } : undefined}>
         <Avatar row={row} />
         <div className="overview-row-main">
           <div className="overview-row-title">
@@ -212,8 +219,8 @@ function Row({ row, section }: { row: OverviewRow; section: 'mine' | 'running' |
             ? <button type="button" className="button" aria-label={t('OverviewView.viewFailed', { value1: KIND_LABEL[row.kind], value2: row.title })} onClick={() => row.kind === 'schedule' ? setSchedulesOpen(true) : setRoutinesOpen(true, 'routines')}>{row.kind === 'schedule' ? t('OverviewView.goToSchedules') : t('EnvironmentNotice.view')}</button>
             : row.attention && <ApprovalActions item={row.attention} />)}
           {section === 'unread' && <>
-            <span className="overview-secondary"><button type="button" className="button ghost" aria-label={t('OverviewView.markAsRead_1291', { value1: row.title })} onClick={() => markSeen(row)}>{t('OverviewView.markAsRead')}</button></span>
-            <button type="button" className="button" aria-label={t('OverviewView.open', { value1: row.title })} onClick={() => openRow(row)}>{t('ChatBrowserCard.open')}</button>
+            <span className="overview-secondary"><button type="button" className="button ghost" aria-label={t('OverviewView.markAsRead_1291', { value1: row.title })} onClick={() => markSeen(host, row)}>{t('OverviewView.markAsRead')}</button></span>
+            <button type="button" className="button" aria-label={t('OverviewView.open', { value1: row.title })} onClick={() => openRow(host, row)}>{t('ChatBrowserCard.open')}</button>
           </>}
         </div>
       </div>
@@ -291,6 +298,7 @@ type TodoBatchControl = {
 // in batch mode, selects the item instead of submitting immediately. One its agent can take on is
 // handed to it as the to-dos panel does, a quote waiting in that chat's input for the user to send.
 function TodoLineView({ entry, line, batch, showSource = false }: { entry: TodoEntry; line: TodoLine; batch: TodoBatchControl; showSource?: boolean }) {
+  const perform = usePerform()
   const [busy, setBusy] = useState(false)
   const keep = useContext(KeepChecked)
   const { done } = line.item
@@ -473,6 +481,8 @@ const TODO_OWNERS = localized(() => ([
 ] as const))
 
 export function OverviewView() {
+  const host = useHostKey()
+  const perform = usePerform()
   const data = useOverview()
   const [laterOpen, setLaterOpen] = useState(false)
   const filter = useWindow((s) => s.overviewFilter)
@@ -579,7 +589,7 @@ export function OverviewView() {
       return next
     })
     try {
-      const supportsBatch = useCore.getState().rpc?.features.includes('todo-batch-check') ?? false
+      const supportsBatch = coreOf(host).getState().rpc?.features.includes('todo-batch-check') ?? false
       const checkOne = async (target: typeof targets[number]): Promise<TodoCheckOutcome> => {
         let missingReason: string | undefined
         const groups = await perform(async (rpc) => {
@@ -608,7 +618,7 @@ export function OverviewView() {
         checkMany
       )
       if (failed.length > 0) {
-        const { retryable, unavailable, alreadyDone } = classifyBatchFailures(failed, getAllTodos(), useCore.getState().conversations)
+        const { retryable, unavailable, alreadyDone } = classifyBatchFailures(failed, getAllTodos(), coreOf(host).getState().conversations)
         const unkept = new Set([...retryable, ...unavailable].map((target) => target.key))
         if (unkept.size > 0) {
           setKept((current) => {
@@ -808,7 +818,7 @@ export function OverviewView() {
       {mode === 'limited' && <p className="attention-notice muted">{t('OverviewView.currentCoreProvidesIncompleteTaskChatDetails')}</p>}
       {error && <div className="attention-notice attention-error" role="alert">
         <div>{tr('OverviewView.chatSummariesFailedToLoadItemsMayBe', { value1: <span className="muted">{error}</span> })}</div>
-        <button type="button" className="button ghost" disabled={!connected || loading} onClick={() => void refreshAttentionSummaries()}>{t('ChatContextMenu.retry')}</button><SupportActions error={error} />
+        <button type="button" className="button ghost" disabled={!connected || loading} onClick={() => void refreshAttentionSummaries(host)}>{t('ChatContextMenu.retry')}</button><SupportActions error={error} />
       </div>}
       <div className="overview-kpis" role="group" aria-label={t('OverviewView.workScope')} data-count={ranges.length}>
         {ranges.map(({ value, label }) => <button type="button" key={value} className="overview-kpi" aria-pressed={filter === value}

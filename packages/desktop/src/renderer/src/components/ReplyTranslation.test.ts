@@ -4,11 +4,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { ChatItem, Conversation, createRpcClient, type RpcConnection } from '@antumi/protocol'
 import { useChat } from '../chat-state'
-import { useCore } from '../core-store'
 import { useWindow } from '../window-store'
 import { usePreferences } from '../preferences'
 import { translationKey, useTranslations } from '../translation'
 import { ConversationChat } from './ConversationChat'
+import { testCore } from '../test-host'
 
 vi.hoisted(() => {
   vi.stubGlobal('window', { antumi: undefined, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }), addEventListener() {}, removeEventListener() {} })
@@ -42,7 +42,7 @@ const render = () => renderToStaticMarkup(createElement(ConversationChat, { conv
 beforeEach(() => {
   const client = createRpcClient(() => {})
   const rpc: RpcConnection = { ...client, features: ['translate'], close: () => {}, closed: new Promise(() => {}) }
-  useCore.setState({ ...useCore.getInitialState(), connection: 'connected', rpc, conversations: { [id]: conversation } }, true)
+  testCore.setState({ ...testCore.getInitialState(), connection: 'connected', rpc, conversations: { [id]: conversation } }, true)
   useWindow.setState(useWindow.getInitialState(), true)
   useChat.setState({ [id]: { items, before: null } }, true)
   useTranslations.setState({ results: {}, original: {} })

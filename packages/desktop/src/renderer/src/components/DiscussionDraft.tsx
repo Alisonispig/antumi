@@ -2,7 +2,7 @@ import { useDiscussionAttachments } from './DiscussionAttachments'
 import { getLanguage, t, tr } from '../i18n'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { DEFAULT_DISCUSSION_REQUIREMENTS, MAX_DISCUSSION_MEMBERS, MAX_DISCUSSION_TEXT, MIN_DISCUSSION_MEMBERS, type AgentKind, type Discussion, type DiscussionFormat, type DiscussionPreset } from '@antumi/protocol'
-import { useCore, useDiscussionFormatsSupported, useDiscussionFreeSupported, useDiscussionMemberModesSupported, useDiscussionModelProvidersSupported, useDiscussionPresetsSupported, useDiscussionProfilesSupported, useDiscussionRequirementsSupported } from '../core-store'
+import { useCore, useDiscussionFormatsSupported, useDiscussionFreeSupported, useDiscussionMemberModesSupported, useDiscussionModelProvidersSupported, useDiscussionPresetsSupported, useDiscussionProfilesSupported, useDiscussionRequirementsSupported, useHostKey } from '../core-store'
 import { type DraftCarry, closeConversationDraft, openDiscussionPresets, selectDiscussion, useWindow } from '../window-store'
 import { composerDraft } from '../composer-drafts'
 import { createDiscussion, defaultMemberName, discussionPresetDraftSettings, loadDiscussionPosts, memberAsJoining, memberProfileUnavailable, type DiscussionDraftSettings, type DiscussionMemberDraft } from '../discussions'
@@ -116,6 +116,7 @@ export function applyPresetChoiceToDraft(
 // projects sit above it, and the members and options are in the middle. One begun from another
 // group starts with its members, projects and options, for a topic of its own.
 export function DiscussionDraft({ from, preset = null }: { from: Discussion | null; preset?: DiscussionPreset | null }) {
+  const host = useHostKey()
   const installed = useInstalledAgents()
   const sendKey = useShortcutLabel('send-message')
   const width = usePreferences((p) => p.chatWidth)
@@ -249,7 +250,7 @@ export function DiscussionDraft({ from, preset = null }: { from: Discussion | nu
       return
     }
     setBusy(true)
-    const created = await createDiscussion({
+    const created = await createDiscussion(host, {
       topic: trimmedTopic,
       ...attachments.value,
       ...(requirementsSupported ? { requirements: requirements.trim() } : {}),

@@ -14,6 +14,7 @@ import { useAgentBackend } from './ChatOptionsBar'
 import { useEditsInPlace } from './TaskLaunch'
 import { ChatPicker } from './ChatPicker'
 import { CloseIcon, SquadIcon } from './icons'
+import { coreOf, hostOf } from '../hosts'
 
 export type SquadLaunchRequest = {
   taskId: string
@@ -27,11 +28,12 @@ export type SquadLaunchRequest = {
 // Closes the modal before awaiting squads.start so the chat can show startup and worktree setup
 // progress (including "view in terminal") without blocking the window or flashing a stale blocker.
 export async function launchSquadTask({ taskId, squadId, mode, plan, planning }: SquadLaunchRequest): Promise<boolean> {
-  if (useCore.getState().startingTasks.includes(taskId)) return false
+  const host = hostOf(taskId)
+  if (coreOf(host).getState().startingTasks.includes(taskId)) return false
   const modeVersion = squadModeVersion(squadId)
   dismissError()
   useWindow.setState({ taskLaunchId: null, squadPlan: null, squadLaunch: false })
-  const result = await openChatWhileStarting(taskId, () => performStart(() => useCore.getState().tasks[taskId]?.conversationId, (rpc) => rpc.call('squads.start', {
+  const result = await openChatWhileStarting(taskId, () => performStart(host, () => coreOf(host).getState().tasks[taskId]?.conversationId, (rpc) => rpc.call('squads.start', {
     id: taskId, squadId, ...(mode ? { permissionMode: mode } : {}), allowBypass: true, ...(plan ? { plan } : {}), ...(planning ? { planFirst: true } : {})
   })))
   if (result) {
@@ -40,7 +42,7 @@ export async function launchSquadTask({ taskId, squadId, mode, plan, planning }:
     if (!planning) showSquadRun(taskId)
     return true
   }
-  const current = useCore.getState().tasks[taskId]
+  const current = coreOf(host).getState().tasks[taskId]
   if (!planning && current?.squadId === squadId && current.status === 'running' && current.conversationId) showSquadRun(taskId)
   return false
 }

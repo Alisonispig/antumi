@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRpcClient, type Conversation, type RpcConnection } from '@antumi/protocol'
-import { useCore } from './core-store'
 import { useWindow } from './window-store'
 import { forceInterruptedTurn, interruptFromComposer, interruptFeedback } from './composer-interrupt'
+import { testCore } from './test-host'
 
 const id = '11111111-1111-4111-8111-111111111111'
 const running: Conversation = {
@@ -12,7 +12,7 @@ const running: Conversation = {
 }
 const idle = { ...running, chat: { turn: 'idle' as const } }
 const next = { ...running, chat: { turn: 'running' as const, interruptTurnKey: 'two' } }
-const install = (c: Conversation) => useCore.setState({ conversations: { [id]: c } })
+const install = (c: Conversation) => testCore.setState({ conversations: { [id]: c } })
 let sent: { id: number; method: string; params: unknown }[]
 let rpc: RpcConnection
 function answer(n: number, result: unknown) { rpc.receive(JSON.stringify({ jsonrpc: '2.0', id: sent[n]!.id, result })) }
@@ -22,10 +22,10 @@ beforeEach(() => {
   vi.useFakeTimers()
   sent = []
   rpc = { ...createRpcClient(raw => sent.push(JSON.parse(raw))), close() {}, closed: new Promise(() => {}), features: ['chat-interrupt-recovery'] }
-  useCore.setState({ rpc, conversations: { [id]: running } })
+  testCore.setState({ rpc, conversations: { [id]: running } })
   useWindow.setState({ error: null })
 })
-afterEach(() => { useCore.setState({ rpc: null, conversations: {} }); vi.useRealTimers() })
+afterEach(() => { testCore.setState({ rpc: null, conversations: {} }); vi.useRealTimers() })
 
 describe('composer interrupt recovery', () => {
   it('waits for authoritative completion, not the write receipt, without resending even after the timeout', async () => {
@@ -57,7 +57,7 @@ describe('composer interrupt recovery', () => {
     expect(interruptFeedback(running)?.phase).toBe('stopping')
     fail(1, 'daemon did not confirm exit'); await stop
     expect(interruptFeedback(running)).toMatchObject({ phase: 'offered', error: '强制停止失败：daemon did not confirm exit' })
-    expect(useCore.getState().conversations[id]?.chat?.turn).toBe('running')
+    expect(testCore.getState().conversations[id]?.chat?.turn).toBe('running')
     const retry = forceInterruptedTurn(running)
     install(idle); answer(2, idle); await retry
     expect(interruptFeedback(running)).toBeNull()
@@ -77,7 +77,7 @@ describe('composer interrupt recovery', () => {
 
   it('disarms after reconnect and never offers an unguarded process stop on an older core', async () => {
     const request = interruptFromComposer(running)
-    useCore.setState({ rpc: {...rpc, features: []} })
+    testCore.setState({ rpc: {...rpc, features: []} })
     answer(0, {ok:true}); await request
     const plain = interruptFromComposer(running)
     answer(1, {ok:true}); await plain
@@ -128,7 +128,7 @@ describe('composer interrupt recovery', () => {
     answer(0, { ok: true }); await first
     vi.advanceTimersByTime(5000)
     const stop = forceInterruptedTurn(running)
-    if (change === 'other-connection') useCore.setState({ rpc: { ...rpc } })
+    if (change === 'other-connection') testCore.setState({ rpc: { ...rpc } })
     else install(change === 'other-process' ? { ...running, sessionId: 'replacement' } : change === 'idle' ? idle : next)
     fail(1, 'daemon refused'); await stop
     expect(interruptFeedback(running)).toBeNull()

@@ -3,13 +3,14 @@ import { channelPlatform, type Channel, type ChannelPairing } from '@antumi/prot
 import { setChannels, useChannels } from '../channels'
 import { askConfirm } from '../confirm-dialog'
 import { timeAgo } from '../conversation-state'
-import { perform } from '../core-store'
+import { usePerform } from '../core-store'
 import { t } from '../i18n'
 import { CopyButton } from './CopyButton'
 
 // Whose account a connection takes for the owner's, under its row: paired by sending the bot a code
 // shown here, never by an ID typed in (docs/CHANNELS.md). how: how it runs when open, in words.
 export function ChannelOwnerRow({ channel, how }: { channel: Channel; how: string }) {
+  const perform = usePerform()
   const all = useChannels()
   const [busy, setBusy] = useState(false)
   // before: when the owner it had was paired, so a new pairing is told from the one there was. ends:

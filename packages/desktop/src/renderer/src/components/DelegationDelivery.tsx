@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { Conversation, DelegationWriter } from '@antumi/protocol'
 import { askConfirm } from '../confirm-dialog'
-import { perform, useCore } from '../core-store'
+import { useCore, usePerform } from '../core-store'
 import { t } from '../i18n'
 import { reasonText } from '../labels'
 import { projectName } from '../project-names'
@@ -64,6 +64,7 @@ export function DelegationDeliveryWaitingNote({ waiting, callId, projects }: {
 }
 
 export function DelegationDelivery({ id, callId }: { id: string; callId: string }) {
+  const perform = usePerform()
   const delivery = useCore((state) => state.conversations[id]?.delegationDelivery)
   const waiting = useCore((state) => state.conversations[id]?.delegationWaiting)
   const projects = useCore((state) => state.conversations[id]?.projectPaths)

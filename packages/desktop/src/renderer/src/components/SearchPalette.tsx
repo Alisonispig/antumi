@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactN
 import type { ConversationSearchHit, ProjectFileMatch } from '@antumi/protocol'
 import { useOccludesBrowser } from '../browser-occlusion'
 import { allCommands, commandKey, PLUGIN_COMMANDS_FEATURE, runPluginCommand, usePluginCommandRuns } from '../plugin-command-run'
-import { selectConversation, selectTask, useCore, useFilesScope } from '../core-store'
+import { selectConversation, selectTask, useCore, useFilesScope, useHostKey } from '../core-store'
 import { closeSearch, selectDiscussion } from '../window-store'
 import { revealFilesFolder, showResolvedFile } from '../file-actions'
 import { requestChatFind } from '../chat-find-requests'
@@ -64,6 +64,7 @@ function useFileMatches(query: string, wanted: boolean, roots: readonly string[]
 }
 
 export function SearchPalette({ initial }: { initial: SearchCategory }) {
+  const host = useHostKey()
   useOccludesBrowser()
   const dialog = useRef<HTMLDialogElement>(null)
   const list = useRef<HTMLDivElement>(null)
@@ -133,7 +134,7 @@ export function SearchPalette({ initial }: { initial: SearchCategory }) {
       // Stays up while it runs, as the row says; the result is told once it is done.
       const { pluginId, id } = entry.command
       if (running[commandKey(pluginId, id)]) return
-      void runPluginCommand({ pluginId, command: id, title: entry.title }).finally(closeSearch)
+      void runPluginCommand(host, { pluginId, command: id, title: entry.title }).finally(closeSearch)
       return
     }
     closeSearch()
@@ -144,12 +145,12 @@ export function SearchPalette({ initial }: { initial: SearchCategory }) {
       selectConversation(entry.id)
     }
     else if (entry.kind === 'tasks') selectTask(entry.id)
-    else if (entry.kind === 'agents') openAgentProfile(entry.id)
+    else if (entry.kind === 'agents') openAgentProfile(host, entry.id)
     else if (scope) {
       const match = files.find((each) => each.path === entry.id)
       if (!match) return
-      if (match.kind === 'file') showResolvedFile(scope, { path: match.path, root: match.root, relative: match.relative, kind: 'file' }, null)
-      else revealFilesFolder(scope, match.path)
+      if (match.kind === 'file') showResolvedFile(host, scope, { path: match.path, root: match.root, relative: match.relative, kind: 'file' }, null)
+      else revealFilesFolder(host, scope, match.path)
     }
   }
 

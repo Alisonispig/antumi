@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useState } from 'react'
 import { isAgentKind, type AgentKind, type Conversation, type ExternalSession } from '@antumi/protocol'
 import { t } from '../i18n'
-import { perform, selectConversation, useCore } from '../core-store'
+import { perform, selectConversation, useCore, useHostKey, usePerform } from '../core-store'
 import { agentLabel } from '../labels'
 import { timeAgo } from '../conversation-state'
 import { AgentIcon, CheckIcon, ChevronRightIcon, RefreshIcon } from './icons'
@@ -12,6 +12,7 @@ import { sessionProjectPath } from '../resumable-sessions'
 import { Toggle } from './SettingsControls'
 import { ChatPicker } from './ChatPicker'
 import { labelValue } from '../text-punctuation'
+import type { HostKey } from '../../../shared/backend-location'
 
 export const keyOf = (session: ExternalSession) => `${session.agent}:${session.sessionId}`
 export const selectable = (session: ExternalSession) => session.problem === null && session.status !== 'imported'
@@ -30,12 +31,12 @@ export function sessionImportGroups(sessions: readonly ExternalSession[]): Map<s
 
 // A folder may exceed the RPC's 100-session limit; the batches after one that fails are left out of
 // completed, to be tried again.
-export async function importSessions(sessions: readonly ExternalSession[]): Promise<{ completed: Set<string>; conversations: Conversation[] }> {
+export async function importSessions(host: HostKey, sessions: readonly ExternalSession[]): Promise<{ completed: Set<string>; conversations: Conversation[] }> {
   const completed = new Set<string>()
   const conversations: Conversation[] = []
   for (let offset = 0; offset < sessions.length; offset += 100) {
     const batch = sessions.slice(offset, offset + 100)
-    const result = await perform((rpc) => rpc.call('sessionImports.import', { sessions: batch.map(({ agent, sessionId }) => ({ agent, sessionId })) }))
+    const result = await perform(host, (rpc) => rpc.call('sessionImports.import', { sessions: batch.map(({ agent, sessionId }) => ({ agent, sessionId })) }))
     if (!result) break
     conversations.push(...result.conversations)
     batch.forEach((session) => completed.add(keyOf(session)))
@@ -45,6 +46,8 @@ export async function importSessions(sessions: readonly ExternalSession[]): Prom
 
 // Each source's history becomes a conversation in the folder it ran in.
 export function SessionImportSettings() {
+  const host = useHostKey()
+  const perform = usePerform()
   const connected = useCore((s) => s.connection === 'connected')
   const [sessions, setSessions] = useState<ExternalSession[] | null>(null)
   const [loading, setLoading] = useState(false)
@@ -100,7 +103,7 @@ export function SessionImportSettings() {
   const submit = async () => {
     if (!picked.length || busy) return
     setBusy(true)
-    const { completed, conversations } = await importSessions(picked)
+    const { completed, conversations } = await importSessions(host, picked)
     if (completed.size > 0) {
       setImported(conversations)
       setChosen((current) => new Set([...current].filter((key) => !completed.has(key))))

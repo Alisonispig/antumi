@@ -3,10 +3,10 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import type { StateCreator } from 'zustand'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRpcClient, type PluginInfo, type RpcConnection } from '@antumi/protocol'
-import { useCore } from '../core-store'
 import { commandKey, usePluginCommandRuns } from '../plugin-command-run'
 import { usePreferences } from '../preferences'
 import { PluginButtons } from './PluginButtons'
+import { testCore } from '../test-host'
 
 vi.mock('zustand', async (load) => {
   const zustand = await load<typeof import('zustand')>()
@@ -22,7 +22,7 @@ const plugin = (id: string, commands: string[]): PluginInfo => ({
 })
 const show = (plugins: PluginInfo[], features = ['plugin-commands']) => {
   const rpc: RpcConnection = { ...createRpcClient(() => {}), features, close() {}, closed: new Promise(() => {}) }
-  useCore.setState({ rpc, plugins })
+  testCore.setState({ rpc, plugins })
   return renderToStaticMarkup(createElement(PluginButtons, { place: 'titlebar' }))
 }
 

@@ -1,5 +1,6 @@
 import type { HostKey } from '../../shared/backend-location'
 import { createHostStore, type HostStore } from './host-store'
+import type { WindowState } from './window-store'
 
 // The hosts (backends) this window shows, each with the store of what it says. There is no "current"
 // host to fall back on: whoever reads one names it, by its key or by an id that is on it (hostOf).
@@ -54,6 +55,15 @@ export function hostOf(id: string | null | undefined): HostKey | null {
     if (s.conversations[id] || s.tasks[id] || s.discussions[id] || s.squads[id] || s.terminals.some((terminal) => terminal.id === id)) return host
   }
   return null
+}
+
+// The host of what the window has in front, by what is selected there; null on a page with nothing
+// selected, which says nothing of a host.
+export function hostInFront(w: Pick<WindowState, 'section' | 'selectedConversationId' | 'selectedDiscussionId' | 'selectedId' | 'selectedSquadId'>): HostKey | null {
+  if (w.section === 'plugin') return null
+  return hostOf(w.section === 'conversations' ? w.selectedConversationId
+    : w.section === 'discussions' ? w.selectedDiscussionId
+      : w.section === 'squads' ? w.selectedSquadId : w.selectedId)
 }
 
 // One of something for each host, made when first asked for and let go of with the host.

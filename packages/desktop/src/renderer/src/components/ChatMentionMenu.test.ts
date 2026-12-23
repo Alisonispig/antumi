@@ -3,11 +3,11 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import type { StateCreator } from 'zustand'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AgentGroup, AgentProfile, createRpcClient, type Conversation, type RpcConnection } from '@antumi/protocol'
-import { useCore } from '../core-store'
 import { useWindow } from '../window-store'
 import { setLocale } from '../i18n'
 import type { MentionedText } from '../chat-mentions'
 import { useChatMentionMenu } from './ChatMentionMenu'
+import { testCore } from '../test-host'
 
 vi.hoisted(() => {
   vi.stubGlobal('window', { antumi: undefined, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) })
@@ -44,8 +44,8 @@ const orphanedHelper = profile('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb5', '旧组�
 function setupCore(agentGroups: AgentGroup[], profiles: AgentProfile[]) {
   const client = createRpcClient(() => {})
   const rpc: RpcConnection = { ...client, features: ['agent-profiles', 'agent-groups'], close() {}, closed: new Promise(() => {}) }
-  useCore.setState({
-    ...useCore.getInitialState(),
+  testCore.setState({
+    ...testCore.getInitialState(),
     rpc,
     conversations: { [conversation.id]: conversation },
     agentGroups,

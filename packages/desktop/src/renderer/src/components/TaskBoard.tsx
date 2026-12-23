@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState, type DragEvent, type MouseEv
 import { create } from 'zustand'
 import { AGENT_KINDS, type AgentKind, manualMoves, type Task, type TaskStatus } from '@antumi/protocol'
 import { timeAgo } from '../conversation-state'
-import { selectTask, useCore } from '../core-store'
+import { selectTask, useCore, useHostKey } from '../core-store'
 import { setNewTaskOpen } from '../window-store'
 import { agentLabel, STATUS_LABEL } from '../labels'
 import { setPreference, TASK_SORTS, usePreferences } from '../preferences'
@@ -48,6 +48,7 @@ const SORT_LABEL: Record<TaskSort, string> = localized(() => ({ recent: t('TaskB
 const useBoardFilter = create<BoardFilter & { allDone: boolean }>(() => ({ query: '', project: null, agent: null, profile: null, allDone: false }))
 
 export function TaskBoard() {
+  const host = useHostKey()
   const newTaskKey = useShortcutLabel('new-task')
   const tasks = useCore((s) => s.tasks)
   const filter = useBoardFilter()
@@ -110,11 +111,11 @@ export function TaskBoard() {
       if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable="true"], .xterm, [role="menu"], dialog')) return
       if (document.querySelector('dialog[open]')) return
       event.preventDefault()
-      openQuickAdd()
+      openQuickAdd(host)
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [])
+  }, [host])
 
   const renderTask = (task: Task) => (
     <TaskCard
@@ -274,6 +275,7 @@ function TaskCard({ view, task, tasks, now, fresh, renaming, menuOpen, draggable
   onRenamed: () => void
   onMenu: (at: MenuPoint) => void
 }) {
+  const host = useHostKey()
   const turn = useChatTurn(task)
   const activity = useTaskActivity(task)
   const pullRequests = livePullRequests(usePullRequests(task.id))
@@ -304,7 +306,7 @@ function TaskCard({ view, task, tasks, now, fresh, renaming, menuOpen, draggable
   const summary = (
     <>
       {renaming ? (
-        <TitleEditor title={task.title} label={t('NewTaskDialog.taskTitle')} onSave={(title) => saveTaskText(task.id, 'title', title)} onDone={onRenamed} />
+        <TitleEditor title={task.title} label={t('NewTaskDialog.taskTitle')} onSave={(title) => saveTaskText(host, task.id, 'title', title)} onDone={onRenamed} />
       ) : (
         <button type="button" className="task-card-title" title={task.title}>
           {task.title}

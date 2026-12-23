@@ -4,7 +4,7 @@ import { usePreferences } from '../preferences'
 import { t, tr } from '../i18n'
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { AgentKind, IMAGE_MIME_TYPES, type RpcParams, type TaskImage } from '@antumi/protocol'
-import { perform, selectTask, useCore } from '../core-store'
+import { selectTask, useCore, useHostKey, usePerform } from '../core-store'
 import { dismissError, setNewTaskOpen, useWindow } from '../window-store'
 import { defaultAgent } from '../default-agent'
 import { useInstalledAgents } from '../installed-agents'
@@ -23,6 +23,7 @@ import { MarkdownEditor } from './MarkdownEditor'
 import { SourceLink } from './SourceLink'
 import { useOccludesBrowser } from '../browser-occlusion'
 import { taskGitCheck, useGitMissing, useNonGitProjects } from '../git-requirement'
+import { coreOf } from '../hosts'
 
 function PaperclipIcon() {
   return (
@@ -33,6 +34,8 @@ function PaperclipIcon() {
 }
 
 export function NewTaskDialog() {
+  const host = useHostKey()
+  const perform = usePerform()
   const submitKey = useShortcutLabel('submit-form')
   useOccludesBrowser()
   const tasks = useCore((s) => s.tasks)
@@ -48,7 +51,7 @@ export function NewTaskDialog() {
   const proposal = sourceDraft?.draft.task
   const [title, setTitle] = useState(draft?.title ?? '')
   const [repos, setRepos] = useState<string[]>(() => [...(draft?.repos ?? [])])
-  const [agent, setAgent] = useState<AgentKind | null>(() => (draft ? draft.agent : defaultAgent(tasks, useCore.getState().conversations)))
+  const [agent, setAgent] = useState<AgentKind | null>(() => (draft ? draft.agent : defaultAgent(host, tasks, coreOf(host).getState().conversations)))
   const providersSupported = useCore((state) => state.rpc?.features.includes('provider-selection-v2') ?? false)
   const defaults = usePreferences((state) => state.defaultProviders)
   const [providerOverrides, setProviderOverrides] = useState<Partial<Record<AgentKind, string | null>>>({})
@@ -88,7 +91,7 @@ export function NewTaskDialog() {
   // Images go up as soon as they are added; the task only names them on creation.
   const addImages = async (files: File[]) => {
     setUploading((count) => count + files.length)
-    const added = await uploadImageFiles(files)
+    const added = await uploadImageFiles(host, files)
     setUploading((count) => count - files.length)
     setImages((current) => [...current, ...added.filter((image) => !current.some((each) => each.id === image.id))])
   }

@@ -1,8 +1,8 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { createRpcClient, Squad, SquadRun, Task, type Conversation } from '@antumi/protocol'
-import { useCore } from './core-store'
 import { desktopPetHandlesPermissions, startNotifications } from './notifications'
 import { usePreferences } from './preferences'
+import { TEST_HOST, testCore } from './test-host'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -11,10 +11,10 @@ it('sends the live failure through the system notification bridge once and honor
   const focused = vi.fn(() => false)
   vi.stubGlobal('window', { antumi: { notify, setBadge: vi.fn(async () => {}), onNotificationClick: vi.fn() } })
   vi.stubGlobal('document', { hasFocus: focused })
-  startNotifications()
+  startNotifications(TEST_HOST)
   usePreferences.setState({ notifications: true })
   const rpc = createRpcClient(() => {})
-  rpc.on('conversations.workFailed', (workFailure) => useCore.setState({ workFailure }))
+  rpc.on('conversations.workFailed', (workFailure) => testCore.setState({ workFailure }))
   const conversationId = '21d98f36-e912-44ca-b990-bbac0f48895b'
   const event = (id: string) => rpc.receive(JSON.stringify({
     jsonrpc: '2.0', method: 'conversations.workFailed', params: { id, conversationId, kind: 'member', reason: 'model-unavailable' }
@@ -42,7 +42,7 @@ it('opens what a notification from another backend left, once core answers', asy
   const { startNotifications: freshStart } = await import('./notifications')
   const pendingTask = Task.parse({ id: 't', title: '被通知的任务', details: '', status: 'running', repos: [], dependsOn: [], agent: 'claude', createdAt: 1, updatedAt: 1 })
   freshCore.setState({ ...freshCore.getInitialState(), connection: 'connecting', tasks: { t: pendingTask } }, true)
-  freshStart()
+  freshStart('local')
   freshCore.setState({ connection: 'connected' })
   await vi.waitFor(() => expect(freshWindow.getState().selectedId).toBe('t'))
   expect(takePendingOpen).toHaveBeenCalledOnce()
@@ -67,13 +67,13 @@ it('suppresses duplicate request popups and preserves the DND fallback', () => {
   const beforePreferences = usePreferences.getState()
   const conversation: Conversation = { id: 'pending', title: 'Pending', titleLocked: false, agent: 'claude', sessionId: 's', workspacePath: '/w', projectPaths: [], managedWorkspace: true, createdAt: 1, updatedAt: 1, chat: { turn: 'idle' } }
   usePreferences.setState({ petMode: 'desktop', petShowPermissionBubble: true, petDnd: false, island: 'requests' })
-  useCore.setState({ conversations: { pending: conversation } })
-  startNotifications()
-  useCore.setState({ conversations: { pending: { ...conversation, chat: { turn: 'awaiting' } } } })
+  testCore.setState({ conversations: { pending: conversation } })
+  startNotifications(TEST_HOST)
+  testCore.setState({ conversations: { pending: { ...conversation, chat: { turn: 'awaiting' } } } })
   expect(requestPopup).not.toHaveBeenCalled()
-  useCore.setState({ conversations: { pending: conversation } })
+  testCore.setState({ conversations: { pending: conversation } })
   usePreferences.setState({ petDnd: true })
-  useCore.setState({ conversations: { pending: { ...conversation, chat: { turn: 'awaiting' } } } })
+  testCore.setState({ conversations: { pending: { ...conversation, chat: { turn: 'awaiting' } } } })
   expect(requestPopup).toHaveBeenCalledExactlyOnceWith(true)
   usePreferences.setState(beforePreferences, true)
 })
@@ -113,7 +113,7 @@ it('routes squad member blocking requests to the request popup when enabled and 
 
   freshPreferences.setState({ notifications: true, island: 'requests', petMode: 'off' })
   freshCore.setState({ ...freshCore.getInitialState(), tasks: { [squadTask.id]: squadTask }, squadRuns: { [runId]: squadRun }, conversations: { [memberId]: runningMember } }, true)
-  freshStart()
+  freshStart('local')
 
   // With request popup enabled: opens popup and suppresses duplicate waiting system notification.
   freshCore.setState((state) => ({ conversations: { ...state.conversations, [memberId]: { ...runningMember, chat: { turn: 'awaiting', request: approval } } } }))

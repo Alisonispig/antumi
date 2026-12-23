@@ -1,18 +1,19 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { githubRepository, type PluginInstallSource } from '@antumi/protocol'
 import { useOccludesBrowser } from '../browser-occlusion'
-import { perform, useCore } from '../core-store'
+import { type Perform, useCore, usePerform } from '../core-store'
 import { showError } from '../window-store'
 import { canPickPlugin, pickPlugin } from '../desktop-bridge'
 import { t, tr } from '../i18n'
 import { CloseIcon } from './icons'
 import { installAfterReview } from './PluginAccessConfirm'
 
-type Run = (action: Parameters<typeof perform>[0], message: string, done?: () => void) => Promise<void>
+type Run = (action: Parameters<Perform>[0], message: string, done?: () => void) => Promise<void>
 
 // Installs from somewhere other than the market. Mounted only while open, so closing it clears the
 // form and whatever it said.
 export function PluginInstallDialog({ busy, installing, run, onClose }: { busy: boolean; installing: boolean; run: Run; onClose: () => void }) {
+  const perform = usePerform()
   useOccludesBrowser()
   const dialog = useRef<HTMLDialogElement>(null)
   const ids = useId()
@@ -44,7 +45,7 @@ export function PluginInstallDialog({ busy, installing, run, onClose }: { busy: 
       }).finally(() => { if (lookup.current === current) setLooking(false) })
     }, 400)
     return () => { clearTimeout(timer); lookup.current += 1; setLooking(false) }
-  }, [repository, choosePackages])
+  }, [repository, choosePackages, perform])
 
   const start = (source: PluginInstallSource) => void run((connection) => installAfterReview(connection, source), t('PluginSettings.pluginInstalled'), onClose)
   const install = () => {

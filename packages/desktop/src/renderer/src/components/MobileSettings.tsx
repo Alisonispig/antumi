@@ -6,7 +6,7 @@ import {
   type MobileAccess, type MobileBridge, type MobileDevice, type MobilePairing, type MobileRelay, type MobileRelaySetup, type MobileStatus
 } from '@antumi/protocol'
 import { askConfirm } from '../confirm-dialog'
-import { perform, useCore } from '../core-store'
+import { useCore, usePerform } from '../core-store'
 import { openGuide, setSettingsOpen } from '../window-store'
 import { t } from '../i18n'
 import { canPickFolder, pickFolder } from '../desktop-bridge'
@@ -23,6 +23,7 @@ export function useMobileSupported(): boolean {
 }
 
 export function useMobileStatus(supported: boolean): [MobileStatus | null, (status: MobileStatus) => void] {
+  const perform = usePerform()
   const rpc = useCore((s) => s.rpc)
   const [status, setStatus] = useState<MobileStatus | null>(null)
   useEffect(() => {
@@ -34,7 +35,7 @@ export function useMobileStatus(supported: boolean): [MobileStatus | null, (stat
       live = false
       off()
     }
-  }, [rpc, supported])
+  }, [rpc, supported, perform])
   return [status, setStatus]
 }
 
@@ -116,6 +117,7 @@ export function MobileSettings() {
 }
 
 export function AntumiMobileSettings({ status, onStatus }: { status: MobileStatus; onStatus: (status: MobileStatus | null) => void }) {
+  const perform = usePerform()
   const webhooks = useCore((s) => s.rpc?.features.includes('webhook-notices'))
   return (
     <>
@@ -188,6 +190,7 @@ export function AntumiMobileSettings({ status, onStatus }: { status: MobileStatu
 }
 
 function PortRow({ status, onStatus }: { status: MobileStatus; onStatus: (status: MobileStatus | null) => void }) {
+  const perform = usePerform()
   const [draft, setDraft] = useState(String(status.port))
   useEffect(() => setDraft(String(status.port)), [status.port])
   const value = Number(draft)
@@ -271,6 +274,7 @@ function RelayRow({ relay, onStatus }: { relay: MobileRelay | null; onStatus: (s
 }
 
 function RelayForm({ relay, onStatus, onDone }: { relay: MobileRelay | null; onStatus: (status: MobileStatus | null) => void; onDone: () => void }) {
+  const perform = usePerform()
   const [server, setServer] = useState(relay?.server ?? '')
   const [port, setPort] = useState(String(relay?.port ?? MOBILE_RELAY_DEFAULT_PORT))
   const [bandwidth, setBandwidth] = useState(relay?.bandwidth ? String(relay.bandwidth) : '')
@@ -303,6 +307,7 @@ function RelayForm({ relay, onStatus, onDone }: { relay: MobileRelay | null; onS
 }
 
 function RelayPanel({ relay, onStatus }: { relay: MobileRelay | null; onStatus: (status: MobileStatus | null) => void }) {
+  const perform = usePerform()
   const [editing, setEditing] = useState(false)
   const [setup, setSetup] = useState<MobileRelaySetup | null>(null)
   const [showConfig, setShowConfig] = useState(false)
@@ -313,7 +318,7 @@ function RelayPanel({ relay, onStatus }: { relay: MobileRelay | null; onStatus: 
     let live = true
     void perform((rpc) => rpc.call('mobile.relaySetup', {})).then((next) => { if (live) setSetup(next) })
     return () => { live = false }
-  }, [server, port])
+  }, [server, port, perform])
   if (!relay || editing) return <div className="mobile-relay"><RelayForm relay={relay} onStatus={onStatus} onDone={() => setEditing(false)} /></div>
   const stop = async () => {
     const confirmed = await askConfirm({ message: t('MobileSettings.relayRemoveConfirm'), confirm: t('MobileSettings.relayRemove'), danger: true })
@@ -395,6 +400,7 @@ function bridgeStateText(bridge: MobileBridge): string {
 }
 
 function BridgePanel({ bridge, onStatus }: { bridge: MobileBridge | null; onStatus: (status: MobileStatus | null) => void }) {
+  const perform = usePerform()
   const [installing, setInstalling] = useState(false)
   const [sponsorDialog, setSponsorDialog] = useState<'manual' | 'connected' | null>(null)
   const [pendingInvitation, setPendingInvitation] = useState<string | null>(null)
@@ -510,6 +516,7 @@ function BridgeForm({ bridge, label, invitationOnly = false, onStatus, onInvitat
   // For the author's bridge, which lets no computer in by its address alone.
   invitationOnly?: boolean
 }) {
+  const perform = usePerform()
   const [saving, setSaving] = useState(false)
   const [address, setAddress] = useState(bridge?.address ?? '')
   useEffect(() => setAddress(bridge?.address ?? ''), [bridge?.address])
@@ -554,6 +561,7 @@ function BridgeForm({ bridge, label, invitationOnly = false, onStatus, onInvitat
 }
 
 function BridgeInstall({ label }: { label?: string }) {
+  const perform = usePerform()
   // Kept after the first click: a browser that refuses to copy once the click has gone by copies on the next.
   const [script, setScript] = useState<string | null>(null)
   const read = async () => {
@@ -578,6 +586,7 @@ function hostsOf(text: string): string[] {
 }
 
 function ExtraHostsRow({ saved, onStatus }: { saved: readonly string[]; onStatus: (status: MobileStatus | null) => void }) {
+  const perform = usePerform()
   const joined = saved.join(', ')
   const [draft, setDraft] = useState(joined)
   useEffect(() => setDraft(joined), [joined])
@@ -613,6 +622,7 @@ function useNow(every: number): number {
 }
 
 function PairingPanel({ pairing, onStatus }: { pairing: MobilePairing; onStatus: (status: MobileStatus | null) => void }) {
+  const perform = usePerform()
   const now = useNow(1000)
   const left = Math.max(0, Math.round((pairing.expiresAt - now) / 1000))
   const answer = (access: MobileAccess | null) => void perform((rpc) => rpc.call('mobile.confirmPairing', { pairingId: pairing.id, access })).then(onStatus)
@@ -648,6 +658,7 @@ function PairingPanel({ pairing, onStatus }: { pairing: MobilePairing; onStatus:
 }
 
 function DeviceRow({ device, onStatus }: { device: MobileDevice; onStatus: (status: MobileStatus | null) => void }) {
+  const perform = usePerform()
   const seen = device.online ? t('MobileSettings.online') : device.lastSeenAt ? t('MobileSettings.lastSeen', { ago: agoText(device.lastSeenAt) }) : t('MobileSettings.neverSeen')
   const revoke = async () => {
     const confirmed = await askConfirm({ message: t('MobileSettings.revokeConfirm', { name: device.name }), confirm: t('MobileSettings.revoke'), danger: true })
@@ -678,6 +689,7 @@ function platformName(platform: MobileDevice['platform']): string {
 }
 
 export function PushRow({ status, onStatus }: { status: MobileStatus; onStatus: (status: MobileStatus | null) => void }) {
+  const perform = usePerform()
   const [draft, setDraft] = useState(status.pushUrl ?? '')
   useEffect(() => setDraft(status.pushUrl ?? ''), [status.pushUrl])
   const trimmed = draft.trim()

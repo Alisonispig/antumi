@@ -2,6 +2,8 @@ import { create } from 'zustand'
 import { gitTargetKey, type AgentKind, type GitTarget } from '@antumi/protocol'
 import { perform, useCommitMessageSupported, useCore, type CoreState } from './core-store'
 import { usePreferences } from './preferences'
+import { coreOf } from './hosts'
+import type { HostKey } from '../../shared/backend-location'
 
 // Commits whose message the agent is still writing, by target: the dialog is gone by then, and a
 // second commit must not start under one on its way.
@@ -25,20 +27,20 @@ export function useWritingCommit(target: GitTarget): boolean {
 
 // The message the target's agent writes for its changes, on the model the user picked for small jobs
 // or else its cheapest; null once perform has shown why not.
-export async function writeCommitMessage(target: GitTarget): Promise<string | null> {
-  const agent = agentOf(useCore.getState(), target)
+export async function writeCommitMessage(host: HostKey, target: GitTarget): Promise<string | null> {
+  const agent = agentOf(coreOf(host).getState(), target)
   const model = agent ? usePreferences.getState().quickModels[agent] : undefined
-  const written = await perform((rpc) => rpc.call('git.commitMessage', { ...target, ...(model ? { model } : {}) }))
+  const written = await perform(host, (rpc) => rpc.call('git.commitMessage', { ...target, ...(model ? { model } : {}) }))
   return written?.message ?? null
 }
 
 // A commit the user left the message of to the agent: written, then committed with it as is.
-export async function commitWithWrittenMessage<T>(target: GitTarget, commit: (message: string) => Promise<T | null>): Promise<{ message: string; result: T } | null> {
+export async function commitWithWrittenMessage<T>(host: HostKey, target: GitTarget, commit: (message: string) => Promise<T | null>): Promise<{ message: string; result: T } | null> {
   const key = keyOf(target)
   if (useWriting.getState()[key]) return null
   useWriting.setState({ [key]: true })
   try {
-    const message = await writeCommitMessage(target)
+    const message = await writeCommitMessage(host, target)
     const result = message === null ? null : await commit(message)
     return message !== null && result !== null ? { message, result } : null
   } finally {

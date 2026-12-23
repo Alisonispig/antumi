@@ -3,7 +3,6 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import type { PluginCheckin, PluginInfo } from '@antumi/protocol'
-import { useCore } from '../core-store'
 import { useWindow } from '../window-store'
 import { receivePluginCheckins } from '../plugin-checkins'
 import { shownPluginQuotas, usePluginQuotas } from '../plugin-quotas'
@@ -11,6 +10,7 @@ import { DEFAULT_PREFERENCES, usePreferences } from '../preferences'
 import { ignoreHeldKey, PluginCheckinRow } from './PluginCheckinRow'
 import { UsageBar } from './UsageBar'
 import { UsageSettings } from './UsageSettings'
+import { testCore } from '../test-host'
 
 vi.hoisted(() => {
   vi.stubGlobal('window', { antumi: undefined, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }), addEventListener() {}, removeEventListener() {} })
@@ -38,7 +38,7 @@ const row = (changes: Partial<PluginCheckin>, place: 'card' | 'settings', action
 }
 
 beforeEach(() => {
-  useCore.setState({ ...useCore.getInitialState(), connection: 'connected', plugins: [plugin] }, true)
+  testCore.setState({ ...testCore.getInitialState(), connection: 'connected', plugins: [plugin] }, true)
   useWindow.setState(useWindow.getInitialState(), true)
   usePreferences.setState({ ...DEFAULT_PREFERENCES }, true)
   usePluginQuotas.setState({ quotas: [reading] })
@@ -65,7 +65,7 @@ describe('a quota\'s check-in', () => {
   })
 
   it('cannot be used without core', () => {
-    useCore.setState({ connection: 'connecting' })
+    testCore.setState({ connection: 'connecting' })
     expect(row({}, 'settings')).toMatch(/<button[^>]*disabled=""[^>]*>签到<\/button>/)
   })
 

@@ -3,7 +3,7 @@ import { TaskCalls } from './TaskCalls'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { agentCallOpen, openQuestion, type AgentCall, type Conversation } from '@antumi/protocol'
 import { pathShortener } from '../chat-state'
-import { perform, useCore } from '../core-store'
+import { useCore, usePerform } from '../core-store'
 import { openGit, showError, useWindow } from '../window-store'
 import { callModelText, worktreeStatusText } from '../delegation-worktree'
 import { callModeText } from '../agent-call-mode'
@@ -119,6 +119,7 @@ export function AgentCalls({ conversation }: { conversation: Conversation }) {
 function AgentCallRecord({ call, conversation, shorten, expanded, deliveryPending, focused, onToggle }: {
   call: AgentCall; conversation: Conversation; shorten: (text: string) => string; expanded: boolean; deliveryPending: boolean; focused: boolean; onToggle: () => void
 }) {
+  const perform = usePerform()
   const { id, profile, instruction } = call
   const pendingQuestion = useCallQuestions() && Boolean(openQuestion(call))
   const [cancelling, setCancelling] = useState(false)

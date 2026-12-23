@@ -1,12 +1,14 @@
 import { useEffect } from 'react'
 import { agentDescriptor, agentSupportsReadOnly, squadMemberMode, squadMemberOwnMode, squadReadOnlyIssues, startModes, type AgentKind, type ChatPermissionMode, type AgentProfile, type Squad, type SquadFields, type SquadMember, type SquadReadOnlyIssue, type SquadRun } from '@antumi/protocol'
-import { perform, useCore } from './core-store'
+import { perform, useCore, useHostKey } from './core-store'
 import { selectSquad, useWindow } from './window-store'
 import { isPluginPanel } from './utility-panel-order'
 import { setPreference, usePreferences } from './preferences'
 import { replaySummaryChanges } from './attention-summaries'
 import { t } from './i18n'
 import { agentLabel } from './labels'
+import { coreOf } from './hosts'
+import type { HostKey } from '../../shared/backend-location'
 
 // Mirrors SquadService.resolve: linked roles supply the engine, provider and model while each squad slot keeps its name and capability.
 export function resolveSquadMembers(members: readonly SquadMember[], profiles: Readonly<Record<string, AgentProfile>>): SquadMember[] {
@@ -87,16 +89,17 @@ export function squadReadOnlyIssueText(issue: SquadReadOnlyIssue): string {
   })
 }
 
-export async function saveSquad(fields: SquadFields, id?: string, shouldOpen: () => boolean = () => true, onError?: (message: string) => void): Promise<Squad | null> {
-  const squad = await perform((rpc) => id ? rpc.call('squads.update', { id, ...fields }) : rpc.call('squads.create', fields), onError)
+export async function saveSquad(host: HostKey, fields: SquadFields, id?: string, shouldOpen: () => boolean = () => true, onError?: (message: string) => void): Promise<Squad | null> {
+  const squad = await perform(host, (rpc) => id ? rpc.call('squads.update', { id, ...fields }) : rpc.call('squads.create', fields), onError)
   if (squad) {
-    useCore.setState((state) => ({ squads: { ...state.squads, [squad.id]: squad } }))
+    coreOf(host).setState((state) => ({ squads: { ...state.squads, [squad.id]: squad } }))
     if (shouldOpen()) selectSquad(squad.id)
   }
   return squad
 }
 
 export function useSquadRuns(taskId: string): SquadRun[] {
+  const host = useHostKey()
   const rpc = useCore((state) => state.rpc)
   const runs = useCore((state) => state.squadRuns)
   useEffect(() => {
@@ -106,12 +109,12 @@ export function useSquadRuns(taskId: string): SquadRun[] {
     const off = rpc.on('squads.runChanged', ({ run }) => { if (run.taskId === taskId) changes.set(run.id, run) })
     void rpc.call('squads.runs', { id: taskId }).then((list) => {
       if (!current) return
-      useCore.setState((state) => ({ squadRuns: { ...state.squadRuns, ...replaySummaryChanges(list, changes) } }))
+      coreOf(host).setState((state) => ({ squadRuns: { ...state.squadRuns, ...replaySummaryChanges(list, changes) } }))
     }, (error: unknown) => {
       if (current) useWindow.setState({ error: error instanceof Error ? error.message : String(error) })
     }).finally(off)
     return () => { current = false; off() }
-  }, [rpc, taskId])
+  }, [rpc, taskId, host])
   return Object.values(runs).filter((run) => run.taskId === taskId).sort((a, b) => b.createdAt - a.createdAt)
 }
 

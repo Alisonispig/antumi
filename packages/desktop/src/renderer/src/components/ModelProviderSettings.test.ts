@@ -3,12 +3,13 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { createRpcClient, MODEL_PROVIDER_PRESETS, type ModelProvider, type ModelProviderProbe, type RpcConnection } from '@antumi/protocol'
-import { refreshModelProviderQuota, useCore } from '../core-store'
+import { refreshModelProviderQuota } from '../core-store'
 import { useWindow } from '../window-store'
 import { useProviderProbes } from '../provider-probes'
 import { setLocale } from '../i18n'
 import { DEFAULT_PREFERENCES, usePreferences } from '../preferences'
 import { canRefreshProviderQuota, draftOf, draftOfPreset, inputOf, ModelProviderSettings, ProviderForm, providerStatus } from './ModelProviderSettings'
+import { TEST_HOST, testCore } from '../test-host'
 
 vi.hoisted(() => {
   const matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} })
@@ -27,7 +28,7 @@ vi.mock('zustand', async (original) => {
 
 function connect(features: string[]): void {
   const rpc: RpcConnection = { ...createRpcClient(() => {}), features, close() {}, closed: new Promise(() => {}) }
-  useCore.setState({ ...useCore.getInitialState(), connection: 'connected', rpc }, true)
+  testCore.setState({ ...testCore.getInitialState(), connection: 'connected', rpc }, true)
   useWindow.setState(useWindow.getInitialState(), true)
 }
 
@@ -252,7 +253,7 @@ describe('ProviderForm layout', () => {
 
 describe('ModelProviderSettings quota refresh', () => {
   beforeEach(() => {
-    useCore.setState({ ...useCore.getInitialState(), connection: 'connected', rpc: makeRpc(['new-api-quota', 'new-api-quota-refresh']) }, true)
+    testCore.setState({ ...testCore.getInitialState(), connection: 'connected', rpc: makeRpc(['new-api-quota', 'new-api-quota-refresh']) }, true)
     useWindow.setState(useWindow.getInitialState(), true)
   })
 
@@ -269,7 +270,7 @@ describe('ModelProviderSettings quota refresh', () => {
     const monitored = customProvider()
     const unmonitored = customProvider({ id: 'custom-2', name: 'Plain Relay', newApiThreshold: null, newApiQuota: undefined })
     const presetWithThreshold = presetProvider({ newApiThreshold: 50_000 })
-    useCore.setState({ modelProviders: [monitored, unmonitored, presetWithThreshold] })
+    testCore.setState({ modelProviders: [monitored, unmonitored, presetWithThreshold] })
 
     const zh = renderSettings()
     expect(zh.match(/provider-quota-refresh/g)).toHaveLength(1)
@@ -286,12 +287,12 @@ describe('ModelProviderSettings quota refresh', () => {
     expect(en).toContain('title="Refresh New API quota now"')
 
     // Older core without new-api-quota-refresh hides the button completely.
-    useCore.setState({ rpc: makeRpc(['new-api-quota']) })
+    testCore.setState({ rpc: makeRpc(['new-api-quota']) })
     expect(renderSettings()).not.toContain('provider-quota-refresh')
   })
 
   it('disables the refresh button when a monitored custom provider has no API key', () => {
-    useCore.setState({ modelProviders: [customProvider({ hasKey: false, newApiQuota: { status: 'no-key' } })] })
+    testCore.setState({ modelProviders: [customProvider({ hasKey: false, newApiQuota: { status: 'no-key' } })] })
     const html = renderSettings()
     expect(html).toContain('class="button provider-quota-refresh"')
     expect(html).toMatch(/<button[^>]*provider-quota-refresh[^>]*disabled=""/)
@@ -306,12 +307,12 @@ describe('ModelProviderSettings quota refresh', () => {
       calls.push(frame.id)
       finish = () => client.receive(JSON.stringify({ jsonrpc: '2.0', id: frame.id, result: provider }))
     })
-    useCore.setState({ rpc, modelProviders: [provider] })
+    testCore.setState({ rpc, modelProviders: [provider] })
 
-    const first = refreshModelProviderQuota(provider.id)
-    await refreshModelProviderQuota(provider.id)
+    const first = refreshModelProviderQuota(TEST_HOST, provider.id)
+    await refreshModelProviderQuota(TEST_HOST, provider.id)
     expect(calls).toHaveLength(1)
-    expect(useCore.getState().refreshingProviderQuotas).toEqual([provider.id])
+    expect(testCore.getState().refreshingProviderQuotas).toEqual([provider.id])
 
     const loadingZh = renderSettings()
     expect(loadingZh).toContain('data-loading="true"')
@@ -327,7 +328,7 @@ describe('ModelProviderSettings quota refresh', () => {
 
     finish()
     await first
-    expect(useCore.getState().refreshingProviderQuotas).toEqual([])
+    expect(testCore.getState().refreshingProviderQuotas).toEqual([])
     const settled = renderSettings()
     expect(settled).not.toContain('data-loading=')
     expect(settled).not.toContain('aria-busy=')
@@ -335,19 +336,19 @@ describe('ModelProviderSettings quota refresh', () => {
 
   it('surfaces a rejection and clears the loading state so a retry is possible', async () => {
     const provider = customProvider()
-    useCore.setState({ rpc: makeRpc(['new-api-quota-refresh'], (frame, client) => {
+    testCore.setState({ rpc: makeRpc(['new-api-quota-refresh'], (frame, client) => {
         client.receive(JSON.stringify({ jsonrpc: '2.0', id: frame.id, error: { code: -32000, message: '没有这个模型服务商', data: { reason: 'model-provider-unknown' } } }))
       }), modelProviders: [provider] })
     useWindow.setState({ error: null })
-    await refreshModelProviderQuota(provider.id)
+    await refreshModelProviderQuota(TEST_HOST, provider.id)
     expect(useWindow.getState().error).toBe('没有这个模型服务商')
-    expect(useCore.getState().refreshingProviderQuotas).toEqual([])
+    expect(testCore.getState().refreshingProviderQuotas).toEqual([])
   })
 })
 
 describe('ModelProviderSettings rows', () => {
   beforeEach(() => {
-    useCore.setState({ ...useCore.getInitialState(), connection: 'connected', rpc: makeRpc(['model-providers', 'cc-switch-import']) }, true)
+    testCore.setState({ ...testCore.getInitialState(), connection: 'connected', rpc: makeRpc(['model-providers', 'cc-switch-import']) }, true)
     useWindow.setState(useWindow.getInitialState(), true)
     useProviderProbes.setState({ probes: {} }, true)
   })
@@ -369,7 +370,7 @@ describe('ModelProviderSettings rows', () => {
     expect(providerStatus(provider, { ok: false, checks: [check(), check({ wire: 'openai-chat', ok: false, status: 404, latencyMs: null })], at: 1 })).toEqual({ text: '1/2 项失败', level: 'danger' })
     expect(providerStatus({ hasKey: false }, 'running')).toEqual({ text: '还没有 API Key', level: 'warning' })
 
-    useCore.setState({ modelProviders: [provider] })
+    testCore.setState({ modelProviders: [provider] })
     const { main } = parts(renderSettings())
     expect(main).toContain('data-level="muted"')
     expect(main).toContain('未测试')
@@ -377,7 +378,7 @@ describe('ModelProviderSettings rows', () => {
   })
 
   it('offers one action on the row, and keeps delete in the folded part', () => {
-    useCore.setState({ modelProviders: [presetProvider()] })
+    testCore.setState({ modelProviders: [presetProvider()] })
     const { main, body } = parts(renderSettings())
     expect(main.match(/class="button"/g)).toHaveLength(1)
     expect(main).toContain('测试连接')
@@ -390,7 +391,7 @@ describe('ModelProviderSettings rows', () => {
 
   it('opens a failed row on what the provider answered and names the retry', () => {
     const provider = presetProvider()
-    useCore.setState({ modelProviders: [provider] })
+    testCore.setState({ modelProviders: [provider] })
     useProviderProbes.setState({ probes: { [provider.id]: { revision: provider.revision, result: { ok: false, checks: [check({ ok: false, status: 401, message: 'invalid key', latencyMs: null })], at: 1 } } } })
     const { main, body } = parts(renderSettings())
     expect(main).toContain('重新测试')
@@ -401,7 +402,7 @@ describe('ModelProviderSettings rows', () => {
   })
 
   it('asks for a key where there is none instead of a test', () => {
-    useCore.setState({ modelProviders: [presetProvider({ hasKey: false })] })
+    testCore.setState({ modelProviders: [presetProvider({ hasKey: false })] })
     const { main } = parts(renderSettings())
     expect(main).toContain('填写 Key')
     expect(main).not.toContain('测试连接')
@@ -409,7 +410,7 @@ describe('ModelProviderSettings rows', () => {
   })
 
   it('names few agents and counts many, every one kept in the title and folded part', () => {
-    useCore.setState({ modelProviders: [presetProvider({ agents: ['claude', 'codex', 'opencode'] })] })
+    testCore.setState({ modelProviders: [presetProvider({ agents: ['claude', 'codex', 'opencode'] })] })
     const { main, body } = parts(renderSettings())
     expect(main).toContain('3 个 Agent')
     expect(main).toContain('title="Claude Code、Codex、OpenCode"')
@@ -417,14 +418,14 @@ describe('ModelProviderSettings rows', () => {
   })
 
   it('keeps the preset note and console link in the folded part', () => {
-    useCore.setState({ modelProviders: [presetProvider()] })
+    testCore.setState({ modelProviders: [presetProvider()] })
     const { body } = parts(renderSettings())
     expect(body).toContain('控制台看用量 ↗')
     expect(body).toContain('class="provider-link"')
   })
 
   it('puts adding and importing in the list heading', () => {
-    useCore.setState({ modelProviders: [presetProvider(), customProvider()] })
+    testCore.setState({ modelProviders: [presetProvider(), customProvider()] })
     const html = renderSettings()
     const head = html.slice(html.indexOf('agent-list-head'), html.indexOf('agent-item'))
     expect(head).toContain('已添加')
@@ -437,7 +438,7 @@ describe('ModelProviderSettings rows', () => {
   })
 
   it('starts from plan cards when there is none', () => {
-    useCore.setState({ modelProviders: [] })
+    testCore.setState({ modelProviders: [] })
     const html = renderSettings()
     expect(html).toContain('选择要配置的套餐')
     expect(html).toContain('agent-install-card provider-start-card')

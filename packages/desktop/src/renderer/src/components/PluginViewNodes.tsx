@@ -14,6 +14,7 @@ import { BranchIcon, BugIcon, CheckIcon, ClockIcon, CloseCircleIcon, CommitIcon,
 import { PluginFieldRow } from './PluginFieldRow'
 import { Spinner } from './Spinner'
 import './plugin-view.css'
+import { useHostKey } from '../core-store'
 
 // What a view's buttons need to know: whose command they run, with what, and whether they may.
 export type PluginViewContext = {
@@ -41,12 +42,13 @@ const ICONS: Record<PluginViewIcon, () => ReactNode> = {
 // A button's run: confirmation first if the plugin asked for one, then the command with what the
 // view is about, then a fetch again if the answer says so.
 function useAction() {
+  const host = useHostKey()
   const context = useContext(ViewContext)
   const running = usePluginCommandRuns((state) => state.running)
   const run = async (action: PluginViewAction, values?: FormValues): Promise<boolean> => {
     if (!context || context.disabled) return false
     if (action.confirm && !(await askConfirm({ message: action.confirm, confirm: action.label, danger: viewTone(action.tone) === 'danger' }))) return false
-    const result = await runPluginCommand({ pluginId: context.plugin, command: action.command, title: action.label }, actionCommandArgs(action, context.view, values, context.target))
+    const result = await runPluginCommand(host, { pluginId: context.plugin, command: action.command, title: action.label }, actionCommandArgs(action, context.view, values, context.target))
     if (result?.refresh) context.refresh?.()
     return result !== null
   }

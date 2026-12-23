@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react'
 import { activatedSkillNames, type SkillRef, type SkillRepo, type SkillUpdateCheck } from '@antumi/protocol'
-import { perform, useCore } from '../core-store'
+import { useCore, usePerform } from '../core-store'
 import { t, tr } from '../i18n'
 import { Toggle } from './SettingsControls'
 import { agentLabel } from '../labels'
@@ -10,6 +10,7 @@ import { pluginOwnerName } from '../plugin-owner-name'
 const short = (commit: string) => commit.slice(0, 7)
 
 export function SkillRepoSettings({ repo, managed, fallback, onConfigure }: { repo: SkillRepo; managed: boolean; fallback: readonly SkillRef[]; onConfigure: () => void }) {
+  const perform = usePerform()
   const [busy, setBusy] = useState(false)
   const [readme, setReadme] = useState<string | null>(null)
   const [check, setCheck] = useState<SkillUpdateCheck | null>(null)

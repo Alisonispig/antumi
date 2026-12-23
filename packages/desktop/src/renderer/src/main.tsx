@@ -11,7 +11,7 @@ import { startCodeFont } from './code-font'
 import { startCloseBehavior } from './close-behavior'
 import { followDesktopPet, DesktopPetWindow } from './components/DesktopPetWindow'
 import { followRequestPopup, RequestPopup } from './components/RequestPopup'
-import { startCoreConnection } from './core-store'
+import { startHostConnection } from './core-store'
 import { useWindow } from './window-store'
 import { startDesktopPetHost } from './desktop-pet-host'
 import { startPanelWindowHost } from './panel-window-host'
@@ -38,6 +38,8 @@ import { languageReady } from './i18n'
 import { startWebFiles } from './web-files'
 import { startWorktreeUpdates } from './worktree-store'
 
+const HOST = 'local'
+
 // The card of waiting requests (main's request-popup.ts) is this page too, with only what it needs:
 // the main window alone tells the user things, counts on the dock and keeps worktrees current.
 const popup = location.hash === '#request-popup'
@@ -55,47 +57,47 @@ followDismissedPetFailures()
 
 // Outside React so StrictMode's double-mount can't start two loops.
 if (playground) {
-  if (new URLSearchParams(location.search).has('port')) startCoreConnection('requests')
+  if (new URLSearchParams(location.search).has('port')) startHostConnection(HOST, 'requests')
   startAppearance()
   startBackgroundRest()
   startCodeFont()
 } else if (desktopPet) {
   document.documentElement.dataset.window = 'desktop-pet'
-  const stopDesktopPet = followDesktopPet()
+  const stopDesktopPet = followDesktopPet(HOST)
   window.addEventListener('beforeunload', stopDesktopPet, { once: true })
-  startCoreConnection('pet')
+  startHostConnection(HOST, 'pet')
   startAppearance()
   startCodeFont()
 } else if (popup) {
   document.documentElement.dataset.window = 'request-popup'
   followRequestPopup()
-  startCoreConnection('requests')
+  startHostConnection(HOST, 'requests')
   startAppearance()
   startCodeFont()
 } else if (panelKind) {
-  startPanelWindowPage()
-  startCoreConnection()
+  startPanelWindowPage(HOST)
+  startHostConnection(HOST)
   startAppearance()
   startBackgroundRest()
   startCodeFont()
 } else {
-  startCoreConnection()
+  startHostConnection(HOST)
   startAppearance()
   startBackgroundRest()
   startCodeFont()
   applyTitleBar()
-  startUnsavedEditRetries()
-  startWorktreeUpdates()
-  startWebFiles()
-  startNotifications()
+  startUnsavedEditRetries(HOST)
+  startWorktreeUpdates(HOST)
+  startWebFiles(HOST)
+  startNotifications(HOST)
   startWatchedNotifications()
-  const stopDesktopPetHost = startDesktopPetHost()
+  const stopDesktopPetHost = startDesktopPetHost(HOST)
   window.addEventListener('beforeunload', stopDesktopPetHost, { once: true })
-  startInboxSeen()
-  startDisabledAgentsMirror()
-  startUnattendedWidenedNotice()
-  startProjectColorsMirror()
-  startPanelWindowHost()
+  startInboxSeen(HOST)
+  startDisabledAgentsMirror(HOST)
+  startUnattendedWidenedNotice(HOST)
+  startProjectColorsMirror(HOST)
+  startPanelWindowHost(HOST)
   startCloseBehavior()
 }
 

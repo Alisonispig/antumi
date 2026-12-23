@@ -82,9 +82,9 @@ vi.hoisted(() => {
   vi.stubGlobal('Node', FakeNode)
 })
 
-import { useCore } from '../core-store'
 import { useWindow } from '../window-store'
 import { AccountCheckinRow, NativeAccountCheckinRow } from './AccountCheckin'
+import { testCore } from '../test-host'
 
 // A core that answers the page's reading of today's check-in, and can push what it read or claimed meanwhile.
 function connect(today: AccountCheckin, deferred = false) {
@@ -122,14 +122,14 @@ afterEach(() => {
   act(() => { root?.unmount() })
   root = null
   container = null
-  useCore.setState(useCore.getInitialState(), true)
+  testCore.setState(testCore.getInitialState(), true)
   useWindow.setState(useWindow.getInitialState(), true)
 })
 
 describe('today’s check-in row on an open account page', () => {
   it('keeps the notification when an earlier status lookup answers later', async () => {
     const core = connect(read('available'), true)
-    useCore.setState({ rpc: core.rpc, connection: 'connected' })
+    testCore.setState({ rpc: core.rpc, connection: 'connected' })
     const row = await mount()
     expect(core.asked).toEqual(['accounts.checkinStatus'])
     await act(async () => { core.push({ agent: 'trae', id: 'default', status: read('checked-in') }) })
@@ -140,7 +140,7 @@ describe('today’s check-in row on an open account page', () => {
 
   it('drops its button once the daily claim checks the account in, without the page asking again', async () => {
     const core = connect(read('available'))
-    useCore.setState({ rpc: core.rpc, connection: 'connected' })
+    testCore.setState({ rpc: core.rpc, connection: 'connected' })
     const row = await mount()
     expect(row.textContent).toContain('今日未签到')
     expect(button(row)).toBe(true)
@@ -173,7 +173,7 @@ describe('today’s check-in of an agent whose app claims it', () => {
       queueMicrotask(() => client.receive(JSON.stringify({ jsonrpc: '2.0', id: request.id, result })))
     })
     const rpc: RpcConnection = { ...client, features: ['account-native-checkin-status'], close() {}, closed: new Promise(() => {}) }
-    useCore.setState({ rpc, connection: 'connected' })
+    testCore.setState({ rpc, connection: 'connected' })
     const row = document.createElement('div')
     container = row
     root = createRoot(row)

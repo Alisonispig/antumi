@@ -1,12 +1,14 @@
 import { createContext, useEffect, useMemo, useState } from 'react'
 import { create } from 'zustand'
 import { isBrowserTool, type AgentKind, type AgentProfile, type BrowserTab, type RpcConnection } from '@antumi/protocol'
-import { perform, showBrowserTab, useCore, type CoreState, useWindowAndCore } from './core-store'
+import { perform, showBrowserTab, useCore, type CoreState, useWindowAndCore, useHostKey } from './core-store'
 import { maximizedUtilityPanel, showBrowserPanel, useWindow, type WindowState } from './window-store'
 import { urlPath } from './file-links'
 import { usePreferences } from './preferences'
 import { browserHomepage } from './desktop-bridge'
 import { t } from './i18n'
+import { coreOf, hostOf } from './hosts'
+import type { HostKey } from '../../shared/backend-location'
 
 // Browser tabs as core reports them while a view watches: a conversation's under its id, the
 // user's own under USER_TABS, every tab there is under ALL_TABS (the detached window's scope); and
@@ -19,6 +21,7 @@ export const ChatBrowserTabs = createContext<readonly BrowserTab[] | undefined>(
 
 // One watch per chat, shared by every historical browser card without opening the browser panel.
 export function useWatchBrowserTabs(conversationId: string | null): readonly BrowserTab[] | undefined {
+  const host = useHostKey()
   const rpc = useCore((state) => state.rpc)
   const tabs = useBrowserTabs((state) => conversationId ? state[conversationId]?.tabs : undefined)
   const [known, setKnown] = useState<{ rpc: RpcConnection; id: string } | null>(null)
@@ -29,12 +32,12 @@ export function useWatchBrowserTabs(conversationId: string | null): readonly Bro
     const off = rpc.on('browser.tabsChanged', ({ conversationId: id, tabs: next }) => {
       if (id !== conversationId) return
       changed = true
-      receiveBrowserTabs(id, next)
+      receiveBrowserTabs(host, id, next)
       setKnown({ rpc, id })
     })
     void rpc.call('browser.watch', { conversationId }).then((next) => {
       if (!current) return
-      if (!changed) receiveBrowserTabs(conversationId, next)
+      if (!changed) receiveBrowserTabs(host, conversationId, next)
       setKnown({ rpc, id: conversationId })
     }).catch(() => {})
     return () => {
@@ -42,7 +45,7 @@ export function useWatchBrowserTabs(conversationId: string | null): readonly Bro
       off()
       void rpc.call('browser.unwatch', { conversationId }).catch(() => {})
     }
-  }, [rpc, conversationId])
+  }, [rpc, conversationId, host])
   return known?.rpc === rpc && known?.id === conversationId ? tabs : undefined
 }
 
@@ -58,8 +61,8 @@ export function browserPanelScope(w: WindowState, s: Pick<CoreState, 'tasks'>): 
 }
 
 // That of what is on screen now.
-export function followedBrowserScope(): string {
-  return browserPanelScope(useWindow.getState(), useCore.getState())
+export function followedBrowserScope(host: HostKey | null): string {
+  return browserPanelScope(useWindow.getState(), coreOf(host).getState())
 }
 
 // A tab asked for by name whose chat is not the one on screen (a port of another chat, a helper's
@@ -68,18 +71,18 @@ type BrowserDetour = { scope: string; from: string }
 export const useBrowserDetour = create<{ detour: BrowserDetour | null }>()(() => ({ detour: null }))
 let endDetour: (() => void) | null = null
 
-function detour(scope: string, from: string): void {
-  if (followedBrowserScope() !== from) return
+function detour(host: HostKey | null, scope: string, from: string): void {
+  if (followedBrowserScope(host) !== from) return
   useBrowserDetour.setState({ detour: { scope, from } })
   if (endDetour) return
   const moved = () => {
-    if (followedBrowserScope() === useBrowserDetour.getState().detour?.from) return
+    if (followedBrowserScope(host) === useBrowserDetour.getState().detour?.from) return
     useBrowserDetour.setState({ detour: null })
     endDetour?.()
     endDetour = null
   }
   const offWindow = useWindow.subscribe(moved)
-  const offCore = useCore.subscribe(moved)
+  const offCore = coreOf(host).subscribe(moved)
   endDetour = () => { offWindow(); offCore() }
 }
 
@@ -97,21 +100,21 @@ export function useDockScope(): string {
 // Whether the dock is showing this scope right now: the chat it follows, with the browser panel up
 // and the browser not in a window of its own. Only the tab the user is looking at is worth keeping
 // when the chat's first tab arrives.
-function dockShowing(scope: string): boolean {
+function dockShowing(host: HostKey, scope: string): boolean {
   const w = useWindow.getState()
   const maximized = maximizedUtilityPanel(w)
   return w.browserPanelOpen && !w.panelWindows.includes('browser')
-    && (!maximized || maximized === 'browser') && dockScope(w, useCore.getState()) === scope
+    && (!maximized || maximized === 'browser') && dockScope(w, coreOf(host).getState()) === scope
 }
 
 // Every tab, grouped by owner, with the scope of all kept in step.
-function withAll(state: Record<string, BrowserTabs>): Record<string, BrowserTabs> {
+function withAll(host: HostKey, state: Record<string, BrowserTabs>): Record<string, BrowserTabs> {
   const all = Object.entries(state).filter(([key]) => key !== ALL_TABS).flatMap(([, each]) => each.tabs)
   const awaited = wantedAmong(all)
   const next = selectAfter(state[ALL_TABS], all)
   const scopes: Record<string, BrowserTabs> = { ...state, [ALL_TABS]: next }
   if (awaited && wanted) {
-    const scope = showScope(wanted, awaited)
+    const scope = showScope(host, wanted, awaited)
     wanted = null
     return chooseTab(scopes, scope, awaited.id)
   }
@@ -137,22 +140,22 @@ function chooseTab(state: Record<string, BrowserTabs>, scope: string, tabId: str
   return next
 }
 
-export function receiveBrowserTabs(conversationId: string | null, tabs: readonly BrowserTab[]): void {
+export function receiveBrowserTabs(host: HostKey, conversationId: string | null, tabs: readonly BrowserTab[]): void {
   const scope = scopeOf(conversationId)
   useBrowserTabs.setState((s) => {
-    const shown = shownTabs(s, scope, dockShowing(scope))
+    const shown = shownTabs(s, scope, dockShowing(host, scope))
     const next = { ...s, [scope]: selectAfter(shown, tabs, conversationId ? s[USER_TABS]?.tabs : undefined) }
     if (!conversationId) {
       for (const [key, each] of Object.entries(s)) {
         if (key !== USER_TABS && key !== ALL_TABS) next[key] = selectAfter(each, each.tabs, tabs)
       }
     }
-    return withAll(next)
+    return withAll(host, next)
   })
 }
 
 // Everything at once, as watchAll answers: each owner's tabs replace what was known of them.
-export function receiveAllBrowserTabs(tabs: readonly BrowserTab[]): void {
+export function receiveAllBrowserTabs(host: HostKey, tabs: readonly BrowserTab[]): void {
   useBrowserTabs.setState((s) => {
     const groups = new Map<string, BrowserTab[]>()
     for (const tab of tabs) {
@@ -163,9 +166,9 @@ export function receiveAllBrowserTabs(tabs: readonly BrowserTab[]): void {
     }
     const next: Record<string, BrowserTabs> = {}
     for (const scope of new Set([...Object.keys(s), ...groups.keys()])) {
-      if (scope !== ALL_TABS) next[scope] = selectAfter(shownTabs(s, scope, dockShowing(scope)), groups.get(scope) ?? [], scope === USER_TABS ? undefined : groups.get(USER_TABS))
+      if (scope !== ALL_TABS) next[scope] = selectAfter(shownTabs(s, scope, dockShowing(host, scope)), groups.get(scope) ?? [], scope === USER_TABS ? undefined : groups.get(USER_TABS))
     }
-    return withAll({ ...next, ...(s[ALL_TABS] ? { [ALL_TABS]: s[ALL_TABS] } : {}) })
+    return withAll(host, { ...next, ...(s[ALL_TABS] ? { [ALL_TABS]: s[ALL_TABS] } : {}) })
   })
 }
 
@@ -217,9 +220,9 @@ function focusScope(want: BrowserFocus, tab: BrowserTab): string {
   return tab.conversationId ?? want.scope
 }
 
-function showScope(want: BrowserFocus, tab: BrowserTab): string {
+function showScope(host: HostKey | null, want: BrowserFocus, tab: BrowserTab): string {
   const scope = focusScope(want, tab)
-  if ('scope' in want && want.scope !== ALL_TABS && scope !== want.scope) detour(scope, want.scope)
+  if ('scope' in want && want.scope !== ALL_TABS && scope !== want.scope) detour(host, scope, want.scope)
   return scope
 }
 
@@ -234,28 +237,28 @@ function wantedAmong(tabs: readonly BrowserTab[]): BrowserTab | undefined {
   return own.find((tab) => tab.active) ?? own.at(-1)
 }
 
-function focus(want: NonNullable<typeof wanted>): void {
+function focus(host: HostKey | null, want: NonNullable<typeof wanted>): void {
   wanted = want
   const found = wantedAmong(useBrowserTabs.getState()[ALL_TABS]?.tabs ?? [])
   if (found) {
     wanted = null
-    selectBrowserTab(showScope(want, found), found.id)
+    selectBrowserTab(showScope(host, want, found), found.id)
   }
 }
 
-export function focusBrowserConversation(conversationId: string): void {
-  focus({ conversationId })
+export function focusBrowserConversation(host: HostKey, conversationId: string): void {
+  focus(host, { conversationId })
 }
 
-export function focusBrowserTab(tabId: string, scope = followedBrowserScope()): void {
-  focus({ tabId, scope })
+export function focusBrowserTab(host: HostKey | null, tabId: string, scope = followedBrowserScope(host)): void {
+  focus(host, { tabId, scope })
 }
 
 // Only tabs the user starts without an address inherit the local browser's homepage.
-export async function openUserBrowserTab(scope = followedBrowserScope()): Promise<void> {
+export async function openUserBrowserTab(host: HostKey, scope = followedBrowserScope(host)): Promise<void> {
   const url = await browserHomepage()
-  const opened = await perform((rpc) => rpc.call('browser.newTab', url ? { url } : {}))
-  if (opened) focusBrowserTab(opened.id, scope)
+  const opened = await perform(host, (rpc) => rpc.call('browser.newTab', url ? { url } : {}))
+  if (opened) focusBrowserTab(host, opened.id, scope)
 }
 
 // A file URL for an absolute path.
@@ -269,35 +272,36 @@ export function fileUrl(path: string): string {
 // connection open tabs only while it watches them, which the panel does once it is up; asking here
 // as well spares waiting for it, and answers with the tabs there are.
 export async function openFileInBrowser(path: string, conversationId: string): Promise<void> {
+  const host = hostOf(conversationId)
   showBrowserPanel(null)
   const url = fileUrl(path)
-  const tab = await perform(async (rpc) => {
+  const tab = await perform(host, async (rpc) => {
     const open = (await rpc.call('browser.watchAll', {})).find((each) => each.conversationId === conversationId && each.url === url)
     return open
       ? rpc.call('browser.userNavigate', { tabId: open.id, to: { history: 'reload' } })
       : rpc.call('browser.newTab', { conversationId, url })
   })
   if (!tab) return
-  if (useWindow.getState().panelWindows.includes('browser')) showBrowserTab(tab.id, conversationId)
-  else focusBrowserTab(tab.id, conversationId)
+  if (useWindow.getState().panelWindows.includes('browser')) showBrowserTab(host, tab.id, conversationId)
+  else focusBrowserTab(host, tab.id, conversationId)
 }
 
 // A web page the user asked for from outside the browser (a link in a plugin's page), in a tab of
 // their own with the panel up on it, as a port is opened. Without a browser in core it goes to the
 // system's, as a link in a reply does.
-export async function openWebPage(url: string): Promise<void> {
-  const scope = followedBrowserScope()
-  if (!useCore.getState().rpc?.features.includes('browser')) {
+export async function openWebPage(host: HostKey, url: string): Promise<void> {
+  const scope = followedBrowserScope(host)
+  if (!coreOf(host).getState().rpc?.features.includes('browser')) {
     window.open(url, '_blank', 'noreferrer')
     return
   }
   showBrowserPanel(null)
-  const tab = await perform(async (rpc) => {
+  const tab = await perform(host, async (rpc) => {
     await rpc.call('browser.watchAll', {})
     return rpc.call('browser.newTab', { url })
   })
   if (tab) {
-    showBrowserTab(tab.id, scope)
+    showBrowserTab(host, tab.id, scope)
     return
   }
   // A core that refused, or one that is not there, leaves the page nowhere to open. The Harmony shell
@@ -308,18 +312,19 @@ export async function openWebPage(url: string): Promise<void> {
 
 // Follows every tab while the browser panel is up.
 export function useWatchAllBrowser(): void {
+  const host = useHostKey()
   const rpc = useCore((s) => s.rpc)
   useEffect(() => {
     if (!rpc) return
     let live = true
     void rpc.call('browser.watchAll', {}).then((tabs) => {
-      if (live) receiveAllBrowserTabs(tabs)
+      if (live) receiveAllBrowserTabs(host, tabs)
     }).catch(() => {})
     return () => {
       live = false
       void rpc.call('browser.unwatchAll', {}).catch(() => {})
     }
-  }, [rpc])
+  }, [rpc, host])
 }
 
 // The key of the first browser call under way, or null: the panel opens on it, once.

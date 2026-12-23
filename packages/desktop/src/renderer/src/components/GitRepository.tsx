@@ -3,7 +3,7 @@ import { getLanguage, localized, t, tr } from '../i18n'
 import { useEffect, useRef, useState, type ReactNode, type MouseEvent } from 'react'
 import type { GitAction, GitBranch, GitCommit, GitComparison, GitDetail, GitHistory, GitResult, GitStatus, GitTag, GitTarget } from '@antumi/protocol'
 import { checkGitOperation, gitTargetKey, RpcError, trackedBranch } from '@antumi/protocol'
-import { perform, openTerminal, useCore } from '../core-store'
+import { openTerminal, useCore, useHostKey, usePerform } from '../core-store'
 import { openGit } from '../window-store'
 import { gitGraph } from '../git-graph'
 import { commitRefs } from '../git-refs'
@@ -49,6 +49,8 @@ type DialogKind = 'create' | 'tag' | 'detach' | 'rename' | 'delete' | 'push' | '
 type DialogChoice = { kind: DialogKind; branch?: GitBranch; commit?: GitCommit; source?: GitTag; from?: string }
 
 export function GitRepository({ target, updatedAt = 0, refresh = 0 }: { target: GitTarget; updatedAt?: number; refresh?: number }) {
+  const host = useHostKey()
+  const perform = usePerform()
   const rpc = useCore((s) => s.rpc)
   const revision = useCore((s) => s.gitRevision)
   const focus = useFocusCount()
@@ -118,7 +120,7 @@ export function GitRepository({ target, updatedAt = 0, refresh = 0 }: { target: 
   }))
   // The dialog is gone by then: the agent writes the message, and the commit follows behind it.
   const commitWritten = async (push: boolean) => {
-    const done = await commitWithWrittenMessage(target, async (message) => (await run({ kind: 'commit', message, push })) || null)
+    const done = await commitWithWrittenMessage(host, target, async (message) => (await run({ kind: 'commit', message, push })) || null)
     if (done) setNote({ message: t('GitInspector.committed', { value1: commitSubject(done.message), pushed: push ? 'yes' : 'no' }) })
   }
   const updateSupported = rpc?.features.includes('git-update') ?? false
@@ -256,10 +258,10 @@ export function GitRepository({ target, updatedAt = 0, refresh = 0 }: { target: 
         {status.conflicts.map((file) => <ConflictRow key={file} target={target} directory={status.directory} file={file} disabled={disabled} resolve={() => void run({ kind: 'resolve', file })} />)}
         <div className="git-toolbar">
           <button className="button" onClick={async () => {
-            const terminal = await openTerminal(status.directory)
+            const terminal = await openTerminal(host, status.directory)
             if (terminal && thisPanelKind() === 'git') dockGitWithNavigation({ type: 'terminal', id: terminal.id })
           }}>{t('GitInspector.openTerminal')}</button>
-          {status.conflicts.length > 0 && <button className="button" data-tooltip={t('GitHandoff.handOffHint')} onClick={() => void handGitProblemToAgent({ operation: status.rebase ? 'rebase' : status.picking ?? 'merge', message: null, conflicts: status.conflicts }, { directory: status.directory, branch: status.branch })}>{t('GitHandoff.handOff')}</button>}
+          {status.conflicts.length > 0 && <button className="button" data-tooltip={t('GitHandoff.handOffHint')} onClick={() => void handGitProblemToAgent(host, { operation: status.rebase ? 'rebase' : status.picking ?? 'merge', message: null, conflicts: status.conflicts }, { directory: status.directory, branch: status.branch })}>{t('GitHandoff.handOff')}</button>}
           {(status.operation === 'merge' || status.rebase || status.picking) && <>
             <button className="button" disabled={disabled || status.conflicts.length > 0} onClick={() => void run({ kind: 'continue' })}><ContinueIcon />{status.rebase ? t('GitInspector.continueRebase') : status.picking === 'cherry-pick' ? t('GitPage.finishPick') : status.picking === 'revert' ? t('GitPage.finishRevert') : t('GitInspector.finishMerge')}</button>
             <button className="button" disabled={disabled} onClick={() => setDialog({ kind: 'abort' })}><CloseIcon />{status.rebase ? t('GitInspector.abortRebase') : status.picking === 'cherry-pick' ? t('GitPage.abortPick') : status.picking === 'revert' ? t('GitPage.abortRevert') : t('GitInspector.abortMerge')}</button>
@@ -293,10 +295,11 @@ export function GitRepository({ target, updatedAt = 0, refresh = 0 }: { target: 
 }
 
 function ConflictRow({ target, directory, file, disabled, resolve }: { target: GitTarget; directory: string; file: string; disabled: boolean; resolve: () => void }) {
+  const host = useHostKey()
   const conversationId = useCore((s) => target.kind === 'conversation' ? target.id : target.kind === 'task' ? s.tasks[target.id]?.conversationId ?? '' : '')
   const resolved = { path: `${directory.replace(/[\\/]$/, '')}/${file}`, root: directory, relative: file, kind: 'file' as const }
   return <div className="git-conflict-row"><span className="mono" title={file}>{file}</span>
-    {conversationId && <button className="button" onClick={() => showResolvedFile({ conversationId, roots: [directory] }, resolved, null)}>{t('chatTools.preview')}</button>}
+    {conversationId && <button className="button" onClick={() => showResolvedFile(host, { conversationId, roots: [directory] }, resolved, null)}>{t('chatTools.preview')}</button>}
     <button className="button" onClick={() => void openResolvedFile(resolved)}>{t('ChatBrowserCard.open')}</button>
     <button className="button" disabled={disabled} onClick={resolve}>{t('GitInspector.markResolved')}</button>
   </div>
@@ -455,6 +458,7 @@ function resultNote(action: GitAction, result: GitResult, rebasing: boolean): st
   return result.stash === 'kept' ? `${done} ${t('GitInspector.stashKept', { branch: branch || 'HEAD' })}` : done
 }
 function ActionDialog({ choice, target, status, busy, run, commitWritten, close }: { choice: DialogChoice; target: GitTarget; status: GitStatus; busy: boolean; run: (action: GitAction) => Promise<boolean>; commitWritten: (push: boolean) => void; close: () => void }) {
+  const perform = usePerform()
   useOccludesBrowser()
   const dialog = useRef<HTMLDialogElement>(null)
   const [name, setName] = useState(choice.kind === 'push' ? status.upstream?.split('/').slice(1).join('/') || status.branch || '' : choice.kind === 'rename' ? choice.branch?.name ?? '' : '')
@@ -472,7 +476,7 @@ function ActionDialog({ choice, target, status, busy, run, commitWritten, close 
     let current = true
     void perform((rpc) => rpc.call('git.detail', { ...target, sha: status.head ?? 'HEAD' })).then((detail) => { if (current && detail) setMessage((written) => written.trim() ? written : detail.message.trim()) })
     return () => { current = false }
-  }, [amend])
+  }, [amend, perform])
   // Its commit already upstream: amending rewrites what others may have.
   const pushed = Boolean(status.upstream) && status.ahead === 0
   const [confirm, setConfirm] = useState('')
