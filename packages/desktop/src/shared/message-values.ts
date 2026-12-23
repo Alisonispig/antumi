@@ -6515,6 +6515,20 @@ export interface MessageValues {
   "UsageDays.title": { range: number | string }
   "UsageDays.dayTooltip": { day: unknown; tokens: unknown; cost: unknown }
   "UsageDays.pricedCost": NoValues
+  "Poster.title": NoValues
+  "Poster.make": NoValues
+  "Poster.size": NoValues
+  "Poster.portrait": NoValues
+  "Poster.story": NoValues
+  "Poster.portraitHint": NoValues
+  "Poster.storyHint": NoValues
+  "Poster.showDescription": NoValues
+  "Poster.privacy": NoValues
+  "Poster.finishedCalls": { count: number }
+  "Poster.memberFinished": { count: number }
+  "Poster.finishedTogether": { count: number }
+  "Poster.teamOf": { count: number }
+  "Poster.moreMembers": { count: number }
   "UsageShare.title": NoValues
   "UsageShare.content": NoValues
   "UsageShare.appearance": NoValues

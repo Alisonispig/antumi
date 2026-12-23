@@ -7121,6 +7121,22 @@
     "dayTooltip": "{day} · {tokens} fichas · {cost}",
     "pricedCost": "Custo (solicitações com preços)"
   },
+  "Poster": {
+    "title": "Criar pôster",
+    "make": "Criar pôster",
+    "size": "Tamanho",
+    "portrait": "3:4",
+    "story": "9:16",
+    "portraitHint": "Para feeds, artigos e conversas.",
+    "storyHint": "Para publicações em tela cheia: o texto fica no topo, longe da legenda e dos botões.",
+    "showDescription": "Mostrar descrição",
+    "privacy": "O pôster traz só nomes, a descrição, as ferramentas usadas e quanto foi concluído: nada de instruções, projetos ou conversas.",
+    "finishedCalls": "{count, plural, one {# delegação concluída} other {# delegações concluídas}}",
+    "memberFinished": "{count, plural, one {# feita} other {# feitas}}",
+    "finishedTogether": "{count, plural, one {# trabalho concluído em equipe} other {# trabalhos concluídos em equipe}}",
+    "teamOf": "{count, plural, one {Equipe de #} other {Equipe de #}}",
+    "moreMembers": "{count, plural, one {e mais #} other {e mais #}}"
+  },
   "UsageShare": {
     "title": "Compartilhar uso",
     "content": "Conteúdo",

@@ -747,6 +747,7 @@ export function createRpcHandlers(
         })
       })
     },
+    'agentProfiles.finishedCalls': ({ id }) => ({ count: profileService().finishedCalls(id) }),
     'agentProfiles.available': ({ id }) => profileService().available(id),
     'agentMemories.list': ({ profileId }) => memoryService().list(profileId),
     'agentMemories.save': ({ profileId, id, text, project }) => memoryService().save(profileId, text, project, id),
@@ -811,6 +812,7 @@ export function createRpcHandlers(
     'squads.update': ({ id, ...fields }) => squadService().update(id, fields),
     'squads.archive': ({ id, archived }) => squadService().archive(id, archived),
     'squads.activeRuns': () => squadService().activeRuns(),
+    'squads.finishedWorks': ({ id }) => squadService().finishedWorks(id),
     'squads.runs': ({ id }) => squadService().runs(id),
     'squads.start': ({ id, squadId, plan, planFirst, permissionMode, allowBypass }) => squadService().start(id, allowBypass, { permissionMode }, squadId, plan, planFirst),
     'squads.control': ({ id, action }) => squadService().control(id, action),

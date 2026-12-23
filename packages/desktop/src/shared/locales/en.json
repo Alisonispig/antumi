@@ -7121,6 +7121,22 @@
     "dayTooltip": "{day} · {tokens} tokens · {cost}",
     "pricedCost": "Cost (priced requests)"
   },
+  "Poster": {
+    "title": "Make a poster",
+    "make": "Make a poster",
+    "size": "Size",
+    "portrait": "3:4",
+    "story": "9:16",
+    "portraitHint": "For feeds, articles and chats.",
+    "storyHint": "For full-screen posts: the words sit on top, clear of the caption and buttons.",
+    "showDescription": "Show description",
+    "privacy": "The poster has only names, the description, the tools used and how much was finished: no instructions, projects or conversations.",
+    "finishedCalls": "{count, plural, one {# delegation finished} other {# delegations finished}}",
+    "memberFinished": "{count, plural, one {# done} other {# done}}",
+    "finishedTogether": "{count, plural, one {# piece of work done together} other {# pieces of work done together}}",
+    "teamOf": "{count, plural, one {A team of #} other {A team of #}}",
+    "moreMembers": "{count, plural, one {and # more} other {and # more}}"
+  },
   "UsageShare": {
     "title": "Share usage",
     "content": "Content",
