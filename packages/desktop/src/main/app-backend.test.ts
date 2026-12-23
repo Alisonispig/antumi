@@ -1,11 +1,14 @@
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { writeCoreEndpoint } from '@antumi/protocol/node'
+import type { CoreEndpoint } from '@antumi/protocol'
+import { antumiPaths, writeCoreEndpoint } from '@antumi/protocol/node'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { BackendLocation, BackendProblem, SshStartupProgress } from '../shared/backend-location'
 import { AppBackend } from './app-backend'
+import type { HostSession, StartupReports } from './backend-sessions'
 
 const dirs: string[] = []
 
@@ -25,6 +28,7 @@ async function backend(): Promise<AppBackend> {
 }
 
 afterEach(async () => {
+  vi.restoreAllMocks()
   vi.unstubAllEnvs()
   await Promise.all(dirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })))
 })
@@ -65,5 +69,136 @@ describe('local coreEndpoint stale PID filtering', () => {
 
     await writeCoreEndpoint({ port: 60000, token: 'live', pid: process.pid, protocolVersion: 20 }, home)
     expect(await app.coreEndpoint()).toMatchObject({ port: 60000, token: 'live', pid: process.pid })
+  })
+})
+
+describe('the one host the app is on', () => {
+  const endpointAt = (port: number): CoreEndpoint => ({ port, token: 't', pid: 1, protocolVersion: 1, version: '9.0.0' })
+  const files = { read: async () => ({ kind: 'missing' as const }), isDirectory: async () => null, put: async () => ({ kind: 'too-large' as const }), editors: [], editorUrl: () => null }
+
+  // The app with `chosen` in backend.json, this machine's backend and a server's both stood in for.
+  async function app(chosen: BackendLocation) {
+    const dir = await mkdtemp(join(tmpdir(), 'antumi-backend-'))
+    dirs.push(dir)
+    await writeFile(join(dir, 'backend.json'), JSON.stringify(chosen))
+    const ready: number[] = []
+    const local = {
+      where: null,
+      start: vi.fn(async () => { ready.push(1); return null }),
+      restoreCore: vi.fn(async () => {}),
+      endpoint: async () => endpointAt(1),
+      replaceOldDaemon: vi.fn(async () => {}),
+      setBrowserHost: () => {},
+      stop: () => {},
+      toBackendPath: (path: string) => path,
+      fromBackendPath: (path: string) => path,
+      dialogStart: () => undefined,
+      files: () => null,
+      socksPort: async () => null,
+      coreVersion: () => null
+    } satisfies HostSession
+    let settle: (problem: BackendProblem | null) => void = () => {}
+    const starting = new Promise<BackendProblem | null>((resolve) => { settle = resolve })
+    const server = {
+      where: { kind: 'ssh' as const, host: 'dev@box' },
+      start: vi.fn(() => starting),
+      endpoint: async () => endpointAt(2),
+      replaceOldDaemon: vi.fn(async () => {}),
+      setBrowserHost: vi.fn(),
+      stop: vi.fn(),
+      toBackendPath: () => null,
+      fromBackendPath: () => null,
+      dialogStart: () => undefined,
+      files: () => files,
+      socksPort: async () => 1080,
+      coreVersion: () => '9.0.0'
+    } satisfies HostSession
+    const said: { reports: StartupReports | null } = { reports: null }
+    const progress: SshStartupProgress[] = []
+    const backend = new AppBackend({
+      locationFile: join(dir, 'backend.json'),
+      serversFile: join(dir, 'backend-servers.json'),
+      privateHostFile: join(dir, 'browser-host.json'),
+      version: '1.0.0',
+      packaged: false,
+      platform: 'darwin',
+      resources: dir,
+      nodeCache: join(dir, 'node'),
+      onCoreReady: (endpoint) => ready.push(endpoint.port),
+      onSshStartup: (step) => progress.push(step)
+    }, {
+      local,
+      open: async (location, reports) => { said.reports = reports; return location.kind === 'ssh' ? server : null }
+    })
+    return { backend, local, server, settle, ready, said, progress, dir }
+  }
+
+  it('is the chosen server once it runs, and this machine\'s backend is not started', async () => {
+    const { backend, local, server, settle, ready, dir } = await app({ kind: 'ssh', host: 'dev@box', allowSharedStorage: true })
+    const start = backend.start()
+    await vi.waitFor(() => expect(server.start).toHaveBeenCalled())
+    // As it is while the server still starts: paths are this machine's, and core is not told of yet.
+    expect(backend.access()).toEqual({ where: null, filesHere: true })
+    expect(backend.toBackendPath('/a')).toBe('/a')
+    let told = false
+    const asked = backend.coreEndpoint().then((endpoint) => { told = true; return endpoint })
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    expect(told).toBe(false)
+
+    settle(null)
+    await start
+    expect((await asked)?.port).toBe(2)
+    expect(ready).toEqual([2])
+    expect(backend.access()).toEqual({ where: { kind: 'ssh', host: 'dev@box' }, filesHere: false })
+    expect(backend.toBackendPath('/a')).toBeNull()
+    expect(backend.files()).toBe(files)
+    expect(await backend.browserProxy()).toBe('socks5://127.0.0.1:1080')
+    expect(backend.browserHostFile()).toBe(join(dir, 'browser-host.json'))
+    expect(await backend.runningLocation()).toEqual({ kind: 'ssh', host: 'dev@box', allowSharedStorage: true })
+    expect(await backend.state()).toMatchObject({ running: 'ssh', problem: null, newerBackend: '9.0.0' })
+    await backend.replaceOldDaemon()
+    expect(server.replaceOldDaemon).toHaveBeenCalledOnce()
+    backend.restoreCore()
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    expect(local.start).not.toHaveBeenCalled()
+    expect(local.restoreCore).not.toHaveBeenCalled()
+    backend.stop()
+    expect(server.stop).toHaveBeenCalledOnce()
+  })
+
+  it('falls back to this machine when the chosen server does not start, and keeps saying why', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { backend, local, server, settle, ready, said, progress } = await app({ kind: 'ssh', host: 'dev@box' })
+    const problem = { kind: 'ssh-unreachable' as const, detail: 'no route' }
+    const start = backend.start()
+    await vi.waitFor(() => expect(server.start).toHaveBeenCalled())
+    said.reports?.stage('dev@box', 'probe')
+    said.reports?.problem(problem)
+    settle(problem)
+    await start
+    expect(server.stop).toHaveBeenCalledOnce()
+    expect(local.start).toHaveBeenCalledOnce()
+    expect(ready).toEqual([1])
+    expect((await backend.coreEndpoint())?.port).toBe(1)
+    expect(backend.access()).toEqual({ where: null, filesHere: true })
+    expect(await backend.browserProxy()).toBeNull()
+    expect(backend.browserHostFile()).toBe(antumiPaths().browserHostFile)
+    expect(await backend.runningLocation()).toEqual({ kind: 'local' })
+    expect(await backend.state()).toMatchObject({ running: 'local', chosen: { kind: 'ssh', host: 'dev@box' }, problem })
+    expect(progress.at(-1)).toMatchObject({ host: 'dev@box', failure: { problem, fellBack: true } })
+    expect(backend.sshStartup()).toEqual(progress.at(-1))
+    backend.restoreCore()
+    await vi.waitFor(() => expect(local.restoreCore).toHaveBeenCalledOnce())
+
+    // The next choice is for the next start: what went wrong with this one stays told.
+    await backend.choose({ kind: 'local' })
+    expect(await backend.state()).toMatchObject({ running: 'local', chosen: { kind: 'local' }, problem })
+  })
+
+  it('is this machine, with no problem, where the build cannot run a backend in the chosen distro', async () => {
+    const { backend, local } = await app({ kind: 'wsl', distro: 'Ubuntu' })
+    await backend.start()
+    expect(local.start).toHaveBeenCalledOnce()
+    expect(await backend.state()).toMatchObject({ running: 'local', chosen: { kind: 'wsl', distro: 'Ubuntu' }, problem: null })
   })
 })
