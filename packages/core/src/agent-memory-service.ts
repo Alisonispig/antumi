@@ -470,7 +470,17 @@ export class AgentMemoryService {
     const used = memoryUse(memories.filter((each) => !except.includes(each.id)), project)
     const capacity = memoryCapacity(project)
     if (used + length > capacity) {
-      throw new Rejection('memory-full', `${project === null ? '处处适用的记忆' : '这个项目的记忆'}最多 ${capacity} 字，已用 ${used} 字，这条 ${length} 字放不下。先把相近的几条合并成一条，或删掉过时的，再保存`)
+      throw new Rejection('memory-full', `${project === null ? '处处适用的记忆' : '这个项目的记忆'}最多 ${capacity} 字，已用 ${used} 字，还剩 ${capacity - used} 字，这条 ${length} 字放不下。先把相近的几条合并成一条，或删掉过时的，再保存`)
+    }
+  }
+
+  // What a write tells its agent about the room left in the scope it wrote to and the entries waiting.
+  private withUsage(profileId: string, write: MemoryWrite): MemoryWrite {
+    const all = this.store.list(profileId)
+    const project = write.memory.project
+    return {
+      ...write,
+      usage: { used: memoryUse(all, project), capacity: memoryCapacity(project), pending: all.filter((each) => each.status === 'pending').length }
     }
   }
 
@@ -498,7 +508,7 @@ export class AgentMemoryService {
       const memory = promoted ? this.store.update(twin.id, { status: 'active', origin: entry.origin, source: entry.source, replaces: null, quote: entry.quote ?? null })
         : linked ? this.store.update(twin.id, { replaces: held.id }) : twin
       if (promoted || linked || target) this.deps.changed(profileId)
-      return { memory, outcome: 'folded' }
+      return this.withUsage(profileId, { memory, outcome: 'folded' })
     }
     if (entry.status === 'active') this.requireRoom(all, entry.project, entry.text.length, target?.id)
     else if (all.filter((each) => each.status === 'pending' && each.id !== target?.id).length >= MAX_PENDING_MEMORIES) {
@@ -507,6 +517,6 @@ export class AgentMemoryService {
     const memory = target ? this.store.update(target.id, entry.status === 'active' ? { ...entry, replaces: null, quote: entry.quote ?? null } : { ...entry, quote: entry.quote ?? null })
       : this.store.add({ profileId, ...entry, replaces: held?.id ?? null })
     this.deps.changed(profileId)
-    return { memory, outcome: target ? 'replaced' : held ? 'replace-held' : 'saved' }
+    return this.withUsage(profileId, { memory, outcome: target ? 'replaced' : held ? 'replace-held' : 'saved' })
   }
 }
