@@ -7628,6 +7628,11 @@ export interface MessageValues {
   "PluginMarket.back": NoValues
   "PluginMarket.repository": NoValues
   "PluginMarket.updatedOn": { date: unknown }
+  "PluginMarket.downloads": { count: number }
+  "PluginMarket.sort": NoValues
+  "PluginMarket.sortName": NoValues
+  "PluginMarket.sortUpdated": NoValues
+  "PluginMarket.feedback": NoValues
   "PluginMarket.contributes": { kinds: unknown }
   "PluginMarket.accessHeading": NoValues
   "PluginMarket.noAccessList": NoValues
