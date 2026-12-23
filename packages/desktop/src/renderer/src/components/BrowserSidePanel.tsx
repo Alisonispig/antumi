@@ -3,6 +3,7 @@ import { ALL_TABS, useBrowserPanelTabs, useDockScope, useWatchAllBrowser } from 
 import { setBrowserMaximized, toggleBrowserPanel, useWindow } from '../window-store'
 import { hideThisPanel } from '../panel-window-page'
 import { BrowserPanel, BrowserTabStrip } from './BrowserPanel'
+import { RowHostMark } from './HostMark'
 import { CloseIcon, MaximizeIcon, RestoreIcon } from './icons'
 import { PanelWindowButton } from './PanelWindowButton'
 import { usePanelShortcut } from '../panel-shortcuts'
@@ -20,6 +21,7 @@ export function BrowserSidePanel({ windowed = false }: { windowed?: boolean }) {
   return (
     <aside className="side-panel browser-side-panel" aria-label={t('BrowserSidePanel.browser')} data-maximized={maximized || undefined}>
       <header className="terminal-panel-header browser-side-header">
+        <RowHostMark />
         <BrowserTabStrip scope={scope} {...tabs} />
         <PanelWindowButton kind="browser" windowed={windowed} />
         {!windowed && (

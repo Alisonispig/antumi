@@ -6,6 +6,7 @@ import { t, useLocale } from '../i18n'
 import { pluginOwnerName } from '../plugin-owner-name'
 import { findPanelEntry, panelTarget } from '../plugin-view-surfaces'
 import { parsePluginPanelKind, type PluginPanelKind } from '../utility-panel-order'
+import { RowHostMark } from './HostMark'
 import { CloseIcon, MaximizeIcon, PuzzleIcon, RestoreIcon } from './icons'
 import { PluginPageView } from './PluginPageView'
 import { PluginViewSurface } from './PluginViewSurface'
@@ -37,7 +38,7 @@ export function PluginViewPanel({ kind }: { kind: PluginPanelKind }) {
   return (
     <aside className="side-panel plugin-view-panel" aria-label={entry.title} data-maximized={maximized || undefined}>
       <header className="terminal-panel-header plugin-view-panel-header">
-        <h2 className="plugin-view-panel-title"><PuzzleIcon /><span className="plugin-view-panel-name">{entry.title}</span><span className="plugin-view-panel-plugin" title={name}>{name}</span></h2>
+        <h2 className="plugin-view-panel-title"><PuzzleIcon /><span className="plugin-view-panel-name">{entry.title}</span><span className="plugin-view-panel-plugin" title={name}>{name}</span><RowHostMark /></h2>
         <button type="button" className="tool-button" aria-label={maximized ? t('BrowserSidePanel.restore') : t('BrowserSidePanel.maximize')} data-tooltip={maximized ? t('BrowserSidePanel.restore') : t('BrowserSidePanel.maximize')} onClick={() => setPluginPanelMaximized(kind, !maximized)}>{maximized ? <RestoreIcon /> : <MaximizeIcon />}</button>
         <button type="button" className="tool-button" aria-label={close} data-tooltip={close} onClick={() => togglePluginPanel(host, ref.plugin, ref.view)}><CloseIcon /></button>
       </header>
