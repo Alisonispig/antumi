@@ -103,6 +103,8 @@ describe('the routines of two computers', () => {
     expect(button('Run once now: Here first').attributes.has('disabled')).toBe(false)
     press('New routine')
     expect(edited.at(-1)?.host).toBe(HERE)
+    // What unattended runs may do is said once, for the one that answers.
+    expect(withClass('later-permission')).toEqual([])
   })
 
   it('has no more to choose from with one computer', () => {

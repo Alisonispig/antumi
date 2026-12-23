@@ -25,14 +25,18 @@ export function LaterHostHeading({ host, count }: { host: HostKey; count: number
   return <h4 className="later-host-heading"><Mark host={host} interrupted={interrupted(host)} /><span className="count">{count}</span></h4>
 }
 
-// What unattended runs may do is set on each computer. Said once where they agree.
+// What unattended runs may do is set on each computer. Said once where they agree; one out of reach
+// cannot say, nor be changed.
 export function LaterPermissions({ hosts, children }: { hosts: readonly HostKey[]; children: ReactNode }) {
   const rules = useHosts((s) => `${s.chatSettings?.unattendedMode ?? 'acceptEdits'} ${s.rpc?.features.includes('unattended-allowed') ?? false}`)
-  const [first, ...others] = hosts
+  const interrupted = useInterruptedHosts()
+  const reached = hosts.filter((host) => !interrupted(host))
+  const told = reached.length > 0 ? reached : hosts
+  const [first, ...others] = told
   if (!first) return null
   const ruleOf = (host: HostKey) => rules.find((each) => each.host === host)?.value
   if (others.every((host) => ruleOf(host) === ruleOf(first))) return <HostScope host={first}>{children}</HostScope>
-  return hosts.map((host) => <HostScope key={host} host={host}><span className="later-permission"><HostMark />{children}</span></HostScope>)
+  return told.map((host) => <HostScope key={host} host={host}><span className="later-permission"><HostMark />{children}</span></HostScope>)
 }
 
 // A computer that sleeps runs nothing: said of each that may, with the switch that keeps it awake.
