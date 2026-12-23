@@ -17,7 +17,7 @@ import { LanguagePreference } from '../../shared/ui-languages'
 export const MIN_FILE_TREE_WIDTH = 120
 export const MAX_FILE_TREE_WIDTH = 600
 export const DEFAULT_FILE_TREE_WIDTH = 220
-export const CONVERSATION_GROUPS = ['none', 'project', 'agent', 'status', 'month'] as const
+export const CONVERSATION_GROUPS = ['none', 'project', 'agent', 'status', 'month', 'host'] as const
 export const CONVERSATION_SORTS = ['recent', 'created', 'title', 'manual'] as const
 export const CONVERSATION_DENSITIES = ['comfortable', 'compact'] as const
 // auto: the project's own icon, else its letters; folder: the folder in its colour, as before letters.
@@ -165,6 +165,9 @@ export const Preferences = z.object({
   conversationDensity: z.enum(CONVERSATION_DENSITIES).catch('comfortable'),
   // Which the conversation list shows: conversations, group chats and started tasks, or one kind of them.
   conversationKinds: z.enum(CONVERSATION_KINDS).catch('all'),
+  // The one computer the conversation list is kept to, by its key; it shows all while that one is not
+  // connected or is the only one.
+  conversationHost: z.string().nullable().catch(null),
   // Off, archived conversations and group chats stay out of the sidebar, found only by a search.
   showArchivedConversations: z.boolean().catch(false),
   // Follow the list's sort until a separate order is chosen for the archive.

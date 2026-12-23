@@ -8749,6 +8749,10 @@
   },
   "HostMark": {
     "thisComputer": "Este computador",
-    "of": "{text} · {host}"
+    "of": "{text} · {host}",
+    "interrupted": "Conexão perdida",
+    "computer": "Computador",
+    "allComputers": "Todos os computadores",
+    "showAllComputers": "Mostrar todos os computadores"
   }
 }

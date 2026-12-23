@@ -3,7 +3,7 @@ import type { HostKey } from '../../../shared/backend-location'
 import { hostName, useHostLinks, useSeveralHosts } from '../host-links'
 import { useHostKey } from '../host-scope'
 import { hostKeys } from '../hosts'
-import { useLocale } from '../i18n'
+import { t, useLocale } from '../i18n'
 import { defaultProjectColor } from '../project-colors'
 import './host-mark.css'
 
@@ -26,11 +26,13 @@ export function HostMark({ host }: { host?: HostKey }) {
   return useSeveralHosts() ? <Mark host={host} /> : null
 }
 
-function Mark({ host }: { host?: HostKey }) {
+// As HostMark, for a list that asked once for all its rows whether there are several. `interrupted`:
+// the host is out of reach, and what is shown is what it last said.
+export function Mark({ host, interrupted = false }: { host?: HostKey; interrupted?: boolean }) {
   const scoped = useHostKey()
   const shown = host ?? scoped
   useHostLinks((links) => links[shown]?.name)
   useLocale((state) => state.language)
   const name = hostName(shown)
-  return <span className="host-mark" data-project-color={hostColor(shown)} title={name}><span className="host-mark-dot" aria-hidden="true" />{name}</span>
+  return <span className="host-mark" data-project-color={hostColor(shown)} data-interrupted={interrupted || undefined} title={name}><span className="host-mark-dot" aria-hidden="true" /><span className="host-mark-name">{name}</span>{interrupted && <span className="host-mark-state">{t('HostMark.interrupted')}</span>}</span>
 }

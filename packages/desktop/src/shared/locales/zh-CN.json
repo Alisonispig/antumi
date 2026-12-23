@@ -8749,6 +8749,10 @@
   },
   "HostMark": {
     "thisComputer": "本机",
-    "of": "{text} · {host}"
+    "of": "{text} · {host}",
+    "interrupted": "连接中断",
+    "computer": "电脑",
+    "allComputers": "全部电脑",
+    "showAllComputers": "显示全部电脑"
   }
 }

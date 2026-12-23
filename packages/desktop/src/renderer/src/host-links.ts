@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react'
+import { useCallback, useSyncExternalStore } from 'react'
 import { create } from 'zustand'
 import type { HostKey } from '../../shared/backend-location'
 import type { CoreState } from './host-store'
@@ -58,3 +58,16 @@ export function severalHosts(): boolean {
 }
 
 export const useSeveralHosts = (): boolean => useSyncExternalStore(subscribeCores, severalHosts, severalHosts)
+
+function subscribeInterrupted(listener: () => void): () => void {
+  const offLinks = useHostLinks.subscribe(listener)
+  const offCores = subscribeCores(listener)
+  return () => { offLinks(); offCores() }
+}
+const interruptedKeys = (): string => severalHosts() ? hostKeys().filter((host) => hostInterrupted(coreOf(host).getState(), useHostLinks.getState()[host])).join('\n') : ''
+
+// The hosts out of reach whose rows still stand. With one host the window as a whole says it is.
+export function useInterruptedHosts(): (host: HostKey) => boolean {
+  const keys = useSyncExternalStore(subscribeInterrupted, interruptedKeys, interruptedKeys)
+  return useCallback((host) => keys.split('\n').includes(host), [keys])
+}

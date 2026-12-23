@@ -132,3 +132,16 @@ export function useWorkedOut<S, T>(each: readonly OfHost<S>[], beside: readonly 
   last.current = { from: each, beside, list }
   return list
 }
+
+// A list put together while drawing, whose entries stay the ones from before where they say the same:
+// what several stores say of each host, for useWorkedOut to go on.
+export function useKept<T>(list: readonly OfHost<T>[], same: Same): readonly OfHost<T>[] {
+  const last = useRef<readonly OfHost<T>[]>([])
+  const before = last.current
+  const next = list.map((each) => {
+    const known = before.find(({ host }) => host === each.host)
+    return known && same(known.value, each.value) ? known : each
+  })
+  if (next.length !== before.length || next.some((each, i) => each !== before[i])) last.current = next
+  return last.current
+}
