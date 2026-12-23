@@ -8593,7 +8593,10 @@
     "copyLinkAddress": "Copiar endereço do link",
     "back": "Voltar",
     "forward": "Avançar",
-    "copyPageAddress": "Copiar endereço da página"
+    "copyPageAddress": "Copiar endereço da página",
+    "openDownload": "Abrir",
+    "openDownloadFrom": "Abrir “{file}”, baixado em uma aba de {host}?",
+    "openDownloadRisk": "O arquivo será aberto neste computador. Abra somente se você confiar na origem."
   },
   "Webhook": {
     "tab": "Webhook",

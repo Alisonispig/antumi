@@ -8593,7 +8593,10 @@
     "copyLinkAddress": "复制链接地址",
     "back": "后退",
     "forward": "前进",
-    "copyPageAddress": "复制页面地址"
+    "copyPageAddress": "复制页面地址",
+    "openDownload": "打开",
+    "openDownloadFrom": "打开 {host} 的标签页下载的「{file}」？",
+    "openDownloadRisk": "文件会在这台电脑上打开。确认来源可信再打开。"
   },
   "Webhook": {
     "tab": "Webhook",

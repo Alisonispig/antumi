@@ -7899,6 +7899,9 @@ export interface MessageValues {
   "Native.back": NoValues
   "Native.forward": NoValues
   "Native.copyPageAddress": NoValues
+  "Native.openDownload": NoValues
+  "Native.openDownloadFrom": { file: unknown; host: unknown }
+  "Native.openDownloadRisk": NoValues
   "Webhook.tab": NoValues
   "Webhook.add": NoValues
   "Webhook.editTitle": NoValues

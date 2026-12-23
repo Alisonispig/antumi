@@ -129,7 +129,8 @@ type MachineTabs = {
 // hostFile: where this machine's core looks for the host.
 // partitions: the session each machine's tabs live in.
 // confirmLeave: asks the user, there and then, whether to leave a page that asks before it is left.
-export async function startBrowserHost(slot: WindowSlot, hostFile: string, partitions: BrowserPartitions, confirmLeave: () => boolean, label: BrowserContextMenuLabels): Promise<BrowserHost> {
+// confirmOpen: asks the user whether to open here a file another machine's tab downloaded.
+export async function startBrowserHost(slot: WindowSlot, hostFile: string, partitions: BrowserPartitions, confirmLeave: () => boolean, confirmOpen: (file: string, host: HostKey) => Promise<boolean>, label: BrowserContextMenuLabels): Promise<BrowserHost> {
   const machines = new Map<HostKey, MachineTabs>()
   const views = new Map<string, WebContentsView>()
   const captures = new Map<string, BrowserCapture>()
@@ -137,6 +138,8 @@ export async function startBrowserHost(slot: WindowSlot, hostFile: string, parti
   const partitionOfTab = new Map<string, string>()
   // By the plugin's session, which is one machine's.
   const pluginRequests = new Map<string, Set<AbortController>>()
+  // Machines whose file the user is being asked about: one question at a time from each.
+  const askingToOpen = new Set<HostKey>()
   type ViewportScaleState = { applied: number; desired: number; seq: number; syncing: boolean; changing: boolean }
   const viewportScales = new Map<string, ViewportScaleState>()
   // Windows the user opened from a page (a sign-in's popup), by the tab that opened them. They are
@@ -746,8 +749,20 @@ export async function startBrowserHost(slot: WindowSlot, hostFile: string, parti
       if (action === 'cancel') downloads.cancel(id)
       else {
         const file = await downloads.completedPath(id)
-        if (action === 'reveal') shell.showItemInFolder(file)
-        else { const error = await shell.openPath(file); if (error) throw new HostError('browser-download-open-failed', error) }
+        if (action === 'reveal') {
+          shell.showItemInFolder(file)
+          return { ok: true }
+        }
+        // What asks is that machine's core, which picked the file too: opening may run it here, so
+        // the user says so to this app itself.
+        if (host !== 'local') {
+          if (askingToOpen.has(host)) return { ok: true }
+          askingToOpen.add(host)
+          const agreed = await confirmOpen(file, host).finally(() => askingToOpen.delete(host))
+          if (!agreed) return { ok: true }
+        }
+        const error = await shell.openPath(file)
+        if (error) throw new HostError('browser-download-open-failed', error)
       }
       return { ok: true }
     },

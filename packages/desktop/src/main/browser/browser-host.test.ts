@@ -107,12 +107,14 @@ const fake = await vi.hoisted(async () => {
   }
   type Sent = { on: () => void; end: () => void; abort: () => void }
   const request = vi.fn<(options: { session: FakeSession }) => Sent>()
-  return { downloads, request, sessions, fromPartition, allContents, WebContentsView, BrowserWindow, pageOf }
+  const shell = { openPath: vi.fn(async (_file: string) => ''), showItemInFolder: vi.fn() }
+  return { downloads, shell, request, sessions, fromPartition, allContents, WebContentsView, BrowserWindow, pageOf }
 })
 
 vi.mock('electron', () => ({
   app: { getPath: () => fake.downloads.dir },
   net: { request: fake.request },
+  shell: fake.shell,
   session: { fromPartition: fake.fromPartition },
   screen: { getDisplayMatching: () => ({ workArea: { x: 0, y: 0, width: 1000, height: 800 } }) },
   WebContentsView: fake.WebContentsView,
@@ -136,11 +138,12 @@ let dir: string
 let hostFile: string
 let host: BrowserHost
 let links: HostLink[]
+const confirmOpen = vi.fn<(file: string, host: HostKey) => Promise<boolean>>()
 
 // The host as the app starts it, on whichever machine it is on; again for a restart.
 async function start(owner: HostKey = 'local') {
   const partitions = await BrowserPartitions.load(path.join(dir, 'browser-partitions.json'), owner)
-  return startBrowserHost(new WindowSlot(false), hostFile, partitions, () => true, (key) => key)
+  return startBrowserHost(new WindowSlot(false), hostFile, partitions, () => true, confirmOpen, (key) => key)
 }
 async function restart(owner?: HostKey) {
   await host.shutdown()
@@ -186,6 +189,9 @@ beforeEach(async () => {
   fake.downloads.dir = dir
   fake.sessions.clear()
   fake.allContents.length = 0
+  fake.shell.openPath.mockClear()
+  fake.shell.showItemInFolder.mockClear()
+  confirmOpen.mockReset()
   links = []
   host = await start()
 })
@@ -267,6 +273,53 @@ describe('a machine\'s own tabs', () => {
     expect(await b.link.request('downloads.list', {})).toEqual([])
     await expect(b.link.request('downloads.action', { id: download?.id ?? '', action: 'reveal' })).rejects.toMatchObject({ reason: 'browser-download-not-found' })
     expect(b.events.some((event) => event.event === 'downloads')).toBe(false)
+  })
+})
+
+describe('opening a download here', () => {
+  const downloaded = async (at: BrowserMachine) => {
+    const { link } = await join(at)
+    const contents = contentsOf((await link.request('tabs.open', {})).tab.id)
+    let file = ''
+    const item = Object.assign(new EventEmitter(), {
+      getFilename: () => 'run.command', getURL: () => 'https://example.com/run.command', getReceivedBytes: () => 1, getTotalBytes: () => 1,
+      isPaused: () => false, setSavePath: (to: string) => { file = to }, cancel: () => {}
+    })
+    contents.session.emit('will-download', {}, item, contents)
+    item.emit('done', {}, 'completed')
+    const id = await vi.waitFor(async () => {
+      const [download] = await link.request('downloads.list', {})
+      if (download?.state !== 'completed') throw new Error('not down yet')
+      return download.id
+    })
+    return { file, act: (action: 'open' | 'reveal') => link.request('downloads.action', { id, action }) }
+  }
+
+  it('waits for the user where another machine asks, once at a time, and does nothing on a no', async () => {
+    const { file, act } = await downloaded(serverA())
+    let answer: (agreed: boolean) => void = () => {}
+    confirmOpen.mockImplementation(() => new Promise((resolve) => { answer = resolve }))
+    const opening = act('open')
+    await vi.waitFor(() => expect(confirmOpen).toHaveBeenCalledWith(file, 'ssh:a'))
+    await act('open')
+    expect(confirmOpen).toHaveBeenCalledOnce()
+    answer(false)
+    await opening
+    expect(fake.shell.openPath).not.toHaveBeenCalled()
+
+    confirmOpen.mockResolvedValue(true)
+    await act('open')
+    expect(fake.shell.openPath).toHaveBeenCalledExactlyOnceWith(file)
+  })
+
+  it('asks nothing for this machine\'s own, nor to show where a file is', async () => {
+    const own = await downloaded(machine('local'))
+    await own.act('open')
+    expect(fake.shell.openPath).toHaveBeenCalledExactlyOnceWith(own.file)
+    const other = await downloaded(serverA())
+    await other.act('reveal')
+    expect(fake.shell.showItemInFolder).toHaveBeenCalledExactlyOnceWith(other.file)
+    expect(confirmOpen).not.toHaveBeenCalled()
   })
 })
 

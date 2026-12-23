@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs'
 import { readFile, rm, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { spawn } from 'node:child_process'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, net, Notification, protocol, safeStorage, screen, session, shell, systemPreferences, Tray, type OpenDialogOptions, type WebContents } from 'electron'
 import { z } from 'zod'
 import { agentDescriptor, AgentPreviewRef, connectRpc, coreUrl, PLUGIN_PAGE_SCHEME, PluginPageFiles, isAgentKind, VISUALIZATION_SCHEME, type CoreEndpoint } from '@antumi/protocol'
@@ -752,6 +752,28 @@ function confirmLeavePage(): boolean {
   return (window && !window.isDestroyed() ? dialog.showMessageBoxSync(window, options) : dialog.showMessageBoxSync(options)) === 0
 }
 
+// Whether to open a file that came down in a tab of another machine's, at that machine's asking.
+async function confirmOpenDownload(path: string, host: HostKey): Promise<boolean> {
+  const window = BrowserWindow.getFocusedWindow() ?? mainWindow
+  // Marks that turn text around would show another extension than the file has.
+  const file = basename(path).replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '')
+  const options = {
+    type: 'warning' as const,
+    buttons: [uiText('Native.openDownload'), uiText('Native.cancel')],
+    defaultId: 1,
+    cancelId: 1,
+    message: uiText('Native.openDownloadFrom', { file, host: await hostTitle(host) }),
+    detail: uiText('Native.openDownloadRisk')
+  }
+  const { response } = window && !window.isDestroyed() ? await dialog.showMessageBox(window, options) : await dialog.showMessageBox(options)
+  return response === 0
+}
+
+// What a host goes by in main's own words: the user's name for it, else the place it is at.
+async function hostTitle(host: HostKey): Promise<string> {
+  return (await backend.hosts()).find((each) => each.key === host)?.name ?? host.replace(/^(wsl|ssh):/, '')
+}
+
 ipcMain.handle('antumi:pick-plugin', (event, host: unknown, kind: unknown) => {
   if (kind !== 'directory' && kind !== 'zip') return null
   return pickFor(event.sender, host, kind === 'directory'
@@ -1169,7 +1191,7 @@ void app.whenReady().then(async () => {
   // Beside the backends: each core is let in as it comes up.
   void (async () => {
     const partitions = await BrowserPartitions.load(join(app.getPath('userData'), 'browser-partitions.json'), await backend.browserOwner())
-    browserHost = await startBrowserHost(slot, antumiPaths().browserHostFile, partitions, confirmLeavePage, (key) => uiText(key))
+    browserHost = await startBrowserHost(slot, antumiPaths().browserHostFile, partitions, confirmLeavePage, confirmOpenDownload, (key) => uiText(key))
     backend.useBrowser(browserHost)
   })().catch((error: unknown) => console.error('[antumi] the browser host did not start', error))
   // Left by a version that watched the backend it had switched away from.
