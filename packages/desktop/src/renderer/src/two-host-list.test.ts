@@ -43,10 +43,10 @@ afterEach(() => {
 })
 
 describe('the conversation list of two computers', () => {
-  it('puts both in one order, each row saying which it is on', () => {
+  it('puts both in one order, the rows of the other saying so', () => {
     draw()
     expect(titles()).toEqual(['Box newest', 'Here new', 'Box middle', 'Here old'])
-    expect(marks()).toEqual(['box', 'This computer', 'box', 'This computer'])
+    expect(marks()).toEqual(['box', 'box'])
   })
 
   it('says nothing of computers while there is one', () => {
@@ -67,7 +67,7 @@ describe('the conversation list of two computers', () => {
   it('keeps a project of the same path on each apart, folded and ordered by itself', () => {
     act(() => setPreference('conversationGroup', 'project'))
     draw()
-    expect(headings()).toEqual(['APappThis computer2', 'APappbox1', 'OTotherbox1'])
+    expect(headings()).toEqual(['APapp2', 'APappbox1', 'OTotherbox1'])
     const second = withClass('conversation-group-fold')[1]
     if (!second) throw new Error('no second group')
     act(() => handler(second, 'onClick')({}))
@@ -103,7 +103,7 @@ describe('the conversation list of two computers', () => {
     act(() => outOfReach(BOX))
     expect(titles()).toEqual(['Box newest', 'Here new', 'Box middle', 'Here old'])
     expect(withClass('conversation-row').map((each) => each.getAttribute('data-interrupted'))).toEqual(['true', null, 'true', null])
-    expect(marks()).toEqual(['boxConnection lost', 'This computer', 'boxConnection lost', 'This computer'])
+    expect(marks()).toEqual(['boxConnection lost', 'boxConnection lost'])
     act(() => connected(BOX))
     expect(withClass('conversation-row').map((each) => each.getAttribute('data-interrupted'))).toEqual([null, null, null, null])
     act(() => removeHost(BOX))

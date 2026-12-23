@@ -18,6 +18,7 @@ import './pinned-agent-section.css'
 import type { HostKey } from '../../../shared/backend-location'
 import { foldGroup, useGroupFolds } from '../conversation-group-folds'
 import { hostForNew } from '../front-host'
+import type { RowMark } from '../host-marks'
 import { HostScope, useHostKey } from '../host-scope'
 import { Mark } from './HostMark'
 import { OutOfReachMenu } from './OutOfReach'
@@ -31,12 +32,12 @@ const SECTION_FOLD = 'pinnedAgents'
 // The 智能体 section atop the conversation list: each pinned agent a row that opens its home, with
 // all that runs as it folded under it. agents: as pinned-agent-items arranged them; current: the
 // conversation in front; rows: an agent's rows as the list draws them, nested as in its groups.
-export function PinnedAgentSection<Entry extends HostAgentEntry>({ agents, searching, current, now, marked = false, interrupted = () => false, rows }: {
+export function PinnedAgentSection<Entry extends HostAgentEntry>({ agents, searching, current, now, markOf = () => null, interrupted = () => false, rows }: {
   agents: readonly Entry[]
   searching: boolean
   current: string | null
   now: number
-  marked?: boolean
+  markOf?: (host: HostKey) => RowMark
   interrupted?: (host: HostKey) => boolean
   rows: (entry: Entry) => ReactNode
 }) {
@@ -62,7 +63,7 @@ export function PinnedAgentSection<Entry extends HostAgentEntry>({ agents, searc
     </h3>
     {!folded && <ul>
       {agents.map((entry) => <HostScope key={`${entry.host} ${entry.profile.id}`} host={entry.host}>
-        <PinnedAgentRow entry={entry} now={now} searching={searching} marked={marked} interrupted={interrupted(entry.host)}
+        <PinnedAgentRow entry={entry} now={now} searching={searching} mark={markOf(entry.host)} interrupted={interrupted(entry.host)}
           active={(current !== null && entry.home?.id === current) || draft === entry.profile.id} menuOpen={menu?.entry.profile.id === entry.profile.id}
           onMenu={(event) => { event.preventDefault(); setMenu({ entry, at: menuPoint(event) }) }}>{rows(entry)}</PinnedAgentRow>
       </HostScope>)}
@@ -75,8 +76,8 @@ const STATE_LABEL = { awaiting: 'PinnedAgentSection.awaiting', running: 'PinnedA
 
 // One pinned agent: its face ringed by how all it has going stands, that in words below its name,
 // when anything of its last moved, a dot for what is unread, and what runs as it under it.
-function PinnedAgentRow({ entry, now, searching, marked, interrupted, active, menuOpen, onMenu, children }: {
-  entry: HostAgentEntry; now: number; searching: boolean; marked: boolean; interrupted: boolean; active: boolean; menuOpen: boolean
+function PinnedAgentRow({ entry, now, searching, mark, interrupted, active, menuOpen, onMenu, children }: {
+  entry: HostAgentEntry; now: number; searching: boolean; mark: RowMark; interrupted: boolean; active: boolean; menuOpen: boolean
   onMenu: (event: MouseEvent<HTMLElement>) => void; children: ReactNode
 }) {
   const host = useHostKey()
@@ -106,7 +107,7 @@ function PinnedAgentRow({ entry, now, searching, marked, interrupted, active, me
         </span>
         {summary.unread && <span className="pinned-agent-unread" aria-hidden="true" />}
       </span>
-      <span className="task-row-meta">{marked && <Mark interrupted={interrupted} />}<span className="conversation-live" data-state={summary.state}>{summary.text}</span></span>
+      <span className="task-row-meta"><Mark mark={mark} interrupted={interrupted} /><span className="conversation-live" data-state={summary.state}>{summary.text}</span></span>
     </button>
     {folds && <button type="button" className="conversation-family-toggle" aria-expanded={open} aria-label={foldLabel} onClick={onToggle} />}
     {open && folds && <ul className="pinned-agent-items" aria-label={foldLabel}>{children}</ul>}

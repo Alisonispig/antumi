@@ -151,9 +151,9 @@ describe('tasks and search over two computers', () => {
     connected(BOX, { tasks: byId(task(2, 'Fix on the box')) })
   })
 
-  it('puts the tasks of both on one board, each naming its computer', () => {
+  it('puts the tasks of both on one board, only the other computer named', () => {
     const board = draw(createElement(TaskBoard))
-    expect(texts(board, 'host-mark').toSorted()).toEqual(['This computer', 'box'])
+    expect(texts(board, 'host-mark')).toEqual(['box'])
     expect(board.textContent).toContain('Fix here')
     expect(board.textContent).toContain('Fix on the box')
     act(() => removeHost(BOX))
@@ -174,7 +174,7 @@ describe('tasks and search over two computers', () => {
     const palette = draw(createElement(HostScope, { host: HERE }, createElement(SearchPalette, { initial: 'all' })))
     expect(palette.textContent).toContain('Fix here')
     expect(palette.textContent).toContain('Fix on the box')
-    expect(texts(palette, 'host-mark').toSorted()).toEqual(['This computer', 'box'])
+    expect(texts(palette, 'host-mark')).toEqual(['box'])
   })
 })
 

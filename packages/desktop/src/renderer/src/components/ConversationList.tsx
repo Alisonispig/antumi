@@ -11,6 +11,7 @@ import { arrangePart, listFeatures, listPreferences, listRows, listState, mergeG
 import { foldGroup, useGroupFolds } from '../conversation-group-folds'
 import { attentionSummaryMode } from '../attention-summaries'
 import { hostForNew } from '../front-host'
+import { useHostMarks, type HostMarks } from '../host-marks'
 import { hostName, useHostLinks, useInterruptedHosts, useSeveralHosts } from '../host-links'
 import { HostScope, useEachHost, useHostKey, useHosts, useKept, useWorkedOut } from '../host-scope'
 import { coreOf, hostOf } from '../hosts'
@@ -381,7 +382,7 @@ const familyKeys = (family: { expanded: boolean; toggle: () => void } | null) =>
 
 // Where a row is listed: under which heading, whose project it may be dragged out of (null: none),
 // and its place in the order set by hand.
-type RowPlace = { heading: GroupBy; origin: ItemOrigin | null; orderScope?: string; project?: string | null; underAgent?: true; relation?: OriginKind; child?: true; family?: { node: LineageNode<ListItem>; expanded: boolean } }
+type RowPlace = { heading: GroupBy; markOf: HostMarks['row']; origin: ItemOrigin | null; orderScope?: string; project?: string | null; underAgent?: true; relation?: OriginKind; child?: true; family?: { node: LineageNode<ListItem>; expanded: boolean } }
 type RevealKeyboardMove = (target: string, through: number) => void
 
 // The conversations, group chats and started tasks of every host, in one list.
@@ -389,6 +390,8 @@ export function ConversationList() {
   const now = useMinute()
   const several = useSeveralHosts()
   const interruptedHost = useInterruptedHosts()
+  const marksOf = useHostMarks()
+  const rowMark = marksOf('none', null).row
   const selected = useWindow((s) => s.selectedConversationId)
   const selectedDiscussion = useWindow((s) => s.selectedDiscussionId)
   const selectedTask = useWindow((s) => s.selectedId)
@@ -602,7 +605,7 @@ export function ConversationList() {
 
   // A family's root carries its fold for keyboards beside the row, never inside it: the row is a button
   // too. It stays out of sight, and shows its focus on the counts the mouse clicks.
-  const row = (host: HostKey, item: ListItem, { heading, origin, orderScope, project, underAgent, relation, child, family }: RowPlace) => {
+  const row = (host: HostKey, item: ListItem, { heading, markOf, origin, orderScope, project, underAgent, relation, child, family }: RowPlace) => {
     const state = stateOf(host)
     const conversation = itemConversation(item)
     const front = item.kind === 'conversation' ? section === 'conversations' && selected === item.id
@@ -614,7 +617,7 @@ export function ConversationList() {
     return <li key={item.id} className={family ? 'conversation-family' : child ? 'conversation-family-child' : undefined}
       onKeyDown={family || child ? familyKeys(family ? { expanded: family.expanded, toggle } : null) : undefined}
       {...(orderScope && sidebarDrag.target({ host, scope: orderScope, id: item.id }))}>
-      <ConversationListRow host={host} item={item} heading={heading} marked={several && (heading !== 'host' || interrupted)} interrupted={interrupted} now={now} language={getLanguage()}
+      <ConversationListRow host={host} item={item} heading={heading} mark={markOf(host)} interrupted={interrupted} now={now} language={getLanguage()}
         current={front} renaming={renamingId === item.id} menuOpen={menu?.id === item.id} pane={pane}
         origin={relation || !state ? null : originSource(origin, state.conversations, state.tasks)?.label ?? null} relation={relation}
         family={family?.node} expanded={family?.expanded ?? false} underAgent={underAgent ?? false} orderScope={orderScope} project={project}
@@ -624,13 +627,13 @@ export function ConversationList() {
   }
   const flatRow = (item: ListItem) => {
     const host = hostOf(item.id)
-    return host && row(host, item, { heading: 'none', origin: itemOrigin(item) })
+    return host && row(host, item, { heading: 'none', markOf: rowMark, origin: itemOrigin(item) })
   }
 
   // A family is its root, then what came from it: all of it when opened, else only what waits on
   // the user or is open. A child names the root's side of the relation; one drawn from a sibling
   // further down names its own source instead.
-  const familyRows = (host: HostKey, family: LineageNode<ListItem>, place: Pick<RowPlace, 'heading' | 'underAgent' | 'orderScope' | 'project'>) => {
+  const familyRows = (host: HostKey, family: LineageNode<ListItem>, place: Pick<RowPlace, 'heading' | 'markOf' | 'underAgent' | 'orderScope' | 'project'>) => {
     if (family.children.length === 0) return [row(host, family.item, { ...place, origin: family.origin })]
     const expanded = familyOpen(host, family.item.id)
     const rootKey = itemSourceKey(family.item)
@@ -685,15 +688,17 @@ export function ConversationList() {
         </p>
       )}
       <div id="sidebar-conversations" className="sidebar-section-content">
-      <PinnedAgentSection agents={agents} searching={searching} current={section === 'conversations' ? selected : null} now={now} marked={several} interrupted={interruptedHost}
-        rows={(entry) => entry.families.flatMap((family) => familyRows(entry.host, family, { heading: 'none', underAgent: true }))} />
-      <PinnedDiscussionSection discussions={discussions} searching={searching} current={section === 'discussions' ? selectedDiscussion : null} now={now} marked={several} interrupted={interruptedHost} />
+      <PinnedAgentSection agents={agents} searching={searching} current={section === 'conversations' ? selected : null} now={now} markOf={rowMark} interrupted={interruptedHost}
+        // The agent's own row says which computer for all under it.
+        rows={(entry) => entry.families.flatMap((family) => familyRows(entry.host, family, { heading: 'none', markOf: () => null, underAgent: true }))} />
+      <PinnedDiscussionSection discussions={discussions} searching={searching} current={section === 'discussions' ? selectedDiscussion : null} now={now} markOf={rowMark} interrupted={interruptedHost} />
       {sum((part) => part.held) === 0 || (!searching && visibleCount === 0 && sum((part) => part.putAway) === 0) ? sectioned ? null : <p className="task-list-empty">{kinds === 'discussions' ? t('ConversationList.noGroupChatsYet') : kinds === 'tasks' ? t('ConversationList.noStartedTasksYet') : t('ConversationList.noConversationsYetClickAtTheTopRight')}</p> :
         visibleCount === 0 && archived.length === 0 ? sectioned ? null : messageHits.settled && <p className="task-list-empty">{tr('ConversationList.noConversationsMatch', { needle: needle })}</p> :
         groups.map((group) => {
           if (group.label === null) return <ul key={group.key}>{group.families.map((family) => flatRow(family.item))}</ul>
           const { host, project } = group
           const mark = groupMark(group, groupBy)
+          const marks = marksOf(groupBy, group)
           const isFolded = !searching && wasFolded(group)
           const orderScope = manual && project ? group.key : undefined
           const limit = limitOf(group)
@@ -723,7 +728,7 @@ export function ConversationList() {
                 >
                   {mark ? <span className="conversation-group-mark">{mark}</span> : <ChevronDownIcon />}
                   <span className="conversation-group-label" title={project}>{group.label}</span>
-                  {several && host && project && <Mark host={host} />}
+                  {host && marks.heading && <Mark host={host} hosts={group.hosts} mark={marks.heading} interrupted={interruptedHost(host)} />}
                   <span className="count">{group.families.length}</span>
                   {isFolded && <ConversationGroupActivity items={group.items} />}
                   {mark && <ChevronDownIcon />}
@@ -748,7 +753,7 @@ export function ConversationList() {
                 if (!its) return []
                 // Rows in a project group carry its path; rows in 无项目 carry null and may move to any project.
                 const rowProject = projectMoveOn(its) ? project ?? (group.key === 'pinned' ? undefined : null) : undefined
-                return familyRows(its, family, { heading: group.key === 'pinned' ? 'none' : groupBy, orderScope, project: rowProject })
+                return familyRows(its, family, { heading: group.key === 'pinned' ? 'none' : groupBy, markOf: marks.row, orderScope, project: rowProject })
               })}
               {!searching && group.families.length > GROUP_LIMIT && (() => {
                 const hidden = group.families.length - families.length

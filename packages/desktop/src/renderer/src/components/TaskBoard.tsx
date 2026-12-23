@@ -13,7 +13,8 @@ import { HostScope, useHosts, useWorkedOut, type OfHost } from '../host-scope'
 import type { CoreState } from '../host-store'
 import { hostOf } from '../hosts'
 import { mergedRecords } from '../merged-hosts'
-import { HostMark, hostColor } from './HostMark'
+import { useHostMarks, type RowMark } from '../host-marks'
+import { hostColor, Mark } from './HostMark'
 import { ItemScope } from './HostScopes'
 import { OutOfReachMenu } from './OutOfReach'
 import { openNewTask } from '../window-store'
@@ -68,6 +69,8 @@ export function TaskBoard() {
   const newTaskKey = useShortcutLabel('new-task')
   const several = useSeveralHosts()
   const interrupted = useInterruptedHosts()
+  const marksOf = useHostMarks()
+  const flat = marksOf('none', null)
   const each = useHosts(hostTasks)
   const tasks = useMemo(() => mergedRecords(each), [each])
   const drawnAt = useWorkedOut(each, [], () => Date.now())
@@ -144,11 +147,12 @@ export function TaskBoard() {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [newHost])
 
-  const renderTask = (task: Task) => {
+  const renderTask = (task: Task, markOf = flat.row) => {
     const host = hostOf(task.id)
     return host && <TaskCard
       key={task.id}
       host={host}
+      mark={markOf(host)}
       view={view}
       task={task}
       tasks={each.find((its) => its.host === host)?.value ?? tasks}
@@ -187,7 +191,7 @@ export function TaskBoard() {
             <th scope="col">{t('ConversationList.recentActivity')}</th>
             <th scope="col">{t('TaskBoard.action')}</th>
           </tr></thead>
-          <tbody>{rows.map(renderTask)}</tbody>
+          <tbody>{rows.map((task) => renderTask(task))}</tbody>
         </table>
       )
     }
@@ -202,17 +206,18 @@ export function TaskBoard() {
           ))}
         </tr></thead>
         <tbody>
-          {hostLanes(rows, each.map(({ host }) => host)).map(({ host, project, lane }) => (
-            <tr key={`${host} ${project ?? ''}`}>
+          {hostLanes(rows, each.map(({ host }) => host)).map(({ host, project, lane }) => {
+            const marks = marksOf('project', { hosts: [host], project })
+            return <tr key={`${host} ${project ?? ''}`}>
               <th scope="row" title={project ?? undefined}>
                 {project ? <><HostScope host={host}><ProjectIcon path={project} /></HostScope>{projectName(host, project)}</> : t('ProjectPicker.noProject')}
-                <HostMark host={host} />
+                <Mark host={host} mark={marks.heading} interrupted={interrupted(host)} />
               </th>
               {columns.map(({ status }) => (
-                <td key={status} data-status={status} {...dropZone(status, { host, project })}>{lane[status]?.map(renderTask)}</td>
+                <td key={status} data-status={status} {...dropZone(status, { host, project })}>{lane[status]?.map((task) => renderTask(task, marks.row))}</td>
               ))}
             </tr>
-          ))}
+          })}
         </tbody>
       </table>
     )
@@ -262,7 +267,7 @@ export function TaskBoard() {
               <section key={column.status} className="task-board-column" aria-label={STATUS_LABEL[column.status]} data-status={column.status} {...dropZone(column.status)}>
                 <h3 className="task-board-column-title"><ColumnTitle column={column} /></h3>
                 {column.status === 'pending' ? quickAdd : column.total === 0 && empty}
-                {column.tasks.map(renderTask)}
+                {column.tasks.map((task) => renderTask(task))}
                 {column.status === 'done' && more}
               </section>
             ))}
@@ -306,6 +311,8 @@ function hostLanes(rows: readonly Task[], hosts: readonly HostKey[]) {
 
 type TaskCardProps = {
   host: HostKey
+  // How it says which computer it is on (host-marks.ts).
+  mark: RowMark
   view: BoardView
   task: Task
   // Its own computer's, which are all it can wait on.
@@ -329,7 +336,7 @@ const TaskCard = memo(function TaskCard(props: TaskCardProps) {
   return <HostScope host={props.host}><Card {...props} /></HostScope>
 })
 
-function Card({ view, task, tasks, now, fresh, renaming, menuOpen, draggable, dragging, onDragBegin, onDragEnd, onRenamed, onMenu }: TaskCardProps) {
+function Card({ mark, view, task, tasks, now, fresh, renaming, menuOpen, draggable, dragging, onDragBegin, onDragEnd, onRenamed, onMenu }: TaskCardProps) {
   const host = useHostKey()
   const outOfReach = useOutOfReach()
   useHostPreferences((p) => p.projectNames)
@@ -408,7 +415,7 @@ function Card({ view, task, tasks, now, fresh, renaming, menuOpen, draggable, dr
       <tr {...attributes}>
         <td><div className="task-card-summary">{summary}</div></td>
         <td><span className="status-pill" data-status={task.status}><StatusIcon status={task.status} decorative />{STATUS_LABEL[task.status]}</span></td>
-        <td title={projects}>{projects}<HostMark /></td>
+        <td title={projects}>{projects}<Mark mark={mark} interrupted={outOfReach !== null} /></td>
         <td>
           {task.squadId || profile || task.agent
             ? <span className="task-card-meta" title={assignee}>{assigneeIcon}<span className="task-card-assignee">{assignee}</span></span>
@@ -436,7 +443,7 @@ function Card({ view, task, tasks, now, fresh, renaming, menuOpen, draggable, dr
       <span className="task-card-meta">
         {assigneeIcon}
         <span className="task-card-project" title={projects}>{projects}</span>
-        <HostMark />
+        <Mark mark={mark} interrupted={outOfReach !== null} />
         {time}
       </span>
       {button}

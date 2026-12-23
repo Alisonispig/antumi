@@ -8,6 +8,7 @@ import { discussionProgress, renameDiscussion } from '../discussions'
 import type { HostKey } from '../../../shared/backend-location'
 import { foldGroup, useGroupFolds } from '../conversation-group-folds'
 import { hostForNew, useFrontHost } from '../front-host'
+import type { RowMark } from '../host-marks'
 import { HostScope } from '../host-scope'
 import { hostOf } from '../hosts'
 import { menuPoint, type MenuPoint } from './ContextMenu'
@@ -29,12 +30,12 @@ const GLYPH = { awaiting: 'awaiting', working: 'running', done: 'done', idle: 'i
 
 // The 群聊 section under the agents: each pinned group chat a row that opens it. discussions: as
 // pinned-discussion-items arranged them; current: the group chat in front.
-export function PinnedDiscussionSection({ discussions, searching, current, now, marked = false, interrupted = () => false }: {
+export function PinnedDiscussionSection({ discussions, searching, current, now, markOf = () => null, interrupted = () => false }: {
   discussions: readonly Discussion[]
   searching: boolean
   current: string | null
   now: number
-  marked?: boolean
+  markOf?: (host: HostKey) => RowMark
   interrupted?: (host: HostKey) => boolean
 }) {
   const foldedIn = useGroupFolds()
@@ -65,7 +66,7 @@ export function PinnedDiscussionSection({ discussions, searching, current, now, 
     </h3>
     {!folded && <ul>
       {held.map(({ discussion, host }) => <HostScope key={discussion.id} host={host}>
-        <PinnedDiscussionRow discussion={discussion} now={now} active={current === discussion.id} marked={marked} interrupted={interrupted(host)}
+        <PinnedDiscussionRow discussion={discussion} now={now} active={current === discussion.id} mark={markOf(host)} interrupted={interrupted(host)}
           renaming={renaming === discussion.id} onRenamed={() => setRenaming(null)} menuOpen={menu?.discussion.id === discussion.id} onMenu={openMenu} />
       </HostScope>)}
     </ul>}
@@ -75,21 +76,21 @@ export function PinnedDiscussionSection({ discussions, searching, current, now, 
 
 // One pinned group chat: its members' faces with where it stands on the corner, when it last moved,
 // and that in words below its name.
-function PinnedDiscussionRow({ discussion, now, active, marked, interrupted, renaming, onRenamed, menuOpen, onMenu }: {
-  discussion: Discussion; now: number; active: boolean; marked: boolean; interrupted: boolean; renaming: boolean; onRenamed: () => void; menuOpen: boolean
+function PinnedDiscussionRow({ discussion, now, active, mark, interrupted, renaming, onRenamed, menuOpen, onMenu }: {
+  discussion: Discussion; now: number; active: boolean; mark: RowMark; interrupted: boolean; renaming: boolean; onRenamed: () => void; menuOpen: boolean
   onMenu: (discussion: Discussion, event: MouseEvent<HTMLElement>) => void
 }) {
   const { tone, label } = discussionTone(discussion)
   // Who is speaking is said by the dot; the line keeps to which round it is.
   const state = tone === 'working' ? discussionProgress(discussion) : label
-  const mark = <span className="agent-status-mark pinned-discussion-mark" data-glyph={GLYPH[tone]}>
+  const face = <span className="agent-status-mark pinned-discussion-mark" data-glyph={GLYPH[tone]}>
     <DiscussionAvatar discussion={discussion} />
     {tone !== 'idle' && <span className="pinned-discussion-status" data-tone={tone} role="img" aria-label={label} title={label} />}
   </span>
-  const meta = <span className="task-row-meta">{marked && <Mark interrupted={interrupted} />}<span className="conversation-live" data-state={tone === 'working' ? 'running' : tone}>{state}</span></span>
+  const meta = <span className="task-row-meta"><Mark mark={mark} interrupted={interrupted} /><span className="conversation-live" data-state={tone === 'working' ? 'running' : tone}>{state}</span></span>
   if (renaming) return <li className="pinned-discussion">
     <div className="task-row conversation-row pinned-discussion-row" data-renaming>
-      {mark}
+      {face}
       <span className="conversation-row-title"><TitleEditor title={discussion.title} label={t('DiscussionView.groupChatTitle')} onSave={(title) => void renameDiscussion(discussion.id, title)} onDone={onRenamed} /></span>
       {meta}
     </div>
@@ -97,7 +98,7 @@ function PinnedDiscussionRow({ discussion, now, active, marked, interrupted, ren
   return <li className="pinned-discussion" data-menu-open={menuOpen || undefined}>
     <button type="button" className="task-row conversation-row pinned-discussion-row" data-discussion-id={discussion.id} aria-current={active} title={discussion.title}
       data-menu-open={menuOpen || undefined} data-interrupted={interrupted || undefined} onClick={() => selectDiscussion(discussion.id)} onContextMenu={(event) => onMenu(discussion, event)}>
-      {mark}
+      {face}
       <span className="conversation-row-title"><span className="task-row-title">{discussion.title}</span></span>
       <span className="conversation-trailing">
         <span className="conversation-trailing-top">

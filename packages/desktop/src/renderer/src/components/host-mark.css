@@ -46,3 +46,4 @@
 }
 .out-of-reach-notice svg { flex: none; width: 14px; height: 14px; color: var(--warning); }
 :is(.chat-dock, .task-detail-layout, .task-steps)[inert] { opacity: 0.55; }
+.overview-todo-source-row .host-mark { flex-shrink: 0; color: var(--text-3); font-size: 12px; }
