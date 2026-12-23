@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:https'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -11,10 +11,26 @@ import { startBrowserHost } from './browser-host'
 import { BrowserPartitions } from './browser-partitions'
 import { WindowSlot } from './window-slot'
 
+// What is in a folder, or in the app's own one inside it; nothing for one that is not there.
+const namesIn = (folder: string) => [folder, path.join(folder, 'Antumi')].map((each) => {
+  try {
+    return readdirSync(each).sort()
+  } catch {
+    return []
+  }
+})
+
 async function run() {
   const home = process.env.ANTUMI_PLUGIN_SMOKE_HOME
   if (!home) throw new Error('Run with pnpm test:plugin-sessions')
-  app.setPath('userData', path.join(home, 'user-data'))
+  // Before anything can write: a page Chromium cannot show becomes a download.
+  const realDownloads = app.getPath('downloads')
+  const before = namesIn(realDownloads)
+  for (const [name, folder] of [['home', '.'], ['userData', 'user-data'], ['sessionData', 'user-data'], ['crashDumps', 'crashes'], ['temp', 'temp'], ['downloads', 'downloads']] as const) {
+    mkdirSync(path.join(home, folder), { recursive: true })
+    app.setPath(name, path.join(home, folder))
+  }
+  app.setAppLogsPath(path.join(home, 'logs'))
   app.commandLine.appendSwitch('ignore-certificate-errors')
   app.commandLine.appendSwitch('disable-gpu')
   // Another machine's sign-in is refused at a loopback address, so its fixture goes by a name.
@@ -120,6 +136,12 @@ async function run() {
     contents.closeDevTools()
     assert.match((await link.request('tabs.open', { url: file })).snapshot ?? '', /of this computer/)
     console.log('smoke: files of this computer stay out of another machine\'s tab')
+    // One it does not show comes down as a download, which stays in this test's folder.
+    await link.request('tabs.open', { url: pathToFileURL(path.join(home, 'cert.pem')).href }).catch(() => {})
+    const until = Date.now() + 5000
+    const landed = async () => (await link.request('downloads.list', {})).filter(({ state }) => state === 'completed').map(({ path }) => path)
+    while (!(await landed()).length && Date.now() < until) await new Promise((resolve) => setTimeout(resolve, 25))
+    assert.deepEqual(await landed(), [path.join(home, 'downloads', 'Antumi', 'cert.pem')])
     await link.request('plugin.session', { key, site: here, request: { action: 'disconnect', site: 'forum' } })
     assert.equal((await status(key)).connected, false)
     assert.equal((await status(other)).connected, true)
@@ -130,6 +152,7 @@ async function run() {
     elsewhere.close()
     await host.shutdown()
     await new Promise<void>((resolve) => server.close(() => resolve()))
+    assert.deepEqual(namesIn(realDownloads), before, `the downloads folder of this computer changed: ${realDownloads}`)
   }
 }
 
