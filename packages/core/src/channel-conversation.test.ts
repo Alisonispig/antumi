@@ -214,9 +214,9 @@ describe('a channel conversation', () => {
     expect(openChannelNote(channel)).not.toContain(handed)
   })
 
-  it('includes the thread root or triggering message id in openChannelNote when present', () => {
-    expect(openChannelNote({ ...channel, thread: 'om_root', messageId: 'om_msg' })).toContain('话题根消息 ID 是 `om_root`')
-    expect(openChannelNote({ ...channel, messageId: 'om_msg' })).toContain('触发消息 ID 是 `om_msg`')
+  it('names the thread it is in, to the owner too', () => {
+    expect(openChannelNote({ ...channel, thread: 'om_root' })).toContain('话题根消息 ID 是 `om_root`')
+    expect(openChannelNote({ ...channel, owner: true, thread: 'om_root' })).toContain('话题根消息 ID 是 `om_root`')
     expect(openChannelNote(channel)).not.toContain('消息 ID')
   })
 

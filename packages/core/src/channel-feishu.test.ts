@@ -254,7 +254,7 @@ describe('the Feishu connector', () => {
     expect(first).toMatchObject({ ok: true })
     expect(first.platformId).toMatch(/^rx_/)
 
-    const second = await connector.deliver(delivery({ op: 'react', target: 'om_r1', text: null, emoji: 'done' }))
+    const second = await connector.deliver(delivery({ op: 'react', target: 'om_r1', text: null, emoji: 'done', replaces: { emoji: 'eyes', id: first.platformId } }))
     expect(second).toMatchObject({ ok: true })
     expect(feishu.sentMessages().map(({ method, path, body }) => ({ method, path, body }))).toEqual([
       { method: 'POST', path: '/open-apis/im/v1/messages/om_r1/reactions', body: { reaction_type: { emoji_type: 'OnIt' } } },
@@ -264,7 +264,7 @@ describe('the Feishu connector', () => {
 
     const third = await connector.deliver(delivery({ op: 'react', target: 'om_r2', text: null, emoji: 'eyes' }))
     feishu.state.deleteReactionFailed = true
-    const fourth = await connector.deliver(delivery({ op: 'react', target: 'om_r2', text: null, emoji: 'failed' }))
+    const fourth = await connector.deliver(delivery({ op: 'react', target: 'om_r2', text: null, emoji: 'failed', replaces: { emoji: 'eyes', id: third.platformId } }))
     expect(third.ok).toBe(true)
     expect(fourth.ok).toBe(true)
     expect(feishu.sentMessages().slice(-2).map(({ method, path, body }) => ({ method, path, body }))).toEqual([

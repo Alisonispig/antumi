@@ -44,8 +44,6 @@ const RATE_LIMITED = new Set([230020, 99991400])
 const ENDPOINT_BUSY = new Set([1, 1000040343])
 // What core's emoji are called on Feishu, which has no 👀: OnIt reads as the same "looking at it".
 const EMOJI: Record<string, string> = { eyes: 'OnIt', done: 'DONE', failed: 'CrossMark' }
-const MAX_TRACKED_REACTIONS = 500
-const TERMINAL_REACTIONS = new Set(['done', 'failed'])
 
 const Reply = z.object({ code: z.number(), msg: z.string().optional() }).loose()
 const TokenReply = Reply.extend({ tenant_access_token: z.string().optional(), expire: z.number().optional() })
@@ -172,7 +170,6 @@ export function feishuConnector(channel: GatewayChannel, emit: ConnectorEmit, op
   const clicks = new Map<string, { answer: ((body: Record<string, unknown>) => void)[]; timer: NodeJS.Timeout }>()
   const pieces = new Map<string, { parts: (Uint8Array | undefined)[]; at: number }>()
   const files = new Map<string, string>()
-  const reactions = new Map<string, string>()
 
   const state = (next: 'connecting' | 'connected' | 'failed', error: string | null = null) =>
     emit({ type: 'state', channelId: channel.id, state: next, error, ...(tenant ? { tenant: tenant.id, tenantName: tenant.name, botUserId: botOpenId } : {}) })
@@ -483,25 +480,11 @@ export function feishuConnector(channel: GatewayChannel, emit: ConnectorEmit, op
                 : await call('POST', '/open-apis/im/v1/messages?receive_id_type=chat_id', { receive_id: job.place, msg_type: type, content, uuid: job.outboxId }, Sent)
         if (answer.retryAfterMs !== null) return deliveryFailed('retry', 'channel-delivery-rate-limited', answer.retryAfterMs)
         if (answer.reply?.code === 0) {
-          if (job.op === 'react' && job.target) {
-            const next = answer.reply.data?.reaction_id
-            const prev = reactions.get(job.target)
-            if (prev && prev !== next) {
-              // Create the new reaction before deleting the old one so the message never loses its status.
-              await call('DELETE', `/open-apis/im/v1/messages/${encodeURIComponent(job.target)}/reactions/${encodeURIComponent(prev)}`, null, Reply).catch(() => {})
-            }
-            if (TERMINAL_REACTIONS.has(job.emoji ?? '')) {
-              reactions.delete(job.target)
-            } else if (next) {
-              reactions.delete(job.target)
-              reactions.set(job.target, next)
-              while (reactions.size > MAX_TRACKED_REACTIONS) {
-                const oldest = reactions.keys().next().value
-                if (oldest === undefined) break
-                reactions.delete(oldest)
-              }
-            }
-            return { ok: true, platformId: next ?? null, retryAfterMs: null, error: null }
+          if (job.op === 'react') {
+            const id = answer.reply.data?.reaction_id ?? null
+            // Best effort: the new one is on either way.
+            if (job.replaces?.id && job.replaces.id !== id) await call('DELETE', `/open-apis/im/v1/messages/${encodeURIComponent(job.target ?? '')}/reactions/${encodeURIComponent(job.replaces.id)}`, null, Reply).catch(() => {})
+            return { ok: true, platformId: id, retryAfterMs: null, error: null }
           }
           return { ok: true, platformId: answer.reply.data?.message_id ?? (job.op === 'update' ? job.target : null), retryAfterMs: null, error: null }
         }
