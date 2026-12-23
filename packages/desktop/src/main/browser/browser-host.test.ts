@@ -671,11 +671,65 @@ describe('one computer under two names', () => {
     expect(downloads(first.partition)).toBe(1)
   })
 
-  it('never has the partition moved from under an open tab, nor from one still opening', async () => {
+  it('passes its open tabs to the name that takes over, as they are, and back', async () => {
+    const put = vi.fn(async () => '/home/a/file.txt')
+    const a = await join(serverA())
+    const kept = await open(a)
+    const shared = (await a.link.request('tabs.open', { conversationId: CONVERSATION })).tab.id
+    const contents = contentsOf(kept.id)
+    const loaded = vi.spyOn(contents, 'loadURL')
+    await host.disconnect('ssh:a')
+    const b = await join({ ...alias(), mirror: put })
+    expect((await b.link.request('tabs.list', {})).tabs.map((tab) => tab.id)).toEqual([kept.id, shared])
+    expect(contentsOf(kept.id)).toBe(contents)
+    expect(loaded).not.toHaveBeenCalled()
+    expect((await open(b)).partition).toBe(kept.partition)
+    expect(contents.session.setProxy).toHaveBeenLastCalledWith({ proxyRules: 'socks5://127.0.0.1:1002', proxyBypassRules: '<-loopback>' })
+    expect(downloads(kept.partition)).toBe(1)
+
+    // What happens in one is told to the new name, whose downloads go where it says.
+    contents.emit('input-event', {}, { type: 'mouseDown' })
+    await vi.waitFor(() => expect(b.events).toContainEqual({ event: 'userInput', tabId: kept.id }))
+    const item = Object.assign(new EventEmitter(), {
+      getFilename: () => 'file.txt', getURL: () => 'http://localhost/file.txt', getReceivedBytes: () => 1, getTotalBytes: () => 1,
+      isPaused: () => false, setSavePath: () => {}, cancel: () => {}
+    })
+    contents.session.emit('will-download', {}, item, contents)
+    item.emit('done', {}, 'completed')
+    await vi.waitFor(async () => expect(await b.link.request('downloads.list', {})).toMatchObject([{ state: 'completed', path: '/home/a/file.txt' }]))
+    expect((await b.link.request('navigate', { tabId: kept.id, to: { url: 'http://localhost:3000/' } })).outcome).toBe('done')
+
+    await host.disconnect('ssh:b')
+    const back = await join(serverA())
+    expect((await back.link.request('tabs.list', {})).tabs).toHaveLength(3)
+    await back.link.request('tabs.close', { tabId: kept.id })
+    // On record for the next run, whichever name is on then.
+    await restart()
+    expect(await partitionIn(alias())).toBe(kept.partition)
+  })
+
+  it('passes no tab of a name still connected, of another computer, or of this computer\'s own name', async () => {
+    const a = await join(serverA())
+    await open(a)
+    expect((await (await join(alias())).link.request('tabs.list', {})).tabs).toEqual([])
+    await host.disconnect('ssh:b')
+    await host.disconnect('ssh:a')
+    expect((await (await join(serverB())).link.request('tabs.list', {})).tabs).toEqual([])
+    const here = await join(machine('local', { hostId: async () => ID_A }))
+    expect((await here.link.request('tabs.list', {})).tabs).toEqual([])
+    const own = await open(here)
+    await host.disconnect('local')
+    const over = await join(machine('ssh:self', { hostId: async () => ID_A }))
+    expect((await over.link.request('tabs.list', {})).tabs.map((tab) => tab.id)).not.toContain(own.id)
+  })
+
+  it('never has the partition moved from under an open tab where the tabs cannot pass', async () => {
     const a = await join(serverA())
     const kept = await open(a)
     await host.disconnect('ssh:a')
-    const b = await join(alias())
+    // It did not say which computer it is as it connected.
+    const says = vi.fn<() => Promise<string | null>>(async () => ID_A).mockResolvedValueOnce(null)
+    const b = await join({ ...alias(), hostId: says })
     const own = await open(b)
     expect(own.partition).not.toBe(kept.partition)
     expect(sessionOf(kept.partition).setProxy).toHaveBeenLastCalledWith({ proxyRules: 'socks5://127.0.0.1:1001', proxyBypassRules: '<-loopback>' })

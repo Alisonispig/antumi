@@ -285,11 +285,11 @@ export class AppBackend {
     return this.listed().some(({ key, location, distro }) => key === host && (location.kind !== 'wsl' || distro?.version === 2))
   }
 
-  private async switchOff(host: HostKey): Promise<HostChange> {
+  private async switchOff(host: HostKey, closeTabs = false): Promise<HostChange> {
     // With none on there would be no app to use.
     if (this.on.length === 1) return 'last'
     await this.keepOn(this.on.filter((each) => each !== host))
-    this.letGo(host)
+    this.letGo(host, closeTabs)
     return 'done'
   }
 
@@ -299,10 +299,11 @@ export class AppBackend {
     this.on = on
   }
 
-  private letGo(host: HostKey): void {
+  // Its tabs stay for when it is back, unless it is not to come back.
+  private letGo(host: HostKey, closeTabs = false): void {
     this.sessions.stop(host)
     this.browserProblems.delete(host)
-    this.queueLending(host, async (browser) => browser.disconnect(host))
+    this.queueLending(host, async (browser) => browser.disconnect(host, { closeTabs }))
     this.connectFreed()
   }
 
@@ -332,15 +333,16 @@ export class AppBackend {
     })
   }
 
-  // Forgets a server, letting go of it first. Nothing there is touched, nor the browser session its
-  // tabs had, which it finds again if it is added again.
+  // Forgets a server, letting go of it first, and closes the tabs it has here, which nothing would lead
+  // to any more; those it left when it was switched off too. Nothing there is touched, nor the browser
+  // session its tabs had, which it finds again if it is added again.
   removeServer(key: HostKey): Promise<HostChange> {
     return this.change(async () => {
       if (hostLocation(key)?.kind !== 'ssh') return 'unavailable'
       if (this.isOn(key)) {
-        const result = await this.switchOff(key)
+        const result = await this.switchOff(key, true)
         if (result !== 'done') return result
-      }
+      } else this.letGo(key, true)
       await this.keepServers(this.servers.filter(({ host }) => `ssh:${host}` !== key))
       return 'done'
     })

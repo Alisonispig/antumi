@@ -106,6 +106,23 @@ export class BrowserPartitions {
     return assignment.hosts.slice(0, at === -1 ? undefined : at).find((other) => connected(other))
   }
 
+  // The same computer (`hostId`, as `to` says it) goes from one name to another with its tabs open, and
+  // its partition goes with them. Refused where the record does not say it is the same, or where `to`
+  // has a partition of its own.
+  handOver(from: HostKey, to: HostKey, hostId: string | null): boolean {
+    const known = this.assignments.find((each) => each.hosts.includes(from))
+    const own = this.assignments.find((each) => each.hosts.includes(to))
+    const id = validHostId(hostId)
+    if (!id || known?.hostId !== id || (own && own !== known) || this.held.has(to) || this.held.get(from) !== known.partition) return false
+    this.held.delete(from)
+    this.hold(to, known.partition)
+    if (!own) {
+      known.hosts.push(to)
+      void this.save()
+    }
+    return true
+  }
+
   // A machine let go of, with nothing open in its partition any more: the same computer under another
   // name may have it now.
   release(host: HostKey): void {

@@ -48,7 +48,13 @@ export class TabRegistry {
   private readonly tabs = new Map<string, Tab>()
   private readonly activeByConversation = new Map<string, string>()
 
-  constructor(private readonly host: HostKey, private readonly changed: () => void) {}
+  constructor(private host: HostKey, private readonly changed: () => void) {}
+
+  // The same machine under another name, with its tabs as they are.
+  rename(host: HostKey): void {
+    this.host = host
+    for (const tab of this.tabs.values()) tab.host = host
+  }
 
   add(conversationId: string | null, page: Page, attachment: TabAttachment, viewport: BrowserViewport | null = null, userOwned = conversationId === null): Tab {
     const tab: Tab = {

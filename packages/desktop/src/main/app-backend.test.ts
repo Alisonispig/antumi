@@ -654,4 +654,20 @@ describe('the browser', () => {
     ;(await at(A, 1)).settle(null)
     await vi.waitFor(() => expect(lent.calls).toEqual([`-${A}`, `+${A}`]))
   })
+
+  it.each([['on', true], ['switched off before', false]])('is taken back with its tabs from a server that is removed, %s', async (_name, on) => {
+    const { backend, local, at } = await app(three)
+    const lent = browser()
+    const started = backend.start()
+    local.settle(null)
+    ;(await at(A)).settle(null)
+    ;(await at(B)).settle(null)
+    await started
+    backend.useBrowser(lent)
+    await vi.waitFor(() => expect(lent.calls).toHaveLength(3))
+    if (!on) await backend.setOn(A, false)
+    lent.calls.length = 0
+    expect(await backend.removeServer(A)).toBe('done')
+    await vi.waitFor(() => expect(lent.calls).toEqual([`-${A} closing tabs`]))
+  })
 })

@@ -97,7 +97,7 @@ function followSiteUserAgent(contents: WebContents, heldAtSize: () => boolean, k
 export type BrowserHost = {
   // Lets a machine's core use the browser, and says where it finds it; this machine's reads the
   // host file, which is there only while that core is let in. One let go of before finds the tabs
-  // it left.
+  // it left, and so does the same computer under another name.
   connect(machine: BrowserMachine): Promise<BrowserEntry>
   // Lets go of a machine: its token stops working and its sockets close. Its tabs stay as they are,
   // a page an agent is on included, for when it connects again, unless the caller asks for them to
@@ -608,21 +608,51 @@ export async function startBrowserHost(slot: WindowSlot, hostFile: string, parti
   }
   const removeHostFile = () => changeHostFile(() => rm(hostFile, { force: true }).catch(() => {}))
 
-  const connect = async (at: BrowserMachine): Promise<BrowserEntry> => {
-    if (!server || closing) throw new Error('the browser host is not running')
-    const { host } = at
-    const known = machines.get(host)
-    const machine: MachineTabs = known ?? {
+  const newMachine = (at: BrowserMachine): MachineTabs => {
+    // Under its name of the moment, and nothing once another's record has taken its place.
+    const tell = (event: () => BrowserHostEvent) => { if (machines.get(machine.at.host) === machine) emit(machine.at.host, event()) }
+    const machine: MachineTabs = {
       at,
       connected: false,
       closed: false,
-      tabs: new TabRegistry(host, () => emit(host, { event: 'tabs', tabs: machineOf(host).tabs.list() })),
-      downloads: new BrowserDownloads(path.join(app.getPath('downloads'), 'Antumi'), (downloads) => emit(host, { event: 'downloads', downloads }), at.mirror),
+      tabs: new TabRegistry(at.host, () => tell(() => ({ event: 'tabs', tabs: machine.tabs.list() }))),
+      downloads: new BrowserDownloads(path.join(app.getPath('downloads'), 'Antumi'), (downloads) => tell(() => ({ event: 'downloads', downloads }))),
       partition: null,
       deciding: null,
       ready: null,
       busy: 0
     }
+    return machine
+  }
+
+  // The tabs the same computer has open under another name become this one's, their pages as they are.
+  // Only once the other name is let go of, with nothing still opening there, and nothing open here: a
+  // machine has one session. Never to or from this computer's own name, whose tabs may be on its files
+  // and go out another way: there each name keeps its tabs until it is back.
+  const takeOver = async (at: BrowserMachine): Promise<MachineTabs | null> => {
+    const free = () => {
+      const own = machines.get(at.host)
+      return !own || (own.tabs.size === 0 && own.busy === 0 && !own.deciding)
+    }
+    const left = () => [...machines.values()].filter((other) => other.at.host !== at.host && other.at.host !== 'local' && !other.connected && other.busy === 0 && other.tabs.size > 0)
+    if (at.host === 'local' || !free() || left().length === 0) return null
+    const id = await at.hostId().catch(() => null)
+    for (const other of left()) {
+      if (!free() || !partitions.handOver(other.at.host, at.host, id)) continue
+      machines.get(at.host)?.downloads.dispose()
+      machines.delete(other.at.host)
+      other.at = at
+      other.tabs.rename(at.host)
+      return other
+    }
+    return null
+  }
+
+  const connect = async (at: BrowserMachine): Promise<BrowserEntry> => {
+    if (!server || closing) throw new Error('the browser host is not running')
+    const { host } = at
+    const machine = await takeOver(at) ?? machines.get(host) ?? newMachine(at)
+    machine.downloads.setMirror(at.mirror)
     machine.at = at
     machine.connected = true
     machine.closed = false
