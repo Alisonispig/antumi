@@ -2,6 +2,7 @@ import { agentDescriptor, AgentKind, checkRoutineProfile, takesWork, type ChatIm
 import type { HostKey } from '../../shared/backend-location'
 import { counterpart, moveChatImages, moveProjects, routeThere } from './host-change'
 import { useHostPreferences } from './host-preferences'
+import { hostsReady } from './host-ready'
 import { coreOf } from './hosts'
 import { currentInstalledAgents } from './installed-agents'
 import { agentLabel } from './labels'
@@ -119,6 +120,7 @@ function handoffThere(from: HostKey, to: HostKey, value: string): { target: stri
 // image did not get there; the form left is as it was. `runner`: who runs it, as the form
 // shows it; `names`: projects, as it names them.
 export async function moveRoutine(from: HostKey, to: HostKey, draft: RoutineDraft, runner: string, names: (missing: readonly string[]) => string): Promise<MovedRoutine | null> {
+  await hostsReady(to)
   const [projects, images] = await Promise.all([moveProjects(from, to, draft.projectPaths), moveChatImages(from, to, draft.images)])
   if (!images) return null
   const profile = draft.profileId ? coreOf(from).getState().agentProfiles[draft.profileId] ?? null : null

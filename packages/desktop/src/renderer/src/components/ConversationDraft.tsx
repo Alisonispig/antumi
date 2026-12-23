@@ -59,6 +59,7 @@ import { createdOn } from '../new-work-host'
 import { useHostPlace } from '../host-place'
 import { ChangedHint, leftNote, ProjectsHint } from './ChangedHint'
 import { HostPicker } from './HostPicker'
+import { hostsReady } from '../host-ready'
 
 type DraftPicks = Record<string, { model?: string; effort?: string; serviceTier?: string }>
 type DraftCatalog = ChatCatalog | null | 'failed' | 'retrying' | 'unsupported'
@@ -649,13 +650,15 @@ export function ConversationDraft() {
     if (busy || issue) return
     setMoving(true)
     try {
+      await hostsReady(next)
       const projects = await moveProjects(host, next, projectPaths)
       const text = await moveDraft(host, next, { ...value, images: attached.images }, projects.found)
       const there = coreOf(next).getState()
       const to = routeThere(host, next, { agent, profile, provider: providerId }, (each) => reusableAgentProfile({ [each.id]: each }, each.id) !== null, defaultAgent(next, there.tasks, there.conversations))
       const nextSlot = newConversationSlot(next, hostKeys())
       const own = from !== null || moved?.slot !== undefined ? composerId : null
-      if (!text || !shown.current || (own === null && !await swapDrafts({ host, slot: composerId }, { host: next, slot: helpDraft ? helpSlot(nextSlot, next) : nextSlot }, text.draft))) {
+      const held = text && shown.current ? own === null ? await swapDrafts({ host, slot: composerId }, { host: next, slot: helpDraft ? helpSlot(nextSlot, next) : nextSlot }, text.draft, () => shown.current) : text.draft : null
+      if (!text || !held || !shown.current) {
         if (shown.current) showError(t('HostChoice.imagesNotMoved', { host: hostName(next) }))
         return
       }
@@ -667,7 +670,7 @@ export function ConversationDraft() {
       useWindow.setState({
         conversationDraftHost: next, conversationDraftProjects: null, conversationDraftFrom: null, draftProfileId: to.profile?.id ?? null,
         conversationDraftCarry: {
-          text: text.draft.text, projects: projects.paths, agent: to.agent, modelProvider: to.provider, model: null, ...(helpDraft ? { productHelp: true } : {}),
+          text: held.text, projects: projects.paths, agent: to.agent, modelProvider: to.provider, model: null, ...(helpDraft ? { productHelp: true } : {}),
           moved: {
             from: host,
             projects: projects.missing.length > 0 ? projectNames(host, projects.missing) : null,

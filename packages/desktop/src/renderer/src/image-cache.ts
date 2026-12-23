@@ -15,7 +15,8 @@ export class ImageCache {
 
   acquire(id: string): { url: Promise<string | null>; release(): void } {
     let entry = this.entries.get(id)
-    if (!entry) {
+    // One that failed is asked for again, though something may still be showing that it did.
+    if (!entry || entry.failed) {
       const created: Entry = { url: Promise.resolve(null), refs: 0, used: 0, failed: false }
       created.url = this.load(id)
         .catch(() => null)

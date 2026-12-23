@@ -21,6 +21,7 @@ import { agentLabel } from '../labels'
 import { createdOn } from '../new-work-host'
 import { ChangedHint, ProjectsHint } from './ChangedHint'
 import { HostPicker } from './HostPicker'
+import { hostsReady } from '../host-ready'
 import type { HostKey } from '../../../shared/backend-location'
 import { createPerHostStore } from '../per-host-store'
 import { selectAgain, selectionOf, type TextSelection } from '../field-selection'
@@ -44,6 +45,7 @@ export function useQuickAddHost(wanted: HostKey): HostKey {
 // The field set to another host: what is chosen is looked up there. The title waiting there, if any,
 // comes back here in its place.
 async function moveQuickAdd(from: HostKey, to: HostKey, instead: HostKey, selected: () => TextSelection | undefined): Promise<void> {
+  await hostsReady(to)
   const { repos, title } = useQuickAdd.of(from).getState()
   const projects = await moveProjects(from, to, repos ?? [])
   const { agent, squadId, profileId, title: now, open } = useQuickAdd.of(from).getState()

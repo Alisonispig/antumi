@@ -1,7 +1,7 @@
 import { AgentProfile, ModelProvider, Squad } from '@antumi/protocol'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { composerDraft, EMPTY_DRAFT, saveComposerDraft } from './composer-drafts'
-import { counterpart, executorThere, membersThere, moveProjects, moveText, projectsThere, routeThere, swapDrafts, taskProfile } from './host-change'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { composerDraft, EMPTY_DRAFT, saveComposerDraft, type ComposerDraft } from './composer-drafts'
+import { counterpart, executorThere, membersThere, moveDraft, moveProjects, moveText, projectsThere, routeThere, swapDrafts, taskProfile } from './host-change'
 import { useHostPreferences } from './host-preferences'
 import { coreOf, hostKeys, removeHost } from './hosts'
 import { BOX, byId, chat, connected, fakeCore, HERE, uuid } from './test-two-hosts'
@@ -112,7 +112,7 @@ it('changes places with an unfinished message already there', async () => {
   const draft = (text: string) => ({ text, mentions: [], images: [] })
   saveComposerDraft(null, draft('typed here'))
   saveComposerDraft(slot, draft('typed there'))
-  expect(await swapDrafts({ host: HERE, slot: null }, { host: BOX, slot }, draft('typed here'))).toBe(true)
+  expect((await swapDrafts({ host: HERE, slot: null }, { host: BOX, slot }, draft('typed here')))?.text).toBe('typed here')
   expect(composerDraft(slot).text).toBe('typed here')
   expect(composerDraft(null).text).toBe('typed there')
   saveComposerDraft(slot, EMPTY_DRAFT)
@@ -121,3 +121,86 @@ it('changes places with an unfinished message already there', async () => {
   saveComposerDraft(slot, EMPTY_DRAFT)
 })
 
+
+const imageId = (letter: string) => `${letter.repeat(64)}.png`
+const [A, B] = [imageId('a'), imageId('b')]
+
+// A core that keeps images by what is in them, as the real one does; `drops` of its uploads fail first.
+function keepsImages(drops = 0) {
+  const kept = new Map<string, string>()
+  const uploads = new Map<string, string>()
+  const field = (params: unknown, name: string): string => String(typeof params === 'object' && params ? Reflect.get(params, name) : '')
+  const core = fakeCore({
+    'attachments.begin': () => {
+      if (drops-- > 0) return new Error('connection closed')
+      const uploadId = `up-${uploads.size}`
+      uploads.set(uploadId, '')
+      return { uploadId }
+    },
+    'attachments.append': (params) => { uploads.set(field(params, 'uploadId'), field(params, 'data')); return { ok: true } },
+    'attachments.commit': (params) => {
+      const data = uploads.get(field(params, 'uploadId')) ?? ''
+      const id = `${Buffer.from(data, 'base64').toString()}.png`
+      kept.set(id, data)
+      return { id, size: 4, mime: 'image/png', width: 8, height: 6 }
+    },
+    'attachments.stat': (params) => kept.has(field(params, 'id')) ? { id: field(params, 'id'), size: 4, mime: 'image/png', width: 8, height: 6 } : new Error('no such image'),
+    'attachments.read': (params) => ({ data: kept.get(field(params, 'id')) ?? '' })
+  })
+  return { ...core, kept, holds: (id: string) => { kept.set(id, Buffer.from(id.replace('.png', '')).toString('base64')); return { id, width: 8, height: 6 } } }
+}
+
+describe('two unfinished messages with an image each', () => {
+  const slot = `new:${BOX}`
+  const swap = (moved: ComposerDraft) => swapDrafts({ host: HERE, slot: null }, { host: BOX, slot }, moved)
+  const start = (here = keepsImages(), box = keepsImages()) => {
+    coreOf(HERE).setState({ rpc: here.rpc })
+    coreOf(BOX).setState({ rpc: box.rpc })
+    const mine = { text: 'typed here', mentions: [], images: [here.holds(A)] }
+    saveComposerDraft(null, mine)
+    saveComposerDraft(slot, { text: 'typed there', mentions: [], images: [box.holds(B)] })
+    return { here, box, mine }
+  }
+  afterEach(() => { for (const each of [null, slot]) saveComposerDraft(each, EMPTY_DRAFT) })
+
+  it('change places, each with its own', async () => {
+    const { here, box, mine } = start()
+    const moved = await moveDraft(HERE, BOX, mine, new Map())
+    expect(moved && await swap(moved.draft)).toMatchObject({ text: 'typed here' })
+    expect(composerDraft(slot)).toMatchObject({ text: 'typed here', images: [{ id: A }] })
+    expect(composerDraft(null)).toMatchObject({ text: 'typed there', images: [{ id: B }] })
+    // Each is where its message is, to be shown and sent from there.
+    expect([...box.kept.keys()]).toContain(A)
+    expect([...here.kept.keys()]).toContain(B)
+  })
+
+  it('leave the one there with its image where nothing was written here', async () => {
+    const { here } = start()
+    saveComposerDraft(null, EMPTY_DRAFT)
+    expect(await swap(EMPTY_DRAFT)).toMatchObject({ text: 'typed there', images: [{ id: B }] })
+    expect(composerDraft(slot)).toMatchObject({ text: 'typed there', images: [{ id: B }] })
+    expect(composerDraft(null)).toEqual(EMPTY_DRAFT)
+    expect(here.kept.has(B)).toBe(false)
+  })
+
+  it('stay as they were where the page was left meanwhile', async () => {
+    const { mine } = start()
+    expect(await swapDrafts({ host: HERE, slot: null }, { host: BOX, slot }, mine, () => false)).toBeNull()
+    expect(composerDraft(null).text).toBe('typed here')
+    expect(composerDraft(slot).text).toBe('typed there')
+  })
+
+  it('get there though a first try fails', async () => {
+    const { mine } = start(undefined, keepsImages(1))
+    expect((await moveDraft(HERE, BOX, mine, new Map()))?.draft.images).toEqual([{ id: A, width: 8, height: 6 }])
+  })
+
+  it('wait for a host that is up but not connected here yet', async () => {
+    const { mine, box } = start()
+    coreOf(BOX).setState({ rpc: null, connection: 'connecting' })
+    const moving = moveDraft(HERE, BOX, mine, new Map())
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    coreOf(BOX).setState({ rpc: box.rpc, connection: 'connected' })
+    expect((await moving)?.draft.images).toHaveLength(1)
+  })
+})

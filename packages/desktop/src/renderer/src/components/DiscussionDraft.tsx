@@ -36,6 +36,7 @@ import { hostName } from '../host-links'
 import { createdOn } from '../new-work-host'
 import { ChangedHint, ProjectsHint } from './ChangedHint'
 import { HostPicker } from './HostPicker'
+import { hostsReady } from '../host-ready'
 import { useVoiceInput } from '../voice/use-voice-input'
 import { selectAgain, selectionOf } from '../field-selection'
 import { VoiceErrorNotice, VoiceInputButton, VoicePreviewBar } from './VoiceInputButton'
@@ -268,6 +269,7 @@ export function DiscussionDraft({ from, preset = null }: { from: Discussion | nu
     if (busy || attachments.waiting) return
     setMoving(true)
     try {
+      await hostsReady(next)
       const [projects, there, attached] = await Promise.all([moveProjects(host, next, projectPaths), membersThere(host, next, members), attachments.moveTo(host, next)])
       if (!shown.current) return
       if (!attached) return showError(t('HostChoice.imagesNotMoved', { host: hostName(next) }))
