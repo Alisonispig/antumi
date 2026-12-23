@@ -80,6 +80,14 @@ it('has the choice on the worktrees page', () => {
   expect(on(BOX, createElement(WorktreeManager))).toContain('<h2>Worktree</h2><span class="configuration-host">')
 })
 
+it('counts and loads no worktrees of a computer that cannot be asked', () => {
+  expect(on(BOX, createElement(WorktreeManager))).toContain('Loading')
+  outOfReach(BOX)
+  const page = on(BOX, createElement(WorktreeManager))
+  expect(page).toContain('host-away')
+  expect(page).not.toMatch(/Loading|0 total/)
+})
+
 it('offers a plugin page only of the computers that have the plugin', () => {
   expect(on(BOX, createElement(PluginPageHostPicker, { plugin: 'news', page: 'main' }))).toBe('')
 })
