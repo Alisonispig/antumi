@@ -28,7 +28,7 @@ WSL 已经把这条路走通了（[WSL.md](WSL.md)）：后端包、安装、替
 
 主进程和界面只问后端「能做什么」，从不问它是哪一种（`linux-backend/backend-elsewhere.ts`）：
 
-- `BackendElsewhere`：WSL 和 SSH 的会话各自实现。路径怎么换算、选目录对话框从哪开、浏览器有没有代理、后端的版本，都由它回答；`AppBackend` 只在按用户的选择创建会话时看一次类型。
+- `BackendElsewhere`：WSL 和 SSH 的会话各自实现。路径怎么换算、选目录对话框从哪开、浏览器有没有代理、后端的版本，都由它回答；只有按用户的选择创建会话的那一处（`session-opener.ts`）看一次类型；会话按机器存在 `backend-sessions.ts` 里。
 - `files()`：这台电脑能不能按路径打开后端的文件。WSL 能（经 `\\wsl.localhost`），给 `null`；SSH 不能，给一套经 ssh 的读、写、判断目录，和能自己打开那边文件的编辑器（`ssh/ssh-files.ts`）。预览、用默认应用打开、拖入文件、浏览器下载、「用…打开」、「在访达中显示」都只看它。
 - 界面拿到的是 `BackendAccess`（在哪、`filesHere`），选目录、访达、拖入、账号页的说明都按 `filesHere`。
 
