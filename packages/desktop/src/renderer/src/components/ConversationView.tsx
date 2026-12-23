@@ -24,7 +24,7 @@ import { beginHandoff, newConversationFrom, renameConversation, useReuseConversa
 import { ConversationHandoffDialog } from './ConversationHandoffDialog'
 import { CloseIcon, CopyIcon, InspectorIcon, SplitIcon } from './icons'
 import { RowHostMark } from './HostMark'
-import { OutOfReachNotice } from './OutOfReach'
+import { OutOfReachNotice, useChatBlank } from './OutOfReach'
 import { useOutOfReach } from '../host-links'
 import { useShortcutLabel } from '../keyboard-shortcuts'
 import { DEFAULT_SIDE_PANEL_RATIO } from './side-panel-size'
@@ -74,6 +74,7 @@ export function useConversationPanel(conversation: Conversation | undefined) {
 // says which and closes the column rather than the conversation. A split's inspector is its own.
 export function ConversationView({ id, pane }: { id: string; pane?: ConversationPane & { onClose: () => void } }) {
   const outOfReach = useOutOfReach() !== null
+  const blank = useChatBlank(id)
   const host = useHostKey()
   const paneKey = useShortcutLabel(pane?.index === 1 ? 'focus-right' : 'focus-left')
   const conversation = useCore((state) => state.conversations[id])
@@ -206,7 +207,7 @@ export function ConversationView({ id, pane }: { id: string; pane?: Conversation
           : <button type="button" className="tool-button" aria-label={t('BackdropPicker.close')} data-tooltip={t('BackdropPicker.close')} onClick={openOverview}><CloseIcon /></button>}
       </div>
     </header>
-    <OutOfReachNotice />
+    <OutOfReachNotice blank={blank} />
     <div className="terminal-body">
       <ConversationChat conversation={conversation} onHandoff={conversation.discussionId || conversation.parentConversationId || conversation.profile || conversation.helperOf ? undefined : openHandoff} />
     </div>

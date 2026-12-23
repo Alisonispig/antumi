@@ -93,9 +93,11 @@ export function useInterruptedHosts(): (host: HostKey | null) => boolean {
 }
 
 // Why nothing can be done on the host around a component now, for its actions to say; null while it
-// answers.
-export function useOutOfReach(): string | null {
+// answers. `blank`: where nothing of what it had is shown.
+export function useOutOfReach(blank = false): string | null {
   const host = useHostKey()
   const failed = useGaveUp(host)
-  return useInterruptedHosts()(host) ? t(failed ? 'HostMark.gaveUp' : 'HostMark.outOfReach', { host: hostName(host) }) : null
+  if (!useInterruptedHosts()(host)) return null
+  if (blank) return t(failed ? 'HostMark.gaveUpBlank' : 'HostMark.outOfReachBlank', { host: hostName(host) })
+  return t(failed ? 'HostMark.gaveUp' : 'HostMark.outOfReach', { host: hostName(host) })
 }

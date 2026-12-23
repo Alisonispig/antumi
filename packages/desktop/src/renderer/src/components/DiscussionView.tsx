@@ -610,7 +610,7 @@ function DiscussionViewBody({ id }: { id: string }) {
           <button type="button" className="tool-button" aria-label={t('BackdropPicker.close')} data-tooltip={t('BackdropPicker.close')} onClick={openOverview}><CloseIcon /></button>
         </div>
       </header>
-      <OutOfReachNotice />
+      <OutOfReachNotice blank={!posts} />
       <div className="terminal-body">
         <div ref={view} className="chat-view discussion-body" data-width={width} {...typeface}>
           <ChatFind key={id} state={find} scope={view} container={list} onOpen={findOpened} />
@@ -659,7 +659,7 @@ function DiscussionViewBody({ id }: { id: string }) {
               images={discussion.openingAttachments?.images}
               files={discussion.openingAttachments?.files}
             />
-            {posts ? free ? <FreeChat discussion={discussion} posts={posts} /> : review ? <ReviewRounds discussion={discussion} posts={posts} /> : research ? <ResearchRounds discussion={discussion} posts={posts} /> : <Rounds discussion={discussion} posts={posts} /> : <p className="muted">{tr('DiscussionView.loadingPosts', { value1: <Spinner /> })}</p>}
+            {posts ? free ? <FreeChat discussion={discussion} posts={posts} /> : review ? <ReviewRounds discussion={discussion} posts={posts} /> : research ? <ResearchRounds discussion={discussion} posts={posts} /> : <Rounds discussion={discussion} posts={posts} /> : !outOfReach && <p className="muted">{tr('DiscussionView.loadingPosts', { value1: <Spinner /> })}</p>}
           </div>
           <div className="chat-dock" inert={outOfReach || undefined}>
             {!archived && <DiscussionRequests discussion={discussion} />}

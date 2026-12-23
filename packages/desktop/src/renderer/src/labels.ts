@@ -310,6 +310,7 @@ const REASON_TEXT: Record<string, string> = localized(() => ({
   'browser-tab-not-found': t('labels.tabHasBeenClosed'),
   'browser-not-watching': t('labels.openThisConversationSBrowserPanelFirst'),
   'browser-user-driving': t('labels.youAreControllingThisTab'),
+  'browser-web-pages-only': t('labels.tabOfAnotherComputerOpensOnlyWebPages'),
   'browser-ref-not-found': t('labels.elementIsNoLongerOnThePage'),
   'chat-not-running': t('labels.thisConversationSAgentIsNotRunningIn'),
   'chat-session': t('labels.thisIsNotATerminalPanelShellAnd'),

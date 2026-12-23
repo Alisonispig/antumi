@@ -13,6 +13,11 @@ it('keeps the source plugin explanation when settings are refused', () => {
   expect(reasonText('source-auth-failed', 'token secret detail')).not.toContain('secret')
 })
 
+it('says in the interface\'s language why another computer\'s tab opened no file', () => {
+  const forAgent = 'a tab of another computer opens only web pages (http, https), not files or pages of this computer'
+  expect(reasonText('browser-web-pages-only', forAgent)).toBe('其他电脑的标签页只能打开网页（http、https），不能打开这台电脑上的文件')
+})
+
 it('says a refused memory entry in the user\'s words, with core\'s limits', () => {
   const forAgent = '已有 20 条记忆在等用户确认，先不要再记，等用户处理后再保存'
   expect(reasonText('memory-too-long', forAgent)).toBe('一条记忆最多 400 字。写成一句话，或拆成几条。')

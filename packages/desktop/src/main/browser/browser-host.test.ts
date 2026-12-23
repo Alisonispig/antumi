@@ -20,6 +20,8 @@ type GateListener = (details: { url: string; resourceType: string; webContentsId
 const fake = await vi.hoisted(async () => {
   const { EventEmitter } = await import('node:events')
   const downloads = { dir: '' }
+  // What names resolve to, where that matters.
+  const names = new Map<string, string>()
 
   class FakeSession extends EventEmitter {
     gate: GateListener | null = null
@@ -27,6 +29,7 @@ const fake = await vi.hoisted(async () => {
     cookies: { get: () => Promise<unknown[]> } = { get: async () => [] }
     clearStorageData = vi.fn(async () => {})
     clearCache = async () => {}
+    resolveHost = vi.fn(async (host: string) => ({ endpoints: [{ address: names.get(host) ?? '93.184.216.34' }] }))
     webRequest = {
       onBeforeRequest: (_filter: unknown, listener: GateListener) => { this.gate = listener },
       onBeforeSendHeaders: vi.fn()
@@ -108,7 +111,7 @@ const fake = await vi.hoisted(async () => {
   type Sent = { on: () => void; end: () => void; abort: () => void }
   const request = vi.fn<(options: { session: FakeSession }) => Sent>()
   const shell = { openPath: vi.fn(async (_file: string) => ''), showItemInFolder: vi.fn() }
-  return { downloads, shell, request, sessions, fromPartition, allContents, WebContentsView, BrowserWindow, pageOf }
+  return { downloads, names, shell, request, sessions, fromPartition, allContents, WebContentsView, BrowserWindow, pageOf }
 })
 
 vi.mock('electron', () => ({
@@ -187,6 +190,7 @@ beforeEach(async () => {
   dir = mkdtempSync(path.join(tmpdir(), 'antumi-browser-host-'))
   hostFile = path.join(dir, 'browser', 'host.json')
   fake.downloads.dir = dir
+  fake.names.clear()
   fake.sessions.clear()
   fake.allContents.length = 0
   fake.shell.openPath.mockClear()
@@ -504,6 +508,30 @@ describe('a plugin\'s tab of another machine', () => {
     expect(await load(own, 'http://127.0.0.1:8080/')).toEqual({})
   })
 
+  it('is kept from them behind a public name too, wherever it meets one', async () => {
+    fake.names.set('localtest.me', '127.0.0.1')
+    const a = await join(serverA())
+    const here = await join(machine('local'))
+    const theirs = await open(a)
+    const own = await open(here)
+    await expect(a.link.request('navigate', { tabId: theirs, to: { url: 'https://localtest.me:8443/' } })).rejects.toMatchObject(refused)
+    expect(await load(theirs, 'https://localtest.me:8443/')).toEqual({ cancel: true })
+    expect(await load(theirs, 'https://localtest.me:8443/', 'subFrame')).toEqual({ cancel: true })
+    // The user is not asked about it.
+    expect(a.events.some((event) => event.event === 'hostCheck' && event.host === 'localtest.me')).toBe(false)
+    const site = { id: 'forum', origin: 'https://forum.example', requestOrigins: ['https://localtest.me'], loginPath: '/login' }
+    sessionOf(contentsOf(theirs).session.partition).cookies.get = async () => [{}]
+    fake.request.mockClear()
+    await expect(a.link.request('plugin.session', { key: KEY, site, request: { action: 'request', site: 'forum', origin: 'https://localtest.me', path: '/' } })).rejects.toMatchObject(refused)
+    expect(fake.request).not.toHaveBeenCalled()
+
+    // This computer's own plugin, and a tab that goes out through the server, are not looked up at all.
+    expect(await load(own, 'https://localtest.me:8443/', 'subFrame')).toEqual({})
+    const plain = (await a.link.request('tabs.open', {})).tab.id
+    expect(await load(plain, 'https://localtest.me:8443/', 'subFrame')).toEqual({})
+    for (const tabId of [own, plain]) expect(sessionOf(contentsOf(tabId).session.partition).resolveHost).not.toHaveBeenCalled()
+  })
+
   it('says why, where a redirect took it there', async () => {
     const a = await join(serverA())
     const tabId = await open(a)
@@ -538,7 +566,7 @@ describe('a plugin\'s tab of another machine', () => {
 })
 
 describe('this computer\'s files', () => {
-  const refused = { reason: 'browser-navigation-failed', message: expect.stringContaining('only web pages') }
+  const refused = { reason: 'browser-web-pages-only', message: expect.stringContaining('only web pages') }
 
   it('are out of reach of another machine\'s tab, however it is sent there', async () => {
     const a = await join(serverA())
@@ -643,11 +671,65 @@ describe('one computer under two names', () => {
     expect(downloads(first.partition)).toBe(1)
   })
 
-  it('never has the partition moved from under an open tab, nor from one still opening', async () => {
+  it('passes its open tabs to the name that takes over, as they are, and back', async () => {
+    const put = vi.fn(async () => '/home/a/file.txt')
+    const a = await join(serverA())
+    const kept = await open(a)
+    const shared = (await a.link.request('tabs.open', { conversationId: CONVERSATION })).tab.id
+    const contents = contentsOf(kept.id)
+    const loaded = vi.spyOn(contents, 'loadURL')
+    await host.disconnect('ssh:a')
+    const b = await join({ ...alias(), mirror: put })
+    expect((await b.link.request('tabs.list', {})).tabs.map((tab) => tab.id)).toEqual([kept.id, shared])
+    expect(contentsOf(kept.id)).toBe(contents)
+    expect(loaded).not.toHaveBeenCalled()
+    expect((await open(b)).partition).toBe(kept.partition)
+    expect(contents.session.setProxy).toHaveBeenLastCalledWith({ proxyRules: 'socks5://127.0.0.1:1002', proxyBypassRules: '<-loopback>' })
+    expect(downloads(kept.partition)).toBe(1)
+
+    // What happens in one is told to the new name, whose downloads go where it says.
+    contents.emit('input-event', {}, { type: 'mouseDown' })
+    await vi.waitFor(() => expect(b.events).toContainEqual({ event: 'userInput', tabId: kept.id }))
+    const item = Object.assign(new EventEmitter(), {
+      getFilename: () => 'file.txt', getURL: () => 'http://localhost/file.txt', getReceivedBytes: () => 1, getTotalBytes: () => 1,
+      isPaused: () => false, setSavePath: () => {}, cancel: () => {}
+    })
+    contents.session.emit('will-download', {}, item, contents)
+    item.emit('done', {}, 'completed')
+    await vi.waitFor(async () => expect(await b.link.request('downloads.list', {})).toMatchObject([{ state: 'completed', path: '/home/a/file.txt' }]))
+    expect((await b.link.request('navigate', { tabId: kept.id, to: { url: 'http://localhost:3000/' } })).outcome).toBe('done')
+
+    await host.disconnect('ssh:b')
+    const back = await join(serverA())
+    expect((await back.link.request('tabs.list', {})).tabs).toHaveLength(3)
+    await back.link.request('tabs.close', { tabId: kept.id })
+    // On record for the next run, whichever name is on then.
+    await restart()
+    expect(await partitionIn(alias())).toBe(kept.partition)
+  })
+
+  it('passes no tab of a name still connected, of another computer, or of this computer\'s own name', async () => {
+    const a = await join(serverA())
+    await open(a)
+    expect((await (await join(alias())).link.request('tabs.list', {})).tabs).toEqual([])
+    await host.disconnect('ssh:b')
+    await host.disconnect('ssh:a')
+    expect((await (await join(serverB())).link.request('tabs.list', {})).tabs).toEqual([])
+    const here = await join(machine('local', { hostId: async () => ID_A }))
+    expect((await here.link.request('tabs.list', {})).tabs).toEqual([])
+    const own = await open(here)
+    await host.disconnect('local')
+    const over = await join(machine('ssh:self', { hostId: async () => ID_A }))
+    expect((await over.link.request('tabs.list', {})).tabs.map((tab) => tab.id)).not.toContain(own.id)
+  })
+
+  it('never has the partition moved from under an open tab where the tabs cannot pass', async () => {
     const a = await join(serverA())
     const kept = await open(a)
     await host.disconnect('ssh:a')
-    const b = await join(alias())
+    // It did not say which computer it is as it connected.
+    const says = vi.fn<() => Promise<string | null>>(async () => ID_A).mockResolvedValueOnce(null)
+    const b = await join({ ...alias(), hostId: says })
     const own = await open(b)
     expect(own.partition).not.toBe(kept.partition)
     expect(sessionOf(kept.partition).setProxy).toHaveBeenLastCalledWith({ proxyRules: 'socks5://127.0.0.1:1001', proxyBypassRules: '<-loopback>' })

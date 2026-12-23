@@ -375,6 +375,7 @@
     "noTurnIsCurrentlyRunning": "No turn is currently running",
     "thisRequestIsNoLongerAwaitingAnAnswer": "This request is no longer awaiting an answer",
     "browserIsNotRunning": "Browser is not running",
+    "tabOfAnotherComputerOpensOnlyWebPages": "Tabs of another computer open only web pages (http, https), not files of this computer",
     "theBrowserRunsInTheAntumiAppOpen": "The browser runs in the Antumi app. Open Antumi first",
     "antumiAppAndCoreVersionsDifferUpdateThem": "Antumi app and core versions differ. Update them together",
     "tabHasBeenClosed": "Tab has been closed",
@@ -7480,7 +7481,9 @@
     "cancel": "Cancel",
     "problemSshUnavailable": "No ssh client was found on this computer.",
     "problemSshUnavailableFix": "Antumi uses the system's own OpenSSH client. On Windows, add OpenSSH Client under Settings → System → Optional features, then try again.",
-    "problemSshHostKey": "The host key of {host} has not been accepted yet, or it changed.",
+    "problemSshHostKey": "The host key of {host} has not been accepted yet.",
+    "problemSshHostKeyChanged": "The host key of {host} has changed.",
+    "problemSshHostKeyChangedFix": "ssh refuses to connect while it has another key on record. A reinstalled computer has a new key, but so does one that stands in for it: check with whoever runs it that the change is expected, then remove the old key with this command:",
     "problemSshHostKeyFix": "Connect once from a terminal with the command below, check and accept the host key, then try again. ssh said:",
     "problemSshAuth": "Logging in to {host} asks for a password or passphrase.",
     "problemSshAuthFix": "Antumi can only log in without being asked anything: add your key to ssh-agent (ssh-add), or set the key for this host in ~/.ssh/config. Once ssh logs in from a terminal without asking, try again. ssh said:",
@@ -8632,7 +8635,9 @@
     "copyPageAddress": "Copy Page Address",
     "openDownload": "Open",
     "openDownloadFrom": "Open “{file}”, downloaded in a tab of {host}?",
-    "openDownloadRisk": "It opens on this computer. Open it only if you trust where it came from."
+    "openDownloadRisk": "It opens on this computer. Open it only if you trust where it came from.",
+    "openCopyFrom": "Open “{file}” from {host}?",
+    "openCopyRisk": "Opening a file of this type can run it on this computer. Open it only if you trust it."
   },
   "Webhook": {
     "tab": "Webhook",
@@ -8765,7 +8770,9 @@
     "allComputers": "All computers",
     "showAllComputers": "Show every computer",
     "gaveUp": "Antumi couldn’t reconnect to {host}. This is what it last said; see why and try again in Runtime location.",
-    "outOfReach": "{host} can't be reached. This is what it last said; you can go on once it is back."
+    "outOfReach": "{host} can't be reached. This is what it last said; you can go on once it is back.",
+    "outOfReachBlank": "{host} can't be reached, and what is here had not been loaded yet. It shows once {host} is back.",
+    "gaveUpBlank": "Antumi couldn’t reconnect to {host}, and what is here had not been loaded yet. It shows once {host} is back; see why and try again in Runtime location."
   },
   "HostFilter": {
     "some": "{shown} of {total} computers"

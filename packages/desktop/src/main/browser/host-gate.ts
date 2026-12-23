@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { CallbackResponse, WebRequestFilter } from 'electron'
 import { BROWSER_HOST_DECISION_WAIT_MS, isLocalHost, type BrowserNavigationOutcome } from '@antumi/protocol'
 import type { HostKey } from '../../shared/backend-location'
-import { isPageAddress, refusedFromElsewhere } from './own-network'
+import { isPageAddress, NearNames, refusedFromElsewhere, type NameResolver } from './own-network'
 import type { Tab } from './tabs'
 
 export type HostCheck = { checkId: string; tabId: string; conversationId: string | null; host: string; url: string }
@@ -16,7 +16,7 @@ export type GateOutcome = BrowserNavigationOutcome | 'refused'
 export type TabReach = 'here' | 'elsewhere' | 'plugin-elsewhere'
 
 type GatedRequest = { url: string; resourceType: string; webContentsId?: number }
-export type GatedSession = {
+export type GatedSession = NameResolver & {
   webRequest: { onBeforeRequest(filter: WebRequestFilter, listener: (details: GatedRequest, callback: (response: CallbackResponse) => void) => void): void }
 }
 
@@ -50,6 +50,7 @@ export class HostGate {
   // Why the tab's last navigation was stopped, for the navigate call to report.
   private readonly blocked = new Map<string, GateOutcome>()
   private readonly sessions = new WeakMap<GatedSession, TabReach>()
+  private readonly names = new NearNames()
 
   constructor(
     private readonly tabOf: (webContentsId: number) => GatedTab | null,
@@ -63,32 +64,48 @@ export class HostGate {
     if (this.sessions.get(session) === reach) return
     this.sessions.set(session, reach)
     session.webRequest.onBeforeRequest(reach === 'here' ? { urls: ['http://*/*', 'https://*/*'], types: ['mainFrame'] } : { urls: ['<all_urls>'], types: ['mainFrame', 'subFrame'] }, (request, callback) => {
+      const refuse = (tab: GatedTab | null) => {
+        if (tab && !tab.popup && request.resourceType === 'mainFrame') this.blocked.set(tab.id, 'refused')
+        callback({ cancel: true })
+      }
+      const tabNow = () => request.webContentsId === undefined ? null : this.tabOf(request.webContentsId)
       if (refused(reach, request.url)) {
-        const tab = request.webContentsId === undefined ? null : this.tabOf(request.webContentsId)
+        const tab = tabNow()
         // The developer tools of a tab are a page of its session, and no tab.
         if (!tab && request.url.startsWith('devtools://')) {
           callback({})
           return
         }
-        if (tab && !tab.popup && request.resourceType === 'mainFrame') this.blocked.set(tab.id, 'refused')
-        callback({ cancel: true })
+        refuse(tab)
         return
       }
-      const host = gatedHost(request)
-      const tab = host && request.webContentsId !== undefined ? this.tabOf(request.webContentsId) : null
-      if (!host || !tab) {
-        callback({})
-        return
-      }
-      void this.check(tab.host, { checkId: randomUUID(), tabId: tab.id, conversationId: tab.conversationId, host, url: request.url }).then((outcome) => {
-        if (outcome === 'done') {
-          callback({})
-        } else {
-          if (!tab.popup) this.blocked.set(tab.id, outcome)
-          callback({ cancel: true })
-        }
-      })
+      if (reach === 'plugin-elsewhere' && /^https?:/i.test(request.url)) {
+        void this.names.leadsHere(request.url, session).then((near) => near ? refuse(tabNow()) : this.pass(request, callback))
+      } else this.pass(request, callback)
     })
+  }
+
+  // Lets a request through, a top frame's once core has said so.
+  private pass(request: GatedRequest, callback: (response: CallbackResponse) => void): void {
+    const host = gatedHost(request)
+    const tab = host && request.webContentsId !== undefined ? this.tabOf(request.webContentsId) : null
+    if (!host || !tab) {
+      callback({})
+      return
+    }
+    void this.check(tab.host, { checkId: randomUUID(), tabId: tab.id, conversationId: tab.conversationId, host, url: request.url }).then((outcome) => {
+      if (outcome === 'done') {
+        callback({})
+      } else {
+        if (!tab.popup) this.blocked.set(tab.id, outcome)
+        callback({ cancel: true })
+      }
+    })
+  }
+
+  // Whether an address a plugin of another machine's asks for leads to this computer after all.
+  leadsHere(url: string, session: NameResolver): Promise<boolean> {
+    return this.names.leadsHere(url, session)
   }
 
   private check(host: HostKey, check: HostCheck): Promise<BrowserNavigationOutcome> {

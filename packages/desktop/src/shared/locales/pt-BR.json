@@ -375,6 +375,7 @@
     "noTurnIsCurrentlyRunning": "Nenhum turno está em execução no momento",
     "thisRequestIsNoLongerAwaitingAnAnswer": "Esta solicitação não está mais aguardando resposta",
     "browserIsNotRunning": "O navegador não está funcionando",
+    "tabOfAnotherComputerOpensOnlyWebPages": "As abas de outro computador abrem apenas páginas da web (http, https), não arquivos deste computador",
     "theBrowserRunsInTheAntumiAppOpen": "O navegador é executado no aplicativo Antumi. Abra Antumi primeiro",
     "antumiAppAndCoreVersionsDifferUpdateThem": "Antumi as versões do aplicativo e do núcleo são diferentes. Atualize-os juntos",
     "tabHasBeenClosed": "A guia foi fechada",
@@ -7480,7 +7481,9 @@
     "cancel": "Cancelar",
     "problemSshUnavailable": "Nenhum cliente ssh foi encontrado neste computador.",
     "problemSshUnavailableFix": "Antumi usa o próprio cliente OpenSSH do sistema. Em Windows, adicione OpenSSH Client em Configurações → Sistema → Recursos opcionais e tente novamente.",
-    "problemSshHostKey": "A chave do host {host} ainda não foi aceita ou foi alterada.",
+    "problemSshHostKey": "A chave do host {host} ainda não foi aceita.",
+    "problemSshHostKeyChanged": "A chave do host {host} mudou.",
+    "problemSshHostKeyChangedFix": "O ssh recusa a conexão enquanto tiver outra chave registrada. Um computador reinstalado tem uma chave nova, mas um que se passe por ele também: confirme com quem o administra que a mudança é esperada e remova a chave antiga com este comando:",
     "problemSshHostKeyFix": "Conecte-se uma vez a partir de um terminal com o comando abaixo, verifique e aceite a chave do host e tente novamente. ssh disse:",
     "problemSshAuth": "Fazer login em {host} solicita uma senha ou frase secreta.",
     "problemSshAuthFix": "Antumi só pode fazer login sem que nada seja solicitado: adicione sua chave ao ssh-agent (ssh-add) ou defina a chave para este host em ~/.ssh/config. Assim que o ssh fizer login em um terminal sem perguntar, tente novamente. ssh disse:",
@@ -8632,7 +8635,9 @@
     "copyPageAddress": "Copiar endereço da página",
     "openDownload": "Abrir",
     "openDownloadFrom": "Abrir “{file}”, baixado em uma aba de {host}?",
-    "openDownloadRisk": "O arquivo será aberto neste computador. Abra somente se você confiar na origem."
+    "openDownloadRisk": "O arquivo será aberto neste computador. Abra somente se você confiar na origem.",
+    "openCopyFrom": "Abrir “{file}” de {host}?",
+    "openCopyRisk": "Abrir um arquivo deste tipo pode executá-lo neste computador. Abra somente se você confiar nele."
   },
   "Webhook": {
     "tab": "Webhook",
@@ -8765,7 +8770,9 @@
     "allComputers": "Todos os computadores",
     "showAllComputers": "Mostrar todos os computadores",
     "gaveUp": "O Antumi não conseguiu se reconectar a {host}. Isto é o que ele informou por último; veja o motivo e tente novamente em Localização do tempo de execução.",
-    "outOfReach": "{host} está fora de alcance. Isto é o último estado conhecido; continue quando a conexão voltar."
+    "outOfReach": "{host} está fora de alcance. Isto é o último estado conhecido; continue quando a conexão voltar.",
+    "outOfReachBlank": "{host} está fora de alcance, e o conteúdo daqui ainda não tinha sido carregado. Ele aparecerá quando a conexão voltar.",
+    "gaveUpBlank": "O Antumi não conseguiu se reconectar a {host}, e o conteúdo daqui ainda não tinha sido carregado. Ele aparecerá quando a conexão voltar; veja o motivo e tente novamente em Localização do tempo de execução."
   },
   "HostFilter": {
     "some": "{shown} de {total} computadores"

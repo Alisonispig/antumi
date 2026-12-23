@@ -366,6 +366,7 @@ export interface MessageValues {
   "labels.noTurnIsCurrentlyRunning": NoValues
   "labels.thisRequestIsNoLongerAwaitingAnAnswer": NoValues
   "labels.browserIsNotRunning": NoValues
+  "labels.tabOfAnotherComputerOpensOnlyWebPages": NoValues
   "labels.theBrowserRunsInTheAntumiAppOpen": NoValues
   "labels.antumiAppAndCoreVersionsDifferUpdateThem": NoValues
   "labels.tabHasBeenClosed": NoValues
@@ -6842,6 +6843,8 @@ export interface MessageValues {
   "BackendLocation.problemSshUnavailable": NoValues
   "BackendLocation.problemSshUnavailableFix": NoValues
   "BackendLocation.problemSshHostKey": { host: unknown }
+  "BackendLocation.problemSshHostKeyChanged": { host: unknown }
+  "BackendLocation.problemSshHostKeyChangedFix": NoValues
   "BackendLocation.problemSshHostKeyFix": NoValues
   "BackendLocation.problemSshAuth": { host: unknown }
   "BackendLocation.problemSshAuthFix": NoValues
@@ -7934,6 +7937,8 @@ export interface MessageValues {
   "Native.openDownload": NoValues
   "Native.openDownloadFrom": { file: unknown; host: unknown }
   "Native.openDownloadRisk": NoValues
+  "Native.openCopyFrom": { file: unknown; host: unknown }
+  "Native.openCopyRisk": NoValues
   "Webhook.tab": NoValues
   "Webhook.add": NoValues
   "Webhook.editTitle": NoValues
@@ -8059,6 +8064,8 @@ export interface MessageValues {
   "HostMark.showAllComputers": NoValues
   "HostMark.gaveUp": { host: unknown }
   "HostMark.outOfReach": { host: unknown }
+  "HostMark.outOfReachBlank": { host: unknown }
+  "HostMark.gaveUpBlank": { host: unknown }
   "HostFilter.some": { shown: unknown; total: unknown }
   "LaterHosts.groupByComputer": NoValues
   "HostChoice.thisComputersOwn": NoValues

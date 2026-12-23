@@ -133,7 +133,7 @@ describe('a session on a server that was up', () => {
 
   it('says a changed host key as it does at a first start', async () => {
     const { lost, problem } = await broken({ stderr: CHANGED, code: 255 })
-    expect(lost).toHaveBeenCalledWith({ kind: 'ssh-host-key', detail: expect.stringContaining('IDENTIFICATION HAS CHANGED') })
+    expect(lost).toHaveBeenCalledWith({ kind: 'ssh-host-key', detail: expect.stringContaining('IDENTIFICATION HAS CHANGED'), changed: { name: null, file: null } })
     expect(problem).toHaveBeenCalledWith(lost.mock.calls[0]?.[0])
   })
 
