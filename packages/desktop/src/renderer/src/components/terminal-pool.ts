@@ -224,6 +224,24 @@ export function acquirePooledTerminal(hostKey: HostKey, rpc: RpcConnection, sess
     void rpc.call('sessions.resize', { sessionId, cols, rows }).catch(() => {})
   }
 
+  const atEnd = () => {
+    const { viewportY, baseY } = current.term.buffer.active
+    return viewportY >= baseY
+  }
+
+  // Output that lands before xterm has drawn its new size leaves the view a row or two short of the
+  // end, which xterm takes for the user scrolling up. Two frames on, the size is drawn.
+  let endFrame: number | null = null
+  const stayAtEnd = () => {
+    if (endFrame !== null) cancelAnimationFrame(endFrame)
+    endFrame = requestAnimationFrame(() => {
+      endFrame = requestAnimationFrame(() => {
+        endFrame = null
+        current.term.scrollToBottom()
+      })
+    })
+  }
+
   const fitIfNeeded = (): boolean => {
     const width = current.host.clientWidth
     const height = current.host.clientHeight
@@ -232,15 +250,19 @@ export function acquirePooledTerminal(hostKey: HostKey, rpc: RpcConnection, sess
     current.lastWidth = width
     current.lastHeight = height
     current.needsRefit = false
+    const wasAtEnd = endFrame !== null || atEnd()
     current.fit.fit()
+    if (wasAtEnd) stayAtEnd()
     return true
   }
 
   const resizedOnAcquire = fitIfNeeded()
   if (reused) {
     // Removing a scrollable element from the DOM resets scrollTop to 0; restore xterm's viewport.
-    if (current.savedScroll.atBottom) current.term.scrollToBottom()
-    else current.term.scrollToLine(current.savedScroll.viewportY)
+    if (current.savedScroll.atBottom) {
+      current.term.scrollToBottom()
+      stayAtEnd()
+    } else current.term.scrollToLine(current.savedScroll.viewportY)
     current.term.refresh(0, Math.max(0, current.term.rows - 1))
   }
   if (resizedOnAcquire) sendSize(true)
@@ -286,11 +308,11 @@ export function acquirePooledTerminal(hostKey: HostKey, rpc: RpcConnection, sess
       clearTimeout(resizeTimer)
       observer.disconnect()
       current.onActiveLayoutChange = null
-      const buffer = current.term.buffer.active
       current.savedScroll = {
-        viewportY: buffer.viewportY,
-        atBottom: buffer.viewportY >= buffer.baseY
+        viewportY: current.term.buffer.active.viewportY,
+        atBottom: endFrame !== null || atEnd()
       }
+      if (endFrame !== null) cancelAnimationFrame(endFrame)
       unregisterShownTerminal(sessionId, current.term)
       current.host.remove()
       current.active = false
