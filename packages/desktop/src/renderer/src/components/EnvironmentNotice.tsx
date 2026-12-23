@@ -1,6 +1,7 @@
 import { t } from '../i18n'
 import { blocksEverything, environmentProblems } from '@antumi/protocol'
-import { setSettingsOpen, useCore } from '../core-store'
+import { useCore } from '../core-store'
+import { setSettingsOpen } from '../window-store'
 import { problemText } from '../environment-text'
 import { PulseIcon } from './icons'
 import { usePreferences } from '../preferences'

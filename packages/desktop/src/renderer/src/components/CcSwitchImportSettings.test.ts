@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { createRpcClient, type RpcConnection } from '@antumi/protocol'
 import { useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { setLocale } from '../i18n'
 import { ModelProviderSettings } from './ModelProviderSettings'
 import { CcSwitchImportSettings } from './CcSwitchImportSettings'
@@ -19,6 +20,7 @@ vi.mock('zustand', async (original) => {
 beforeEach(() => {
   setLocale('zh-CN')
   useCore.setState({ ...useCore.getInitialState(), connection: 'connected' }, true)
+  useWindow.setState(useWindow.getInitialState(), true)
 })
 
 describe('CC Switch import entry', () => {

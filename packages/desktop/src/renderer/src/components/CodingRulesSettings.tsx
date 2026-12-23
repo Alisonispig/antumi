@@ -21,11 +21,11 @@ import {
   reorderCodingRules,
   saveCodingRule,
   setChatSettings,
-  showError,
   useCodingRulesEnabled,
   useCore,
   watchCodingRules
 } from '../core-store'
+import { showError } from '../window-store'
 import {
   CODING_RULE_IMPORT_ACCEPT,
   importCodingRulesFromFile,

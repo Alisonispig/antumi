@@ -6,7 +6,8 @@ import { RouteBadge } from './RouteBadge'
 import { useHelper, useHelperSupported } from '../helper-conversations'
 import { useCallback, useEffect, useState, type DragEvent } from 'react'
 import { usePlans } from '../chat-state'
-import { markRoutineRunSeen, openBeside, openOverview, selectConversation, selectDiscussion, setConversationInspectorOpen, setRoutinesOpen, showConversationRules, useCodingRulesEnabled, useConversationRuleSnapshots, useCore, useWireLogShown } from '../core-store'
+import { markRoutineRunSeen, openBeside, selectConversation, useCodingRulesEnabled, useConversationRuleSnapshots, useCore, useWireLogShown } from '../core-store'
+import { openOverview, selectDiscussion, setConversationInspectorOpen, setRoutinesOpen, showConversationRules, useWindow } from '../window-store'
 import { summarizeConversationRules } from '../coding-rules-presentation'
 import { ChatRulesChip } from './ChatRulesChip'
 import { conversationState } from '../conversation-state'
@@ -81,7 +82,7 @@ export function ConversationView({ id, pane }: { id: string; pane?: Conversation
   const [busy, setBusy] = useState(false)
   const [handoffOpen, setHandoffOpen] = useState(false)
   const reuseSupported = useReuseConversationSupported()
-  const inspectorOpen = useCore((state) => state.conversationInspectorOpen)
+  const inspectorOpen = useWindow((state) => state.conversationInspectorOpen)
   const [panelRatio, setPanelRatio] = useState(DEFAULT_SIDE_PANEL_RATIO)
   const { hasPanel, wire, todoLeft, hint } = useConversationPanel(conversation)
   // A conversation dragged from the list over the right half opens there, beside this one.

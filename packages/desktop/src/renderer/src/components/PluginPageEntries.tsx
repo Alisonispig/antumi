@@ -1,4 +1,5 @@
-import { openPluginPage, useCore, usePluginPagesSupported } from '../core-store'
+import { useCore, usePluginPagesSupported } from '../core-store'
+import { openPluginPage, useWindow } from '../window-store'
 import { useLocale } from '../i18n'
 import { availablePluginPages, pluginPageLabel } from '../plugin-pages'
 import { PluginIconMark } from './PluginIconMark'
@@ -7,7 +8,7 @@ import { PluginIconMark } from './PluginIconMark'
 export function PluginPageEntries() {
   const supported = usePluginPagesSupported()
   const plugins = useCore((s) => s.plugins)
-  const open = useCore((s) => s.section === 'plugin' && !s.settingsOpen && !s.overviewOpen && !s.inboxOpen && !s.worktreesOpen && !s.routinesOpen ? s.pluginPage : null)
+  const open = useWindow((s) => s.section === 'plugin' && !s.settingsOpen && !s.overviewOpen && !s.inboxOpen && !s.worktreesOpen && !s.routinesOpen ? s.pluginPage : null)
   const language = useLocale((s) => s.language)
   if (!supported) return null
   return <>{availablePluginPages(plugins).map((entry) => {

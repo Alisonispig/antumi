@@ -3,6 +3,7 @@ import { createRpcClient, MAX_CHAT_IMAGES, type RpcConnection } from '@antumi/pr
 import { composerDraft, queueEditsOf, saveComposerDraft } from './composer-drafts'
 import { editInComposer, takeComposerInsertions } from './composer-insertions'
 import { useCore } from './core-store'
+import { useWindow } from './window-store'
 import { beginQueuedEdit, recoverQueuedEdit } from './queued-message-edits'
 import { editMessage, endMessageEdit } from './message-edits'
 
@@ -11,7 +12,8 @@ const image = (n: number) => ({ id: n.toString(16).padStart(64, '0') + '.png', w
 
 afterEach(() => {
   takeComposerInsertions(id)
-  useCore.setState({ rpc: null, error: null })
+  useCore.setState({ rpc: null })
+  useWindow.setState({ error: null })
   vi.unstubAllGlobals()
 })
 

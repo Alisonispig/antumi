@@ -111,6 +111,7 @@ vi.mock('./components/ChatPicker', async (importOriginal) => ({
 vi.mock('./components/ModelRoutePicker', () => ({ ModelRoutePicker: vi.fn(() => null) }))
 
 import { useCore } from './core-store'
+import { useWindow } from './window-store'
 import { useProviderCatalogState, type AgentCatalogState } from './agent-models'
 import { ModelRoutePicker } from './components/ModelRoutePicker'
 import { ChatOptionsBar } from './components/ChatOptionsBar'
@@ -190,6 +191,7 @@ async function flush() {
 beforeEach(() => {
   latest = null
   useCore.setState({ ...useCore.getInitialState(), modelProviders: [makeProvider(1)] }, true)
+  useWindow.setState(useWindow.getInitialState(), true)
 })
 
 afterEach(() => {

@@ -28,7 +28,8 @@ import {
   type UsageForecast,
   type UsageWindow
 } from '@antumi/protocol'
-import { activateAccount, openUsageCard, refreshUsage, setSettingsOpen, spendResetCredit, useCore } from '../core-store'
+import { activateAccount, refreshUsage, spendResetCredit, useCore } from '../core-store'
+import { openUsageCard, setSettingsOpen, useWindow } from '../window-store'
 import { accountName, accountsOf } from '../agent-accounts'
 import { useInstalledAgents } from '../installed-agents'
 import { agentLabel } from '../labels'
@@ -582,7 +583,7 @@ function UsageSegment({ usage, now }: { usage: AgentUsage; now: number }) {
   const adviceOn = usePreferences((s) => s.quotaAdvice)
   const allUsage = useCore((s) => s.usage)
   const installed = useInstalledAgents()
-  const requested = useCore((s) => s.usageCardAgent === usage.agent)
+  const requested = useWindow((s) => s.usageCardAgent === usage.agent)
   const allAccounts = useCore((s) => s.accounts)
   const accounts = accountsOf(allAccounts, usage.agent)
   const shownAccount = accounts.length > 1 ? accounts.find((account) => account.id === usageAccount(usage)) : undefined

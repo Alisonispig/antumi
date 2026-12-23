@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { DiscussionPreset, createRpcClient, type ChatCatalog, type ModelProvider, type RpcConnection } from '@antumi/protocol'
 import { useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { setLocale } from '../i18n'
 import { DEFAULT_PREFERENCES, usePreferences } from '../preferences'
 import { AgentsPageHeader } from './AgentsPageHeader'
@@ -67,6 +68,7 @@ beforeEach(() => {
     connection: 'connected',
     rpc: connection(['discussion-formats', 'discussion-requirements', 'discussion-model-providers', 'discussion-presets'])
   }, true)
+  useWindow.setState(useWindow.getInitialState(), true)
   usePreferences.setState(DEFAULT_PREFERENCES, true)
   setLocale('zh-CN')
 })

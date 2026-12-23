@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { AgentKind, AgentProfile, CodingRulesPreview } from '@antumi/protocol'
 import {
-  openCodingRulesSettings,
   previewCodingRules,
   useCodingRulesEnabled,
   useCore,
   watchCodingRules
 } from '../core-store'
+import { openCodingRulesSettings } from '../window-store'
 import { deliveryLabel, precedenceLabel, scopeLabel } from '../coding-rules-presentation'
 import { t } from '../i18n'
 import { Popover } from './Popover'

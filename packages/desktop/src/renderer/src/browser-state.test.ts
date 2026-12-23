@@ -1,12 +1,14 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { Task, type BrowserTab } from '@antumi/protocol'
-import { ALL_TABS, browserPanelScope, dockScope, dockTabs, fileUrl, firstBrowserCall, focusBrowserTab, receiveAllBrowserTabs, receiveBrowserTabs, selectAfter, selectBrowserTab, useBrowserDetour, useBrowserTabs, USER_TABS } from './browser-state'
-import { openConversationDraft, selectConversation, selectTask, setTerminalMaximized, useCore } from './core-store'
+import { ALL_TABS, followedBrowserScope, dockScope, dockTabs, fileUrl, firstBrowserCall, focusBrowserTab, receiveAllBrowserTabs, receiveBrowserTabs, selectAfter, selectBrowserTab, useBrowserDetour, useBrowserTabs, USER_TABS } from './browser-state'
+import { openConversationDraft, selectConversation, selectTask, useCore } from './core-store'
+import { setTerminalMaximized, useWindow } from './window-store'
 
 const tab = (id: string, active = false): BrowserTab => ({ id, conversationId: 'c', url: 'http://localhost/', title: '', loading: false, active, userDriving: false, agentActing: false, viewport: null, createdAt: 1 })
 
 beforeEach(() => {
   useCore.setState(useCore.getInitialState(), true)
+  useWindow.setState(useWindow.getInitialState(), true)
   useBrowserTabs.setState({}, true)
   useBrowserDetour.setState({ detour: null })
 })
@@ -37,8 +39,8 @@ describe('the scope of every tab', () => {
 })
 
 describe('the docked browser follows navigation', () => {
-  const selectedTab = () => useBrowserTabs.getState()[browserPanelScope(useCore.getState())]?.selectedId ?? null
-  const panelSelectedTab = () => dockTabs(useBrowserTabs.getState(), browserPanelScope(useCore.getState())).selectedId
+  const selectedTab = () => useBrowserTabs.getState()[followedBrowserScope()]?.selectedId ?? null
+  const panelSelectedTab = () => dockTabs(useBrowserTabs.getState(), followedBrowserScope()).selectedId
   const personalTab = { ...tab('personal', true), conversationId: null }
 
   it('restores the selected tab across conversation and development entries', () => {
@@ -98,7 +100,7 @@ describe('the docked browser follows navigation', () => {
   })
 
   it('keeps the user\'s own tab in view when the chat\'s first tab arrives', () => {
-    useCore.setState({ browserPanelOpen: true, utilityPanelOrder: ['browser'] })
+    useWindow.setState({ browserPanelOpen: true, utilityPanelOrder: ['browser'] })
     receiveBrowserTabs(null, [{ ...tab('personal', true), conversationId: null }])
     selectConversation('c')
     expect(panelSelectedTab()).toBe('personal')
@@ -108,7 +110,7 @@ describe('the docked browser follows navigation', () => {
   })
 
   it('keeps the personal tab when the chat\'s first tab arrives after an empty list', () => {
-    useCore.setState({ browserPanelOpen: true, utilityPanelOrder: ['browser'] })
+    useWindow.setState({ browserPanelOpen: true, utilityPanelOrder: ['browser'] })
     receiveBrowserTabs(null, [{ ...tab('personal', true), conversationId: null }])
     selectConversation('c')
     receiveBrowserTabs('c', [])
@@ -117,7 +119,7 @@ describe('the docked browser follows navigation', () => {
   })
 
   it('follows the personal tab the user picked last once an empty chat gets none', () => {
-    useCore.setState({ browserPanelOpen: true, utilityPanelOrder: ['browser'] })
+    useWindow.setState({ browserPanelOpen: true, utilityPanelOrder: ['browser'] })
     receiveBrowserTabs(null, [{ ...tab('p1', true), conversationId: null }, { ...tab('p2'), conversationId: null }])
     selectConversation('c')
     expect(panelSelectedTab()).toBe('p1')
@@ -129,7 +131,7 @@ describe('the docked browser follows navigation', () => {
   })
 
   it('follows the personal tab picked elsewhere once the chat\'s own tabs all close', () => {
-    useCore.setState({ browserPanelOpen: true, utilityPanelOrder: ['browser'] })
+    useWindow.setState({ browserPanelOpen: true, utilityPanelOrder: ['browser'] })
     receiveAllBrowserTabs([
       { ...tab('own', true), conversationId: 'c' },
       { ...tab('p1', true), conversationId: null },
@@ -153,13 +155,13 @@ describe('the docked browser follows navigation', () => {
   })
 
   it('shows the chat\'s own tab when its first tab arrives while the panel is closed', () => {
-    useCore.setState({ browserPanelOpen: true, utilityPanelOrder: ['browser'] })
+    useWindow.setState({ browserPanelOpen: true, utilityPanelOrder: ['browser'] })
     receiveBrowserTabs(null, [{ ...tab('personal', true), conversationId: null }])
     selectConversation('c')
     expect(panelSelectedTab()).toBe('personal')
-    useCore.setState({ browserPanelOpen: false })
+    useWindow.setState({ browserPanelOpen: false })
     receiveBrowserTabs('c', [{ ...tab('agent', true), conversationId: 'c' }])
-    useCore.setState({ browserPanelOpen: true })
+    useWindow.setState({ browserPanelOpen: true })
     expect(panelSelectedTab()).toBe('agent')
   })
 
@@ -167,7 +169,7 @@ describe('the docked browser follows navigation', () => {
     ['a notification', (agent: BrowserTab) => receiveBrowserTabs('c', [agent])],
     ['the full list', (agent: BrowserTab) => receiveAllBrowserTabs([personalTab, agent])]
   ] as const)('shows the chat’s first tab received through %s while another panel is maximized', (_source, receive) => {
-    useCore.setState({ browserPanelOpen: true, terminalPanelOpen: true, utilityPanelOrder: ['browser', 'terminal'] })
+    useWindow.setState({ browserPanelOpen: true, terminalPanelOpen: true, utilityPanelOrder: ['browser', 'terminal'] })
     receiveBrowserTabs(null, [personalTab])
     selectConversation('c')
     expect(panelSelectedTab()).toBe('personal')
@@ -179,13 +181,13 @@ describe('the docked browser follows navigation', () => {
 
   // The app hides the dock when detaching; the flag pair pins the extra guard.
   it('shows the chat\'s own tab when the browser is in a window of its own', () => {
-    useCore.setState({ browserPanelOpen: true, utilityPanelOrder: ['browser'] })
+    useWindow.setState({ browserPanelOpen: true, utilityPanelOrder: ['browser'] })
     receiveBrowserTabs(null, [{ ...tab('personal', true), conversationId: null }])
     selectConversation('c')
     expect(panelSelectedTab()).toBe('personal')
-    useCore.setState({ panelWindows: ['browser'] })
+    useWindow.setState({ panelWindows: ['browser'] })
     receiveBrowserTabs('c', [{ ...tab('agent', true), conversationId: 'c' }])
-    useCore.setState({ panelWindows: [] })
+    useWindow.setState({ panelWindows: [] })
     expect(panelSelectedTab()).toBe('agent')
   })
 
@@ -214,7 +216,7 @@ describe('the docked browser follows navigation', () => {
   })
 
   it('keeps the shown tab when the full watch answers again', () => {
-    useCore.setState({ browserPanelOpen: true, utilityPanelOrder: ['browser'] })
+    useWindow.setState({ browserPanelOpen: true, utilityPanelOrder: ['browser'] })
     receiveBrowserTabs(null, [{ ...tab('personal', true), conversationId: null }])
     selectConversation('c')
     expect(panelSelectedTab()).toBe('personal')
@@ -250,7 +252,7 @@ describe('the docked browser follows navigation', () => {
   })
 
   it('remembers a personal tab asked for by name before its list arrives', () => {
-    useCore.setState({ browserPanelOpen: true, utilityPanelOrder: ['browser'] })
+    useWindow.setState({ browserPanelOpen: true, utilityPanelOrder: ['browser'] })
     selectConversation('c')
     focusBrowserTab('p2')
     receiveBrowserTabs(null, [{ ...tab('p1', true), conversationId: null }, { ...tab('p2'), conversationId: null }])
@@ -263,11 +265,11 @@ describe('the docked browser follows navigation', () => {
     receiveAllBrowserTabs([tab('mine'), { ...tab('theirs'), conversationId: 'x' }])
     selectConversation('c')
     focusBrowserTab('theirs')
-    expect(dockScope(useCore.getState())).toBe('x')
+    expect(dockScope(useWindow.getState(), useCore.getState())).toBe('x')
     expect(useBrowserTabs.getState()['x']?.selectedId).toBe('theirs')
     selectConversation('other')
     selectConversation('c')
-    expect(dockScope(useCore.getState())).toBe('c')
+    expect(dockScope(useWindow.getState(), useCore.getState())).toBe('c')
     expect(selectedTab()).toBe('mine')
   })
 })

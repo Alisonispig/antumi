@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { createRpcClient, type ChatSettings, type RpcConnection } from '@antumi/protocol'
 import { useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { WorktreeRootSettings } from './WorktreeRootSettings'
 
 // Read the live store instead of Zustand's fixed SSR hydration snapshot.
@@ -23,7 +24,7 @@ function connect(features: string[], settings: Partial<ChatSettings>): void {
 }
 
 const render = () => renderToStaticMarkup(createElement(WorktreeRootSettings))
-beforeEach(() => useCore.setState(useCore.getInitialState(), true))
+beforeEach(() => { useCore.setState(useCore.getInitialState(), true); useWindow.setState(useWindow.getInitialState(), true) })
 
 describe('worktree location settings', () => {
   it('shows the default folder as the default, with nothing to restore', () => {

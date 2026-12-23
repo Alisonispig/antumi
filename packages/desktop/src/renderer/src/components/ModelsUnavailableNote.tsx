@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { AgentKind } from '@antumi/protocol'
-import { setSettingsOpen, useCore } from '../core-store'
+import { useCore } from '../core-store'
+import { setSettingsOpen } from '../window-store'
 import { checkStatusText } from '../environment-text'
 import { t } from '../i18n'
 import { reasonText } from '../labels'

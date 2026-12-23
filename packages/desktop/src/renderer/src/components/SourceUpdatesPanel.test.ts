@@ -3,7 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import type { StateCreator } from 'zustand'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRpcClient, Task, type Conversation, type RpcConnection, type SourceUpdateSummary } from '@antumi/protocol'
-import { showSourceUpdates, useCore } from '../core-store'
+import { useCore } from '../core-store'
+import { showSourceUpdates, useWindow } from '../window-store'
 import { useConfirmDialog } from '../confirm-dialog'
 import { AllowReplies, allowReplies, SourceCommentBadge, SourceUpdatesButton, SourceUpdatesPanel } from './SourceUpdatesPanel'
 import { ConversationInspector } from './ConversationInspector'
@@ -33,7 +34,7 @@ function connect(features = ['source-comments-v1']) {
   const rpc: RpcConnection = { ...client, features, close: () => {}, closed: new Promise(() => {}) }
   useCore.setState({ rpc, sourceUpdates: { 'conversation:one': initial } })
 }
-beforeEach(() => { useCore.setState(useCore.getInitialState(), true); connect() })
+beforeEach(() => { useCore.setState(useCore.getInitialState(), true); useWindow.setState(useWindow.getInitialState(), true); connect() })
 
 describe('issue update entry', () => {
   it('keeps the unread count separate from comments not sent to the agent', () => {
@@ -74,12 +75,12 @@ describe('issue update entry', () => {
   })
 
   it('opens the owning inspector without changing the other inspector or marking comments read', () => {
-    useCore.setState({ taskInspectorTab: 'branch', conversationInspectorTab: 'plan' })
+    useWindow.setState({ taskInspectorTab: 'branch', conversationInspectorTab: 'plan' })
     showSourceUpdates(target)
-    expect(useCore.getState()).toMatchObject({ conversationInspectorOpen: true, conversationInspectorTab: 'source', inspectorOpen: false, taskInspectorTab: 'branch' })
+    expect(useWindow.getState()).toMatchObject({ conversationInspectorOpen: true, conversationInspectorTab: 'source', inspectorOpen: false, taskInspectorTab: 'branch' })
     expect(useCore.getState().sourceUpdates['conversation:one']).toEqual(initial)
     showSourceUpdates({ kind: 'task', id: 'task' })
-    expect(useCore.getState()).toMatchObject({ inspectorOpen: true, taskInspectorTab: 'source' })
+    expect(useWindow.getState()).toMatchObject({ inspectorOpen: true, taskInspectorTab: 'source' })
   })
 })
 
@@ -104,7 +105,8 @@ describe('source inspector availability', () => {
   })
 
   it('offers source details without a repository, plan, todo or helper in both inspectors', () => {
-    useCore.setState({ conversations: { one: conversation }, tasks: { task }, sourceUpdates: { 'conversation:one': initial, 'task:task': { ...initial, target: { kind: 'task', id: task.id } } }, conversationInspectorTab: 'source', taskInspectorTab: 'source' })
+    useCore.setState({ conversations: { one: conversation }, tasks: { task }, sourceUpdates: { 'conversation:one': initial, 'task:task': { ...initial, target: { kind: 'task', id: task.id } } } })
+    useWindow.setState({ conversationInspectorTab: 'source', taskInspectorTab: 'source' })
     expect(conversationSurface(conversation).sourceUpdates).toEqual(target)
     expect(conversationSurface({ ...conversation, source: null }).sourceUpdates).toBeUndefined()
     const renderAvailability = () => String(useConversationPanel(conversation).hasPanel)

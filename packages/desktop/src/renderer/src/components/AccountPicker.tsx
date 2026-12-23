@@ -1,6 +1,7 @@
 import { getLocale, t } from '../i18n'
 import { accountAuthState, accountsSupported, activeAccount, agentDescriptor, type AgentAccount, type AgentAccounts, type AgentKind } from '@antumi/protocol'
-import { setSettingsOpen, useCore } from '../core-store'
+import { useCore } from '../core-store'
+import { setSettingsOpen } from '../window-store'
 import { accountName, accountsOf } from '../agent-accounts'
 import { ChatPicker, type PickerOption, type PickerSize } from './ChatPicker'
 

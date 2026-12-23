@@ -3,7 +3,8 @@ import { useState } from 'react'
 import { quotaVerdict, type AgentKind, type ChatItem, type Conversation } from '@antumi/protocol'
 import { accountName, accountsOf } from '../agent-accounts'
 import { useInstalledAgents } from '../installed-agents'
-import { perform, selectTask, setSchedulesOpen, useCore, useUsageLimitSupported } from '../core-store'
+import { perform, selectTask, useCore, useUsageLimitSupported } from '../core-store'
+import { setSchedulesOpen, useWindow } from '../window-store'
 import { scheduleTime, UNATTENDED_LABEL } from '../schedules'
 import { agentLabel } from '../labels'
 import { formatClock, useNow } from '../usage-format'
@@ -136,9 +137,9 @@ function UsageLimitNotice({ item, squadRunId }: { item: UsageLimitItem; squadRun
   })
   const openTeam = () => {
     if (!taskId) return
-    const state = useCore.getState()
+    const state = useWindow.getState()
     if (state.section !== 'tasks' || state.selectedId !== taskId || state.view !== 'chat') selectTask(taskId, 'chat')
-    useCore.setState({ inspectorOpen: true, taskInspectorTab: 'squad' })
+    useWindow.setState({ inspectorOpen: true, taskInspectorTab: 'squad' })
   }
   return (
     <div className="chat-request chat-usage-limit" role="status">

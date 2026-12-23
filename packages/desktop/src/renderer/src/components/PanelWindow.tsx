@@ -1,5 +1,5 @@
 import type { PanelKind } from '../../../shared/panel-window'
-import { useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { usePanelWindowShortcuts } from '../panel-shortcuts'
 import { BrowserSidePanel } from './BrowserSidePanel'
 import { FilesPanel } from './FilesPanel'
@@ -12,8 +12,8 @@ import { useOccludesBrowser } from '../browser-occlusion'
 
 // One panel, filling a window that can move to another display or become its own desktop.
 export function PanelWindow({ kind }: { kind: PanelKind }) {
-  const search = useCore((state) => state.search)
-  const error = useCore((state) => state.error)
+  const search = useWindow((state) => state.search)
+  const error = useWindow((state) => state.error)
   useOccludesBrowser(Boolean(error))
   usePanelWindowShortcuts(kind)
   return (

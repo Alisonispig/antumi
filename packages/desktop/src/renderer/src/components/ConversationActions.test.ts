@@ -3,7 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { agentDescriptor, AgentProfile, createRpcClient, type AgentAccounts, type Conversation, type ConversationConfiguration, type RpcConnection } from '@antumi/protocol'
-import { conversationDraftKey, openConversationDraft, useCore } from '../core-store'
+import { openConversationDraft, useCore } from '../core-store'
+import { conversationDraftKey, useWindow } from '../window-store'
 import { composerDraft, EMPTY_DRAFT, saveComposerDraft } from '../composer-drafts'
 import { useInitialMessages } from '../initial-messages'
 import { resetDismissedPetFailures, useDismissedPetFailures } from '../pet-dismissed-failures'
@@ -56,19 +57,21 @@ function connect(features = ['conversation-configuration', 'chat-options']) {
   const sent: Array<{ id: number; method: string; params: unknown }> = []
   const client = createRpcClient((frame) => sent.push(JSON.parse(frame)))
   const rpc: RpcConnection = { ...client, features, close() {}, closed: new Promise(() => {}) }
-  useCore.setState({ rpc, conversations: { [source.id]: source }, section: 'conversations', selectedConversationId: source.id })
+  useCore.setState({ rpc, conversations: { [source.id]: source } })
+  useWindow.setState({ section: 'conversations', selectedConversationId: source.id })
   return { rpc, sent }
 }
 
 beforeEach(() => {
   useCore.setState(useCore.getInitialState(), true)
+  useWindow.setState(useWindow.getInitialState(), true)
   resetDismissedPetFailures()
 })
 afterEach(() => {
   useInitialMessages.setState({}, true)
   saveComposerDraft(source.id, EMPTY_DRAFT)
   saveComposerDraft(null, EMPTY_DRAFT)
-  const from = useCore.getState().conversationDraftFrom
+  const from = useWindow.getState().conversationDraftFrom
   if (from) saveComposerDraft(from.key, EMPTY_DRAFT)
 })
 
@@ -79,7 +82,7 @@ describe('new conversation from current settings', () => {
     const opening = newConversationFrom(source)
     rpc.receive(JSON.stringify({ jsonrpc: '2.0', id: sent[0]?.id, result: { ...configuration, profileId: profile.id, account: 'work', permissionMode: 'acceptEdits' } }))
     await opening
-    expect(useCore.getState().draftProfileId).toBe(profile.id)
+    expect(useWindow.getState().draftProfileId).toBe(profile.id)
     const html = renderToStaticMarkup(createElement(ConversationDraft))
     expect(html).toContain('代码审查</h2>')
     expect(html).toContain('class="agent-avatar"')
@@ -115,7 +118,7 @@ describe('new conversation from current settings', () => {
     const opening = newConversationFrom(source)
     rpc.receive(JSON.stringify({ jsonrpc: '2.0', id: sent[0]?.id, result: reused }))
     await opening
-    expect(useCore.getState()).toMatchObject({ draftProfileId: null, conversationDraftFrom: { configuration: reused }, conversationDraftProjects: { paths: configuration.projectPaths } })
+    expect(useWindow.getState()).toMatchObject({ draftProfileId: null, conversationDraftFrom: { configuration: reused }, conversationDraftProjects: { paths: configuration.projectPaths } })
     const html = renderToStaticMarkup(createElement(ConversationDraft))
     expect(route(html)).toMatch(/^Codex · work\b/)
     expect(html).toContain('aria-label="权限模式：规划"')
@@ -129,7 +132,7 @@ describe('new conversation from current settings', () => {
     const first = newConversationFrom(source)
     rpc.receive(JSON.stringify({ jsonrpc: '2.0', id: sent[0]?.id, result: { ...configuration, profileId: profile.id, account: 'work' } }))
     await first
-    const previous = useCore.getState().conversationDraftFrom
+    const previous = useWindow.getState().conversationDraftFrom
     if (!previous) throw new Error('missing reused draft')
     const firstKey = conversationDraftKey(profile.id, previous)
     saveComposerDraft(previous.key, { ...EMPTY_DRAFT, text: 'old composer' })
@@ -137,7 +140,7 @@ describe('new conversation from current settings', () => {
     const second = newConversationFrom({ ...source, id: '55555555-5555-4555-8555-555555555555', title: 'Another' })
     rpc.receive(JSON.stringify({ jsonrpc: '2.0', id: sent[1]?.id, result: next }))
     await second
-    const current = useCore.getState().conversationDraftFrom
+    const current = useWindow.getState().conversationDraftFrom
     if (!current) throw new Error('missing next draft')
     expect(new Set([pinned, firstKey, conversationDraftKey(profile.id, current)]).size).toBe(3)
     expect(current.configuration).toEqual(next)
@@ -158,11 +161,12 @@ describe('new conversation from current settings', () => {
     rpc.receive(JSON.stringify({ jsonrpc: '2.0', id: sent[0]?.id, result: configuration }))
     await opening
     const state = useCore.getState()
-    expect(state).toMatchObject({ conversationDraft: true, selectedConversationId: null, conversationDraftIssue: null, conversationDraftProjects: { paths: configuration.projectPaths }, conversationDraftFrom: { title: source.title, configuration } })
+    const { conversationDraftFrom } = useWindow.getState()
+    expect(useWindow.getState()).toMatchObject({ conversationDraft: true, selectedConversationId: null, conversationDraftIssue: null, conversationDraftProjects: { paths: configuration.projectPaths }, conversationDraftFrom: { title: source.title, configuration } })
     expect(state.conversations).toEqual({ [source.id]: source })
     expect(composerDraft(null).text).toBe('ordinary draft')
     expect(composerDraft(source.id).images).toHaveLength(1)
-    expect(composerDraft(state.conversationDraftFrom!.key)).toEqual(EMPTY_DRAFT)
+    expect(composerDraft(conversationDraftFrom!.key)).toEqual(EMPTY_DRAFT)
     expect(sent).toHaveLength(1)
     const html = renderToStaticMarkup(createElement(ConversationDraft))
     expect(html).toContain('aria-label="权限模式：规划"')
@@ -178,16 +182,16 @@ describe('new conversation from current settings', () => {
     const failed = newConversationFrom(source)
     rpc.receive(JSON.stringify({ jsonrpc: '2.0', id: sent[0]?.id, error: { code: -32000, message: 'source is gone' } }))
     await failed
-    expect(useCore.getState()).toMatchObject({ selectedConversationId: source.id, conversationDraft: false })
+    expect(useWindow.getState()).toMatchObject({ selectedConversationId: source.id, conversationDraft: false })
     const first = newConversationFrom(source)
     rpc.receive(JSON.stringify({ jsonrpc: '2.0', id: sent[1]?.id, result: configuration }))
     await first
-    const previous = useCore.getState().conversationDraftFrom!
+    const previous = useWindow.getState().conversationDraftFrom!
     saveComposerDraft(previous.key, { text: 'unsent', mentions: [], images: [] })
     const second = newConversationFrom(source)
     rpc.receive(JSON.stringify({ jsonrpc: '2.0', id: sent[2]?.id, result: configuration }))
     await second
-    expect(useCore.getState().conversationDraftFrom?.key).not.toBe(previous.key)
+    expect(useWindow.getState().conversationDraftFrom?.key).not.toBe(previous.key)
     expect(composerDraft(previous.key)).toEqual(EMPTY_DRAFT)
   })
 
@@ -288,7 +292,7 @@ describe('send to a new conversation', () => {
     } })
     reply(1, created)
     expect(await sending).toBe(true)
-    expect(useCore.getState().selectedConversationId).toBe(created.id)
+    expect(useWindow.getState().selectedConversationId).toBe(created.id)
     expect(useInitialMessages.getState()[created.id]).toMatchObject({ text: 'next task', images: [image] })
     await vi.waitFor(() => expect(sent[2]).toMatchObject({ method: 'conversations.continue', params: { id: created.id } }))
     expect(JSON.stringify(sent.slice(1))).not.toContain(source.id)
@@ -302,7 +306,7 @@ describe('send to a new conversation', () => {
     rpc.receive(JSON.stringify({ jsonrpc: '2.0', id: sent[0]?.id, error: { code: -32000, message: 'source is gone' } }))
     expect(await sending).toBe(false)
     expect(sent).toHaveLength(1)
-    expect(useCore.getState().selectedConversationId).toBe(source.id)
+    expect(useWindow.getState().selectedConversationId).toBe(source.id)
   })
 
   it('offers restart in the context menu only when a conversation exited unexpectedly', () => {
@@ -456,7 +460,7 @@ describe('archive a conversation', () => {
     rpc.receive(JSON.stringify({ jsonrpc: '2.0', id: sent[0]?.id, result: { delegates: ['member'], runningDelegates: 1, dispatched: 0, terminals: 1 } }))
     expect(await archiving).toBeNull()
     expect(useConfirmDialog.getState().asking).toBeNull()
-    expect(useCore.getState().error).toBe('还有委派在进行，等它结束或先取消再归档')
+    expect(useWindow.getState().error).toBe('还有委派在进行，等它结束或先取消再归档')
     expect(sent).toHaveLength(1)
   })
 })

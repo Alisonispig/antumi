@@ -3,6 +3,7 @@ import { create } from 'zustand'
 import type { SourceDescriptor, SourceInbox } from '@antumi/protocol'
 import type { Notice } from './attention'
 import { useCore } from './core-store'
+import { useWindow } from './window-store'
 import { t } from './i18n'
 import { activeInboxes, inboxTab, type ActiveInbox } from './source-inboxes'
 
@@ -72,11 +73,13 @@ export function inboxNoticesBetween(prev: Readonly<Record<string, SourceInbox>>,
 // Marks what is on screen as seen while the window is in front, as the inbox fills and when the
 // user comes back to it.
 export function startInboxSeen(): void {
-  const update = (s: { sources: readonly SourceDescriptor[] | null; inboxes: Readonly<Record<string, SourceInbox>>; inboxOpen: boolean; inboxTab: string | null }) => {
-    const active = activeInboxes(s.sources, s.inboxes)
-    const looking = s.inboxOpen && !document.hidden && document.hasFocus()
+  const update = () => {
+    const { sources, inboxes } = useCore.getState()
+    const { inboxOpen, inboxTab } = useWindow.getState()
+    const active = activeInboxes(sources, inboxes)
+    const looking = inboxOpen && !document.hidden && document.hasFocus()
     const seen = useInboxSeen.getState().seen
-    const next = seenAfter(seen, active, new Set(looking ? shownInboxes(active, s.inboxTab) : []))
+    const next = seenAfter(seen, active, new Set(looking ? shownInboxes(active, inboxTab) : []))
     if (next === seen) return
     useInboxSeen.setState({ seen: next })
     try {
@@ -85,9 +88,12 @@ export function startInboxSeen(): void {
       // Storage full or blocked: this window still remembers.
     }
   }
-  update(useCore.getState())
+  update()
   useCore.subscribe((next, prev) => {
-    if (next.inboxes !== prev.inboxes || next.sources !== prev.sources || next.inboxOpen !== prev.inboxOpen || next.inboxTab !== prev.inboxTab) update(next)
+    if (next.inboxes !== prev.inboxes || next.sources !== prev.sources) update()
   })
-  window.addEventListener('focus', () => update(useCore.getState()))
+  useWindow.subscribe((next, prev) => {
+    if (next.inboxOpen !== prev.inboxOpen || next.inboxTab !== prev.inboxTab) update()
+  })
+  window.addEventListener('focus', update)
 }

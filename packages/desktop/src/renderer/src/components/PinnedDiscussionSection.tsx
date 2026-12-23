@@ -1,6 +1,6 @@
 import { useState, type MouseEvent } from 'react'
 import type { Discussion } from '@antumi/protocol'
-import { openDiscussionDraft, selectDiscussion } from '../core-store'
+import { openDiscussionDraft, selectDiscussion } from '../window-store'
 import { getLanguage, t } from '../i18n'
 import { shortTimeAgo } from '../conversation-state'
 import { discussionItem } from '../conversation-list-items'

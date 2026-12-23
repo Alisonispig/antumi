@@ -11,7 +11,8 @@ import { startCodeFont } from './code-font'
 import { startCloseBehavior } from './close-behavior'
 import { followDesktopPet, DesktopPetWindow } from './components/DesktopPetWindow'
 import { followRequestPopup, RequestPopup } from './components/RequestPopup'
-import { startCoreConnection, useCore } from './core-store'
+import { startCoreConnection } from './core-store'
+import { useWindow } from './window-store'
 import { startDesktopPetHost } from './desktop-pet-host'
 import { startPanelWindowHost } from './panel-window-host'
 import { startPanelWindowPage, thisPanelKind } from './panel-window-page'
@@ -45,7 +46,7 @@ const panelKind = thisPanelKind()
 // The pet's playground (components/PetPlayground.tsx): the stage with a stand-in for the app, no core.
 const settingsPreview = import.meta.env.DEV && ['#pet-settings', '#settings'].includes(location.hash)
 const playground = location.hash === '#pet-playground' || settingsPreview
-if (settingsPreview) useCore.setState({ settingsOpen: true, settingsSection: location.hash === '#pet-settings' ? 'pet' : 'appearance' })
+if (settingsPreview) useWindow.setState({ settingsOpen: true, settingsSection: location.hash === '#pet-settings' ? 'pet' : 'appearance' })
 if (window.antumi?.platform) document.documentElement.dataset.platform = window.antumi.platform
 
 startUiLanguage()

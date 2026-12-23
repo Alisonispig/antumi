@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createRpcClient, type Conversation, type GitTarget, type RpcConnection } from '@antumi/protocol'
 import { useCore } from './core-store'
+import { useWindow } from './window-store'
 import { usePreferences } from './preferences'
 import { commitSubject, commitWithWrittenMessage } from './written-commits'
 
@@ -21,6 +22,7 @@ describe('commits the agent writes the message of', () => {
     const client = createRpcClient((frame) => sent.push(JSON.parse(frame)))
     rpc = { ...client, features: ['commit-message'], close: () => {}, closed: new Promise(() => {}) }
     useCore.setState({ ...useCore.getInitialState(), rpc, conversations: { chat } }, true)
+    useWindow.setState(useWindow.getInitialState(), true)
     usePreferences.setState({ quickModels: { codex: 'gpt-6-luna' } })
   })
 
@@ -41,7 +43,7 @@ describe('commits the agent writes the message of', () => {
     rpc.receive(JSON.stringify({ jsonrpc: '2.0', id: sent[1]?.id, error: { code: -32000, message: 'no answer', data: { reason: 'quick-failed' } } }))
     expect(await failed).toBeNull()
     expect(committed).toHaveLength(1)
-    expect(useCore.getState().error).toBeTruthy()
+    expect(useWindow.getState().error).toBeTruthy()
     const again = commitWithWrittenMessage(target, async () => ({ commit: 'def5678' }))
     await settle()
     answer(2, { message: 'fix: again', model: null })

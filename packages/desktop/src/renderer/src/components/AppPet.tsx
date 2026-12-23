@@ -4,12 +4,11 @@ import type { ActionableTarget } from '../attention'
 import {
   openConversationDraft,
   openConversationTarget,
-  openOverview,
   selectTask,
-  setSettingsOpen,
   useCore,
   visibleConversationIds
 } from '../core-store'
+import { openOverview, setSettingsOpen, useWindow } from '../window-store'
 import { pickFolder } from '../desktop-bridge'
 import { useLocale } from '../i18n'
 import { computeInAppOverlayBounds, deriveCompanionState, selectDesktopPetPendingRequests, shouldClearFailedNotice } from '../pet-companion-state'
@@ -66,17 +65,17 @@ export function AppPet() {
   const dnd = usePreferences((s) => s.petDnd)
   const splitPanes = usePreferences((s) => s.splitPanes)
 
-  const settingsOpen = useCore((s) => s.settingsOpen)
-  const worktreesOpen = useCore((s) => s.worktreesOpen)
-  const routinesOpen = useCore((s) => s.routinesOpen)
-  const overviewOpen = useCore((s) => s.overviewOpen)
-  const inboxOpen = useCore((s) => s.inboxOpen)
-  const conversationDraft = useCore((s) => s.conversationDraft)
-  const section = useCore((s) => s.section)
-  const selectedConversationId = useCore((s) => s.selectedConversationId)
-  const selectedId = useCore((s) => s.selectedId)
-  const view = useCore((s) => s.view)
-  const taskMemberConversationId = useCore((s) => s.taskMemberConversationId)
+  const settingsOpen = useWindow((s) => s.settingsOpen)
+  const worktreesOpen = useWindow((s) => s.worktreesOpen)
+  const routinesOpen = useWindow((s) => s.routinesOpen)
+  const overviewOpen = useWindow((s) => s.overviewOpen)
+  const inboxOpen = useWindow((s) => s.inboxOpen)
+  const conversationDraft = useWindow((s) => s.conversationDraft)
+  const section = useWindow((s) => s.section)
+  const selectedConversationId = useWindow((s) => s.selectedConversationId)
+  const selectedId = useWindow((s) => s.selectedId)
+  const view = useWindow((s) => s.view)
+  const taskMemberConversationId = useWindow((s) => s.taskMemberConversationId)
   const guiding = usePreferences((s) => s.setup.status === 'active')
   const tasks = useCore((s) => s.tasks)
   const conversations = useCore((s) => s.conversations)
@@ -147,15 +146,13 @@ export function AppPet() {
         selectedId,
         view,
         taskMemberConversationId,
-        tasks,
-        conversations,
         settingsOpen,
         worktreesOpen,
         routinesOpen,
         overviewOpen,
         inboxOpen,
         conversationDraft
-      }, splitPanes),
+      }, { tasks, conversations }, splitPanes),
     [
       section,
       selectedConversationId,

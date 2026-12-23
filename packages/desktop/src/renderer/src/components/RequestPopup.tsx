@@ -5,7 +5,8 @@ import { create } from 'zustand'
 import type { AgentKind, ChatItem, Conversation, Squad, Task } from '@antumi/protocol'
 import { pathShortener } from '../chat-state'
 import { useWatchedChat } from '../chat-watch'
-import { dismissError, useCore } from '../core-store'
+import { useCore } from '../core-store'
+import { dismissError, useWindow } from '../window-store'
 import { layoutRequestPopup, onRequestPopupAttention, onRequestPopupGeometry, onRequestPopupWanted, openFromRequestPopup, setRequestPopupComposing, setRequestPopupInteractive, type PopupGeometry } from '../desktop-bridge'
 import type { ActionableTarget } from '../attention'
 import { agentLabel } from '../labels'
@@ -100,7 +101,7 @@ export function RequestPopup() {
   const conversations = useCore((s) => s.conversations)
   const squads = useCore((s) => s.squads)
   const squadRuns = useCore((s) => s.squadRuns)
-  const error = useCore((s) => s.error)
+  const error = useWindow((s) => s.error)
   const fontSize = usePreferences((s) => s.chatFontSize)
   const queue = useMemo(() => popupQueue({ tasks, conversations, squadRuns }, closed), [tasks, conversations, squadRuns, closed, getLanguage()])
   const unseen = useUnseen()

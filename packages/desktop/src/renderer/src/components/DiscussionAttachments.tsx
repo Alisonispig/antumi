@@ -3,6 +3,7 @@ import { ATTACHMENT_CHUNK_BYTES, DISCUSSION_TEXT_EXTENSIONS, DiscussionTextName,
 import { uploadAttachment } from '../attachment-images'
 import { base64ToBytes } from '../base64'
 import { perform, useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { t } from '../i18n'
 import { ChatAddMenu, ChatImageStrip, useImageUploads } from './ChatImages'
 import { CloseIcon, DocumentIcon } from './icons'
@@ -36,15 +37,15 @@ export function useDiscussionAttachments(busy: boolean, draft?: DraftAttachments
       const added = [...files]
       for (const file of texts) {
         if (added.length >= MAX_DISCUSSION_FILES) {
-          useCore.setState({ error: t('DiscussionAttachments.limit', { count: MAX_DISCUSSION_FILES }) })
+          useWindow.setState({ error: t('DiscussionAttachments.limit', { count: MAX_DISCUSSION_FILES }) })
           break
         }
         if (!DiscussionTextName.safeParse(file.name).success) {
-          useCore.setState({ error: t('DiscussionAttachments.unsupported', { name: file.name }) })
+          useWindow.setState({ error: t('DiscussionAttachments.unsupported', { name: file.name }) })
           continue
         }
         if (file.size > MAX_ATTACHMENT_BYTES) {
-          useCore.setState({ error: t('attachmentImages.exceeds10mbAndWasNotAdded', { value1: file.name }) })
+          useWindow.setState({ error: t('attachmentImages.exceeds10mbAndWasNotAdded', { value1: file.name }) })
           continue
         }
         const uploaded = await perform(async (rpc) => {

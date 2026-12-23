@@ -1,6 +1,7 @@
 import { useId, useRef, useState } from 'react'
 import type { PetMetadata, PluginContribution, PluginInfo } from '@antumi/protocol'
-import { setSettingsOpen as openSettings, useCore, usePluginPagesSupported, type perform } from '../core-store'
+import { useCore, usePluginPagesSupported, type perform } from '../core-store'
+import { setSettingsOpen as openSettings } from '../window-store'
 import { contentText, t, translation } from '../i18n'
 import { pluginOrigin } from '../plugin-installed-view'
 import { flagReason, installedStatus, statusText } from '../plugin-market-view'

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { squadCallOpen, squadCallState, type SquadCall } from '@antumi/protocol'
 import { perform, selectTask, useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { useTeamCalls } from '../team-calls'
 import { t } from '../i18n'
 import { SquadIcon } from './icons'
@@ -16,7 +17,7 @@ const STATE = {
 
 export function TeamCallCard({ call, detail = false }: { call: SquadCall; detail?: boolean }) {
   const [cancelling, setCancelling] = useState(false)
-  const focused = useCore((state) => state.agentCallFocus === call.id)
+  const focused = useWindow((state) => state.agentCallFocus === call.id)
   const record = useRef<HTMLElement>(null)
   useEffect(() => { if (detail && focused) record.current?.scrollIntoView({ block: 'nearest' }) }, [detail, focused])
   const state = squadCallState(call)

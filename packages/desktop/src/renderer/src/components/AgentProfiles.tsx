@@ -2,7 +2,8 @@ import { useEffect, useId, useState } from 'react'
 import { create } from 'zustand'
 import type { AgentProfileFields, AgentProfile, AgentProfileDeletionBlocker, AgentProfileDraft } from '@antumi/protocol'
 import { agentProfileTemplateSeed, type AgentProfileTemplate } from '../agent-profile-templates'
-import { perform, selectSquad, useAgentGroupsSupported, useCore, useDiscussionPresetsSupported } from '../core-store'
+import { perform, useAgentGroupsSupported, useCore, useDiscussionPresetsSupported } from '../core-store'
+import { selectSquad, useWindow } from '../window-store'
 import { askConfirm } from '../confirm-dialog'
 import { agentProfileCopySeed } from '../configuration-copy'
 import { PROFILE_DRAFTED_KEY, PROFILE_IMPORT_DRAFT_KEY, profileCopyDraftKey, saveProfileDraft } from '../agent-profile-drafts'
@@ -49,25 +50,25 @@ export function openAgentProfile(id: string, section?: ProfileEditorSection): vo
   const profile = useCore.getState().agentProfiles[id]
   if (!profile) return
   selectSquad(null)
-  useCore.setState({ agentProfilesTab: 'profiles' })
+  useWindow.setState({ agentProfilesTab: 'profiles' })
   useProfileEditor.setState({ editorKey: crypto.randomUUID(), view: 'editor', templatesOpen: false, importOpen: false, profile, seed: null, template: null, copyFrom: null, imported: null, drafted: null, section })
 }
 export function editAgentProfile(seed: AgentProfileFields): void {
   selectSquad(null)
-  useCore.setState({ agentProfilesTab: 'profiles' })
+  useWindow.setState({ agentProfilesTab: 'profiles' })
   useProfileEditor.setState({ editorKey: crypto.randomUUID(), view: 'editor', templatesOpen: false, importOpen: false, profile: null, seed, template: null, copyFrom: null, imported: null, drafted: null, section: undefined, newGroupId: null })
 }
 // As the page's own 新建智能体, from elsewhere: the agents page, with its templates to start from.
 export function createAgentProfile(): void {
   selectSquad(null)
-  useCore.setState({ agentProfilesTab: 'profiles' })
+  useWindow.setState({ agentProfilesTab: 'profiles' })
   useProfileEditor.setState({ templatesOpen: true, importOpen: false })
 }
 export function AgentsView() {
   const supported = useCore((state) => state.rpc?.features.includes('agent-profiles') ?? false)
   const squadsSupported = useCore((state) => state.rpc?.features.includes('squads') ?? false)
   const presetsSupported = useDiscussionPresetsSupported()
-  const tab = useCore((state) => state.agentProfilesTab)
+  const tab = useWindow((state) => state.agentProfilesTab)
   const [presetSaving, setPresetSaving] = useState(false)
   if (!supported && !presetsSupported) return <SquadsView />
   const activeTab =
@@ -79,9 +80,9 @@ export function AgentsView() {
   return <section className="agents-hub">
     <nav className="agents-tabs" aria-label={t('AgentProfiles.title')}>
       <div className="agents-tabs-inner">
-        {supported && <button type="button" className="button ghost" aria-pressed={activeTab === 'profiles'} disabled={presetSaving} onClick={() => useCore.setState({ agentProfilesTab: 'profiles' })}>{t('AgentProfiles.roles')}</button>}
-        {squadsSupported && <button type="button" className="button ghost" aria-pressed={activeTab === 'squads'} disabled={presetSaving} onClick={() => useCore.setState({ agentProfilesTab: 'squads' })}>{t('Squads.developmentSquads')}</button>}
-        {presetsSupported && <button type="button" className="button ghost" aria-pressed={activeTab === 'discussions'} disabled={presetSaving} onClick={() => useCore.setState({ agentProfilesTab: 'discussions' })}>{t('AgentProfiles.discussions')}</button>}
+        {supported && <button type="button" className="button ghost" aria-pressed={activeTab === 'profiles'} disabled={presetSaving} onClick={() => useWindow.setState({ agentProfilesTab: 'profiles' })}>{t('AgentProfiles.roles')}</button>}
+        {squadsSupported && <button type="button" className="button ghost" aria-pressed={activeTab === 'squads'} disabled={presetSaving} onClick={() => useWindow.setState({ agentProfilesTab: 'squads' })}>{t('Squads.developmentSquads')}</button>}
+        {presetsSupported && <button type="button" className="button ghost" aria-pressed={activeTab === 'discussions'} disabled={presetSaving} onClick={() => useWindow.setState({ agentProfilesTab: 'discussions' })}>{t('AgentProfiles.discussions')}</button>}
       </div>
     </nav>
     {activeTab === 'squads' ? <SquadsView /> : activeTab === 'discussions' ? <DiscussionPresetsView editorBusy={presetSaving} onBusyChange={setPresetSaving} /> : <ProfilesView />}

@@ -71,6 +71,7 @@ vi.mock('./terminal-surface', () => ({
 }))
 
 import { useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { acquirePooledTerminal, disposeAllPooledTerminals, pooledTerminalCount } from './terminal-pool'
 
 type FakeElement = {
@@ -130,6 +131,7 @@ describe('terminal-pool', () => {
     mocks.instances.length = 0
     mocks.webglAttachCount = 0
     useCore.setState(useCore.getInitialState(), true)
+    useWindow.setState(useWindow.getInitialState(), true)
     vi.stubGlobal('document', { createElement: () => makeElement(0, 0) })
     vi.stubGlobal('requestAnimationFrame', (cb: () => void) => Number(setTimeout(cb, 0)))
     vi.stubGlobal('cancelAnimationFrame', (id: number) => clearTimeout(id))

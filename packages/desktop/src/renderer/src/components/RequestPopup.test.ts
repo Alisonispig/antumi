@@ -4,6 +4,7 @@ import type { StateCreator } from 'zustand'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Squad, SquadRun, Task, type Conversation } from '@antumi/protocol'
 import { useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { setLocale } from '../i18n'
 import { RequestPopup, followRequestPopup } from './RequestPopup'
 
@@ -49,6 +50,7 @@ const uuid = (n: number) => `${String(n).padStart(8, '0')}-0000-4000-8000-000000
 beforeEach(() => {
   setLocale('zh-CN')
   useCore.setState(useCore.getInitialState(), true)
+  useWindow.setState(useWindow.getInitialState(), true)
   followRequestPopup()
   bridge.wanted(true)
 })

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRpcClient, type Conversation, type RpcConnection } from '@antumi/protocol'
 import { useCore } from './core-store'
+import { useWindow } from './window-store'
 import { forceInterruptedTurn, interruptFromComposer, interruptFeedback } from './composer-interrupt'
 
 const id = '11111111-1111-4111-8111-111111111111'
@@ -21,7 +22,8 @@ beforeEach(() => {
   vi.useFakeTimers()
   sent = []
   rpc = { ...createRpcClient(raw => sent.push(JSON.parse(raw))), close() {}, closed: new Promise(() => {}), features: ['chat-interrupt-recovery'] }
-  useCore.setState({ rpc, conversations: { [id]: running }, error: null })
+  useCore.setState({ rpc, conversations: { [id]: running } })
+  useWindow.setState({ error: null })
 })
 afterEach(() => { useCore.setState({ rpc: null, conversations: {} }); vi.useRealTimers() })
 
@@ -70,7 +72,7 @@ describe('composer interrupt recovery', () => {
     fail(0, 'obsolete'); await request
     expect(interruptFeedback(running)).toBeNull()
     expect(sent).toHaveLength(1)
-    expect(useCore.getState().error).not.toBe('obsolete')
+    expect(useWindow.getState().error).not.toBe('obsolete')
   })
 
   it('disarms after reconnect and never offers an unguarded process stop on an older core', async () => {
@@ -132,6 +134,6 @@ describe('composer interrupt recovery', () => {
     expect(interruptFeedback(running)).toBeNull()
     expect(interruptFeedback(next)).toBeNull()
     const sameProcess = change === 'idle' || change === 'next-turn'
-    expect(useCore.getState().error).toBe(sameProcess ? '强制停止失败：daemon refused' : null)
+    expect(useWindow.getState().error).toBe(sameProcess ? '强制停止失败：daemon refused' : null)
   })
 })

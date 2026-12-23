@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { agentDescriptor, canHaveHelper, quickModel, type ChatCatalog, type ChatPermissionMode, type Conversation, type RpcConnection } from '@antumi/protocol'
 import { perform, showView, useCore } from './core-store'
+import { useWindow } from './window-store'
 import type { InspectorTab } from './components/Inspector'
 import { addQuote } from './chat-quotes'
 import { usePreferences } from './preferences'
@@ -122,9 +123,9 @@ function focusHelperInput(parentId: string): void {
 // with its first message, given the main conversation's context or not as the user chooses there.
 export function openHelper(parent: Conversation, inspector: 'task' | 'conversation'): void {
   if (inspector === 'task') {
-    useCore.setState({ inspectorOpen: true, taskInspectorTab: 'helper' })
+    useWindow.setState({ inspectorOpen: true, taskInspectorTab: 'helper' })
     showView('chat')
-  } else useCore.setState({ conversationInspectorOpen: true, conversationInspectorTab: 'helper' })
+  } else useWindow.setState({ conversationInspectorOpen: true, conversationInspectorTab: 'helper' })
   focusHelperInput(parent.id)
 }
 
@@ -138,22 +139,23 @@ export function handToHelper(parent: Conversation, selection: string, inspector:
 // The conversation in front, as the helper's parent: the selected one, or the selected task's chat.
 function frontParent(): { parent: Conversation; inspector: 'task' | 'conversation' } | null {
   const s = useCore.getState()
-  const id = s.section === 'conversations' ? s.selectedConversationId
-    : s.section === 'tasks' && s.selectedId ? s.tasks[s.selectedId]?.conversationId ?? null : null
+  const w = useWindow.getState()
+  const id = w.section === 'conversations' ? w.selectedConversationId
+    : w.section === 'tasks' && w.selectedId ? s.tasks[w.selectedId]?.conversationId ?? null : null
   const parent = id ? s.conversations[id] : undefined
   if (!parent || !s.rpc?.features.includes('conversation-helper') || !canHaveHelper(parent)) return null
-  return { parent, inspector: s.section === 'tasks' ? 'task' : 'conversation' }
+  return { parent, inspector: w.section === 'tasks' ? 'task' : 'conversation' }
 }
 
 // The helper shortcut: opens the helper of the conversation in front; shown already, closes it.
 export function toggleHelper(): boolean {
   const front = frontParent()
   if (!front) return false
-  const s = useCore.getState()
+  const s = useWindow.getState()
   const shown = front.inspector === 'task'
     ? s.inspectorOpen && s.taskInspectorTab === 'helper' && s.view === 'chat'
     : s.conversationInspectorOpen && s.conversationInspectorTab === 'helper'
-  if (shown) useCore.setState(front.inspector === 'task' ? { inspectorOpen: false } : { conversationInspectorOpen: false })
+  if (shown) useWindow.setState(front.inspector === 'task' ? { inspectorOpen: false } : { conversationInspectorOpen: false })
   else openHelper(front.parent, front.inspector)
   return true
 }

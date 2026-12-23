@@ -8,7 +8,7 @@ import {
   type DanmakuStatus
 } from '@antumi/protocol'
 import { useProviderCatalog } from '../agent-models'
-import { loadDanmakuStatus, useCore, useDanmakuSupported } from '../core-store'
+import { loadDanmakuStatus, useCore, useDanmakuSupported, useWindowAndCore } from '../core-store'
 import type { DanmakuPreferences, DanmakuSource } from '../danmaku-preferences'
 import { t, useLocale } from '../i18n'
 import { detectedAgents } from '../installed-agents'
@@ -42,8 +42,8 @@ export function DanmakuAiSettings({ prefs, patch }: { prefs: DanmakuPreferences;
   const modelProviders = useCore((s) => s.modelProviders)
   const environment = useCore((s) => s.environment)
   const disabledAgents = usePreferences((s) => s.disabledAgents)
-  const activeConversationId = useCore((s) =>
-    s.selectedConversationId ?? (s.selectedId ? s.tasks[s.selectedId]?.conversationId ?? null : null)
+  const activeConversationId = useWindowAndCore((w, s) =>
+    w.selectedConversationId ?? (w.selectedId ? s.tasks[w.selectedId]?.conversationId ?? null : null)
   )
   const [status, setStatus] = useState<DanmakuStatus | null>(null)
   const [statusBusy, setStatusBusy] = useState(false)

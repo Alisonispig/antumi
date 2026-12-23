@@ -23,7 +23,8 @@ import {
   type Task,
   type TaskStatus
 } from '@antumi/protocol'
-import { openChatWhileStarting, perform, selectTask, setInspectorOpen, setSchedulesOpen, showTaskChanges, showView, updateTask, useChatOptionsSupported, useCodingRulesEnabled, useConversationRuleSnapshots, useCore, useSchedulesSupported, useTaskCancelSupported, useTaskLaunchSupported, useTaskRedoInPlace, useTaskRowsSupported, useWireLogShown, useWorktreesSupported, type TaskView } from '../core-store'
+import { openChatWhileStarting, perform, selectTask, showView, updateTask, useChatOptionsSupported, useCodingRulesEnabled, useConversationRuleSnapshots, useCore, useSchedulesSupported, useTaskCancelSupported, useTaskLaunchSupported, useTaskRedoInPlace, useTaskRowsSupported, useWireLogShown, useWorktreesSupported } from '../core-store'
+import { type TaskView, setInspectorOpen, setSchedulesOpen, showTaskChanges, useWindow } from '../window-store'
 import { readTaskChatMarkdown } from '../task-chat-markdown'
 import { downloadMarkdown } from '../download-markdown'
 import { performStart } from '../start-report'
@@ -150,7 +151,7 @@ function LaunchButton({
 
 // Hand the pane to the task's chat, as long as the user is still on this task.
 function showChatFor(taskId: string): void {
-  if (useCore.getState().selectedId === taskId) {
+  if (useWindow.getState().selectedId === taskId) {
     showView('chat')
   }
 }
@@ -174,7 +175,7 @@ function onProvider(task: Task): boolean {
 
 // Both the toolbar and context menu open the same launch configuration.
 async function startTask(taskId: string): Promise<void> {
-  useCore.setState({ taskLaunchId: taskId })
+  useWindow.setState({ taskLaunchId: taskId })
 }
 
 async function submitTask(taskId: string): Promise<void> {
@@ -660,7 +661,7 @@ function InspectorToggle({ view, conversationId }: { view: TaskView; conversatio
   const parent = useCore((state) => state.conversations[conversationId])
   const helperSupported = useHelperSupported(parent)
   const helper = useHelper(helperSupported ? conversationId : null)
-  const open = useCore((s) => s.inspectorOpen)
+  const open = useWindow((s) => s.inspectorOpen)
   const pressed = view === 'chat' && open
   const todoLeft = useOpenTodoCount(useTodosShown() ? conversationId : null)
   return (

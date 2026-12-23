@@ -4,6 +4,7 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { PullRequestLink, Task } from '@antumi/protocol'
 import { useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { setLocale } from '../i18n'
 import { pullRequestBlockerText, pullRequestProblemText } from '../labels'
 import { PullRequestPanel } from './PullRequestPanel'
@@ -25,6 +26,7 @@ const link = PullRequestLink.parse({
 
 beforeEach(() => {
   useCore.setState(useCore.getInitialState(), true)
+  useWindow.setState(useWindow.getInitialState(), true)
   setLocale('zh-CN')
 })
 

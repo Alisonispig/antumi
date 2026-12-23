@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { AGENT_KINDS, createRpcClient, DEFAULT_AGENT_PROXY_SETTINGS, type AgentKind, type ChatSettings, type Environment, type RpcConnection } from '@antumi/protocol'
 import { useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { setLocale } from '../i18n'
 import { AgentProxySettings, isGlobalProxyEffective, partitionProxyAgents, proxySummaryLines, proxyTestErrorText } from './AgentProxySettings'
 
@@ -55,6 +56,7 @@ beforeEach(() => {
     chatSettings: baseChatSettings(),
     environment: makeEnv(['codex', 'claude', 'antigravity', 'dsh'])
   }, true)
+  useWindow.setState(useWindow.getInitialState(), true)
   setLocale('zh-CN')
 })
 

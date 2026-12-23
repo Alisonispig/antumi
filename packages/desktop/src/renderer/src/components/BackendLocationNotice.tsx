@@ -1,6 +1,6 @@
 import { dismissBackendLocationNotice, notStarted, useBackendLocation } from '../backend-location-state'
 import { serverNameOrHost } from '../backend-location-labels'
-import { setSettingsOpen } from '../core-store'
+import { setSettingsOpen } from '../window-store'
 import { t } from '../i18n'
 import { CloseIcon, WarningIcon } from './icons'
 

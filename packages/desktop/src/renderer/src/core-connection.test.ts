@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { AgentProfile, AutoInvestigationInfo, connectRpc, Conversation, createRpcClient, RPC_ERROR, type AgentAccounts, type AgentUsage, type RpcConnection, type SourceInbox, type SourceDescriptor } from '@antumi/protocol'
+import { AgentProfile, AutoInvestigationInfo, connectRpc, Conversation, createRpcClient, RPC_ERROR, type AgentAccounts, type AgentUsage, type RpcConnection, type SourceInbox, type SourceDescriptor, Task } from '@antumi/protocol'
 import { confirmQuota } from './components/AgentQuota'
 import { newConversationFrom, sendToNewConversation } from './components/ConversationActions'
 import { useConfirmDialog } from './confirm-dialog'
 import { closeTerminal, openTerminal, refreshAttentionSummaries, retryChatSettings, retryEnvironment, startCoreConnection, useCore } from './core-store'
+import { useWindow } from './window-store'
 
 import { resolveCoreEndpoint } from './core-endpoint'
 
@@ -78,6 +79,7 @@ describe('core connection startup', () => {
     vi.stubGlobal('window', {})
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     useCore.setState(useCore.getInitialState(), true)
+    useWindow.setState(useWindow.getInitialState(), true)
   })
   afterEach(() => {
     vi.clearAllTimers()
@@ -120,6 +122,35 @@ describe('core connection startup', () => {
     }
   })
 
+  it('lets go of what was selected before core\'s data loses it', async () => {
+    const task = Task.parse({ id: '00000000-0000-4000-8000-000000000001', title: 'Task', details: '', status: 'running', repos: [], dependsOn: [], agent: 'claude', createdAt: 0, updatedAt: 0 })
+    const chat: Conversation = { id: '00000000-0000-4000-8000-000000000002', title: 'Chat', titleLocked: false, agent: 'claude', workspacePath: '/project', projectPaths: [], managedWorkspace: false, sessionId: null, createdAt: 0, updatedAt: 0 }
+    const rpc = core((method, reply) => reply(method === 'tasks.list' ? [task] : method === 'conversations.list' ? [chat] : []))
+    vi.mocked(connectRpc).mockResolvedValue(rpc)
+    startCoreConnection()
+    await vi.advanceTimersByTimeAsync(0)
+    useWindow.setState({ selectedId: task.id, selectedConversationId: chat.id })
+    const dangling: string[] = []
+    const check = () => {
+      const { selectedId, selectedConversationId } = useWindow.getState()
+      const { tasks, conversations } = useCore.getState()
+      if (selectedId && !tasks[selectedId]) dangling.push(selectedId)
+      if (selectedConversationId && !conversations[selectedConversationId]) dangling.push(selectedConversationId)
+    }
+    const offCore = useCore.subscribe(check)
+    const offWindow = useWindow.subscribe(check)
+    try {
+      notify(rpc, 'tasks.deleted', { id: task.id })
+      notify(rpc, 'conversations.deleted', { id: chat.id })
+      expect(useCore.getState()).toMatchObject({ tasks: {}, conversations: {} })
+      expect(useWindow.getState()).toMatchObject({ selectedId: null, selectedConversationId: null })
+      expect(dangling).toEqual([])
+    } finally {
+      offCore()
+      offWindow()
+    }
+  })
+
   it.each(['usage.list', 'sources.list', 'system.chatSettings', 'agentProfiles.list', 'squads.activeRuns', 'squads.list'])('restores existing terminals while %s is pending', async (stalled) => {
     const respond = vi.fn<Respond>((method, reply) => {
       if (method !== stalled) reply(method === 'terminals.list' ? [terminal] : [])
@@ -129,7 +160,8 @@ describe('core connection startup', () => {
     startCoreConnection()
     await vi.advanceTimersByTimeAsync(0)
     expect(respond.mock.calls.map(([method]) => method)).toContain(stalled)
-    expect(useCore.getState()).toMatchObject({ rpc, connection: 'connected', terminals: [terminal], activeTerminalId: terminal.id })
+    expect(useCore.getState()).toMatchObject({ rpc, connection: 'connected', terminals: [terminal] })
+    expect(useWindow.getState()).toMatchObject({ activeTerminalId: terminal.id })
     await vi.advanceTimersByTimeAsync(15_000)
     expect(useCore.getState().sources).toEqual([])
     expect(connectRpc).toHaveBeenCalledOnce()
@@ -167,12 +199,12 @@ describe('core connection startup', () => {
     expect(await sendToNewConversation(conversation, 'Hello', [])).toBe(false)
     expect(respond.mock.calls.some(([method]) => method === 'conversations.create')).toBe(false)
     await newConversationFrom(conversation)
-    expect(useCore.getState().conversationDraft).toBe(false)
+    expect(useWindow.getState().conversationDraft).toBe(false)
     if (path === 'initial') {
       finishProfiles()
       await vi.advanceTimersByTimeAsync(0)
       await newConversationFrom(conversation)
-      expect(useCore.getState()).toMatchObject({ conversationDraft: true, draftProfileId: profile.id })
+      expect(useWindow.getState()).toMatchObject({ conversationDraft: true, draftProfileId: profile.id })
       return
     }
     await vi.advanceTimersByTimeAsync(15_001)
@@ -185,10 +217,10 @@ describe('core connection startup', () => {
     expect(useCore.getState().agentProfilesUnavailable).toBe(false)
     if (!available) {
       expect(result).toBe(path === 'retry sending the message' ? false : undefined)
-      expect(useCore.getState().conversationDraft).toBe(false)
+      expect(useWindow.getState().conversationDraft).toBe(false)
       expect(calls.mock.calls.some(([method]) => method === 'conversations.create')).toBe(false)
     } else if (path === 'retry opening the draft') {
-      expect(useCore.getState()).toMatchObject({ conversationDraft: true, draftProfileId: profile.id })
+      expect(useWindow.getState()).toMatchObject({ conversationDraft: true, draftProfileId: profile.id })
     } else {
       expect(calls).toHaveBeenCalledWith('conversations.create', expect.objectContaining({ profileId: profile.id }))
     }
@@ -439,7 +471,8 @@ describe('core connection startup', () => {
 
   it.each(['failure', 'empty', 'notification'] as const)('reconciles the inbox on startup: %s', async (outcome) => {
     const updated = { ...inbox, instance: 'second' }
-    useCore.setState({ inboxOpen: true, overviewOpen: false, inboxes: { [inboxKey(inbox)]: inbox } })
+    useCore.setState({ inboxes: { [inboxKey(inbox)]: inbox } })
+    useWindow.setState({ inboxOpen: true, overviewOpen: false })
     let finishInbox = () => {}
     const rpc = core((method, reply, reject) => {
       if (method === 'sources.inbox') finishInbox = outcome === 'failure' ? reject : () => reply([])
@@ -456,7 +489,7 @@ describe('core connection startup', () => {
       ...(outcome !== 'empty' ? { [inboxKey(updated)]: updated } : {})
     }
     expect(useCore.getState().inboxes).toEqual(expected)
-    expect(useCore.getState()).toMatchObject({ inboxOpen: outcome !== 'empty', overviewOpen: outcome === 'empty' })
+    expect(useWindow.getState()).toMatchObject({ inboxOpen: outcome !== 'empty', overviewOpen: outcome === 'empty' })
   })
 
   it.each(['snapshot', 'notification'])('merges investigation changes onto the latest source list from the %s', async (latest) => {
@@ -494,7 +527,8 @@ describe('core connection startup', () => {
   it('keeps cached startup data on close, then preserves failed source data or clears it on a successful empty list', async () => {
     const updated = { ...inbox, refreshedAt: 1 }
     const cached = { [inboxKey(inbox)]: inbox }
-    useCore.setState({ inboxOpen: true, overviewOpen: false, inboxes: cached, sources })
+    useCore.setState({ inboxes: cached, sources })
+    useWindow.setState({ inboxOpen: true, overviewOpen: false })
     const first = core((method, reply) => {
       if (method === 'sources.list' || method === 'sources.inbox' || method === 'usage.list' || method === 'system.chatSettings') return
       reply([])
@@ -509,16 +543,19 @@ describe('core connection startup', () => {
     await vi.advanceTimersByTimeAsync(0)
     first.close()
     await vi.advanceTimersByTimeAsync(0)
-    expect(useCore.getState()).toMatchObject({ rpc: null, inboxOpen: true, overviewOpen: false, chatSettings: null, chatSettingsStatus: 'loading' })
+    expect(useCore.getState()).toMatchObject({ rpc: null, chatSettings: null, chatSettingsStatus: 'loading' })
+    expect(useWindow.getState()).toMatchObject({ inboxOpen: true, overviewOpen: false })
     expect(useCore.getState().inboxes).toEqual(cached)
     expect(useCore.getState().sources).toEqual(sources)
     await vi.advanceTimersByTimeAsync(1000)
-    expect(useCore.getState()).toMatchObject({ rpc: second, inboxOpen: true, chatSettingsStatus: 'ready', chatSettings: readOnly })
+    expect(useCore.getState()).toMatchObject({ rpc: second, chatSettingsStatus: 'ready', chatSettings: readOnly })
+    expect(useWindow.getState()).toMatchObject({ inboxOpen: true })
     expect(useCore.getState().inboxes).toEqual({ [inboxKey(updated)]: updated })
     expect(useCore.getState().sources).toEqual(sources)
     second.close()
     await vi.advanceTimersByTimeAsync(1000)
-    expect(useCore.getState()).toMatchObject({ rpc: third, inboxOpen: false, overviewOpen: true, chatSettingsStatus: 'unsupported' })
+    expect(useCore.getState()).toMatchObject({ rpc: third, chatSettingsStatus: 'unsupported' })
+    expect(useWindow.getState()).toMatchObject({ inboxOpen: false, overviewOpen: true })
     expect(useCore.getState().sources).toEqual([])
     expect(useCore.getState().inboxes).toEqual({})
   })
@@ -598,7 +635,7 @@ describe('core connection startup', () => {
 
   it.each(['open-before-list', 'open-after-list', 'close-after-list', 'unchanged'])('keeps current terminals after optional loading: %s', async (action) => {
     const listed = action.startsWith('open') ? [] : [terminal]
-    if (action === 'close-after-list') useCore.setState({ terminals: [terminal], activeTerminalId: terminal.id })
+    if (action === 'close-after-list') { useCore.setState({ terminals: [terminal] }); useWindow.setState({ activeTerminalId: terminal.id }) }
     let finishList = () => {}
     let finishSettings = () => {}
     const client = createRpcClient((frame) => {
@@ -636,7 +673,7 @@ describe('core connection startup', () => {
     await vi.advanceTimersByTimeAsync(0)
     const expected = action === 'close-after-list' ? [] : [terminal]
     expect(useCore.getState().terminals).toEqual(expected)
-    expect(useCore.getState().activeTerminalId).toBe(expected[0]?.id ?? null)
+    expect(useWindow.getState().activeTerminalId).toBe(expected[0]?.id ?? null)
   })
 
   describe('core-ready IPC wakeup and reconnect', () => {

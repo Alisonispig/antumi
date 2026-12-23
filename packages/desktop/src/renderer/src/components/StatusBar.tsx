@@ -1,6 +1,7 @@
 import { localized, t, tr, useLocale } from '../i18n'
 import { useEffect, useId, useRef, useState } from 'react'
-import { openConversationDraft, openGuide, openStats, setAwakeMode, setSchedulesOpen, setOverviewView, setSettingsOpen, setWorktreesOpen, toggleBrowserPanel, toggleGitPanel, toggleFilesPanel, togglePluginPanel, togglePortsPanel, toggleTerminalPanel, useAwakeSupported, useFilesScope, useBrowserSupported, useCore, useDashboardSupported, useSchedulesOpen, useSchedulesSupported, useStatsOpen, useWorktreesSupported, useProductHelpEnabled, type ConnectionState } from '../core-store'
+import { openConversationDraft, setAwakeMode, toggleTerminalPanel, useAwakeSupported, useFilesScope, useBrowserSupported, useCore, useDashboardSupported, useSchedulesSupported, useWorktreesSupported, useProductHelpEnabled, type ConnectionState } from '../core-store'
+import { openGuide, openStats, setOverviewView, setSchedulesOpen, setSettingsOpen, setWorktreesOpen, toggleBrowserPanel, toggleFilesPanel, toggleGitPanel, togglePluginPanel, togglePortsPanel, useSchedulesOpen, useStatsOpen, useWindow } from '../window-store'
 import { ALL_TABS, useBrowserTabs } from '../browser-state'
 import { formatBytes, worktreeRows, worktreeSummary } from '../worktree-groups'
 import { useWorktrees } from '../worktree-store'
@@ -78,7 +79,7 @@ function ConnectionStatus() {
 
 function SettingsButton() {
   const shortcut = useShortcutLabel('open-settings')
-  const open = useCore((s) => s.settingsOpen)
+  const open = useWindow((s) => s.settingsOpen)
   return (
     <button
       type="button"
@@ -220,7 +221,7 @@ function SupportButton() {
 function BrowserButton({ side }: { side?: TooltipSide }) {
   const shortcut = usePanelShortcut('toggle-browser')
   const supported = useBrowserSupported()
-  const open = useCore((s) => s.browserPanelOpen || s.panelWindows.includes('browser'))
+  const open = useWindow((s) => s.browserPanelOpen || s.panelWindows.includes('browser'))
   const count = useBrowserTabs((s) => s[ALL_TABS]?.tabs.length ?? 0)
   if (!supported) return null
   return (
@@ -261,7 +262,7 @@ function useUncommittedFiles(): number {
 
 function FilesButton({ side }: { side?: TooltipSide }) {
   const shortcut = usePanelShortcut('toggle-files')
-  const open = useCore((s) => s.filesPanelOpen || s.panelWindows.includes('files'))
+  const open = useWindow((s) => s.filesPanelOpen || s.panelWindows.includes('files'))
   const count = useUncommittedFiles()
   return (
     <button
@@ -286,7 +287,7 @@ function FilesButton({ side }: { side?: TooltipSide }) {
 function GitButton({ side }: { side?: TooltipSide }) {
   const shortcut = useShortcutLabel('toggle-git')
   const supported = useCore((s) => s.rpc?.features.includes('git-projects') ?? false)
-  const open = useCore((s) => s.gitPanelOpen || s.panelWindows.includes('git'))
+  const open = useWindow((s) => s.gitPanelOpen || s.panelWindows.includes('git'))
   if (!supported) return null
   return (
     <button
@@ -308,7 +309,7 @@ function GitButton({ side }: { side?: TooltipSide }) {
 
 function TerminalButton({ side }: { side?: TooltipSide }) {
   const shortcut = usePanelShortcut('toggle-terminal')
-  const open = useCore((s) => s.terminalPanelOpen || s.panelWindows.includes('terminal'))
+  const open = useWindow((s) => s.terminalPanelOpen || s.panelWindows.includes('terminal'))
   const count = useCore((s) => s.terminals.length)
   const running = useCore((s) => s.terminals.some((terminal) => !terminal.exited))
   return (
@@ -332,7 +333,7 @@ function TerminalButton({ side }: { side?: TooltipSide }) {
 
 function PortsButton({ side }: { side?: TooltipSide }) {
   const supported = useCore((s) => s.rpc?.features.includes('ports') ?? false)
-  const open = useCore((s) => s.portsPanelOpen)
+  const open = useWindow((s) => s.portsPanelOpen)
   const count = usePorts((s) => s.list.ports.length)
   if (!supported) return null
   return (
@@ -358,7 +359,7 @@ function PortsButton({ side }: { side?: TooltipSide }) {
 function PluginPanelButtons({ side }: { side?: TooltipSide }) {
   const supported = useCore((s) => s.rpc?.features.includes(PLUGIN_VIEWS_FEATURE) ?? false)
   const plugins = useCore((s) => s.plugins)
-  const order = useCore((s) => s.utilityPanelOrder)
+  const order = useWindow((s) => s.utilityPanelOrder)
   const language = useLocale((s) => s.language)
   if (!supported) return null
   return <>{pluginViewEntries(plugins, 'panel', language).map((entry) => {
@@ -453,7 +454,7 @@ function WorktreeButton() {
   const supported = useWorktreesSupported()
   const list = useWorktrees((s) => s.list)
   const tasks = useCore((s) => s.tasks)
-  const open = useCore((s) => s.worktreesOpen)
+  const open = useWindow((s) => s.worktreesOpen)
   if (!supported || !list || list.length === 0) return null
   const { count, bytes, cleanable } = worktreeSummary(worktreeRows(list, tasks))
   return (

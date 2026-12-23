@@ -5,6 +5,7 @@ import type { StateCreator } from 'zustand'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRpcClient, type ChatItem, type ChatQueued, type Conversation, type RpcConnection } from '@antumi/protocol'
 import { useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { EMPTY_DRAFT, saveComposerDraft } from '../composer-drafts'
 import { ChatComposer, queuedText, steerShortcutMode, suggestionTransaction } from './ChatComposer'
 import { ChatPlanCard } from './ChatPlan'
@@ -37,6 +38,7 @@ beforeEach(() => {
   const client = createRpcClient(() => {})
   const rpc: RpcConnection = { ...client, features: ['chat-command-discovery'], close() {}, closed: new Promise(() => {}) }
   useCore.setState({ ...useCore.getInitialState(), rpc }, true)
+  useWindow.setState(useWindow.getInitialState(), true)
   saveComposerDraft(conversation.id, { ...EMPTY_DRAFT, text: '/' })
 })
 

@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { AutoArchiveSettings } from './AutoArchiveSettings'
 
 vi.mock('zustand', async (original) => {
@@ -13,7 +14,7 @@ vi.mock('zustand', async (original) => {
   } }
 })
 const render = () => renderToStaticMarkup(createElement(AutoArchiveSettings))
-beforeEach(() => useCore.setState(useCore.getInitialState(), true))
+beforeEach(() => { useCore.setState(useCore.getInitialState(), true); useWindow.setState(useWindow.getInitialState(), true) })
 
 describe('auto-archive settings', () => {
   it('is hidden for older cores', () => {

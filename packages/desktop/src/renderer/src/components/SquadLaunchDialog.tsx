@@ -2,7 +2,8 @@ import { SupportActions } from './ContactAuthor'
 import { t, tr } from '../i18n'
 import { useEffect, useRef, useState } from 'react'
 import { agentSupportsSquadPlanning, ChatPermissionMode, checkSquadStart, squadModes, type SquadPlanRef, type Task } from '@antumi/protocol'
-import { dismissError, openChatWhileStarting, selectSquad, useCore, useReadsByInstruction, useSquadMemberModesSupported } from '../core-store'
+import { openChatWhileStarting, useCore, useReadsByInstruction, useSquadMemberModesSupported } from '../core-store'
+import { dismissError, selectSquad, useWindow } from '../window-store'
 import { useOccludesBrowser } from '../browser-occlusion'
 import { performStart } from '../start-report'
 import { reasonText } from '../labels'
@@ -29,7 +30,7 @@ export async function launchSquadTask({ taskId, squadId, mode, plan, planning }:
   if (useCore.getState().startingTasks.includes(taskId)) return false
   const modeVersion = squadModeVersion(squadId)
   dismissError()
-  useCore.setState({ taskLaunchId: null, squadPlan: null, squadLaunch: false })
+  useWindow.setState({ taskLaunchId: null, squadPlan: null, squadLaunch: false })
   const result = await openChatWhileStarting(taskId, () => performStart(() => useCore.getState().tasks[taskId]?.conversationId, (rpc) => rpc.call('squads.start', {
     id: taskId, squadId, ...(mode ? { permissionMode: mode } : {}), allowBypass: true, ...(plan ? { plan } : {}), ...(planning ? { planFirst: true } : {})
   })))
@@ -50,10 +51,10 @@ export function SquadLaunchDialog({ task, onSingle }: { task: Task; onSingle(): 
   const squads = useCore((state) => state.squads)
   const profiles = useCore((state) => state.agentProfiles)
   const tasks = useCore((state) => state.tasks)
-  const plan = useCore((state) => state.squadPlan)
+  const plan = useWindow((state) => state.squadPlan)
   const starting = useCore((state) => state.startingTasks.includes(task.id))
   const inPlace = useEditsInPlace(task)
-  const error = useCore((state) => state.error)
+  const error = useWindow((state) => state.error)
   const available = Object.values(squads).filter((squad) => squad.archivedAt === null)
   const byInstruction = useReadsByInstruction()
   const memberModes = useSquadMemberModesSupported()
@@ -86,7 +87,7 @@ export function SquadLaunchDialog({ task, onSingle }: { task: Task; onSingle(): 
   const dependencies = task.dependsOn.flatMap((id) => tasks[id] ? [tasks[id]] : [])
   // Planning reads only, so it may begin before the dependencies are done.
   const blocker = planning ? (task.status !== 'pending' ? 'not-pending' : task.repos.length ? null : 'missing-repo') : checkSquadStart(task, dependencies, Boolean(plan))
-  const close = () => { dismissError(); useCore.setState({ taskLaunchId: null, squadPlan: null, squadLaunch: false }) }
+  const close = () => { dismissError(); useWindow.setState({ taskLaunchId: null, squadPlan: null, squadLaunch: false }) }
   useEffect(() => { dialog.current?.showModal(); return () => dialog.current?.close() }, [])
   const start = () => {
     if (starting || blocker || readOnlyIssue || !squad || squad.archivedAt !== null || noMode) return

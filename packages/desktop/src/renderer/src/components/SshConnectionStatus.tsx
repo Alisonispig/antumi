@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { SshStartupProgress, SshStartupStage } from '../../../shared/backend-location'
-import { setSettingsOpen } from '../core-store'
+import { setSettingsOpen } from '../window-store'
 import { localized, t } from '../i18n'
 import { useNow } from '../usage-format'
 import { problemContent } from './BackendLocationSettings'

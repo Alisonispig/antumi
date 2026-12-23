@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { create } from 'zustand'
 import { RpcError } from '@antumi/protocol'
 import { useCore } from './core-store'
+import { useWindow } from './window-store'
 import { reasonText } from './labels'
 
 // Task text typed here that core hasn't confirmed yet. It is kept in localStorage and resent
@@ -85,7 +86,7 @@ async function send(key: string): Promise<void> {
       drop(key)
       setSaveState(key, null)
       if (error.reason !== 'task-not-found') {
-        useCore.setState({ error: t('unsavedEdits.couldNotSave', { value1: reasonText(error.reason ?? '', error.message) }) })
+        useWindow.setState({ error: t('unsavedEdits.couldNotSave', { value1: reasonText(error.reason ?? '', error.message) }) })
       }
     } else {
       setSaveState(key, 'failed')

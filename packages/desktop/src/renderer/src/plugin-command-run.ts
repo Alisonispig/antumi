@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { translationFor, type PluginCommand, type PluginCommandArgs, type PluginCommandResult, type PluginCommandTarget, type PluginIcon, type PluginInfo, type PluginMenus } from '@antumi/protocol'
-import { showError, useCore } from './core-store'
+import { useCore } from './core-store'
+import { showError } from './window-store'
 import { getLanguage, getLocale, t } from './i18n'
 import { openWebPage } from './browser-state'
 import { pluginOwnerName } from './plugin-owner-name'

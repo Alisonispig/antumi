@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { createRpcClient, type RpcConnection } from '@antumi/protocol'
 import { useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { KnowledgeBaseSettings } from './KnowledgeBaseSettings'
 
 // Read the live store instead of Zustand's fixed SSR hydration snapshot.
@@ -23,7 +24,7 @@ function connect(features: string[] = ['knowledge-base', 'knowledge-base-kind', 
 }
 
 const render = () => renderToStaticMarkup(createElement(KnowledgeBaseSettings))
-beforeEach(() => useCore.setState(useCore.getInitialState(), true))
+beforeEach(() => { useCore.setState(useCore.getInitialState(), true); useWindow.setState(useWindow.getInitialState(), true) })
 
 describe('knowledge base settings', () => {
   it('defaults new users to Markdown folders without an Obsidian installation', () => {

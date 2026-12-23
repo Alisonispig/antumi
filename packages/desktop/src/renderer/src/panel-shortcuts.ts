@@ -4,7 +4,8 @@ import type { PanelShortcutAction } from '../../shared/panel-shortcuts'
 import { ShortcutAction, SHORTCUTS, type ShortcutInput } from '../../shared/keyboard-shortcuts'
 import { closePanelWindow, focusPanelWindow, forwardPanelShortcut, onBrowserShortcut, sendPanelCommand, syncPanelShortcuts } from './desktop-bridge'
 import type { PanelKind } from '../../shared/panel-window'
-import { focusSplitPane, openSearch, setNewTaskOpen, toggleSplit, toggleBrowserPanel, toggleFilesPanel, toggleGitPanel, toggleTerminalPanel, setSettingsOpen, useCore } from './core-store'
+import { focusSplitPane, toggleSplit, toggleTerminalPanel, useCore } from './core-store'
+import { openSearch, setNewTaskOpen, setSettingsOpen, toggleBrowserPanel, toggleFilesPanel, toggleGitPanel, useWindow } from './window-store'
 import { toggleSidebar } from './components/WindowBrand'
 import { toggleHelper } from './helper-conversations'
 import { usePreferences } from './preferences'
@@ -34,7 +35,7 @@ function addressBarFocused(): boolean {
 }
 
 function browserKey(addressFocused?: boolean): void {
-  if (useCore.getState().panelWindows.includes('browser')) {
+  if (useWindow.getState().panelWindows.includes('browser')) {
     if (addressFocused) closePanelWindow('browser')
     else {
       focusPanelWindow('browser')
@@ -43,7 +44,7 @@ function browserKey(addressFocused?: boolean): void {
     return
   }
   const address = document.querySelector<HTMLInputElement>('.browser-url')
-  const open = useCore.getState().browserPanelOpen
+  const open = useWindow.getState().browserPanelOpen
   const focused = addressFocused ?? addressBarFocused()
   if (open && (!address || address.disabled || focused)) { toggleBrowserPanel(); return }
   if (!open) toggleBrowserPanel()
@@ -59,8 +60,9 @@ function browserKey(addressFocused?: boolean): void {
 
 function runAppShortcut(action: ShortcutAction, addressFocused?: boolean): boolean {
   const state = useCore.getState()
-  if (action === 'open-settings') { setSettingsOpen(!state.settingsOpen); return true }
-  if (state.settingsOpen) return false
+  const view = useWindow.getState()
+  if (action === 'open-settings') { setSettingsOpen(!view.settingsOpen); return true }
+  if (view.settingsOpen) return false
   if (action === 'toggle-sidebar') { toggleSidebar(); return true }
   if (action === 'toggle-files') toggleFilesPanel()
   else if (action === 'toggle-terminal') void toggleTerminalPanel()
@@ -72,7 +74,7 @@ function runAppShortcut(action: ShortcutAction, addressFocused?: boolean): boole
   else if (action === 'new-task') setNewTaskOpen(true)
   else if (action === 'search') openSearch()
   else if (action === 'focus-left' || action === 'focus-right') return focusSplitPane(action === 'focus-left' ? 0 : 1)
-  else if (action === 'toggle-split' && state.section === 'conversations') toggleSplit()
+  else if (action === 'toggle-split' && view.section === 'conversations') toggleSplit()
   else if (action === 'toggle-helper') return toggleHelper()
   else return false
   return true
@@ -100,8 +102,9 @@ function isEditableField(target: Element): boolean {
 
 // Esc closes settings only when no modal, menu or focused text field inside it takes Esc first.
 export function closesSettings(event: Pick<KeyboardEvent, 'defaultPrevented' | 'target'>): boolean {
-  const s = useCore.getState()
-  if (event.defaultPrevented || !s.settingsOpen || s.newTaskOpen) return false
+  const s = useWindow.getState()
+  const w = useWindow.getState()
+  if (event.defaultPrevented || !s.settingsOpen || w.newTaskOpen) return false
   const target = event.target
   const blocked = typeof Element !== 'undefined' && target instanceof Element
     && (isEditableField(target) || target.closest(MODAL_OVERLAY_SELECTOR) !== null)

@@ -2,7 +2,8 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { AgentKind, RpcError, type Conversation, type RpcConnection, type RpcParams, type Routine } from '@antumi/protocol'
 import { t } from '../i18n'
 import { reasonText } from '../labels'
-import { perform, selectTask, useCore } from '../core-store'
+import { perform, selectTask } from '../core-store'
+import { useWindow } from '../window-store'
 import { useChat } from '../chat-state'
 import { isShortcut, useShortcutLabel } from '../keyboard-shortcuts'
 import { Segmented } from './SettingsControls'
@@ -66,7 +67,7 @@ export async function handoffFromConversation(rpc: Pick<RpcConnection, 'call'>, 
     } catch (error) {
       // The task is already made. Keep it (pending) and say why it did not start, rather than lose
       // its id: losing it leaves this dialog open, and submitting again would create a second task.
-      useCore.setState({
+      useWindow.setState({
         error: error instanceof RpcError && error.reason ? reasonText(error.reason, error.message) : error instanceof Error ? error.message : String(error)
       })
     }

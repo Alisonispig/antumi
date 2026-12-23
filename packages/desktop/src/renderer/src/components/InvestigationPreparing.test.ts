@@ -4,6 +4,7 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { Conversation, createRpcClient, type RpcConnection, type SourceInbox } from '@antumi/protocol'
 import { useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { InvestigationPreparing } from './InvestigationPreparing'
 
 // Read the live store instead of Zustand's fixed SSR hydration snapshot.
@@ -15,7 +16,7 @@ vi.mock('zustand', async (importOriginal) => {
   } }
 })
 
-beforeEach(() => useCore.setState(useCore.getInitialState(), true))
+beforeEach(() => { useCore.setState(useCore.getInitialState(), true); useWindow.setState(useWindow.getInitialState(), true) })
 
 it('shows the retry schedule and connection state for the matching automatic conversation', () => {
   const client = createRpcClient(() => {})

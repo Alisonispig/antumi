@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { AgentProfile, DiscussionPreset, Squad, createRpcClient, type RpcConnection } from '@antumi/protocol'
 import { useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { setLocale } from '../i18n'
 import { DEFAULT_PREFERENCES, usePreferences } from '../preferences'
 import { AgentsView } from './AgentProfiles'
@@ -61,7 +62,8 @@ const connection = (features: readonly string[]): RpcConnection => ({ ...createR
 
 beforeEach(() => {
   send.mockClear()
-  useCore.setState({ ...useCore.getInitialState(), connection: 'connected', rpc: connection(['agent-profiles', 'squads']), agentProfilesTab: 'profiles' }, true)
+  useCore.setState({ ...useCore.getInitialState(), connection: 'connected', rpc: connection(['agent-profiles', 'squads']) }, true)
+  useWindow.setState({ ...useWindow.getInitialState(), agentProfilesTab: 'profiles' }, true)
   usePreferences.setState(DEFAULT_PREFERENCES, true)
   setLocale('zh-CN')
 })
@@ -92,10 +94,8 @@ describe('agent list search boxes', () => {
   })
 
   it('shows group chat configs tab with empty state, search, and ordered preset cards when supported', () => {
-    useCore.setState({
-      rpc: connection(['agent-profiles', 'squads', 'discussion-presets']),
-      agentProfilesTab: 'discussions'
-    })
+    useCore.setState({ rpc: connection(['agent-profiles', 'squads', 'discussion-presets']) })
+    useWindow.setState({ agentProfilesTab: 'discussions' })
     let html = renderToStaticMarkup(createElement(AgentsView))
     expect(html).toContain('群聊配置')
     expect(html).toContain('aria-label="搜索群聊配置"')

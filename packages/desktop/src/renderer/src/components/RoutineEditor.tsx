@@ -6,7 +6,8 @@ import { getLanguage, localized, t, tr } from '../i18n'
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { agentDescriptor, agentMode, AgentKind, checkRoutineProfile, HOURLY_EVERY, MAX_CRON_LENGTH, nextOccurrence, routineProfileRun, routineReads, RoutineAgent, type CronPreview, type Routine, type RoutineConversationMode, type RoutineFields, type RoutineHandoff, type RoutineSchedule } from '@antumi/protocol'
 import type { RoutineTemplate } from '../routine-templates'
-import { dismissError, useChatOptionsSupported, useCore } from '../core-store'
+import { useChatOptionsSupported, useCore } from '../core-store'
+import { dismissError, useWindow } from '../window-store'
 import { useInstalledAgents } from '../installed-agents'
 import { agentLabel } from '../labels'
 import { isShortcut, useShortcutLabel } from '../keyboard-shortcuts'
@@ -66,7 +67,7 @@ export function RoutineEditor({ routine, seed = null, template = null, onClose }
   const dialog = useRef<HTMLDialogElement>(null)
   const titleInput = useRef<HTMLInputElement>(null)
   const ids = useId()
-  const error = useCore((s) => s.error)
+  const error = useWindow((s) => s.error)
   const connected = useCore((s) => s.connection === 'connected')
   const mode = useCore((s) => s.chatSettings?.unattendedMode ?? 'acceptEdits')
   const settingsLink = useSettingsLink()

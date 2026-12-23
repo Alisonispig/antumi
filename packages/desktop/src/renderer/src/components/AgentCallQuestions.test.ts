@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { CallerQuestion, createRpcClient, type RpcConnection } from '@antumi/protocol'
 import { useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { AgentCallQuestions } from './AgentCallQuestions'
 
 vi.hoisted(() => {
@@ -23,6 +24,7 @@ const asking = { id: '33333333-3333-4333-8333-333333333333', parentId: '11111111
 
 beforeEach(() => {
   useCore.setState(useCore.getInitialState(), true)
+  useWindow.setState(useWindow.getInitialState(), true)
   const client = createRpcClient(() => {})
   const rpc: RpcConnection = { ...client, features: ['agent-call-questions'], close() {}, closed: new Promise(() => {}) }
   useCore.setState({ rpc })

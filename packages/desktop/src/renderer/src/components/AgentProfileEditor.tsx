@@ -9,6 +9,7 @@ import { newAgentConversation } from '../pinned-agents'
 import { composerDraft } from '../composer-drafts'
 import { insertIntoComposer } from '../composer-insertions'
 import { perform, useReadsByInstruction, useAgentAvatarSupported, useAgentCoordinatorSupported, useAgentMemorySupported, useAgentPermissionsSupported, useCodingRulesEnabled, useCore, useProfileDelegationModeSupported } from '../core-store'
+import { useWindow } from '../window-store'
 import { coordinatesNow, newlyCoordinating } from '../agent-coordinator-fields'
 import { useInstalledAgents } from '../installed-agents'
 import { agentLabel, channelBlockerText } from '../labels'
@@ -233,7 +234,7 @@ export function AgentProfileEditor({ profile, seed, template, copyFrom, imported
     }
     if (!form.current) return
     setBusy(false)
-    if (!saved) { setError(useCore.getState().error); return }
+    if (!saved) { setError(useWindow.getState().error); return }
     setSaved(true)
     onSaved(saved)
     if (!tryIt) return

@@ -1,6 +1,7 @@
 import { t } from '../i18n'
 import { DEFAULT_WORKTREE_CLEAN_DAYS, WORKTREE_CLEAN_DAYS } from '@antumi/protocol'
-import { setChatSettings, setWorktreesOpen, useCore } from '../core-store'
+import { setChatSettings, useCore } from '../core-store'
+import { setWorktreesOpen } from '../window-store'
 import { Segmented, SettingsRow, Toggle } from './SettingsControls'
 
 // On by default; on, how long a worktree no conversation or task uses waits before core cleans it,

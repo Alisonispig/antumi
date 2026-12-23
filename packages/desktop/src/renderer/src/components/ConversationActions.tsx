@@ -1,7 +1,8 @@
 import { editAgentProfile, openAgentProfile } from './AgentProfiles'
 import { t } from '../i18n'
 import { agentDescriptor, canReuseConversation, ChatPermissionMode, conversationCrashed, isHelper, isLocked, shortTaskId, type AgentKind, type ChatReference, type ChatImage, type ChatItem, type Conversation, type RpcResult, type Terminal } from '@antumi/protocol'
-import { loadAgentProfiles, openBeside, openConversationDraft, perform, readsByInstruction, reusableAgentAccount, reusableAgentProfile, selectConversation, selectTask, showError, showView, stopTerminals, useConversationArchiveSupported, useConversationPinSupported, useCore } from '../core-store'
+import { loadAgentProfiles, openBeside, openConversationDraft, perform, readsByInstruction, reusableAgentAccount, reusableAgentProfile, selectConversation, selectTask, showView, stopTerminals, useConversationArchiveSupported, useConversationPinSupported, useCore } from '../core-store'
+import { showError, useWindow } from '../window-store'
 import { performStart } from '../start-report'
 import { proposeHandoff } from '../chat-handoff'
 import { agentLabel, reasonText } from '../labels'
@@ -31,7 +32,7 @@ export function beginHandoff(conversation: Conversation, agent?: AgentKind): voi
   const from = (conversation.taskId ? state.tasks[conversation.taskId]?.agent : null) ?? conversation.agent
   const target = agent ?? otherInstalledAgent(from, currentInstalledAgents())
   if (!target) {
-    useCore.setState({ error: t('ConversationActions.onlyWasFoundOnThisComputerInstallAnother', { value1: agentLabel(from) }) })
+    useWindow.setState({ error: t('ConversationActions.onlyWasFoundOnThisComputerInstallAnother', { value1: agentLabel(from) }) })
     return
   }
   proposeHandoff(conversation.id, target)
@@ -79,8 +80,8 @@ async function reusableConfiguration(conversation: Conversation) {
 export async function newConversationFrom(conversation: Conversation): Promise<void> {
   const reusable = await reusableConfiguration(conversation)
   if (!reusable) return
-  const { configuration, profile, state } = reusable
-  const previous = state.conversationDraftFrom
+  const { configuration, profile } = reusable
+  const previous = useWindow.getState().conversationDraftFrom
   if (previous) saveComposerDraft(previous.key, EMPTY_DRAFT)
   const key = `new-from:${crypto.randomUUID()}`
   openConversationDraft(configuration.projectPaths, null, { key, title: conversation.title, configuration }, profile?.id ?? null)

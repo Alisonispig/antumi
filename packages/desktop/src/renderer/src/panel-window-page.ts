@@ -2,7 +2,8 @@ import { ALL_TABS, focusBrowserConversation, focusBrowserTab, useBrowserTabs } f
 import { dockPanelWindow, hidePanelWindow, onPanelCommand, onPanelRequestClose, sendPanelQuote } from './desktop-bridge'
 import { exportFileTabs, fileScopeKey, importFileTabs, revealedFolder, updateFileTabs } from './file-tabs'
 import { showResolvedFile } from './file-actions'
-import { showFilesPanel, useCore } from './core-store'
+import { showFilesPanel } from './core-store'
+import { useWindow } from './window-store'
 import { FilesSnapshot, PanelCommand, panelKindFromHash, type PanelHandoff, type PanelKind } from '../../shared/panel-window'
 import { panelContext } from './panel-window-context'
 
@@ -11,16 +12,16 @@ export function thisPanelKind(): PanelKind | null {
 }
 
 function filesSnapshot(): PanelHandoff['files'] {
-  return FilesSnapshot.parse({ ...exportFileTabs(), filesFolders: useCore.getState().filesFolders })
+  return FilesSnapshot.parse({ ...exportFileTabs(), filesFolders: useWindow.getState().filesFolders })
 }
 
 function handoff(): PanelHandoff {
   const kind = thisPanelKind()
   return {
-    context: panelContext(useCore.getState()),
-    ...(kind === 'git' ? { gitLocation: useCore.getState().gitLocation } : {}),
+    context: panelContext(useWindow.getState()),
+    ...(kind === 'git' ? { gitLocation: useWindow.getState().gitLocation } : {}),
     files: kind === 'files' ? filesSnapshot() : null,
-    terminalId: kind === 'terminal' ? useCore.getState().activeTerminalId : null,
+    terminalId: kind === 'terminal' ? useWindow.getState().activeTerminalId : null,
     browserTabId: kind === 'browser' ? useBrowserTabs.getState()[ALL_TABS]?.selectedId ?? null : null
   }
 }
@@ -52,7 +53,7 @@ function focusAddress(): void {
 
 function apply(command: PanelCommand): void {
   if (command.type === 'context') {
-    useCore.setState({
+    useWindow.setState({
       section: command.section,
       selectedConversationId: command.selectedConversationId,
       selectedId: command.selectedId,
@@ -66,7 +67,7 @@ function apply(command: PanelCommand): void {
     return
   }
   if (command.type === 'show-git') {
-    useCore.setState({ gitLocation: command.location })
+    useWindow.setState({ gitLocation: command.location })
     return
   }
   if (command.type === 'focus-address') {
@@ -82,7 +83,7 @@ function apply(command: PanelCommand): void {
     return
   }
   if (command.type === 'select-terminal') {
-    useCore.setState({ activeTerminalId: command.id })
+    useWindow.setState({ activeTerminalId: command.id })
     return
   }
   if (command.type === 'show-files') {
@@ -99,7 +100,7 @@ function apply(command: PanelCommand): void {
     return
   }
   importFileTabs(command.snapshot)
-  useCore.setState({ filesFolders: command.snapshot.filesFolders })
+  useWindow.setState({ filesFolders: command.snapshot.filesFolders })
 }
 
 // Commands from the main window. Registered before the first paint, so the opening snapshot is not missed.

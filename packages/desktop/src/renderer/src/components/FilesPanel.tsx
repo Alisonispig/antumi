@@ -1,6 +1,7 @@
 import { t } from '../i18n'
 import { useEffect, useMemo, useState } from 'react'
-import { openSearch, perform, setFilesMaximized, showFilesPanel, toggleFilesPanel, useCore, useFilesContextScope, useFilesScope } from '../core-store'
+import { perform, showFilesPanel, useCore, useFilesContextScope, useFilesScope } from '../core-store'
+import { openSearch, setFilesMaximized, toggleFilesPanel, useWindow } from '../window-store'
 import { fileScopeKey, type FileScope } from '../file-tabs'
 import { usePanelShortcut } from '../panel-shortcuts'
 import { useProjectHeads } from './BranchStatus'
@@ -24,7 +25,7 @@ function useScopeBranch(scope: FileScope | null, updatedAt: number): string | nu
 // The files of what the user looks at, or of a project they pick here: the dock's 文件.
 export function FilesPanel({ windowed = false }: { windowed?: boolean }) {
   const shortcut = usePanelShortcut('toggle-files')
-  const maximized = useCore((s) => s.filesMaximized)
+  const maximized = useWindow((s) => s.filesMaximized)
   const contextScope = useFilesContextScope()
   const scope = useFilesScope()
   const editor = useCore((s) => s.rpc?.features.includes('file-editor') ?? false)

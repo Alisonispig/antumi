@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { AGENT_KINDS, type Conversation, type StageRuleSnapshot } from '@antumi/protocol'
-import { openCodingRulesSettings, useCodingRulesEnabled, useConversationRuleSnapshots } from '../core-store'
+import { useCodingRulesEnabled, useConversationRuleSnapshots } from '../core-store'
+import { openCodingRulesSettings } from '../window-store'
 import { deliveryLabel, precedenceLabel, scopeLabel, skipReasonLabel } from '../coding-rules-presentation'
 import { showChatFile } from '../file-actions'
 import { t } from '../i18n'

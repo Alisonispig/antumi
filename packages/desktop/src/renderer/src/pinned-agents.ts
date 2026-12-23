@@ -2,6 +2,7 @@ import { forChannels } from '@antumi/protocol'
 import type { AgentProfile, Conversation } from '@antumi/protocol'
 import { openAgentHome } from './agent-home'
 import { openConversationDraft, selectConversation, useCore } from './core-store'
+import { useWindow } from './window-store'
 import { setPreference, usePreferences } from './preferences'
 import { isListedConversation } from './search-palette'
 
@@ -30,15 +31,16 @@ export function newAgentConversation(id: string): void {
   const profile = useCore.getState().agentProfiles[id]
   if (!profile || profile.archivedAt !== null) return
   openConversationDraft()
-  useCore.setState({ draftProfileId: id })
+  useWindow.setState({ draftProfileId: id })
 }
 
 export function openPinnedAgent(id: string): void {
   const state = useCore.getState()
+  const view = useWindow.getState()
   const profile = state.agentProfiles[id]
   if (!profile || profile.archivedAt !== null) return
-  if (state.section === 'conversations' && state.conversationDraft && state.draftProfileId === id) {
-    useCore.setState({ settingsOpen: false, overviewOpen: false, inboxOpen: false, worktreesOpen: false, routinesOpen: false })
+  if (view.section === 'conversations' && view.conversationDraft && view.draftProfileId === id) {
+    useWindow.setState({ settingsOpen: false, overviewOpen: false, inboxOpen: false, worktreesOpen: false, routinesOpen: false })
     return
   }
   // Where core keeps a home conversation for it, that is where the agent is found.
@@ -46,7 +48,7 @@ export function openPinnedAgent(id: string): void {
     void openAgentHome(id)
     return
   }
-  const conversation = agentConversation(id, Object.values(state.conversations), state.section === 'conversations' ? state.selectedConversationId : null)
+  const conversation = agentConversation(id, Object.values(state.conversations), view.section === 'conversations' ? view.selectedConversationId : null)
   if (conversation) selectConversation(conversation.id)
   else newAgentConversation(id)
 }

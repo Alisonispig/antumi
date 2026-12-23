@@ -5,6 +5,7 @@ import type { StateCreator } from 'zustand'
 import { AgentProfile, Conversation, Task } from '@antumi/protocol'
 import { conversationItem, type ListItem } from '../conversation-list-items'
 import { useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import type { PinnedAgentEntry } from '../pinned-agent-items'
 import { usePreferences } from '../preferences'
 import { PinnedAgentSection } from './PinnedAgentSection'
@@ -32,6 +33,7 @@ const render = (props: { items?: ListItem[]; homes?: Map<string, Conversation>; 
 
 beforeEach(() => {
   useCore.setState(useCore.getInitialState(), true)
+  useWindow.setState(useWindow.getInitialState(), true)
   usePreferences.setState(usePreferences.getInitialState(), true)
   usePreferences.setState({ pinnedAgentIds: [id] })
   useCore.setState({ agentProfiles: { [id]: profile }, conversations: { [conversation.id]: conversation, [home.id]: home } })
@@ -61,7 +63,7 @@ it('marks the agent as the one in front while its home is, or a new conversation
   expect(render({ homes })).not.toContain('aria-current="true"')
   expect(render({ homes, current: home.id })).toContain('aria-current="true"')
   expect(render({ homes, current: conversation.id })).not.toContain('aria-current="true"')
-  useCore.setState({ section: 'conversations', conversationDraft: true, draftProfileId: id })
+  useWindow.setState({ section: 'conversations', conversationDraft: true, draftProfileId: id })
   expect(render()).toContain('aria-current="true"')
 })
 

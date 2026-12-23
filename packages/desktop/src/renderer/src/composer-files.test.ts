@@ -6,6 +6,7 @@ import { CLIPBOARD_TYPE, placeTargets, type MentionedText } from './chat-mention
 import { pathForFile } from './desktop-bridge'
 import { holdPaste, keepHeldPastes, lostPastes, pastedLines, useComposerFiles } from './composer-files'
 import { useCore } from './core-store'
+import { useWindow } from './window-store'
 
 vi.mock('./desktop-bridge', async (load) => ({
   ...await load<typeof import('./desktop-bridge')>(),
@@ -33,7 +34,7 @@ function connect(commit: 'keep' | 'fail') {
   return methods
 }
 
-beforeEach(() => useCore.setState(useCore.getInitialState(), true))
+beforeEach(() => { useCore.setState(useCore.getInitialState(), true); useWindow.setState(useWindow.getInitialState(), true) })
 
 describe('pastedLines', () => {
   it('counts lines however they end, a last line break adding none', () => {
@@ -62,7 +63,7 @@ describe("a draft's long paste", () => {
     const draft = placeTargets({ text: '看看', mentions: [] }, 2, 2, [holdPaste(long)]).value
     const kept = await keepHeldPastes(CONVERSATION, draft)
     expect(kept).toEqual({ text: `看看 ${long} `, mentions: [] })
-    expect(useCore.getState().error).not.toBeNull()
+    expect(useWindow.getState().error).not.toBeNull()
   })
 
   it('is caught as lost once the app reopened without it', () => {

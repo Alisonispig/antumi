@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { useCore } from './core-store'
+import { useWindow } from './window-store'
 import { panelContext } from './panel-window-context'
 import { dockGitWithNavigation, dockThisPanel, hideThisPanel, startPanelWindowPage } from './panel-window-page'
 
@@ -9,6 +10,7 @@ const hide = vi.fn()
 
 beforeEach(() => {
   useCore.setState(useCore.getInitialState(), true)
+  useWindow.setState(useWindow.getInitialState(), true)
   vi.stubGlobal('location', { hash: '#panel-git' })
   vi.stubGlobal('document', { documentElement: { dataset: {} } })
   vi.stubGlobal('window', { antumi: {
@@ -26,13 +28,13 @@ afterEach(() => vi.unstubAllGlobals())
 it('opens an exact Git checkout and retains it across main-window context updates', () => {
   const location = { project: '/project', workspace: '/project/feature' }
   receive({ type: 'show-git', location })
-  receive({ type: 'context', ...panelContext(useCore.getState()), selectedConversationId: 'another' })
-  expect(useCore.getState()).toMatchObject({ gitLocation: location, selectedConversationId: 'another' })
+  receive({ type: 'context', ...panelContext(useWindow.getState()), selectedConversationId: 'another' })
+  expect(useWindow.getState()).toMatchObject({ gitLocation: location, selectedConversationId: 'another' })
 })
 
 it('returns the selected checkout when docking or closing the Git window', () => {
   const gitLocation = { project: '/project', workspace: '/project/feature' }
-  useCore.setState({ gitLocation })
+  useWindow.setState({ gitLocation })
   dockThisPanel()
   expect(dock).toHaveBeenCalledWith(expect.objectContaining({ docked: 'git', gitLocation, files: null }))
   hideThisPanel()
@@ -41,7 +43,7 @@ it('returns the selected checkout when docking or closing the Git window', () =>
 
 it('hands a Git action back together with its checkout', () => {
   const gitLocation = { project: '/project', workspace: '/project/feature' }
-  useCore.setState({ gitLocation })
+  useWindow.setState({ gitLocation })
   dockGitWithNavigation({ type: 'terminal', id: 'terminal' })
   expect(dock).toHaveBeenCalledWith(expect.objectContaining({ docked: 'git', gitLocation, gitNavigation: { type: 'terminal', id: 'terminal' } }))
 })

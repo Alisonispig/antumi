@@ -1,6 +1,7 @@
 import { t } from '../i18n'
 import { tasksWaitingOnUser } from '../attention'
-import { selectTask, setNewTaskOpen, useActionableItems, useTaskBoardOpen } from '../core-store'
+import { selectTask, useActionableItems } from '../core-store'
+import { setNewTaskOpen, useTaskBoardOpen } from '../window-store'
 import { useShortcutLabel } from '../keyboard-shortcuts'
 import { CountBadge } from './CountBadge'
 import { BoardIcon, PlusIcon } from './icons'

@@ -4,6 +4,7 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { AgentMemory, AgentProfile, Conversation, createRpcClient, type RpcConnection } from '@antumi/protocol'
 import { useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { AgentMemories } from './AgentMemories'
 import { AgentsView, openAgentProfile } from './AgentProfiles'
 
@@ -32,6 +33,7 @@ const show = (memories: AgentMemory[], enabled = true) => useCore.setState({ age
 
 beforeEach(() => {
   useCore.setState(useCore.getInitialState(), true)
+  useWindow.setState(useWindow.getInitialState(), true)
   useCore.setState({ rpc, conversations: { [source.id]: source } })
 })
 

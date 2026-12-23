@@ -1,5 +1,6 @@
 import { create } from 'zustand'
-import { openConversationDraft, openOverview, selectSquad, selectTask, useCore } from './core-store'
+import { openConversationDraft, selectTask } from './core-store'
+import { openOverview, selectSquad, useWindow } from './window-store'
 import { TOUR_STEPS, onTourPage, tourRoute, tourStep, type TourPage } from './feature-tour'
 import { modalOverlayOpen } from './panel-shortcuts'
 import { setPreference, usePreferences } from './preferences'
@@ -16,7 +17,7 @@ const ENTER_PAGE: Record<TourPage, () => void> = {
   tasks: () => selectTask(null),
   agents: () => {
     selectSquad(null)
-    useCore.setState({ agentProfilesTab: 'profiles' })
+    useWindow.setState({ agentProfilesTab: 'profiles' })
   }
 }
 
@@ -49,7 +50,7 @@ function show(index: number): void {
   backward = index < step
   const page = tourStep(step)?.page
   // The user may have left the step's page meanwhile: then the next one is opened from the overview.
-  if (page && onTourPage(page, useCore.getState())) enter(step, index)
+  if (page && onTourPage(page, useWindow.getState())) enter(step, index)
   else {
     openOverview()
     enter(null, index)

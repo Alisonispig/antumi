@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { createRpcClient, type RpcConnection, type SourceDescriptor } from '@antumi/protocol'
 import { useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { setLocale } from '../i18n'
 import { AntumiMobileSettings, PushRow } from './MobileSettings'
 import { SettingsPage } from './SettingsPage'
@@ -33,12 +34,13 @@ const render = () => renderToStaticMarkup(createElement(SettingsPage))
 
 beforeEach(() => {
   useCore.setState({ ...useCore.getInitialState(), connection: 'connected', rpc, sources: [source('github', 'GitHub'), source('jira', 'Jira')] }, true)
+  useWindow.setState(useWindow.getInitialState(), true)
   setLocale('zh-CN')
 })
 
 describe('SettingsPage task sources', () => {
   it('gives every source one sidebar entry, 任务来源, after 插件', () => {
-    useCore.setState({ settingsSection: 'plugins' })
+    useWindow.setState({ settingsSection: 'plugins' })
     const nav = render().split('<main')[0] ?? ''
     expect(nav.match(/任务来源/g)).toHaveLength(1)
     expect(nav).not.toContain('>GitHub<')
@@ -46,7 +48,7 @@ describe('SettingsPage task sources', () => {
   })
 
   it('opens a source link on the sources page with that row expanded', () => {
-    useCore.setState({ settingsSection: 'source-jira' })
+    useWindow.setState({ settingsSection: 'source-jira' })
     const main = render().split('<main')[1] ?? ''
     expect(main).toMatch(/<h2[^>]*>任务来源<\/h2>/)
     expect(main.match(/data-open="true"/g)).toHaveLength(1)
@@ -55,14 +57,16 @@ describe('SettingsPage task sources', () => {
   })
 
   it('leaves the sources out while there are none', () => {
-    useCore.setState({ sources: [], settingsSection: 'plugins' })
+    useCore.setState({ sources: [] })
+    useWindow.setState({ settingsSection: 'plugins' })
     expect(render().split('<main')[0]).not.toContain('任务来源')
   })
 })
 
 it('shows delegation Fast consent only on a supporting core and warns about quota', () => {
   const chatSettings = { promptSuggestions: true, userTodos: true }
-  useCore.setState({ settingsSection: 'antumi-tools', chatSettings })
+  useCore.setState({ chatSettings })
+  useWindow.setState({ settingsSection: 'antumi-tools' })
   expect(render()).not.toContain('允许智能体在委派时使用 Fast')
   useCore.setState({ chatSettings: { ...chatSettings, allowAgentFast: false } })
   expect(render()).toContain('允许智能体在委派时使用 Fast')
@@ -71,7 +75,8 @@ it('shows delegation Fast consent only on a supporting core and warns about quot
 
 describe('settings sections', () => {
   it('opens the skills page for the WorkBuddy plugins tab', () => {
-    useCore.setState({ settingsSection: 'workbuddy-plugins', rpc: { ...rpc, features: [...rpc.features, 'skills-library'] } })
+    useCore.setState({ rpc: { ...rpc, features: [...rpc.features, 'skills-library'] } })
+    useWindow.setState({ settingsSection: 'workbuddy-plugins' })
     expect(render()).toContain('data-section="skills"')
   })
 })
@@ -83,7 +88,8 @@ describe('Git installation hints', () => {
   for (const [name, page] of [['updates', SettingsPage], ['skills', SkillsSettingsSection]] as const) {
     it(`offers only known backend commands in ${name}`, () => {
       const markup = () => renderToStaticMarkup(createElement(page))
-      useCore.setState({ settingsSection: 'about', environment })
+      useCore.setState({ environment })
+      useWindow.setState({ settingsSection: 'about' })
       expect(markup()).toContain('用系统的包管理器安装 git')
       expect(markup()).not.toContain('复制命令')
       setLocale('en')
@@ -105,7 +111,7 @@ describe('Git installation hints', () => {
 })
 
 it('offers the Webhook tab only on a supporting core, including on a direct settings link', () => {
-  useCore.setState({ settingsSection: 'webhooks' })
+  useWindow.setState({ settingsSection: 'webhooks' })
   expect(render()).not.toContain('添加 Webhook')
   useCore.setState({ rpc: { ...rpc, features: ['mobile', 'webhook-notices'] } })
   expect(render()).toContain('添加 Webhook')

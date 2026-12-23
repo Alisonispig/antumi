@@ -457,6 +457,7 @@ vi.mock('./CopyButton', async (importOriginal) => {
 })
 
 import { useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { discussionComposerDraft, EMPTY_DISCUSSION_DRAFT, saveDiscussionComposerDraft } from '../discussion-composer-drafts'
 import { receiveDiscussionPosts, useDiscussionPosts } from '../discussions'
 import { setLocale, t } from '../i18n'
@@ -595,6 +596,7 @@ beforeEach(() => {
       [DISC_2]: makeDiscussion(DISC_2)
     }
   }, true)
+  useWindow.setState(useWindow.getInitialState(), true)
 })
 
 afterEach(() => {

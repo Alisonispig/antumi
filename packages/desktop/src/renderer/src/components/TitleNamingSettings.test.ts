@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { createRpcClient, type RpcConnection, type TitleNaming } from '@antumi/protocol'
 import { useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { usePreferences } from '../preferences'
 import { TitleNamingSettings } from './TitleNamingSettings'
 
@@ -23,7 +24,7 @@ vi.mock('zustand', async (original) => {
   } }
 })
 const render = () => renderToStaticMarkup(createElement(TitleNamingSettings))
-beforeEach(() => { useCore.setState(useCore.getInitialState(), true); usePreferences.setState({ quickModels: {} }) })
+beforeEach(() => { useCore.setState(useCore.getInitialState(), true); useWindow.setState(useWindow.getInitialState(), true); usePreferences.setState({ quickModels: {} }) })
 
 describe('title naming settings', () => {
   it('is hidden for older cores', () => {

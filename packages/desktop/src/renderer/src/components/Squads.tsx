@@ -3,7 +3,8 @@ import './squad-org.css'
 import { t, tr } from '../i18n'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { agentMode, forChannels, takesWork, AgentKind, SquadFields, SquadMember, squadMemberMode, squadTeamModes, type Squad } from '@antumi/protocol'
-import { openConversationDraft, perform, selectSquad, useCore, useDiscussionPresetsSupported, useReadsByInstruction, useSquadMemberModesSupported, useSquadsSupported } from '../core-store'
+import { openConversationDraft, perform, useCore, useDiscussionPresetsSupported, useReadsByInstruction, useSquadMemberModesSupported, useSquadsSupported } from '../core-store'
+import { selectSquad, useWindow } from '../window-store'
 import { squadCopySeed } from '../configuration-copy'
 import { useInstalledAgents } from '../installed-agents'
 import { agentLabel, reasonText } from '../labels'
@@ -61,7 +62,7 @@ export function SquadsEntry() {
   const supported = useSquadsSupported()
   const profilesSupported = useCore((state) => state.rpc?.features.includes('agent-profiles') ?? false)
   const presetsSupported = useDiscussionPresetsSupported()
-  const open = useCore((state) => state.section === 'squads' && !state.routinesOpen && !state.overviewOpen && !state.worktreesOpen)
+  const open = useWindow((state) => state.section === 'squads' && !state.routinesOpen && !state.overviewOpen && !state.worktreesOpen)
   if (!supported && !profilesSupported && !presetsSupported) return null
   const hubTitle = profilesSupported || presetsSupported
   return (
@@ -73,8 +74,8 @@ export function SquadsEntry() {
       title={t(hubTitle ? 'AgentProfiles.title' : 'ChatPlan.squad')}
       onClick={() => {
         selectSquad(null)
-        if (profilesSupported) useCore.setState({ agentProfilesTab: 'profiles' })
-        else if (presetsSupported) useCore.setState({ agentProfilesTab: 'discussions' })
+        if (profilesSupported) useWindow.setState({ agentProfilesTab: 'profiles' })
+        else if (presetsSupported) useWindow.setState({ agentProfilesTab: 'discussions' })
       }}
     >
       {hubTitle ? <AgentsIcon /> : <SquadIcon />}
@@ -503,8 +504,8 @@ function PageHeader({ title, description, back, actions = null }: { title: strin
 }
 
 export function SquadsView() {
-  const selected = useCore((state) => state.selectedSquadId)
-  const draft = useCore((state) => state.squadDraft)
+  const selected = useWindow((state) => state.selectedSquadId)
+  const draft = useWindow((state) => state.squadDraft)
   const squads = useCore((state) => state.squads)
   const squad = selected ? squads[selected] ?? null : null
   const [copy, setCopy] = useState<{ sourceId: string; fields: SquadFields } | null>(null)

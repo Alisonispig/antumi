@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { createRpcClient, MODEL_PROVIDER_PRESETS, type ModelProvider, type ModelProviderProbe, type RpcConnection } from '@antumi/protocol'
 import { refreshModelProviderQuota, useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { useProviderProbes } from '../provider-probes'
 import { setLocale } from '../i18n'
 import { DEFAULT_PREFERENCES, usePreferences } from '../preferences'
@@ -27,6 +28,7 @@ vi.mock('zustand', async (original) => {
 function connect(features: string[]): void {
   const rpc: RpcConnection = { ...createRpcClient(() => {}), features, close() {}, closed: new Promise(() => {}) }
   useCore.setState({ ...useCore.getInitialState(), connection: 'connected', rpc }, true)
+  useWindow.setState(useWindow.getInitialState(), true)
 }
 
 function makeRpc(features: readonly string[], onCall?: (frame: { id: number; method: string; params: unknown }, client: ReturnType<typeof createRpcClient>) => void): RpcConnection {
@@ -251,6 +253,7 @@ describe('ProviderForm layout', () => {
 describe('ModelProviderSettings quota refresh', () => {
   beforeEach(() => {
     useCore.setState({ ...useCore.getInitialState(), connection: 'connected', rpc: makeRpc(['new-api-quota', 'new-api-quota-refresh']) }, true)
+    useWindow.setState(useWindow.getInitialState(), true)
   })
 
   it('allows manual refresh only for monitored custom providers when core supports it', () => {
@@ -332,15 +335,12 @@ describe('ModelProviderSettings quota refresh', () => {
 
   it('surfaces a rejection and clears the loading state so a retry is possible', async () => {
     const provider = customProvider()
-    useCore.setState({
-      rpc: makeRpc(['new-api-quota-refresh'], (frame, client) => {
+    useCore.setState({ rpc: makeRpc(['new-api-quota-refresh'], (frame, client) => {
         client.receive(JSON.stringify({ jsonrpc: '2.0', id: frame.id, error: { code: -32000, message: '没有这个模型服务商', data: { reason: 'model-provider-unknown' } } }))
-      }),
-      modelProviders: [provider],
-      error: null
-    })
+      }), modelProviders: [provider] })
+    useWindow.setState({ error: null })
     await refreshModelProviderQuota(provider.id)
-    expect(useCore.getState().error).toBe('没有这个模型服务商')
+    expect(useWindow.getState().error).toBe('没有这个模型服务商')
     expect(useCore.getState().refreshingProviderQuotas).toEqual([])
   })
 })
@@ -348,6 +348,7 @@ describe('ModelProviderSettings quota refresh', () => {
 describe('ModelProviderSettings rows', () => {
   beforeEach(() => {
     useCore.setState({ ...useCore.getInitialState(), connection: 'connected', rpc: makeRpc(['model-providers', 'cc-switch-import']) }, true)
+    useWindow.setState(useWindow.getInitialState(), true)
     useProviderProbes.setState({ probes: {} }, true)
   })
 

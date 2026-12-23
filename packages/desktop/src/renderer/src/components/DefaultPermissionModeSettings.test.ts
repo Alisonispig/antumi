@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { createRpcClient, type RpcConnection } from '@antumi/protocol'
 import { useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { setLocale } from '../i18n'
 import { DefaultPermissionModeSettings } from './DefaultPermissionModeSettings'
 
@@ -42,6 +43,7 @@ beforeEach(() => {
   setLocale('zh-CN')
   hoisted.confirm.mockReset()
   useCore.setState(useCore.getInitialState(), true)
+  useWindow.setState(useWindow.getInitialState(), true)
 })
 
 describe('default permission mode settings', () => {

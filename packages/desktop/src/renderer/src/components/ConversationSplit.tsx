@@ -1,6 +1,7 @@
 import { getLanguage, t } from '../i18n'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { closeSplitPane, selectConversation, useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import type { SplitPanes } from '../conversation-split'
 import { setPreference, usePreferences } from '../preferences'
 import { ConversationInspector } from './ConversationInspector'
@@ -18,7 +19,7 @@ const MIN_PANE_WIDTH = 400
 export function ConversationSplit({ panes, active }: { panes: SplitPanes; active: string }) {
   const ratio = usePreferences((p) => p.splitRatio)
   const [inspectorRatio, setInspectorRatio] = useState(DEFAULT_SIDE_PANEL_RATIO)
-  const inspectorOpen = useCore((s) => s.conversationInspectorOpen)
+  const inspectorOpen = useWindow((s) => s.conversationInspectorOpen)
   const front = useCore((s) => s.conversations[active])
   const { hasPanel, wire } = useConversationPanel(front)
   const box = useRef<HTMLDivElement>(null)

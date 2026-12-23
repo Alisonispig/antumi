@@ -3,6 +3,7 @@ import { AgentProfile, Conversation, createRpcClient, RpcRequest, type RpcConnec
 import { agentHome, openAgentHome, resetAgentHome } from './agent-home'
 import { useConfirmDialog } from './confirm-dialog'
 import { useCore } from './core-store'
+import { useWindow } from './window-store'
 import { openPinnedAgent } from './pinned-agents'
 
 const id = (n: number) => `${String(n).padStart(8, '0')}-0000-4000-8000-000000000000`
@@ -28,6 +29,7 @@ function connect(answer: (method: string) => unknown): string[] {
 
 beforeEach(() => {
   useCore.setState(useCore.getInitialState(), true)
+  useWindow.setState(useWindow.getInitialState(), true)
   useCore.setState({ agentProfiles: { [agent.id]: agent } })
 })
 
@@ -46,11 +48,12 @@ describe('an agent\'s home conversation', () => {
     const called = connect(() => home)
     await openAgentHome(agent.id)
     expect(called).toEqual(['agentProfiles.openHome'])
-    expect(useCore.getState()).toMatchObject({ section: 'conversations', selectedConversationId: home.id, agentProfiles: { [agent.id]: { homeConversationId: home.id } } })
-    useCore.setState({ selectedConversationId: null })
+    expect(useCore.getState()).toMatchObject({ agentProfiles: { [agent.id]: { homeConversationId: home.id } } })
+    expect(useWindow.getState()).toMatchObject({ section: 'conversations', selectedConversationId: home.id })
+    useWindow.setState({ selectedConversationId: null })
     await openAgentHome(agent.id)
     expect(called).toEqual(['agentProfiles.openHome'])
-    expect(useCore.getState().selectedConversationId).toBe(home.id)
+    expect(useWindow.getState().selectedConversationId).toBe(home.id)
   })
 
   it('is where a pinned agent opens, an unsent draft for it left in front', async () => {
@@ -59,11 +62,11 @@ describe('an agent\'s home conversation', () => {
     connect(() => home)
     useCore.setState({ conversations: { [latest.id]: latest } })
     openPinnedAgent(agent.id)
-    await expect.poll(() => useCore.getState().selectedConversationId).toBe(home.id)
-    useCore.setState({ section: 'conversations', conversationDraft: true, draftProfileId: agent.id, selectedConversationId: null })
+    await expect.poll(() => useWindow.getState().selectedConversationId).toBe(home.id)
+    useWindow.setState({ section: 'conversations', conversationDraft: true, selectedConversationId: null, draftProfileId: agent.id })
     openPinnedAgent(agent.id)
     await new Promise((resolve) => setTimeout(resolve, 0))
-    expect(useCore.getState()).toMatchObject({ conversationDraft: true, selectedConversationId: null })
+    expect(useWindow.getState()).toMatchObject({ conversationDraft: true, selectedConversationId: null })
   })
 
   it('is opened anew only once the user says so', async () => {
@@ -79,6 +82,7 @@ describe('an agent\'s home conversation', () => {
     useConfirmDialog.getState().asking?.answer(true)
     await agreed
     expect(called).toEqual(['agentProfiles.resetHome'])
-    expect(useCore.getState()).toMatchObject({ selectedConversationId: second.id, agentProfiles: { [agent.id]: { homeConversationId: second.id } } })
+    expect(useCore.getState()).toMatchObject({ agentProfiles: { [agent.id]: { homeConversationId: second.id } } })
+    expect(useWindow.getState()).toMatchObject({ selectedConversationId: second.id })
   })
 })

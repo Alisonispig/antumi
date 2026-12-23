@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import type { ModelProvider, QuotaAlert } from '@antumi/protocol'
 import { clearProviderQuotaAlerts, dismissProviderQuotaAlert, providerAlertsStillRelevant, receiveQuotaAlert, useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { DEFAULT_PREFERENCES, usePreferences } from '../preferences'
 import { scheduleErrorToastDismiss } from './ErrorToast'
 import { ProviderQuotaAlert, QUOTA_RESTORED_DURATION_MS } from './ProviderQuotaAlert'
@@ -62,6 +63,7 @@ const render = () => renderToStaticMarkup(createElement(ProviderQuotaAlert))
 
 beforeEach(() => {
   useCore.setState({ ...useCore.getInitialState() }, true)
+  useWindow.setState(useWindow.getInitialState(), true)
   usePreferences.setState({ ...DEFAULT_PREFERENCES, quotaAdvice: true }, true)
 })
 
@@ -98,10 +100,11 @@ describe('ProviderQuotaAlert', () => {
     expect(render()).toBe('')
 
     usePreferences.setState({ quotaAdvice: true })
-    useCore.setState({ settingsOpen: true, settingsSection: 'model-providers' })
+    useWindow.setState({ settingsOpen: true, settingsSection: 'model-providers' })
     expect(render()).toBe('')
 
-    useCore.setState({ settingsOpen: false, settingsSection: null, providerQuotaAlerts: [agentAlert] })
+    useCore.setState({ providerQuotaAlerts: [agentAlert] })
+    useWindow.setState({ settingsOpen: false, settingsSection: null })
     expect(render()).toBe('')
   })
 
@@ -126,7 +129,7 @@ describe('ProviderQuotaAlert', () => {
     expect(useCore.getState().providerQuotaAlerts).toEqual([])
 
     usePreferences.setState({ quotaAdvice: true })
-    useCore.setState({ settingsOpen: true, settingsSection: 'model-providers' })
+    useWindow.setState({ settingsOpen: true, settingsSection: 'model-providers' })
     receiveQuotaAlert(providerAlert('exhausted'))
     expect(useCore.getState().providerQuotaAlerts).toEqual([])
 

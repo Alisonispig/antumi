@@ -8,7 +8,8 @@ import { GitInspector } from './GitInspector'
 import { useEffect, useState } from 'react'
 import { openTodoCount, type RepoChanges, type Task, type SquadRun } from '@antumi/protocol'
 import { pathShortener, type PlanItem } from '../chat-state'
-import { clearInspectorFile, refreshConversationRuleSnapshots, setInspectorOpen, setTaskInspectorTab, showInspectorFile, showTaskPlan, useCodingRulesEnabled, useConversationRuleSnapshots, useCore } from '../core-store'
+import { refreshConversationRuleSnapshots, useCodingRulesEnabled, useConversationRuleSnapshots, useCore } from '../core-store'
+import { clearInspectorFile, setInspectorOpen, setTaskInspectorTab, showInspectorFile, showTaskPlan, useWindow } from '../window-store'
 import { createDiffFileNavigation, flattenInspectorChanges } from '../diff-file-navigation'
 import { changedFileIndex } from '../inspector-file'
 import { usePreferences } from '../preferences'
@@ -94,8 +95,8 @@ export function TaskInspector({ task, widthRatio, onWidthRatioChange, plans = []
   const helper = useHelper(helperSupported ? conversationId : null)
   const gitRevision = useCore((state) => state.gitRevision)
   const rpc = useCore((state) => state.rpc)
-  const wanted = useCore((state) => state.taskInspectorTab)
-  const selectedPlan = useCore((state) => state.taskInspectorPlan)
+  const wanted = useWindow((state) => state.taskInspectorTab)
+  const selectedPlan = useWindow((state) => state.taskInspectorPlan)
   const worktree = task.repos.some((repo) => repo.worktreePath !== null)
   const todosShown = useTodosShown() && task.conversationId !== null
   const todos = useConversationTodos(todosShown ? task.conversationId : null)
@@ -110,7 +111,7 @@ export function TaskInspector({ task, widthRatio, onWidthRatioChange, plans = []
   const [gitMaximized, setGitMaximized] = useState(false)
   useEffect(() => { setGitMaximized(false) }, [wanted, task.id])
 
-  const selected = useCore((state) => state.inspectorFile?.kind === 'task' && state.inspectorFile.id === task.id ? state.inspectorFile : null)
+  const selected = useWindow((state) => state.inspectorFile?.kind === 'task' && state.inspectorFile.id === task.id ? state.inspectorFile : null)
   const selectedFolder = task.repos.find((repo) => repo.path === selected?.project)?.worktreePath
   const changedFilesView = usePreferences((state) => state.changedFilesView)
   const changes = useTaskChanges(task.id, task.updatedAt, refreshCount)

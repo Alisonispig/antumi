@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { ChannelRequest, ChannelToolCall } from '@antumi/protocol'
-import { perform, useCore } from '../core-store'
+import { perform } from '../core-store'
+import { useWindow } from '../window-store'
 import { t } from '../i18n'
 import { channelProblemText, reasonText } from '../labels'
 
@@ -22,7 +23,7 @@ export function ChannelRequestDetail({ request }: { request: ChannelRequest }) {
     }).then((loaded) => {
       if (!live) return
       if (loaded) setDetail(loaded)
-      else setError(useCore.getState().error ?? t('AgentChannels.detailLoadFailed'))
+      else setError(useWindow.getState().error ?? t('AgentChannels.detailLoadFailed'))
     })
     return () => { live = false }
   }, [request.id, request.conversationId, request.state])

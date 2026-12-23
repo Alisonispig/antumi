@@ -1,5 +1,5 @@
 import Markdown, { defaultUrlTransform, type Components } from 'react-markdown'
-import { openOverview, setSettingsOpen } from '../core-store'
+import { openOverview, setSettingsOpen } from '../window-store'
 import { guideFor, guideImage, guideSettingsSection } from '../guide-page'
 import { t, useLocale } from '../i18n'
 import { remarkPlugins } from '../markdown-syntax'

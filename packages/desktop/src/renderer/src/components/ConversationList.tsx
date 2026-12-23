@@ -2,7 +2,8 @@ import { SourceUpdatesPanel, SourceCommentBadge } from './SourceUpdatesPanel'
 import { getLanguage, localized, t, tr } from '../i18n'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { checkMoveConversationProject, conversationProject, ConversationSort, sourceLabel, type Conversation, type ConversationSearchHit, type Discussion, type ItemOrigin, type LineageNode, type OriginKind, type SquadRun, type Task } from '@antumi/protocol'
-import { openBeside, perform, selectConversation, selectDiscussion, selectTask, useCore, useDiscussionsSupported, useSplitPanes, useTaskRowsSupported } from '../core-store'
+import { openBeside, perform, selectConversation, selectTask, useCore, useDiscussionsSupported, useSplitPanes, useTaskRowsSupported } from '../core-store'
+import { selectDiscussion, useWindow } from '../window-store'
 import { arrangeItems, conversationItem, discussionItem, GROUP_LIMIT, itemArchived, itemConversation, itemMatches, itemOrigin, itemShown, itemSourceKey, itemTitle, shownFamilies, shownRows, sortItems, taskItem, type ItemGroup, type ListItem } from '../conversation-list-items'
 import { familySummary, foldedChildren, listCandidate, originSource, pinnedAgentFamilies, pinnedAgentRows, relationLabel, visibleItems, type OriginTarget } from '../conversation-list-lineage'
 import { requestChatFind } from '../chat-find-requests'
@@ -507,9 +508,9 @@ export function ConversationList() {
     return latest
   }, [runs])
   const tasks = useCore((s) => s.tasks)
-  const selected = useCore((s) => s.selectedConversationId)
-  const selectedDiscussion = useCore((s) => s.selectedDiscussionId)
-  const selectedTask = useCore((s) => s.selectedId)
+  const selected = useWindow((s) => s.selectedConversationId)
+  const selectedDiscussion = useWindow((s) => s.selectedDiscussionId)
+  const selectedTask = useWindow((s) => s.selectedId)
   const panes = useSplitPanes()
   // Opening beside the conversation in front: there has to be one, and another to put next to it.
   const splitWith = (conversation: Conversation): 'right' | 'other' | null => {
@@ -517,7 +518,7 @@ export function ConversationList() {
     if (!front || front.id === conversation.id || !canSplit(front) || !canSplit(conversation) || panes?.includes(conversation.id)) return null
     return panes ? 'other' : 'right'
   }
-  const section = useCore((s) => s.section)
+  const section = useWindow((s) => s.section)
   const groupBy = usePreferences((p) => p.conversationGroup)
   const savedSort = usePreferences((p) => p.conversationSort)
   const sortBy = savedSort === 'manual' ? 'recent' : savedSort

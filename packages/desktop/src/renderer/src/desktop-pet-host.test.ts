@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DesktopPetAction, PetEdge, PetSavedPosition } from '../../shared/desktop-pet'
 import * as bridge from './desktop-bridge'
 import * as core from './core-store'
+import { setSettingsOpen, useWindow } from './window-store'
 import { usePreferences, DEFAULT_PREFERENCES } from './preferences'
 import { startDesktopPetHost } from './desktop-pet-host'
 
@@ -17,12 +18,16 @@ vi.mock('./desktop-bridge', async (importOriginal) => ({
   onDesktopPetAction: (listener: typeof handlers.action) => { handlers.action = listener; return handlers.cleanup }
 }))
 vi.mock('./core-store', async (importOriginal) => ({
-  ...await importOriginal<typeof import('./core-store')>(), selectTask: vi.fn(), openConversationTarget: vi.fn(), openConversationDraft: vi.fn(), setSettingsOpen: vi.fn()
+  ...await importOriginal<typeof import('./core-store')>(), selectTask: vi.fn(), openConversationTarget: vi.fn(), openConversationDraft: vi.fn()
+}))
+vi.mock('./window-store', async (importOriginal) => ({
+  ...await importOriginal<typeof import('./window-store')>(), setSettingsOpen: vi.fn()
 }))
 let stop: (() => void) | undefined
 beforeEach(() => {
   usePreferences.setState(DEFAULT_PREFERENCES, true)
   core.useCore.setState(core.useCore.getInitialState(), true)
+  useWindow.setState(useWindow.getInitialState(), true)
   vi.clearAllMocks()
   vi.mocked(bridge.canShowDesktopPet).mockReturnValue(true)
 })
@@ -100,7 +105,7 @@ describe('desktop pet host', () => {
     expect(core.openConversationDraft).toHaveBeenCalledWith(['/project'])
     expect(core.openConversationDraft).toHaveBeenCalledWith(undefined)
     expect(core.openConversationDraft).toHaveBeenCalledWith(['/picked'])
-    expect(core.setSettingsOpen).toHaveBeenCalledWith(true, 'pet')
+    expect(setSettingsOpen).toHaveBeenCalledWith(true, 'pet')
   })
   it('unsubscribes all listeners and ignores a folder picker finishing after cleanup', async () => {
     stop = startDesktopPetHost()

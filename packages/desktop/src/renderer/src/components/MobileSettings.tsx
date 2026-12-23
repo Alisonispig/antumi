@@ -6,7 +6,8 @@ import {
   type MobileAccess, type MobileBridge, type MobileDevice, type MobilePairing, type MobileRelay, type MobileRelaySetup, type MobileStatus
 } from '@antumi/protocol'
 import { askConfirm } from '../confirm-dialog'
-import { openGuide, perform, setSettingsOpen, useCore } from '../core-store'
+import { perform, useCore } from '../core-store'
+import { openGuide, setSettingsOpen } from '../window-store'
 import { t } from '../i18n'
 import { canPickFolder, pickFolder } from '../desktop-bridge'
 import { agoText } from '../labels'

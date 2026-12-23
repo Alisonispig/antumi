@@ -24,6 +24,7 @@ vi.mock('zustand', async (importOriginal) => {
 
 import { DiscussionView } from './components/DiscussionView'
 import { useCore } from './core-store'
+import { useWindow } from './window-store'
 import { discussionComposerDraft, EMPTY_DISCUSSION_DRAFT, saveDiscussionComposerDraft, sendDiscussionDraft, uploadDiscussionDraft, useDiscussionComposer } from './discussion-composer-drafts'
 import { setLocale } from './i18n'
 
@@ -170,6 +171,7 @@ describe('discussion composer drafts', () => {
       rpc: connection(['discussion-topics', 'discussion-attachments']),
       discussions: { [discussion.id]: discussion }
     }, true)
+    useWindow.setState(useWindow.getInitialState(), true)
     saveDiscussionComposerDraft(discussion.id, {
       text: '补充第二轮待讨论问题',
       asTopic: true,

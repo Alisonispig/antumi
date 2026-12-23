@@ -4,6 +4,7 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { AgentProfile, Conversation, createRpcClient, type RpcConnection } from '@antumi/protocol'
 import { useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { AgentsView, editAgentProfile, openAgentProfile } from './AgentProfiles'
 
 vi.hoisted(() => {
@@ -32,6 +33,7 @@ const EVERY = ['配置', '常驻会话', '工作', '定时任务', '平台接入
 
 beforeEach(() => {
   useCore.setState(useCore.getInitialState(), true)
+  useWindow.setState(useWindow.getInitialState(), true)
   useCore.setState({ rpc, agentProfiles: { [profile.id]: profile } })
 })
 

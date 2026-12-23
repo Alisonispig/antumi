@@ -2,10 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AgentProfile, Discussion, DiscussionPreset, Squad, SquadRun, Task, createRpcClient, type Conversation, type RpcConnection } from '@antumi/protocol'
 import { actionableItems } from './attention'
 import {
-  conversationDraftKey, reusableAgentAccount, reusableAgentProfile, openAttentionItem, openConversationDraft, selectConversation, selectTask, openOverview, openStats, openGit, setGitLocation, setGitMaximized, toggleGitPanel, toggleFilesPanel, setFilesMaximized, toggleBrowserPanel, filesContext, setOverviewFilter, setOverviewScroll, setOverviewView, setRoutinesOpen,
-  openPluginPage, leavePluginPage, receivePlugins, receivePluginsState, refreshAttentionSummaries, setInboxOpen, setTaskStarting, openChatWhileStarting, setSchedulesOpen, setSettingsOpen, setWorktreesOpen, useCore,
-  clearInspectorFile, closeConversationDraft, closeSaveDiscussionPreset, installAgentCli, openConversationTarget, openDiscussionDraft, openDiscussionDraftPreset, openDiscussionPresets, openSaveDiscussionPreset, switchDraftMode, showConversationChanges, showInspectorFile, showTaskChanges, selectSquad, selectDiscussion
+  reusableAgentAccount, reusableAgentProfile, openAttentionItem, openConversationDraft, selectConversation, selectTask, filesContext, receivePlugins, receivePluginsState, refreshAttentionSummaries, setInboxOpen, setTaskStarting, openChatWhileStarting, useCore,
+  installAgentCli, openConversationTarget
 } from './core-store'
+import { clearInspectorFile, closeConversationDraft, closeSaveDiscussionPreset, conversationDraftKey, leavePluginPage, openDiscussionDraft, openDiscussionDraftPreset, openDiscussionPresets, openGit, openOverview, openPluginPage, openSaveDiscussionPreset, openStats, selectDiscussion, selectSquad, setFilesMaximized, setGitLocation, setGitMaximized, setOverviewFilter, setOverviewScroll, setOverviewView, setRoutinesOpen, setSchedulesOpen, setSettingsOpen, setWorktreesOpen, showConversationChanges, showInspectorFile, showTaskChanges, switchDraftMode, toggleBrowserPanel, toggleFilesPanel, toggleGitPanel, useWindow } from './window-store'
 import { conversationSurface } from './components/chat-surface'
 import { PluginInfo } from '@antumi/protocol'
 import { PanelContext } from '../../shared/panel-window'
@@ -18,7 +18,7 @@ const chat: Conversation = {
   taskId: task.id, chat: { turn: 'awaiting' }
 }
 
-beforeEach(() => useCore.setState(useCore.getInitialState(), true))
+beforeEach(() => { useCore.setState(useCore.getInitialState(), true); useWindow.setState(useWindow.getInitialState(), true) })
 
 it('opens an investigation link in its repair task once ownership changes', () => {
   const id = '00000000-0000-4000-8000-000000000001'
@@ -26,44 +26,45 @@ it('opens an investigation link in its repair task once ownership changes', () =
   const investigation = { ...chat, id, taskId: null, autoInvestigationId: id }
   useCore.setState({ tasks: { [task.id]: repair }, conversations: { [id]: investigation } })
   selectConversation(id)
-  expect(useCore.getState()).toMatchObject({ section: 'conversations', selectedConversationId: id })
+  expect(useWindow.getState()).toMatchObject({ section: 'conversations', selectedConversationId: id })
   useCore.setState({
     tasks: { [task.id]: { ...repair, conversationId: id } },
     conversations: { [id]: { ...investigation, taskId: task.id } }
   })
   selectConversation(id)
-  expect(useCore.getState()).toMatchObject({ section: 'tasks', selectedId: task.id, view: 'chat' })
+  expect(useWindow.getState()).toMatchObject({ section: 'tasks', selectedId: task.id, view: 'chat' })
 })
 
 describe('Git panel', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   it('keeps the current content visible and its checkout while navigating', () => {
-    useCore.setState({ tasks: { [task.id]: task }, conversations: { chat }, worktreesOpen: true })
+    useCore.setState({ tasks: { [task.id]: task }, conversations: { chat } })
+    useWindow.setState({ worktreesOpen: true })
     openGit('/repo/worktree')
-    expect(useCore.getState()).toMatchObject({ gitPanelOpen: true, gitMaximized: false, worktreesOpen: true, utilityPanelOrder: ['git'], gitLocation: { project: '/repo/worktree', workspace: '/repo/worktree' } })
+    expect(useWindow.getState()).toMatchObject({ gitPanelOpen: true, gitMaximized: false, worktreesOpen: true, utilityPanelOrder: ['git'], gitLocation: { project: '/repo/worktree', workspace: '/repo/worktree' } })
     setGitLocation('/repo', '/repo/other')
     selectConversation(chat.id)
-    expect(useCore.getState()).toMatchObject({ gitPanelOpen: true, selectedConversationId: chat.id })
-    expect(filesContext(useCore.getState()).scope?.conversationId).toBe(chat.id)
+    expect(useWindow.getState()).toMatchObject({ gitPanelOpen: true, selectedConversationId: chat.id })
+    expect(filesContext(useWindow.getState(), useCore.getState()).scope?.conversationId).toBe(chat.id)
     openOverview()
-    expect(useCore.getState()).toMatchObject({ gitPanelOpen: false, overviewOpen: true, utilityPanelOrder: [] })
+    expect(useWindow.getState()).toMatchObject({ gitPanelOpen: false, overviewOpen: true, utilityPanelOrder: [] })
     openGit()
-    expect(useCore.getState()).toMatchObject({ gitPanelOpen: true, gitLocation: { project: '/repo', workspace: '/repo/other' } })
+    expect(useWindow.getState()).toMatchObject({ gitPanelOpen: true, gitLocation: { project: '/repo', workspace: '/repo/other' } })
   })
 
   it('shares the dock, stacking limit and maximize controls with other tools', () => {
     toggleFilesPanel()
     setFilesMaximized(true)
     openGit()
-    expect(useCore.getState()).toMatchObject({ utilityPanelOrder: ['files', 'git'], filesMaximized: false, gitMaximized: false })
+    expect(useWindow.getState()).toMatchObject({ utilityPanelOrder: ['files', 'git'], filesMaximized: false, gitMaximized: false })
     setGitMaximized(true)
-    expect(useCore.getState().gitMaximized).toBe(true)
+    expect(useWindow.getState().gitMaximized).toBe(true)
     toggleBrowserPanel()
-    expect(useCore.getState()).toMatchObject({ utilityPanelOrder: ['git', 'browser'], filesPanelOpen: false, gitMaximized: false })
+    expect(useWindow.getState()).toMatchObject({ utilityPanelOrder: ['git', 'browser'], filesPanelOpen: false, gitMaximized: false })
     setGitMaximized(true)
     toggleGitPanel()
-    expect(useCore.getState()).toMatchObject({ gitPanelOpen: false, gitMaximized: false, browserPanelOpen: true })
+    expect(useWindow.getState()).toMatchObject({ gitPanelOpen: false, gitMaximized: false, browserPanelOpen: true })
   })
 
   it('focuses the detached window on an exact checkout instead of opening a second panel', () => {
@@ -71,11 +72,11 @@ describe('Git panel', () => {
     const send = vi.fn()
     const close = vi.fn().mockResolvedValue(undefined)
     vi.stubGlobal('window', { antumi: { focusPanelWindow: focus, sendPanelCommand: send, closePanelWindow: close } })
-    useCore.setState({ panelWindows: ['git'] })
+    useWindow.setState({ panelWindows: ['git'] })
     openGit('/repo/other')
     expect(focus).toHaveBeenCalledWith('git')
     expect(send).toHaveBeenCalledWith('git', { type: 'show-git', location: { project: '/repo/other', workspace: '/repo/other' } })
-    expect(useCore.getState().gitPanelOpen).toBe(false)
+    expect(useWindow.getState().gitPanelOpen).toBe(false)
     toggleGitPanel()
     expect(close).toHaveBeenCalledWith('git')
   })
@@ -100,24 +101,24 @@ describe('side panels while navigating', () => {
     toggleFilesPanel()
     setFilesMaximized(true)
     navigate()
-    expect(useCore.getState()).toMatchObject({
+    expect(useWindow.getState()).toMatchObject({
       browserPanelOpen: false, terminalPanelOpen: false, portsPanelOpen: false, filesPanelOpen: false, gitPanelOpen: false,
       browserMaximized: false, terminalMaximized: false, portsMaximized: false, filesMaximized: false, gitMaximized: false,
       inspectorOpen: false, conversationInspectorOpen: false, utilityPanelOrder: []
     })
     selectConversation(chat.id)
-    expect(useCore.getState().filesPanelOpen).toBe(false)
+    expect(useWindow.getState().filesPanelOpen).toBe(false)
   })
 
   it('closes inspectors too, and closes tools manually opened on a page when leaving it', () => {
     selectConversation(chat.id)
     showConversationChanges()
     setRoutinesOpen(true)
-    expect(useCore.getState().conversationInspectorOpen).toBe(false)
+    expect(useWindow.getState().conversationInspectorOpen).toBe(false)
     toggleFilesPanel()
-    expect(useCore.getState().filesPanelOpen).toBe(true)
+    expect(useWindow.getState().filesPanelOpen).toBe(true)
     openOverview()
-    expect(useCore.getState()).toMatchObject({ filesPanelOpen: false, utilityPanelOrder: [] })
+    expect(useWindow.getState()).toMatchObject({ filesPanelOpen: false, utilityPanelOrder: [] })
   })
 
   it('keeps panels open between conversations, task chats, discussions and chat drafts', () => {
@@ -128,7 +129,7 @@ describe('side panels while navigating', () => {
     selectTask(task.id, 'chat')
     selectDiscussion('discussion')
     openConversationDraft()
-    expect(useCore.getState()).toMatchObject({ filesPanelOpen: true, utilityPanelOrder: ['files'] })
+    expect(useWindow.getState()).toMatchObject({ filesPanelOpen: true, utilityPanelOrder: ['files'] })
   })
 })
 
@@ -137,14 +138,16 @@ describe('CLI installation terminal', () => {
     const sent: Array<{ id: number; method: string; params: unknown }> = []
     const client = createRpcClient((frame) => sent.push(JSON.parse(frame)))
     const rpc: RpcConnection = { ...client, features: ['agent-cli-installation'], close: () => {}, closed: new Promise(() => {}) }
-    useCore.setState({ rpc, settingsOpen: true })
+    useCore.setState({ rpc })
+    useWindow.setState({ settingsOpen: true })
     const opening = installAgentCli('cursor')
     const terminal = { id: '00000001-0000-4000-8000-000000000000', sessionId: 'install', cwd: '/home', title: '安装 Cursor CLI', createdAt: 0 }
     useCore.setState({ terminals: [terminal] })
     expect(sent[0]).toMatchObject({ method: 'system.installAgentCli', params: { agent: 'cursor' } })
     rpc.receive(JSON.stringify({ jsonrpc: '2.0', id: sent[0]?.id, result: terminal }))
     expect(await opening).toEqual(terminal)
-    expect(useCore.getState()).toMatchObject({ settingsOpen: true, terminalPanelOpen: true, activeTerminalId: terminal.id, terminals: [terminal] })
+    expect(useCore.getState()).toMatchObject({ terminals: [terminal] })
+    expect(useWindow.getState()).toMatchObject({ settingsOpen: true, terminalPanelOpen: true, activeTerminalId: terminal.id })
   })
 })
 
@@ -152,105 +155,105 @@ describe('inspector file navigation', () => {
   it('opens a conversation file from its chat surface and leaves review on the full list', () => {
     const conversation = { ...chat, taskId: null, workspacePath: '/project/api', projectPaths: ['/project/api', '/project/web'] }
     selectConversation(conversation.id)
-    useCore.setState({ conversationInspectorTab: 'branch' })
+    useWindow.setState({ conversationInspectorTab: 'branch' })
     const surface = conversationSurface(conversation)
     const edit = { conversationId: chat.id, fold: 'turn-1', path: '../web/src/app.ts' }
     surface.showFileChange('../web/src/app.ts', edit)
-    expect(useCore.getState()).toMatchObject({
+    expect(useWindow.getState()).toMatchObject({
       conversationInspectorOpen: true, conversationInspectorTab: 'changes',
       inspectorFile: { kind: 'conversation', id: chat.id, project: '/project/web', file: '/project/web/src/app.ts', edit }
     })
     expect(surface.inProject('../web/src/app.ts')).toBe(true)
     expect(surface.inProject('/Users/me/.claude/plans/plan.md')).toBe(false)
-    const previous = useCore.getState().inspectorFile?.revision
+    const previous = useWindow.getState().inspectorFile?.revision
     surface.showFileChange('../web/src/app.ts', edit)
-    expect(useCore.getState().inspectorFile?.revision).not.toBe(previous)
+    expect(useWindow.getState().inspectorFile?.revision).not.toBe(previous)
     surface.showChanges()
-    expect(useCore.getState()).toMatchObject({ conversationInspectorOpen: true, conversationInspectorTab: 'changes', inspectorFile: null })
+    expect(useWindow.getState()).toMatchObject({ conversationInspectorOpen: true, conversationInspectorTab: 'changes', inspectorFile: null })
   })
 
   it('opens task diffs and clears the selection when returning to the list', () => {
-    useCore.setState({ taskInspectorTab: 'plan', terminalPanelOpen: true })
+    useWindow.setState({ taskInspectorTab: 'plan', terminalPanelOpen: true })
     showInspectorFile('task', task.id, '/project', '/wt/a.ts')
-    expect(useCore.getState()).toMatchObject({
+    expect(useWindow.getState()).toMatchObject({
       inspectorOpen: true, taskInspectorTab: 'changes', terminalPanelOpen: false,
       inspectorFile: { kind: 'task', id: task.id, project: '/project', file: '/wt/a.ts' }
     })
     clearInspectorFile()
-    expect(useCore.getState()).toMatchObject({ inspectorOpen: true, inspectorFile: null })
+    expect(useWindow.getState()).toMatchObject({ inspectorOpen: true, inspectorFile: null })
     showInspectorFile('task', task.id, '/project', 'b.ts')
     showTaskChanges()
-    expect(useCore.getState().inspectorFile).toBeNull()
+    expect(useWindow.getState().inspectorFile).toBeNull()
   })
 
   it('does not carry file selection to a different owner or chat surface', () => {
     selectTask(task.id)
     showInspectorFile('task', task.id, '/project', 'a.ts')
     selectTask(task.id)
-    expect(useCore.getState().inspectorFile?.file).toBe('a.ts')
+    expect(useWindow.getState().inspectorFile?.file).toBe('a.ts')
     selectTask('another')
-    expect(useCore.getState().inspectorFile).toBeNull()
+    expect(useWindow.getState().inspectorFile).toBeNull()
     selectConversation(chat.id)
     showInspectorFile('conversation', chat.id, '/project', 'b.ts')
     selectConversation('another')
-    expect(useCore.getState().inspectorFile).toBeNull()
+    expect(useWindow.getState().inspectorFile).toBeNull()
     showInspectorFile('conversation', 'another', '/project', 'b.ts')
     selectTask(task.id)
-    expect(useCore.getState().inspectorFile).toBeNull()
+    expect(useWindow.getState().inspectorFile).toBeNull()
     showInspectorFile('conversation', chat.id, '/project', 'b.ts')
     showConversationChanges()
-    expect(useCore.getState().inspectorFile).toBeNull()
+    expect(useWindow.getState().inspectorFile).toBeNull()
   })
 })
 
 describe('overview navigation', () => {
   it('opens on every launch and remembers the range and scroll while visiting a conversation', () => {
-    expect(useCore.getState().overviewOpen).toBe(true)
+    expect(useWindow.getState().overviewOpen).toBe(true)
     setOverviewFilter('mine')
     setOverviewScroll(240)
     selectConversation('chat')
     openOverview()
-    expect(useCore.getState()).toMatchObject({ overviewOpen: true, overviewFilter: 'mine', overviewScroll: 240 })
+    expect(useWindow.getState()).toMatchObject({ overviewOpen: true, overviewFilter: 'mine', overviewScroll: 240 })
     setOverviewFilter(null)
-    expect(useCore.getState().overviewScroll).toBe(0)
+    expect(useWindow.getState().overviewScroll).toBe(0)
   })
 
   it('keeps the stats pane it was left on, from the top', () => {
-    expect(useCore.getState().overviewView).toBe('now')
+    expect(useWindow.getState().overviewView).toBe('now')
     setOverviewScroll(240)
     setOverviewView('stats')
-    expect(useCore.getState()).toMatchObject({ overviewView: 'stats', overviewScroll: 0 })
+    expect(useWindow.getState()).toMatchObject({ overviewView: 'stats', overviewScroll: 0 })
     selectTask('task')
     openOverview()
-    expect(useCore.getState().overviewView).toBe('stats')
+    expect(useWindow.getState().overviewView).toBe('stats')
   })
 
   it('opens the stats in one step, from any page', () => {
     setOverviewView('now')
     selectConversation('chat')
     openStats()
-    expect(useCore.getState()).toMatchObject({ overviewOpen: true, overviewView: 'stats', overviewScroll: 0, selectedConversationId: null })
+    expect(useWindow.getState()).toMatchObject({ overviewOpen: true, selectedConversationId: null, overviewView: 'stats', overviewScroll: 0 })
   })
 
   it('opens reservations as a tab of the routines, and the page on the tab it was left on', () => {
     setSchedulesOpen(true)
-    expect(useCore.getState()).toMatchObject({ routinesOpen: true, routinesTab: 'schedules', overviewOpen: false })
+    expect(useWindow.getState()).toMatchObject({ routinesOpen: true, routinesTab: 'schedules', overviewOpen: false })
     openOverview()
     setRoutinesOpen(true)
-    expect(useCore.getState()).toMatchObject({ routinesOpen: true, routinesTab: 'schedules' })
+    expect(useWindow.getState()).toMatchObject({ routinesOpen: true, routinesTab: 'schedules' })
     setRoutinesOpen(true, 'routines')
-    expect(useCore.getState().routinesTab).toBe('routines')
+    expect(useWindow.getState().routinesTab).toBe('routines')
     setSchedulesOpen(false)
-    expect(useCore.getState()).toMatchObject({ routinesOpen: false, overviewOpen: true })
+    expect(useWindow.getState()).toMatchObject({ routinesOpen: false, overviewOpen: true })
   })
 
   it('closes every other main page when the aggregate opens', () => {
-    useCore.setState({
+    useWindow.setState({
       selectedId: 'task', selectedConversationId: 'chat', section: 'conversations', conversationDraft: true,
       settingsOpen: true, routinesOpen: true, worktreesOpen: true, inboxOpen: true
     })
     openOverview()
-    expect(useCore.getState()).toMatchObject({
+    expect(useWindow.getState()).toMatchObject({
       overviewOpen: true, selectedId: null, selectedConversationId: null, section: 'tasks', conversationDraft: false,
       settingsOpen: false, routinesOpen: false, worktreesOpen: false, inboxOpen: false
     })
@@ -264,7 +267,7 @@ describe('overview navigation', () => {
   ])('closes the aggregate when opening %s', (_label, open) => {
     openOverview()
     open()
-    expect(useCore.getState().overviewOpen).toBe(false)
+    expect(useWindow.getState().overviewOpen).toBe(false)
   })
 
   it.each([
@@ -274,9 +277,9 @@ describe('overview navigation', () => {
     ['worktrees', () => setWorktreesOpen(true)]
   ])('closes the inbox, a page of its own, when opening %s', (_label, open) => {
     setInboxOpen(true)
-    expect(useCore.getState()).toMatchObject({ inboxOpen: true, overviewOpen: false, selectedId: null, selectedConversationId: null })
+    expect(useWindow.getState()).toMatchObject({ inboxOpen: true, overviewOpen: false, selectedId: null, selectedConversationId: null })
     open()
-    expect(useCore.getState().inboxOpen).toBe(false)
+    expect(useWindow.getState().inboxOpen).toBe(false)
   })
 
   it.each([
@@ -290,16 +293,16 @@ describe('overview navigation', () => {
     selectConversation('chat')
     open()
     close()
-    expect(useCore.getState()).toMatchObject({ overviewOpen: true, section: 'tasks', selectedConversationId: null })
+    expect(useWindow.getState()).toMatchObject({ overviewOpen: true, section: 'tasks', selectedConversationId: null })
   })
 
   it('opens one new page for a conversation or a group chat, switching between them with what was written', () => {
     openDiscussionDraft()
-    expect(useCore.getState()).toMatchObject({ section: 'conversations', conversationDraft: true, conversationDraftMode: 'group', discussionDraftFrom: null })
+    expect(useWindow.getState()).toMatchObject({ section: 'conversations', conversationDraft: true, conversationDraftMode: 'group', discussionDraftFrom: null })
     switchDraftMode('single', { text: '要讨论的', projects: ['/p'], agent: 'codex', model: null })
-    expect(useCore.getState()).toMatchObject({ conversationDraftMode: 'single', conversationDraftCarry: { text: '要讨论的', projects: ['/p'], agent: 'codex' } })
+    expect(useWindow.getState()).toMatchObject({ conversationDraftMode: 'single', conversationDraftCarry: { text: '要讨论的', projects: ['/p'], agent: 'codex' } })
     openConversationDraft()
-    expect(useCore.getState()).toMatchObject({ conversationDraftMode: 'single', conversationDraftCarry: null })
+    expect(useWindow.getState()).toMatchObject({ conversationDraftMode: 'single', conversationDraftCarry: null })
   })
 
   it("opens a group chat member's notice on the group chat's page, a delegated agent's in its parent, and any other conversation on its own", () => {
@@ -311,13 +314,13 @@ describe('overview navigation', () => {
       }) }
     })
     openConversationTarget('member')
-    expect(useCore.getState()).toMatchObject({ section: 'discussions', selectedDiscussionId: 'group' })
+    expect(useWindow.getState()).toMatchObject({ section: 'discussions', selectedDiscussionId: 'group' })
     openConversationTarget('chat')
-    expect(useCore.getState()).toMatchObject({ section: 'conversations', selectedConversationId: 'chat' })
+    expect(useWindow.getState()).toMatchObject({ section: 'conversations', selectedConversationId: 'chat' })
     // A delegated agent's request is answered in the conversation that sent it.
     useCore.setState((state) => ({ conversations: { ...state.conversations, child: { ...chat, id: 'child', parentConversationId: 'chat' } } }))
     openConversationTarget('child')
-    expect(useCore.getState()).toMatchObject({ section: 'conversations', selectedConversationId: 'chat' })
+    expect(useWindow.getState()).toMatchObject({ section: 'conversations', selectedConversationId: 'chat' })
     // A squad member's request opens its task with that member's chat panel focused.
     const squad = Squad.parse({
       id: '00000000-0000-4000-8000-000000000010', name: 'Squad', leaderId: '00000000-0000-4000-8000-000000000011',
@@ -341,24 +344,25 @@ describe('overview navigation', () => {
       conversations: { ...state.conversations, [memberId]: { ...chat, id: memberId, taskId: null, squadRunId: runId } }
     }))
     openConversationTarget(memberId)
-    expect(useCore.getState()).toMatchObject({ section: 'tasks', selectedId: task.id, view: 'chat', taskMemberConversationId: memberId })
+    expect(useWindow.getState()).toMatchObject({ section: 'tasks', selectedId: task.id, view: 'chat', taskMemberConversationId: memberId })
   })
 
   it('goes back to the task board, not the overview, when a task closes', () => {
     useCore.setState({ tasks: { task }, conversations: { chat } })
     selectTask('task')
     selectTask(null)
-    expect(useCore.getState()).toMatchObject({ overviewOpen: false, section: 'tasks', selectedId: null })
+    expect(useWindow.getState()).toMatchObject({ overviewOpen: false, section: 'tasks', selectedId: null })
   })
 
   it('opens the task chat and changes inspector for review, without resolving any reason', () => {
-    useCore.setState({ tasks: { task }, conversations: { chat }, taskInspectorTab: 'plan' })
+    useCore.setState({ tasks: { task }, conversations: { chat } })
+    useWindow.setState({ taskInspectorTab: 'plan' })
     const items = actionableItems(useCore.getState())
     const item = items[0]
     if (!item) throw new Error('expected a review item')
     openOverview()
     openAttentionItem(item)
-    expect(useCore.getState()).toMatchObject({ overviewOpen: false, selectedId: task.id, view: 'chat', inspectorOpen: true, taskInspectorTab: 'changes' })
+    expect(useWindow.getState()).toMatchObject({ overviewOpen: false, selectedId: task.id, view: 'chat', inspectorOpen: true, taskInspectorTab: 'changes' })
     expect(actionableItems(useCore.getState())).toEqual(items)
   })
 
@@ -368,14 +372,15 @@ describe('overview navigation', () => {
     const review = actionableItems(useCore.getState())[0]
     if (!review) throw new Error('expected a review item')
     openAttentionItem(review)
-    expect(useCore.getState().view).toBe('detail')
+    expect(useWindow.getState().view).toBe('detail')
     const free = { ...chat, taskId: null }
     useCore.setState({ tasks: {}, conversations: { chat: free }, unseen: { chat: true } })
     const item = actionableItems(useCore.getState())[0]
     if (!item) throw new Error('expected an approval item')
     openOverview()
     openAttentionItem(item)
-    expect(useCore.getState()).toMatchObject({ section: 'conversations', selectedConversationId: 'chat', overviewOpen: false, unseen: {} })
+    expect(useCore.getState()).toMatchObject({ unseen: {} })
+    expect(useWindow.getState()).toMatchObject({ section: 'conversations', selectedConversationId: 'chat', overviewOpen: false })
     expect(actionableItems(useCore.getState())).toEqual([item])
   })
 
@@ -384,10 +389,10 @@ describe('overview navigation', () => {
     if (!item) throw new Error('expected a review item')
     openOverview()
     openAttentionItem(item)
-    expect(useCore.getState().overviewOpen).toBe(true)
+    expect(useWindow.getState().overviewOpen).toBe(true)
     useCore.setState({ tasks: { task: { ...task, status: 'done' } } })
     openAttentionItem(item)
-    expect(useCore.getState().overviewOpen).toBe(true)
+    expect(useWindow.getState().overviewOpen).toBe(true)
   })
 })
 
@@ -442,11 +447,11 @@ describe('new conversation page', () => {
     const other = { ...profile, id: '22222222-2222-4222-8222-222222222222', audience: 'both' as const }
     useCore.setState({ agentProfiles: { [profile.id]: profile, [other.id]: other } })
     openConversationDraft(from.configuration.projectPaths, null, from)
-    expect(useCore.getState().draftProfileId).toBe(profile.id)
+    expect(useWindow.getState().draftProfileId).toBe(profile.id)
     openConversationDraft(from.configuration.projectPaths, null, from, other.id)
-    expect(useCore.getState().draftProfileId).toBe(other.id)
+    expect(useWindow.getState().draftProfileId).toBe(other.id)
     openConversationDraft(undefined, null, null, profile.id)
-    expect(useCore.getState().draftProfileId).toBe(profile.id)
+    expect(useWindow.getState().draftProfileId).toBe(profile.id)
   })
 
   it.each(['missing', 'archived', 'channels', 'agent-changed'] as const)('drops a %s profile without discarding copied settings', (change) => {
@@ -455,9 +460,10 @@ describe('new conversation page', () => {
       ...(change === 'channels' ? { audience: 'channels' as const } : {}),
       ...(change === 'agent-changed' ? { agent: 'claude' as const } : {})
     }
-    useCore.setState({ agentProfiles: change === 'missing' ? {} : { [current.id]: current }, draftProfileId: profile.id })
+    useCore.setState({ agentProfiles: change === 'missing' ? {} : { [current.id]: current } })
+    useWindow.setState({ draftProfileId: profile.id })
     openConversationDraft(from.configuration.projectPaths, null, from)
-    expect(useCore.getState()).toMatchObject({ draftProfileId: null, conversationDraftFrom: from, conversationDraftProjects: { paths: from.configuration.projectPaths } })
+    expect(useWindow.getState()).toMatchObject({ draftProfileId: null, conversationDraftFrom: from, conversationDraftProjects: { paths: from.configuration.projectPaths } })
     expect(reusableAgentProfile(useCore.getState().agentProfiles, profile.id, 'codex')).toBeNull()
   })
 
@@ -466,11 +472,11 @@ describe('new conversation page', () => {
     for (const projects of [undefined, ['/code/app']]) {
       openConversationDraft(undefined, null, null, profile.id)
       openConversationDraft(projects)
-      expect(useCore.getState().draftProfileId).toBeNull()
+      expect(useWindow.getState().draftProfileId).toBeNull()
     }
     openConversationDraft(undefined, null, from)
     openConversationDraft(['/code/issue'], { provider: 'github', instance: 'default', key: '1', title: 'Bug', url: 'https://example.com/1', source: 'GitHub' })
-    expect(useCore.getState()).toMatchObject({ draftProfileId: null, conversationDraftFrom: null })
+    expect(useWindow.getState()).toMatchObject({ draftProfileId: null, conversationDraftFrom: null })
   })
 
   it('remounts for every reuse even with the same profile, and when leaving a pinned draft', () => {
@@ -495,22 +501,22 @@ describe('new conversation page', () => {
   it('clears copied settings when opening an ordinary draft or an investigation', () => {
     const from = { key: 'copied', title: 'Source', configuration: { agent: 'codex' as const, projectPaths: ['/code/app'], model: 'gpt-6', effort: 'high', permissionMode: 'plan' } }
     openConversationDraft(from.configuration.projectPaths, null, from)
-    expect(useCore.getState().conversationDraftFrom).toEqual(from)
+    expect(useWindow.getState().conversationDraftFrom).toEqual(from)
     openConversationDraft()
-    expect(useCore.getState().conversationDraftFrom).toBeNull()
+    expect(useWindow.getState().conversationDraftFrom).toBeNull()
     openConversationDraft(from.configuration.projectPaths, null, from)
     openConversationDraft(['/code/issue'], { provider: 'github', instance: 'default', key: '1', title: 'Bug', url: 'https://example.com/1', source: 'GitHub' })
-    expect(useCore.getState().conversationDraftFrom).toBeNull()
+    expect(useWindow.getState().conversationDraftFrom).toBeNull()
   })
 
   it('starts with the projects it was opened for, anew each time, and with none otherwise', () => {
     openConversationDraft(['/code/antumi'])
-    const first = useCore.getState().conversationDraftProjects
-    expect(useCore.getState()).toMatchObject({ conversationDraft: true, conversationDraftProjects: { paths: ['/code/antumi'] } })
+    const first = useWindow.getState().conversationDraftProjects
+    expect(useWindow.getState()).toMatchObject({ conversationDraft: true, conversationDraftProjects: { paths: ['/code/antumi'] } })
     openConversationDraft(['/code/antumi'])
-    expect(useCore.getState().conversationDraftProjects).not.toBe(first)
+    expect(useWindow.getState().conversationDraftProjects).not.toBe(first)
     openConversationDraft()
-    expect(useCore.getState().conversationDraftProjects).toBeNull()
+    expect(useWindow.getState().conversationDraftProjects).toBeNull()
   })
 })
 
@@ -530,32 +536,38 @@ describe('opening a task\'s chat while it starts', () => {
   it('shows the chat at once, marked starting, and stays there once it has started', async () => {
     let finish: (value: unknown) => void = () => {}
     const started = openChatWhileStarting('task', () => new Promise((resolve) => { finish = resolve }))
-    expect(useCore.getState()).toMatchObject({ selectedId: 'task', view: 'chat', startingTasks: ['task'] })
+    expect(useCore.getState()).toMatchObject({ startingTasks: ['task'] })
+    expect(useWindow.getState()).toMatchObject({ selectedId: 'task', view: 'chat' })
     finish({ id: 'task' })
     expect(await started).toBe(true)
-    expect(useCore.getState()).toMatchObject({ view: 'chat', startingTasks: [] })
+    expect(useCore.getState()).toMatchObject({ startingTasks: [] })
+    expect(useWindow.getState()).toMatchObject({ view: 'chat' })
   })
 
   it('goes back to the details when the start fails', async () => {
     expect(await openChatWhileStarting('task', async () => null)).toBe(false)
-    expect(useCore.getState()).toMatchObject({ selectedId: 'task', view: 'detail', startingTasks: [] })
+    expect(useCore.getState()).toMatchObject({ startingTasks: [] })
+    expect(useWindow.getState()).toMatchObject({ selectedId: 'task', view: 'detail' })
   })
 
   it('stays on the chat when a start fails for a task with an existing conversation, and returns to detail otherwise', async () => {
     const existing = { ...task, id: 'planned', status: 'pending' as const, conversationId: 'conv-1' }
     useCore.setState({ tasks: { [existing.id]: existing } })
     expect(await openChatWhileStarting(existing.id, async () => null)).toBe(false)
-    expect(useCore.getState()).toMatchObject({ selectedId: existing.id, view: 'chat', startingTasks: [] })
+    expect(useCore.getState()).toMatchObject({ startingTasks: [] })
+    expect(useWindow.getState()).toMatchObject({ selectedId: existing.id, view: 'chat' })
 
     const noChat = { ...task, id: 'running-no-chat', status: 'running' as const, conversationId: null }
     useCore.setState({ tasks: { [noChat.id]: noChat } })
     expect(await openChatWhileStarting(noChat.id, async () => null)).toBe(false)
-    expect(useCore.getState()).toMatchObject({ selectedId: noChat.id, view: 'detail', startingTasks: [] })
+    expect(useCore.getState()).toMatchObject({ startingTasks: [] })
+    expect(useWindow.getState()).toMatchObject({ selectedId: noChat.id, view: 'detail' })
   })
 
   it('clears startingTasks and returns to details when the start callback throws for a task without a chat', async () => {
     await expect(openChatWhileStarting('task', async () => { throw new Error('boom') })).rejects.toThrow('boom')
-    expect(useCore.getState()).toMatchObject({ selectedId: 'task', view: 'detail', startingTasks: [] })
+    expect(useCore.getState()).toMatchObject({ startingTasks: [] })
+    expect(useWindow.getState()).toMatchObject({ selectedId: 'task', view: 'detail' })
   })
 })
 
@@ -569,14 +581,14 @@ describe('plugin pages', () => {
     useCore.setState({ conversations: { chat }, plugins: [forum] })
     selectConversation(chat.id)
     toggleFilesPanel()
-    useCore.setState({ routinesOpen: true })
+    useWindow.setState({ routinesOpen: true })
     openPluginPage(forum.id, 'forum')
-    expect(useCore.getState()).toMatchObject({ section: 'plugin', pluginPage: { plugin: forum.id, page: 'forum' }, routinesOpen: false, overviewOpen: false, filesPanelOpen: false, selectedConversationId: chat.id })
-    expect(filesContext(useCore.getState())).toEqual({ key: 'page', scope: null })
+    expect(useWindow.getState()).toMatchObject({ section: 'plugin', pluginPage: { plugin: forum.id, page: 'forum' }, routinesOpen: false, overviewOpen: false, filesPanelOpen: false, selectedConversationId: chat.id })
+    expect(filesContext(useWindow.getState(), useCore.getState())).toEqual({ key: 'page', scope: null })
     // Panel windows hear of it as the page it is.
-    expect(PanelContext.safeParse(panelContext(useCore.getState())).success).toBe(true)
+    expect(PanelContext.safeParse(panelContext(useWindow.getState())).success).toBe(true)
     leavePluginPage()
-    expect(useCore.getState()).toMatchObject({ section: 'conversations', selectedConversationId: chat.id, pluginPage: null })
+    expect(useWindow.getState()).toMatchObject({ section: 'conversations', selectedConversationId: chat.id, pluginPage: null })
   })
 
   it('is left by selecting a conversation, a task or the overview, and kept under settings', () => {
@@ -584,34 +596,36 @@ describe('plugin pages', () => {
     openPluginPage(forum.id, 'forum')
     setSettingsOpen(true)
     setSettingsOpen(false)
-    expect(useCore.getState().section).toBe('plugin')
+    expect(useWindow.getState().section).toBe('plugin')
     selectConversation(chat.id)
-    expect(useCore.getState().section).toBe('conversations')
+    expect(useWindow.getState().section).toBe('conversations')
     openPluginPage(forum.id, 'forum')
     selectTask(task.id)
-    expect(useCore.getState().section).toBe('tasks')
+    expect(useWindow.getState().section).toBe('tasks')
     openPluginPage(forum.id, 'forum')
     openOverview()
-    expect(useCore.getState()).toMatchObject({ section: 'tasks', overviewOpen: true })
+    expect(useWindow.getState()).toMatchObject({ section: 'tasks', overviewOpen: true })
     openPluginPage(forum.id, 'forum')
     selectSquad(null)
-    expect(useCore.getState().section).toBe('squads')
+    expect(useWindow.getState().section).toBe('squads')
   })
 
   it('closes the page when its plugin is disabled, uninstalled or no longer ships it', () => {
     useCore.setState({ plugins: [forum] })
     openPluginPage(forum.id, 'forum')
     receivePlugins([{ ...forum, version: '1.1.0' }])
-    expect(useCore.getState()).toMatchObject({ section: 'plugin', plugins: [{ version: '1.1.0' }] })
+    expect(useCore.getState()).toMatchObject({ plugins: [{ version: '1.1.0' }] })
+    expect(useWindow.getState()).toMatchObject({ section: 'plugin' })
     receivePlugins([{ ...forum, enabled: false }])
-    expect(useCore.getState()).toMatchObject({ section: 'conversations', pluginPage: null })
+    expect(useWindow.getState()).toMatchObject({ section: 'conversations', pluginPage: null })
     openPluginPage(forum.id, 'forum')
     receivePlugins([])
-    expect(useCore.getState()).toMatchObject({ section: 'conversations', pluginPage: null, plugins: [] })
+    expect(useCore.getState()).toMatchObject({ plugins: [] })
+    expect(useWindow.getState()).toMatchObject({ section: 'conversations', pluginPage: null })
     receivePlugins([forum])
     openPluginPage(forum.id, 'forum')
     receivePlugins([{ ...forum, pages: [] }])
-    expect(useCore.getState()).toMatchObject({ section: 'conversations', pluginPage: null })
+    expect(useWindow.getState()).toMatchObject({ section: 'conversations', pluginPage: null })
   })
 
   it('holds no list, rather than an empty one, when core cannot read its plugin records', () => {
@@ -628,7 +642,7 @@ describe('plugin pages', () => {
     openPluginPage(forum.id, 'forum')
     selectConversation(chat.id)
     receivePlugins([])
-    expect(useCore.getState()).toMatchObject({ section: 'conversations', selectedConversationId: chat.id, pluginPage: null })
+    expect(useWindow.getState()).toMatchObject({ section: 'conversations', selectedConversationId: chat.id, pluginPage: null })
   })
 })
 
@@ -654,7 +668,7 @@ describe('group chat presets', () => {
     openOverview()
     setSettingsOpen(true)
     openDiscussionPresets()
-    expect(useCore.getState()).toMatchObject({
+    expect(useWindow.getState()).toMatchObject({
       section: 'squads',
       agentProfilesTab: 'discussions',
       overviewOpen: false,
@@ -666,18 +680,12 @@ describe('group chat presets', () => {
 
   it('opens a fresh group chat draft per preset launch and clears preset state on ordinary/history/switch', () => {
     openDiscussionDraftPreset(preset)
-    const firstKey = useCore.getState().discussionDraftPreset?.key
-    expect(useCore.getState()).toMatchObject({
-      section: 'conversations',
-      conversationDraft: true,
-      conversationDraftMode: 'group',
-      discussionDraftFrom: null,
-      discussionDraftPreset: { key: firstKey, preset }
-    })
+    const firstKey = useWindow.getState().discussionDraftPreset?.key
+    expect(useWindow.getState()).toMatchObject({ section: 'conversations', conversationDraft: true, conversationDraftMode: 'group', discussionDraftFrom: null, discussionDraftPreset: { key: firstKey, preset } })
     expect(firstKey).toBeTruthy()
 
     openDiscussionDraftPreset(preset)
-    expect(useCore.getState().discussionDraftPreset?.key).not.toBe(firstKey)
+    expect(useWindow.getState().discussionDraftPreset?.key).not.toBe(firstKey)
 
     // Opening from Agents -> Group chat configs is a fresh draft and must clear previous draft projects.
     openConversationDraft(['/code/previous'], {
@@ -688,24 +696,13 @@ describe('group chat presets', () => {
       url: 'https://example.com/99',
       source: 'GitHub'
     })
-    expect(useCore.getState().conversationDraftProjects).toEqual({ paths: ['/code/previous'] })
+    expect(useWindow.getState().conversationDraftProjects).toEqual({ paths: ['/code/previous'] })
     openDiscussionDraftPreset(preset)
-    expect(useCore.getState()).toMatchObject({
-      section: 'conversations',
-      conversationDraft: true,
-      conversationDraftMode: 'group',
-      conversationDraftProjects: null,
-      conversationDraftCarry: null,
-      conversationDraftIssue: null,
-      conversationDraftFrom: null,
-      discussionDraftFrom: null,
-      draftProfileId: null,
-      discussionDraftPreset: { preset }
-    })
+    expect(useWindow.getState()).toMatchObject({ section: 'conversations', conversationDraft: true, conversationDraftMode: 'group', conversationDraftProjects: null, conversationDraftCarry: null, conversationDraftIssue: null, conversationDraftFrom: null, discussionDraftFrom: null, draftProfileId: null, discussionDraftPreset: { preset } })
 
     openConversationDraft(['/code/previous'])
     openDiscussionDraft()
-    expect(useCore.getState()).toMatchObject({
+    expect(useWindow.getState()).toMatchObject({
       conversationDraftMode: 'group',
       conversationDraftProjects: null,
       conversationDraftCarry: null,
@@ -714,11 +711,11 @@ describe('group chat presets', () => {
 
     openDiscussionDraftPreset(preset)
     switchDraftMode('single', { text: 'Topic', projects: ['/p'], agent: 'claude', model: null })
-    expect(useCore.getState()).toMatchObject({ conversationDraftMode: 'single', discussionDraftPreset: null })
+    expect(useWindow.getState()).toMatchObject({ conversationDraftMode: 'single', discussionDraftPreset: null })
 
     openDiscussionDraftPreset(preset)
     openConversationDraft()
-    expect(useCore.getState()).toMatchObject({ conversationDraftMode: 'single', discussionDraftPreset: null })
+    expect(useWindow.getState()).toMatchObject({ conversationDraftMode: 'single', discussionDraftPreset: null })
   })
 
   it('tracks the target discussion for Save as config and clears it on close', () => {
@@ -745,8 +742,8 @@ describe('group chat presets', () => {
       updatedAt: 2
     })
     openSaveDiscussionPreset(group)
-    expect(useCore.getState().saveDiscussionPresetTarget).toEqual(group)
+    expect(useWindow.getState().saveDiscussionPresetTarget).toEqual(group)
     closeSaveDiscussionPreset()
-    expect(useCore.getState().saveDiscussionPresetTarget).toBeNull()
+    expect(useWindow.getState().saveDiscussionPresetTarget).toBeNull()
   })
 })

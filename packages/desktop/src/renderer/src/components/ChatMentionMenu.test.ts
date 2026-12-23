@@ -4,6 +4,7 @@ import type { StateCreator } from 'zustand'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AgentGroup, AgentProfile, createRpcClient, type Conversation, type RpcConnection } from '@antumi/protocol'
 import { useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { setLocale } from '../i18n'
 import type { MentionedText } from '../chat-mentions'
 import { useChatMentionMenu } from './ChatMentionMenu'
@@ -50,6 +51,7 @@ function setupCore(agentGroups: AgentGroup[], profiles: AgentProfile[]) {
     agentGroups,
     agentProfiles: Object.fromEntries(profiles.map((item) => [item.id, item]))
   }, true)
+  useWindow.setState(useWindow.getInitialState(), true)
 }
 
 function renderMentionMenu(text: string, onPickValue?: (next: MentionedText) => void) {

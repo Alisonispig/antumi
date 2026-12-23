@@ -6,7 +6,8 @@ import { useHelperSupported } from '../helper-conversations'
 import { useEffect, useMemo, useState } from 'react'
 import { checkChatResume, shortTaskId, type AgentKind, type Squad, type Task } from '@antumi/protocol'
 import { usePlans, type PlanItem } from '../chat-state'
-import { loadConversation, showBrowserPanel, showInspectorFile, showTaskChanges, showTaskPlan, showTaskRules, useChatOptionsSupported, useCodingRulesEnabled, useConversationRuleSnapshots, useCore, useWireLogShown } from '../core-store'
+import { loadConversation, useChatOptionsSupported, useCodingRulesEnabled, useConversationRuleSnapshots, useCore, useWireLogShown } from '../core-store'
+import { showBrowserPanel, showInspectorFile, showTaskChanges, showTaskPlan, showTaskRules, useWindow } from '../window-store'
 import { performStart } from '../start-report'
 import { summarizeConversationRules } from '../coding-rules-presentation'
 import { ChatRulesChip } from './ChatRulesChip'
@@ -85,7 +86,7 @@ function taskSurface(task: Task, tasks: Record<string, Task>, planOnly: boolean,
       return resumed
     },
     sendBlocker: blocker && reasonText(blocker, blocker),
-    handoffPlan: !task.squadId && useCore.getState().rpc?.features.includes('squads') ? (item) => useCore.setState({ taskLaunchId: task.id, squadPlan: { stageId: item.stageId, requestId: item.requestId } }) : undefined,
+    handoffPlan: !task.squadId && useCore.getState().rpc?.features.includes('squads') ? (item) => useWindow.setState({ taskLaunchId: task.id, squadPlan: { stageId: item.stageId, requestId: item.requestId } }) : undefined,
     ...taskPlanActions(task, tasks, planOnly, squad, showSquadRun),
     planNote: (item) => planNote(task, item),
     handoff,
@@ -101,14 +102,14 @@ export function TaskChat({ taskId }: { taskId: string }) {
   const runs = useSquadRuns(taskId)
   const activity = useTaskActivity(task)
   const pullRequests = livePullRequests(usePullRequests(taskId))
-  const memberChatId = useCore((state) => state.taskMemberConversationId)
-  const setMemberChatId = (id: string | null) => useCore.setState({ taskMemberConversationId: id })
+  const memberChatId = useWindow((state) => state.taskMemberConversationId)
+  const setMemberChatId = (id: string | null) => useWindow.setState({ taskMemberConversationId: id })
   const memberConversation = useCore((state) => memberChatId ? state.conversations[memberChatId] : undefined)
   const conversationId = task?.conversationId ?? null
   const conversation = useCore((s) => (conversationId ? s.conversations[conversationId] : undefined))
   const delegationSupported = useAgentCallsSupported(conversation)
   const helperSupported = useHelperSupported(conversation)
-  const inspectorOpen = useCore((s) => s.inspectorOpen)
+  const inspectorOpen = useWindow((s) => s.inspectorOpen)
   const starting = useCore((s) => s.startingTasks.includes(taskId))
   const bypassable = useChatOptionsSupported()
   const [sidePanelRatio, setSidePanelRatio] = useState(DEFAULT_SIDE_PANEL_RATIO)
@@ -172,7 +173,7 @@ export function TaskChat({ taskId }: { taskId: string }) {
           {conversation?.planOnly && <span className="task-tag task-tag-refining">{task.squadId ? t('TaskChat.leaderIsPlanning') : t('TaskChat.readOnlyPlanning')}</span>}
         </div>
         {task.squadId && activity && (
-          <button type="button" className="working-chip" title={t('TaskChat.viewSquadInInspector')} onClick={() => useCore.setState({ inspectorOpen: true, taskInspectorTab: 'squad' })}>
+          <button type="button" className="working-chip" title={t('TaskChat.viewSquadInInspector')} onClick={() => useWindow.setState({ inspectorOpen: true, taskInspectorTab: 'squad' })}>
             <WorkingSummary activity={activity} detail={false} />
           </button>
         )}

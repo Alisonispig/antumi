@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { openOverview } from '../core-store'
+import { openOverview } from '../window-store'
 import { t } from '../i18n'
 import { ArrowLeftIcon, CloseIcon } from './icons'
 

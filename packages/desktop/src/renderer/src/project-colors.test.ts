@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createRpcClient, RpcRequest, type RpcConnection } from '@antumi/protocol'
 import { useCore } from './core-store'
+import { useWindow } from './window-store'
 import { usePreferences } from './preferences'
 import { defaultProjectColor, PROJECT_COLORS, projectColor, projectColorKey, setProjectColor, startProjectColorsMirror } from './project-colors'
 
@@ -8,6 +9,7 @@ let stopMirror: (() => void) | null = null
 
 beforeEach(() => {
   useCore.setState(useCore.getInitialState(), true)
+  useWindow.setState(useWindow.getInitialState(), true)
   usePreferences.setState(usePreferences.getInitialState(), true)
 })
 

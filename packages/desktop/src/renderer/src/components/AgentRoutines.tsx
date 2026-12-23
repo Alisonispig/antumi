@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import type { AgentProfile, AgentWork as Work } from '@antumi/protocol'
-import { setRoutinesOpen, useCore } from '../core-store'
+import { useCore } from '../core-store'
+import { setRoutinesOpen } from '../window-store'
 import { t } from '../i18n'
 import { pausedText, scheduleText } from '../routines'
 import { useNow } from '../usage-format'

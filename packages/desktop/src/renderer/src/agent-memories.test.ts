@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { AgentMemory, MAX_EVERYWHERE_MEMORY_CHARS, MAX_PROJECT_MEMORY_CHARS, RpcRequest, createRpcClient, type RpcConnection } from '@antumi/protocol'
 import { callMemories, callMemoriesText, callNotePlace, memoryAfter, memoryGroups, memoryNearlyFull, memoryProjectName, memoryProjectNames, memoryReplaced, memoryScopes, repeatedClick, saveAgentMemory, withAccepted, workedInProject, writingNext } from './agent-memories'
 import { changeAgentMemories, loadAgentMemories, useCore, watchAgentMemories } from './core-store'
+import { useWindow } from './window-store'
 
 const PROFILE = '44444444-4444-4444-8444-444444444444'
 const memory = (id: string, fields: Partial<AgentMemory> = {}): AgentMemory =>
@@ -19,7 +20,7 @@ function connection() {
 }
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 
-beforeEach(() => useCore.setState(useCore.getInitialState(), true))
+beforeEach(() => { useCore.setState(useCore.getInitialState(), true); useWindow.setState(useWindow.getInitialState(), true) })
 
 describe('an agent\'s memory, grouped', () => {
   const all = [
@@ -275,7 +276,7 @@ describe('saving the user\'s own entry', () => {
     expect(problem).not.toContain('Agent')
     expect(useCore.getState().agentMemories[PROFILE]?.memories).toHaveLength(1)
     // Said by the form, not as a toast over the page.
-    expect(useCore.getState().error).toBeNull()
+    expect(useWindow.getState().error).toBeNull()
   })
 
   it('says so without a connection', async () => {

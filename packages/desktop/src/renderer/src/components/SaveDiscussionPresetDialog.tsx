@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { DiscussionPresetName, type Discussion } from '@antumi/protocol'
 import { useOccludesBrowser } from '../browser-occlusion'
-import { closeSaveDiscussionPreset, dismissError, useCore } from '../core-store'
+import { closeSaveDiscussionPreset, dismissError, useWindow } from '../window-store'
 import { DISCUSSION_FORMATS } from '../discussion-formats'
 import { saveDiscussionPresetFromDiscussion } from '../discussions'
 import { t } from '../i18n'
@@ -50,7 +50,7 @@ export function SaveDiscussionPresetDialog({ discussion }: { discussion: Discuss
     const saved = await saveDiscussionPresetFromDiscussion(discussion.id, parsedName.data, description.trim())
     setBusy(false)
     if (!saved) {
-      const failure = useCore.getState().error
+      const failure = useWindow.getState().error
       dismissError()
       setError(failure ?? t('DiscussionPresets.checkConfig'))
       return

@@ -13,8 +13,6 @@ import { discussionModeBlocked } from '../discussion-member-mode'
 import { discussionPresetCopySeed } from '../configuration-copy'
 import { askConfirm } from '../confirm-dialog'
 import {
-  dismissError,
-  openDiscussionDraftPreset,
   useCore,
   useDiscussionFormatsSupported,
   useDiscussionFreeSupported,
@@ -22,6 +20,7 @@ import {
   useDiscussionProfilesSupported,
   useDiscussionRequirementsSupported
 } from '../core-store'
+import { dismissError, openDiscussionDraftPreset, useWindow } from '../window-store'
 import { timeAgo } from '../conversation-state'
 import { availableFormats, defaultRounds, DISCUSSION_FORMATS } from '../discussion-formats'
 import { debateStances } from '../discussion-requirements'
@@ -281,7 +280,7 @@ export function PresetEditor({
     setBusy(false)
     onBusyChange?.(false)
     if (!saved) {
-      const failure = useCore.getState().error
+      const failure = useWindow.getState().error
       dismissError()
       setServerError(true)
       setError(failure ?? t('DiscussionPresets.checkConfig'))

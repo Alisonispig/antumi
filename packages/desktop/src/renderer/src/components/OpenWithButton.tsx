@@ -1,7 +1,7 @@
 import { t } from '../i18n'
 import { useEffect, useRef, useState } from 'react'
 import type { ResolvedFile } from '@antumi/protocol'
-import { showError } from '../core-store'
+import { showError } from '../window-store'
 import { canOpenFile, canRevealFile, installedOpenWithApps, openWith, type OpenWithApp } from '../desktop-bridge'
 import { FILE_MANAGER, openResolvedFile, revealResolvedFile } from '../file-actions'
 import { setPreference, usePreferences } from '../preferences'

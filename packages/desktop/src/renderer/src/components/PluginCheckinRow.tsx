@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import type { PluginCheckin, RpcConnection } from '@antumi/protocol'
-import { perform, setSettingsOpen, useCore } from '../core-store'
+import { perform, useCore } from '../core-store'
+import { setSettingsOpen } from '../window-store'
 import { t } from '../i18n'
 import { checkinLook, checkinOn, receivePluginCheckins, usePluginCheckins, type CheckinAction } from '../plugin-checkins'
 import type { ShownPluginQuota } from '../plugin-quotas'

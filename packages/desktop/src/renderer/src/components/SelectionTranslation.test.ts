@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { Conversation } from '@antumi/protocol'
 import { useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { usePreferences } from '../preferences'
 import { translationKey, useTranslations } from '../translation'
 import { SelectionTranslation } from './ChatContextMenu'
@@ -31,6 +32,7 @@ beforeEach(() => {
   useCore.setState({ ...useCore.getInitialState(), conversations: { [id]: Conversation.parse({
     id, title: '会话', titleLocked: false, agent: 'claude', workspacePath: '/w', projectPaths: [], managedWorkspace: false, sessionId: null, createdAt: 0, updatedAt: 0
   }) } }, true)
+  useWindow.setState(useWindow.getInitialState(), true)
   usePreferences.setState({ translateTo: 'zh-CN', quickModels: {} })
   useTranslations.setState({ results: {}, original: {} })
 })
