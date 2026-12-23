@@ -100,8 +100,17 @@ function trimPoolSize(): void {
   }
 }
 
-// Follows a host from its first terminal on.
-const watchHost = perHost((hostKey) => coreOf(hostKey).subscribe((next, previous) => {
+// Follows a host from its first terminal on, until it leaves with all of them.
+const watchHost = perHost((hostKey) => {
+  const off = follow(hostKey)
+  return () => {
+    off()
+    retire(hostKey)
+    poolRpcs.delete(hostKey)
+  }
+}, (end) => end())
+
+const follow = (hostKey: HostKey) => coreOf(hostKey).subscribe((next, previous) => {
   if (next.rpc !== previous.rpc && next.rpc !== poolRpcs.get(hostKey)) {
     retire(hostKey)
     poolRpcs.set(hostKey, next.rpc)
@@ -111,7 +120,7 @@ const watchHost = perHost((hostKey) => coreOf(hostKey).subscribe((next, previous
     const live = new Set(next.terminals.map((terminal) => terminal.sessionId))
     retire(hostKey, (entry) => !live.has(entry.sessionId))
   }
-}))
+})
 
 // A terminal still on screen goes when it is released: disposing it now would leave its
 // SessionTerminal cleaning up a dead xterm.
