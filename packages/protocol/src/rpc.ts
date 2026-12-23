@@ -686,7 +686,11 @@ export const rpcMethods = {
       worktreesDefault: z.string().optional(),
       // The largest frame this core accepts on one message, so a client can pre-check a large
       // request before sending. Older cores leave it out.
-      maxFrameBytes: z.number().int().positive().optional()
+      maxFrameBytes: z.number().int().positive().optional(),
+      // Which machine this core is: a random id its data home keeps, and the machine's name for
+      // people. For a client connected to several; older cores leave both out.
+      hostId: z.string().optional(),
+      hostName: z.string().optional()
     })
   },
   // Where the backend runs on a server a desktop reached over SSH; refused with

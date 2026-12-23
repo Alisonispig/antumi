@@ -27,6 +27,7 @@ import { Rejection } from './rejection'
 import { AttachmentStore } from './attachment-store'
 import { fakeChatDaemon, forgetTestChats } from './fake-chat-agent'
 import { pngBytes } from './image-fixtures'
+import { hostName } from './host-identity'
 import { ProjectRegistry } from './project-registry'
 import { GitService } from './git-service'
 import { GitFavoriteStore } from './git-favorite-store'
@@ -88,7 +89,7 @@ describe('ConversationService', () => {
     notify() {}, onClose: () => () => {}
   }
 
-  function chatRpc(limits: UsageLimitResumes, profiles?: AgentProfileService, terminals?: TerminalService, mobile?: MobileService, promptContext?: Pick<PluginPromptContext, 'prepare'>) {
+  function chatRpc(limits: UsageLimitResumes, profiles?: AgentProfileService, terminals?: TerminalService, mobile?: MobileService, promptContext?: Pick<PluginPromptContext, 'prepare'>, hostId?: string) {
     const worktreesRoot = path.join(root, 'worktrees')
     const attachments = attachmentsAt(root)
     const taskService = new TaskService(tasks, projects, worktreesRoot, () => {}, attachments, service)
@@ -103,7 +104,7 @@ describe('ConversationService', () => {
       undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, profiles,
       undefined, undefined, undefined, undefined, undefined, mobile,
       undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined,
-      { promptContext })
+      { promptContext }, undefined, undefined, undefined, hostId)
   }
 
   async function withLimits(check: (limits: UsageLimitResumes, schedules: ScheduleService) => Promise<void>) {
@@ -214,6 +215,16 @@ describe('ConversationService', () => {
         expect(client.attached.has(legacy.sessionId)).toBe(true)
       })
     } finally { terminals.close() }
+  })
+
+  it('says which machine it runs on', async () => {
+    await withLimits(async (limits) => {
+      const id = randomUUID()
+      const hello = await chatRpc(limits, undefined, undefined, undefined, undefined, id)['system.hello']({ protocolVersion: PROTOCOL_VERSION }, connection)
+      expect(hello).toMatchObject({ hostId: id, hostName: hostName() })
+      // One whose id could not be kept leaves it out.
+      expect((await chatRpc(limits)['system.hello']({ protocolVersion: PROTOCOL_VERSION }, connection)).hostId).toBeUndefined()
+    })
   })
 
   it('keeps existing conversations readable when only newer clients understand OpenClaw', async () => {

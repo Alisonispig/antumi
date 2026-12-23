@@ -146,6 +146,7 @@ import { ChannelService } from './channel-service'
 import { CHANNEL_TOOL_NAMES } from './channel-tools'
 import { AttachmentSweeper } from './attachment-sweep'
 import { claimCoreHome } from './core-home-lock'
+import { keepHostId } from './host-identity'
 
 timestampConsole()
 // Any exit Node itself sees says so; a core gone without this line was killed or crashed natively,
@@ -159,6 +160,7 @@ if (!homeLock) {
   process.exit(0)
 }
 console.log(`[antumi-core] pid ${process.pid} initializing`)
+const hostId = await keepHostId(paths.hostId)
 await useSystemProxy()
 await mkdir(paths.worktrees, { recursive: true })
 // Read once chat settings are loaded (worktreeRoots.load below), which say which root is current.
@@ -1667,7 +1669,7 @@ server = await startRpcServer({
     { store: pullRequestStore, changed: (taskId, links) => {
       server?.connections.forEach((connection) => connection.notify('pullRequests.changed', { taskId, links: linksFor(connection, links) }))
       pluginSystem?.pullRequestsChanged(taskId, links)
-    }, ready: (service) => { pullRequests.current = service } }, browserSites, mobile, channels, squadCalls, writeback, agentProxy, wechat, memories, danmakuCorpus, workbuddy.plugins, discussionPresets, taskCalls, codingRules, configTransfer, { ...pluginRpc, tools: pluginTools }, webhooks, web)
+    }, ready: (service) => { pullRequests.current = service } }, browserSites, mobile, channels, squadCalls, writeback, agentProxy, wechat, memories, danmakuCorpus, workbuddy.plugins, discussionPresets, taskCalls, codingRules, configTransfer, { ...pluginRpc, tools: pluginTools }, webhooks, web, undefined, hostId)
 })
 await writeCoreEndpoint({ port: server.port, token, pid: process.pid, protocolVersion: PROTOCOL_VERSION, version: packageJson.version })
 console.log(`[antumi-core] pid ${process.pid} published endpoint after ${process.uptime().toFixed(1)}s`)
