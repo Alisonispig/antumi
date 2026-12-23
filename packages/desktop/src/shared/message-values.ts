@@ -567,6 +567,7 @@ export interface MessageValues {
   "Squads.whatThisSquadDoesShownInTheSquad": NoValues
   "Squads.backToSquad": { name: unknown }
   "Squads.needTwoMembers": NoValues
+  "Squads.discardUnsaved": { name: unknown; host: unknown }
   "Squads.autosaved": NoValues
   "Squads.notSaved": { message: unknown }
   "Squads.pickSeatToEdit": NoValues
