@@ -241,13 +241,17 @@ export async function moveChatImages(from: HostKey, to: HostKey, images: readonl
 export const moveTaskImages = (from: HostKey, to: HostKey, images: readonly TaskImage[]): Promise<TaskImage[] | null> => moveImages(from, to, images)
 
 // Each host keeps one unfinished new conversation. Where the other has one too, the two change places,
-// so what was typed on either is still there. False where that one could not be moved.
-export async function swapDrafts(from: { host: HostKey; slot: string | null }, to: { host: HostKey; slot: string | null }, moved: ComposerDraft): Promise<boolean> {
+// so what was typed on either is still there, each with its own images. With nothing written on the one
+// left there is nothing to take along, and the other's stays where it is. What the host then holds;
+// null where that one could not be moved, or the page asking was left (`still`) meanwhile.
+export async function swapDrafts(from: { host: HostKey; slot: string | null }, to: { host: HostKey; slot: string | null }, moved: ComposerDraft, still: () => boolean = () => true): Promise<ComposerDraft | null> {
   const waiting = composerDraft(to.slot)
-  const empty = !waiting.text && waiting.images.length === 0
-  const back = empty ? { draft: EMPTY_DRAFT } : await moveDraft(to.host, from.host, waiting, new Map())
-  if (!back) return false
+  if (isEmpty(moved)) return waiting
+  const back = isEmpty(waiting) ? { draft: EMPTY_DRAFT } : await moveDraft(to.host, from.host, waiting, new Map())
+  if (!back || !still()) return null
   saveComposerDraft(from.slot, back.draft)
   saveComposerDraft(to.slot, moved)
-  return true
+  return moved
 }
+
+const isEmpty = ({ text, images }: ComposerDraft) => !text && images.length === 0

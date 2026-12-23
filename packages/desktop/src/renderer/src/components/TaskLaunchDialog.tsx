@@ -20,6 +20,7 @@ import { useEditsInPlace } from './TaskLaunch'
 import { OtherProjectsHint } from './OtherProjectsHint'
 import { providerFor } from '../model-provider-choice'
 import { taskProfile } from '../task-profile'
+import { NamedTitle } from './HostPicker'
 import { executorValue, pickedExecutor, profileOptions, useTaskProfiles } from './TaskExecutorPicker'
 import { coreOf } from '../hosts'
 
@@ -152,7 +153,7 @@ function LaunchForm({ task, onSquad }: { task: Task; onSquad(): void }) {
       onClick={(event) => { if (event.target === event.currentTarget && !busy) closeTaskLaunch() }}>
       <form className="modal-body" onSubmit={(event) => { event.preventDefault(); void submit() }}>
         <header className="modal-header">
-          <h2 id="task-launch-title">{t('TaskLaunchDialog.startTask')}</h2>
+          <NamedTitle id="task-launch-title">{t('TaskLaunchDialog.startTask')}</NamedTitle>
           <button type="button" className="icon-button modal-close" aria-label={t('BackdropPicker.close')} disabled={busy} onClick={closeTaskLaunch}><CloseIcon /></button>
         </header>
         <p className="task-launch-name">{task.title}</p>

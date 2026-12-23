@@ -1,7 +1,8 @@
 import { localized, t, tr, useLocale } from '../i18n'
 import { useEffect, useId, useRef, useState } from 'react'
-import { openConversationDraft, setAwakeMode, toggleTerminalPanel, useAwakeSupported, useFilesScope, useBrowserSupported, useCore, useDashboardSupported, useSchedulesSupported, useWorktreesSupported, useProductHelpEnabled, useHostKey } from '../core-store'
-import { useHostKeys } from '../host-scope'
+import { keepsAwake, openConversationDraft, setAwakeMode, toggleTerminalPanel, useAwakeSupported, useFilesScope, useBrowserSupported, useCore, useDashboardSupported, useSchedulesSupported, useWorktreesSupported, useProductHelpEnabled, useHostKey } from '../core-store'
+import { HostScope, useHostKeys } from '../host-scope'
+import { hostName, useSeveralHosts } from '../host-links'
 import { openHostSettings } from '../front-host'
 import type { ConnectionState } from '../host-store'
 import { openGuide, openStats, setOverviewView, setSchedulesOpen, setSettingsOpen, setWorktreesOpen, toggleBrowserPanel, toggleFilesPanel, toggleGitPanel, togglePluginPanel, togglePortsPanel, useSchedulesOpen, useStatsOpen, useWindow } from '../window-store'
@@ -29,7 +30,7 @@ import { useInstalledAgents } from '../installed-agents'
 import { openSetup } from '../setup-controller'
 import { startFeatureTour } from '../feature-tour-controller'
 import { ContextMenu, MenuItem, type MenuPoint } from './ContextMenu'
-import { BarHostMark, Mark } from './HostMark'
+import { BarHostMark, HostMark, Mark } from './HostMark'
 import { EachHost } from './HostScopes'
 import { useOccludesBrowser } from '../browser-occlusion'
 import wechatGroup from '../assets/wechat-group.png'
@@ -413,12 +414,20 @@ export function UtilityPanelButtons({ side }: { side?: TooltipSide }) {
 
 const AWAKE_LABEL = localized(() => ({ on: t('SettingsPage.always'), auto: t('SettingsPage.whileAgentsWorkOrSchedulesArePending'), off: t('BackdropPicker.close') } as const))
 
+// This computer's, whichever is in front: a server in front does not keep this one from sleeping.
+function AwakeControl() {
+  const front = useHostKey()
+  const here = useHostKeys().includes('local')
+  return <HostScope host={here ? 'local' : front}><AwakeButton /></HostScope>
+}
+
 function AwakeButton() {
   const host = useHostKey()
   const supported = useAwakeSupported()
+  const several = useSeveralHosts()
   const status = useCore((s) => s.awake)
   const [open, setOpen] = useState(false)
-  if (!supported || !status) return null
+  if (!keepsAwake(host) || !supported || !status || !status.supported) return null
   const reasons = [
     status.workingAgents > 0 && t('StatusBar.agentsWorking', { value1: status.workingAgents }),
     (status.scheduledRuns ?? 0) > 0 && t('StatusBar.schedulesPending', { value1: status.scheduledRuns ?? 0 })
@@ -427,7 +436,8 @@ function AwakeButton() {
   // Lit while there is work the computer should stay up for, even with keeping awake off; the dot
   // says whether it actually is.
   const busy = status.active || status.workingAgents + (status.scheduledRuns ?? 0) > 0
-  const detail = status.problem ?? (status.active ? t('StatusBar.keepingAwake', { value1: reasonsText ? ` · ${reasonsText}` : '' }) : t('StatusBar.keepAwake', { value1: AWAKE_LABEL[status.mode] }))
+  const said = status.problem !== null ? t('StatusBar.awakeFailed') : status.active ? t('StatusBar.keepingAwake', { value1: reasonsText ? ` · ${reasonsText}` : '' }) : t('StatusBar.keepAwake', { value1: AWAKE_LABEL[status.mode] })
+  const detail = several ? t('HostMark.of', { text: said, host: hostName(host) }) : said
   return (
     <span className="menu-anchor statusbar-awake-anchor">
       <button
@@ -446,14 +456,14 @@ function AwakeButton() {
       </button>
       {open && (
         <Popover label={t('SettingsPage.keepComputerAwake')} onClose={() => setOpen(false)}>
-          <div className="menu-label">{t('SettingsPage.keepComputerAwake')}</div>
+          <div className="menu-label">{t('SettingsPage.keepComputerAwake')} <HostMark /></div>
           {(['on', 'auto', 'off'] as const).map((mode) => (
             <button key={mode} type="button" className="menu-item" onClick={() => { void setAwakeMode(host, mode); setOpen(false) }}>
               <span>{AWAKE_LABEL[mode]}</span>
               <span className="menu-check">{status.mode === mode && <CheckIcon />}</span>
             </button>
           ))}
-          {status.problem && <div className="menu-note">{status.problem}</div>}
+          {status.problem !== null && <div className="menu-note">{t('StatusBar.awakeFailed')}</div>}
         </Popover>
       )}
     </span>
@@ -597,7 +607,7 @@ export function StatusBar({ panelsInTitleBar }: { panelsInTitleBar: boolean }) {
       {!panelsInTitleBar && <UtilityPanelButtons side="top-end" />}
       {!panelsInTitleBar && <PluginButtons place="titlebar" side="top-end" />}
       <DanmakuButton />
-      <AwakeButton />
+      <AwakeControl />
       <SupportButton />
     </footer>
   )

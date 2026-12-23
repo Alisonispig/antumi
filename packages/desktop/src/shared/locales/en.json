@@ -2556,7 +2556,8 @@
     "general": "General",
     "generalDescription": "Manage the interface language and everyday Antumi preferences.",
     "pauseBackgroundAnimations": "Pause background animations",
-    "pauseBackgroundAnimationsDescription": "Pause looping animations when the window loses focus or is hidden to save resources."
+    "pauseBackgroundAnimationsDescription": "Pause looping animations when the window loses focus or is hidden to save resources.",
+    "awakeUnavailable": "Not available on {host}"
   },
   "ChatActivityStep": {
     "done": "Step finished",
@@ -5839,7 +5840,8 @@
     "schedules": "{waiting} {waiting, plural, one {schedule} other {schedules}}",
     "failedToStart": "· {failed} failed to start",
     "uncommittedFiles": "{count} uncommitted {count, plural, one {file} other {files}}",
-    "filesWithUncommitted": "Files, {count} uncommitted {count, plural, one {file} other {files}}"
+    "filesWithUncommitted": "Files, {count} uncommitted {count, plural, one {file} other {files}}",
+    "awakeFailed": "Couldn’t keep this computer awake"
   },
   "StatusIcon": {
     "waitingForTasksToFinish": "Waiting for {waiting} {waiting, plural, one {task} other {tasks}} to finish"
@@ -8760,7 +8762,7 @@
     "webhooksDescription": "Send word to a chat or your phone when an agent needs you.",
     "aboutDescription": "Versions and updates.",
     "newWorkOn": "Start new work on",
-    "newWorkOnDescription": "Where new conversations, tasks and group chats start. Automatic uses the computer you last created something on. One that isn’t connected is passed over.",
+    "newWorkOnDescription": "Where new conversations, tasks, group chats and routines start. Automatic uses the computer you last created something on. One that isn’t connected is passed over.",
     "changedTo": "Changed to {value}",
     "changedBecause": "{host} doesn’t have {was}, so this changed to {value}.",
     "chooseProject": "Choose a project",
@@ -8776,6 +8778,8 @@
     "dependenciesGone": "Dependencies were cleared: those tasks aren’t on {host}.",
     "left": "{names} isn’t on {host}, so only the name stays in the text.",
     "imagesNotMoved": "Your attachments couldn’t be sent to {host}, so nothing changed. Try again, or remove them first.",
-    "fixedByIssue": "This issue’s source is set up on {host}, so it’s worked on there."
+    "fixedByIssue": "This issue’s source is set up on {host}, so it’s worked on there.",
+    "noHandoff": "no handoff",
+    "modeThere": "That is the setting on {host}; on the other computer it was “{was}”."
   }
 }

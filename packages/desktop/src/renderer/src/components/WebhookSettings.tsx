@@ -7,6 +7,7 @@ import { t } from '../i18n'
 import { dayAndTime } from '../labels'
 import { PushRow, useMobileStatus } from './MobileSettings'
 import { SettingsGroup, SettingsRow, Toggle } from './SettingsControls'
+import { NamedTitle } from './HostPicker'
 import { BellIcon, CloseIcon, PlusIcon } from './icons'
 
 export function WebhookSettings() {
@@ -109,7 +110,7 @@ function WebhookDialog({ hook, close }: { hook?: Webhook; close: () => void }) {
     onCancel={(event) => { event.preventDefault(); if (!busy) close() }}>
     <form className="modal-body" onSubmit={(event) => { event.preventDefault(); if (!busy) void save() }}>
       <header className="modal-header">
-        <h2 id={titleId}>{hook ? t('Webhook.editTitle') : t('Webhook.add')}</h2>
+        <NamedTitle id={titleId}>{hook ? t('Webhook.editTitle') : t('Webhook.add')}</NamedTitle>
         <button type="button" className="icon-button modal-close" aria-label={t('Webhook.cancel')} disabled={busy} onClick={close}><CloseIcon /></button>
       </header>
       <div className="webhook-fields">

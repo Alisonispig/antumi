@@ -6,6 +6,7 @@ import { DISCUSSION_FORMATS } from '../discussion-formats'
 import { saveDiscussionPresetFromDiscussion } from '../discussions'
 import { t } from '../i18n'
 import { CloseIcon } from './icons'
+import { NamedTitle } from './HostPicker'
 import { DiscussionMemberMark } from './DiscussionMemberMark'
 
 export function SaveDiscussionPresetDialog({ discussion }: { discussion: Discussion }) {
@@ -75,7 +76,7 @@ export function SaveDiscussionPresetDialog({ discussion }: { discussion: Discuss
     >
       <form className="modal-body" onSubmit={(event) => { event.preventDefault(); void submit() }}>
         <header className="modal-header">
-          <h2 id={titleId}>{t('SaveDiscussionPreset.title')}</h2>
+          <NamedTitle id={titleId}>{t('SaveDiscussionPreset.title')}</NamedTitle>
           <button type="button" className="icon-button modal-close" aria-label={t('BackdropPicker.close')} disabled={busy} onClick={close}>
             <CloseIcon />
           </button>

@@ -8,9 +8,10 @@ import { servingProviders } from '../model-provider-choice'
 import { useProviderCatalog } from '../agent-models'
 import { AGENT_KINDS, ANTUMI_TOOL_COUNTS, ANTUMI_TOOL_GROUPS, agentDescriptor, antumiToolsOn, isManagementToolGroup, MANAGEMENT_TOOL_GROUPS, DEFAULT_AGENT_CONCURRENCY, HISTORY_TOOLS, LANGUAGE_NAMES, PROTOCOL_VERSION, quickModel, TODO_TOOLS, TRANSLATE_LANGUAGES, UNATTENDED_MODES, type AgentKind, type AntumiToolGroup, type SourceDescriptor, type UnattendedMode } from '@antumi/protocol'
 import packageJson from '../../../../package.json'
-import { setAwakeMode, setChatSettings, useAwakeSupported, useCore, useBrowserSupported, useChatCommandsSupported, useCodingRulesSupported, useConfigTransferSupported, useConversationArchiveSupported, useKnowledgeBaseSupported, useMcpServersSupported, useModelProvidersSupported, useSessionImportSupported, useWorkbenchImportSupported, useAccountsSupported, useAgentProxySupported, useProjectConfigEditSupported, useSkillsSupported, useTranslateSupported, useWireLogSupported, useHostKey, usePerform } from '../core-store'
+import { keepsAwake, setAwakeMode, setChatSettings, useAwakeSupported, useCore, useBrowserSupported, useChatCommandsSupported, useCodingRulesSupported, useConfigTransferSupported, useConversationArchiveSupported, useKnowledgeBaseSupported, useMcpServersSupported, useModelProvidersSupported, useSessionImportSupported, useWorkbenchImportSupported, useAccountsSupported, useAgentProxySupported, useProjectConfigEditSupported, useSkillsSupported, useTranslateSupported, useWireLogSupported, useHostKey, usePerform } from '../core-store'
 import { setSettingsOpen, useWindow } from '../window-store'
 import { openHostSettings } from '../front-host'
+import { hostName } from '../host-links'
 import { MAX_PROJECT_NAME, setHostPreference, useHostPreferences } from '../host-preferences'
 import { setPreference, usePreferences, type Preferences } from '../preferences'
 import { renameProject } from '../project-names'
@@ -426,7 +427,7 @@ function RunSettings() {
         <SettingsRow
           label={t('SettingsPage.keepComputerAwake')}
           description={t('SettingsPage.agentsWaitingForYourInputDoNotPrevent')}
-          control={(labelId) => (
+          control={(labelId) => !keepsAwake(host) ? <span className="muted">{t('SettingsPage.awakeUnavailable', { host: hostName(host) })}</span> : (
             <Segmented
               labelId={labelId}
               value={awake.mode}

@@ -10,6 +10,7 @@ import { t } from '../i18n'
 import { useHostPlace } from '../host-place'
 import { BookIcon, BugIcon, ClockIcon, CloseIcon, DocumentIcon, FileChangesIcon, GlobeIcon, MergeIcon, PenLineIcon, PlusIcon, PulseIcon, SearchIcon, SparkIcon, WarningIcon } from './icons'
 import { Segmented } from './SettingsControls'
+import { NamedTitle } from './HostPicker'
 import { Spinner } from './Spinner'
 
 const ICONS = { explorer: <SearchIcon />, reviewer: <FileChangesIcon />, debugger: <BugIcon />, tester: <PulseIcon />, planner: <BookIcon />, researcher: <GlobeIcon />, polisher: <PenLineIcon />, weekly: <ClockIcon />, prSummary: <MergeIcon /> }
@@ -69,7 +70,7 @@ export function AgentProfileTemplatesDialog({ description, onDescriptionChange, 
     onCancel={(event) => { event.preventDefault(); dismiss() }}
     onClick={(event) => { if (event.target === event.currentTarget) dismiss() }}>
     <div className="modal-body">
-      <header className="modal-header"><h2 id={titleId}>{t('AgentProfiles.create')}</h2><button type="button" className="icon-button modal-close" aria-label={t('BackdropPicker.close')} onClick={dismiss}><CloseIcon /></button></header>
+      <header className="modal-header"><NamedTitle id={titleId}>{t('AgentProfiles.create')}</NamedTitle><button type="button" className="icon-button modal-close" aria-label={t('BackdropPicker.close')} onClick={dismiss}><CloseIcon /></button></header>
       {draftSupported ? <section className="agent-draft-box" aria-busy={asking}>
         <label htmlFor={describeId}>{t('AgentDraft.label')}</label>
         <textarea id={describeId} className="input" rows={2} maxLength={2000} autoFocus readOnly={asking} placeholder={t('AgentDraft.placeholder')} value={description}

@@ -7,7 +7,8 @@ import { useWindow } from '../window-store'
 import { useChat } from '../chat-state'
 import { isShortcut, useShortcutLabel } from '../keyboard-shortcuts'
 import { Segmented } from './SettingsControls'
-import { HandoffTargetPicker, handoffIsTeam, HANDOFF_START_OPTIONS, PROFILE, SQUAD } from './HandoffTargetPicker'
+import { HandoffTargetPicker, handoffIsTeam, HANDOFF_START_OPTIONS } from './HandoffTargetPicker'
+import { PROFILE, SQUAD } from '../routine-draft'
 
 // As long a part of the run's reply as a routine's own handoff keeps (routine-service RESULT_CHARS).
 const RESULT_CHARS = 4000

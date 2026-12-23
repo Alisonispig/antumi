@@ -22,6 +22,7 @@ import { ChannelPlatformIcon, ChatIcon, CloseIcon, InfoIcon, PlusIcon } from './
 import { InfoTip } from './InfoTip'
 import { Segmented, Toggle } from './SettingsControls'
 import { executorValue, pickedExecutor, profileOptions, useTaskProfiles } from './TaskExecutorPicker'
+import { NamedTitle } from './HostPicker'
 import './agent-channels.css'
 import { parenthesized } from '../text-punctuation'
 import { useHostPlace } from '../host-place'
@@ -335,7 +336,7 @@ function ChannelDialog({ profileId, platform, channel, agent, capability, hasPro
     onCancel={(event) => { event.preventDefault(); onClose() }}
     onClick={(event) => { if (event.target === event.currentTarget) onClose() }}>
     <div className="modal-body">
-    <header className="modal-header"><h2 id={titleId}>{title}</h2><button type="button" className="icon-button modal-close" aria-label={t('AgentChannels.cancel')} onClick={onClose}><CloseIcon /></button></header>
+    <header className="modal-header"><NamedTitle id={titleId}>{title}</NamedTitle><button type="button" className="icon-button modal-close" aria-label={t('AgentChannels.cancel')} onClick={onClose}><CloseIcon /></button></header>
     <div className="agent-channel-steps" data-tip-area="">
     <div className="agent-channel-step">
       {heading(1, t('AgentChannels.step1'))}

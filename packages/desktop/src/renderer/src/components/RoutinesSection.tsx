@@ -23,6 +23,7 @@ import { useSettingsLink } from './SchedulePicker'
 import { Segmented } from './SettingsControls'
 import { ROUTINE_TEMPLATES, type RoutineTemplate } from '../routine-templates'
 import { routineCopySeed } from '../configuration-copy'
+import type { MovedRoutine } from '../routine-draft'
 
 const PAGE = 50
 
@@ -214,7 +215,7 @@ function Templates({ onPick, onBlank }: { onPick: (template: RoutineTemplate) =>
 }
 
 // host: where it is saved, and whose agents and projects it picks from.
-type Editing = { host: HostKey; routine: Routine | null; seed: RoutineFields | null; template: RoutineTemplate | null }
+type Editing = { host: HostKey; routine: Routine | null; seed: RoutineFields | null; template: RoutineTemplate | null; moved?: MovedRoutine }
 type Tab = 'rules' | 'templates'
 const TABS: readonly { value: Tab; label: string }[] = localized(() => ([{ value: 'rules', label: t('RoutinesSection.mine') }, { value: 'templates', label: t('RoutinesSection.templates') }]))
 
@@ -273,7 +274,8 @@ export function RoutinesSection() {
               <ul className="worktree-list routine-list">{rows.map(row)}</ul>
             </Fragment>)
           : <Templates onPick={(template) => setEditing({ host: newHost, routine: null, seed: null, template })} onBlank={create} />}
-        {editing && <HostScope host={editing.host}><RoutineEditor routine={editing.routine} seed={editing.seed} template={editing.template} onClose={() => setEditing(null)} /></HostScope>}
+        {editing && <HostScope host={editing.host}><RoutineEditor key={editing.host} routine={editing.routine} seed={editing.seed} template={editing.template} moved={editing.moved}
+          onMove={(host, moved) => setEditing({ ...editing, host, moved })} onClose={() => setEditing(null)} /></HostScope>}
       </section>
     </>
   )

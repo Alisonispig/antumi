@@ -2556,7 +2556,8 @@
     "general": "Em geral",
     "generalDescription": "Gerencie o idioma da interface e as preferências Antumi diárias.",
     "pauseBackgroundAnimations": "Pausar animações de fundo",
-    "pauseBackgroundAnimationsDescription": "Pause as animações em loop quando a janela perder o foco ou estiver oculta para economizar recursos."
+    "pauseBackgroundAnimationsDescription": "Pause as animações em loop quando a janela perder o foco ou estiver oculta para economizar recursos.",
+    "awakeUnavailable": "Não disponível em {host}"
   },
   "ChatActivityStep": {
     "done": "Etapa concluída",
@@ -5839,7 +5840,8 @@
     "schedules": "{waiting} {waiting, plural, one {agendamento} other {agendamentos}}",
     "failedToStart": "· {failed} falha ao iniciar",
     "uncommittedFiles": "{count} {count, plural, one {arquivo não confirmado} other {arquivos não confirmados}}",
-    "filesWithUncommitted": "Arquivos, {count} não confirmados {count, plural, one {arquivo} other {arquivos}}"
+    "filesWithUncommitted": "Arquivos, {count} não confirmados {count, plural, one {arquivo} other {arquivos}}",
+    "awakeFailed": "Não foi possível manter este computador ativo"
   },
   "StatusIcon": {
     "waitingForTasksToFinish": "Esperando {waiting} {waiting, plural, one {tarefa} other {tarefas}} terminar"
@@ -8760,7 +8762,7 @@
     "webhooksDescription": "Avise um chat ou seu telefone quando um agente precisar de você.",
     "aboutDescription": "Versões e atualizações.",
     "newWorkOn": "Iniciar trabalho novo em",
-    "newWorkOnDescription": "Onde novas conversas, tarefas e grupos começam. Automático usa o computador em que você criou algo por último. Um que não esteja conectado é ignorado.",
+    "newWorkOnDescription": "Onde novas conversas, tarefas, grupos e rotinas começam. Automático usa o computador em que você criou algo por último. Um que não esteja conectado é ignorado.",
     "changedTo": "Alterado para {value}",
     "changedBecause": "{host} não tem {was}, então mudou para {value}.",
     "chooseProject": "Escolha um projeto",
@@ -8776,6 +8778,8 @@
     "dependenciesGone": "As dependências foram removidas: essas tarefas não estão em {host}.",
     "left": "{names} não está em {host}; só o nome ficou no texto.",
     "imagesNotMoved": "Não foi possível enviar os anexos para {host}, então nada mudou. Tente de novo ou remova-os antes.",
-    "fixedByIssue": "A origem desta issue está configurada em {host}, então ela é tratada lá."
+    "fixedByIssue": "A origem desta issue está configurada em {host}, então ela é tratada lá.",
+    "noHandoff": "sem entrega",
+    "modeThere": "Essa é a configuração de {host}; no outro computador era “{was}”."
   }
 }

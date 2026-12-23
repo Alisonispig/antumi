@@ -33,6 +33,7 @@ import { createdOn } from '../new-work-host'
 import { inShort, useHostPlace } from '../host-place'
 import { ChangedHint, ProjectsHint } from './ChangedHint'
 import { HostPicker } from './HostPicker'
+import { hostsReady } from '../host-ready'
 
 function PaperclipIcon() {
   return (
@@ -134,6 +135,7 @@ export function NewTaskDialog() {
     if (busy || sourceDraft || uploading > 0) return
     setBusy(true)
     try {
+      await hostsReady(next)
       const [projects, movedImages] = await Promise.all([moveProjects(host, next, repos), moveTaskImages(host, next, images)])
       if (useWindow.getState().newTaskDraft !== draft || !useWindow.getState().newTaskOpen) return
       if (!movedImages) return showError(t('HostChoice.imagesNotMoved', { host: hostName(next) }))

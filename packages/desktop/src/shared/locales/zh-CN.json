@@ -2556,7 +2556,8 @@
     "general": "通用",
     "generalDescription": "管理界面语言和 Antumi 的常用偏好。",
     "pauseBackgroundAnimations": "后台暂停循环动画",
-    "pauseBackgroundAnimationsDescription": "在窗口失去焦点或隐藏时暂停循环动画，减少资源占用。"
+    "pauseBackgroundAnimationsDescription": "在窗口失去焦点或隐藏时暂停循环动画，减少资源占用。",
+    "awakeUnavailable": "在 {host} 上不可用"
   },
   "ChatActivityStep": {
     "done": "步骤已结束",
@@ -5839,7 +5840,8 @@
     "schedules": "{waiting} 个预约",
     "failedToStart": "· {failed} 个没能开始",
     "uncommittedFiles": "{count} 个文件未提交",
-    "filesWithUncommitted": "文件，{count} 个文件未提交"
+    "filesWithUncommitted": "文件，{count} 个文件未提交",
+    "awakeFailed": "没能让这台电脑保持唤醒"
   },
   "StatusIcon": {
     "waitingForTasksToFinish": "等待 {waiting} 个任务完成"
@@ -8760,7 +8762,7 @@
     "webhooksDescription": "智能体需要你时，发到群聊或手机。",
     "aboutDescription": "版本与更新。",
     "newWorkOn": "新建默认在",
-    "newWorkOnDescription": "新会话、任务和群聊默认在哪台电脑上运行。「自动」用上次新建的那台；选定的那台没连上时也按自动。",
+    "newWorkOnDescription": "新会话、任务、群聊和定时任务默认在哪台电脑上运行。「自动」用上次新建的那台；选定的那台没连上时也按自动。",
     "changedTo": "已改为「{value}」",
     "changedBecause": "{host} 上没有{was}，已改为{value}。",
     "chooseProject": "请重新选择项目",
@@ -8776,6 +8778,8 @@
     "dependenciesGone": "依赖已清空：那些任务不在 {host} 上。",
     "left": "{host} 上没有 {names}，正文里只留下了名字。",
     "imagesNotMoved": "附件没能传到 {host}，运行位置没有改。请重试，或先移除附件。",
-    "fixedByIssue": "这个事项的来源配置在 {host} 上，只能在那里处理。"
+    "fixedByIssue": "这个事项的来源配置在 {host} 上，只能在那里处理。",
+    "noHandoff": "不移交",
+    "modeThere": "这是 {host} 上的设置，换电脑前是「{was}」。"
   }
 }

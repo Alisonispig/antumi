@@ -20,6 +20,7 @@ import { t } from '../i18n'
 import { projectName } from './ProjectPicker'
 import { Segmented } from './SettingsControls'
 import { CloseIcon, DocumentIcon } from './icons'
+import { NamedTitle } from './HostPicker'
 import './coding-rules.css'
 
 export function importFormatLabel(format: CodingRuleImportFormat): string {
@@ -234,7 +235,7 @@ export function CodingRuleImportDialog({
     >
       <div className="modal-body">
         <header className="modal-header">
-          <h2 id={titleId}>{t('CodingRules.importDialogTitle')}</h2>
+          <NamedTitle id={titleId}>{t('CodingRules.importDialogTitle')}</NamedTitle>
           <button type="button" className="icon-button modal-close" aria-label={t('BackdropPicker.close')} onClick={close}>
             <CloseIcon />
           </button>

@@ -2,9 +2,10 @@ import { t } from './i18n'
 import { useEffect, useState } from 'react'
 import { ATTACHMENT_CHUNK_BYTES, IMAGE_MIME_TYPES, MAX_ATTACHMENT_BYTES, MAX_IMAGE_NAME_LENGTH, type RpcConnection, type TaskImage } from '@antumi/protocol'
 import { base64ToBytes, bytesToBase64 } from './base64'
-import { perform, useHostKey } from './core-store'
+import { perform, useCore, useHostKey } from './core-store'
 import { useWindow } from './window-store'
 import { ImageCache } from './image-cache'
+import { hostsReady } from './host-ready'
 import { coreOf, perHost } from './hosts'
 import type { HostKey } from '../../shared/backend-location'
 
@@ -27,6 +28,8 @@ const cacheOf = perHost((host) => new ImageCache((id) => loadImage(host, id), (u
 
 export function useImageUrl(id: string): string | null {
   const cache = cacheOf(useHostKey())
+  // One asked for before the host was connected is asked for again then.
+  const reached = useCore((s) => s.rpc !== null)
   const [url, setUrl] = useState<string | null>(null)
   useEffect(() => {
     // No id: the image comes from elsewhere (a file a reply names), not from core.
@@ -38,14 +41,14 @@ export function useImageUrl(id: string): string | null {
     let live = true
     void handle.url.then((loaded) => {
       if (live) {
-        setUrl(loaded)
+        setUrl((shown) => loaded ?? (reached ? null : shown))
       }
     })
     return () => {
       live = false
       handle.release()
     }
-  }, [cache, id])
+  }, [cache, id, reached])
   return url
 }
 
@@ -81,7 +84,7 @@ function nameOf(file: File): string {
   return base === 'image' ? '' : base.slice(0, MAX_IMAGE_NAME_LENGTH)
 }
 
-export async function uploadImageFiles(host: HostKey, files: readonly File[]): Promise<TaskImage[]> {
+export async function uploadImageFiles(host: HostKey, files: readonly File[], onError?: (message: string) => void): Promise<TaskImage[]> {
   const uploaded: TaskImage[] = []
   for (const file of files) {
     if (file.size > MAX_ATTACHMENT_BYTES) {
@@ -92,7 +95,7 @@ export async function uploadImageFiles(host: HostKey, files: readonly File[]): P
     const info = await perform(host, async (rpc) => {
       const uploadId = await uploadAttachment(rpc, bytes)
       return rpc.call('attachments.commit', { uploadId })
-    })
+    }, onError)
     if (info) {
       uploaded.push({ id: info.id, name: nameOf(file), width: info.width, height: info.height })
     }
@@ -100,8 +103,18 @@ export async function uploadImageFiles(host: HostKey, files: readonly File[]): P
   return uploaded
 }
 
-// Images one host keeps, put on another, which numbers them itself. Null where any did not get there.
+// Images one host keeps, put on another, which numbers them itself. Null where any did not get there,
+// tried once more as a connection made again in between leaves the first attempt short.
 export async function moveImages(from: HostKey, to: HostKey, images: readonly TaskImage[]): Promise<TaskImage[] | null> {
+  if (images.length === 0) return []
+  await hostsReady(from, to)
+  const moved = await putImages(from, to, images)
+  if (moved) return moved
+  await hostsReady(from, to)
+  return putImages(from, to, images)
+}
+
+async function putImages(from: HostKey, to: HostKey, images: readonly TaskImage[]): Promise<TaskImage[] | null> {
   const cache = cacheOf(from)
   const files: File[] = []
   for (const { id } of images) {
@@ -115,7 +128,7 @@ export async function moveImages(from: HostKey, to: HostKey, images: readonly Ta
       held.release()
     }
   }
-  const moved = await uploadImageFiles(to, files)
+  const moved = await uploadImageFiles(to, files, () => {})
   return moved.length === images.length ? moved.map((image, index) => ({ ...image, name: images[index]?.name ?? '' })) : null
 }
 
