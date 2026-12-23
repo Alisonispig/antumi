@@ -7397,6 +7397,12 @@
     "turnedOff": "已关闭，Antumi 的服务已删除。你的账号仍可以在没登录时运行服务；要收回，在服务器上执行下面的命令，正在运行的后端和其中的 Agent 可能会被停掉。",
     "failed": "没能更改这项设置。"
   },
+  "HostNotice": {
+    "sameComputer": "和「{host}」是同一台电脑",
+    "sameComputerDetails": "这就是已经连着的「{host}」，所以没有重复连接。请把两个中的一个关掉。如果它是从那台电脑复制出来的（比如克隆的虚拟机），在副本上删掉 ~/.antumi/host-id 并重启那里的后端，再到这里把开关关掉重开。",
+    "noBrowser": "已连接，内置浏览器不可用",
+    "noBrowserDetails": "这台电脑上的 Agent 用不了内置浏览器（{detail}）。重新连上时会再试，也可以把开关关掉再打开。"
+  },
   "BackendLocation": {
     "title": "运行位置",
     "description": "Antumi 可以同时连接几处：本机、WSL 发行版和服务器。每一处有自己的项目、任务和会话。",
@@ -8582,6 +8588,7 @@
     "chooseExportedBookmarks": "选择导出的收藏文件",
     "bookmarksPage": "收藏网页文件",
     "serverFolderCannotOpen": "服务器上的文件夹不能在这台电脑上打开",
+    "serverFileOtherType": "{file} 是一个链接，指向另一种类型的文件（{real}）。请直接打开那个文件。",
     "serverFileTooLarge": "文件超过 100 MB，不能从服务器上打开",
     "cannotOpenFile": "无法打开文件：{file}",
     "fileCannotBeOpened": "不支持打开此文件",

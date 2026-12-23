@@ -7397,6 +7397,12 @@
     "turnedOff": "Desativado. O serviço do Antumi foi removido. Sua conta ainda pode executar serviços sem estar conectada; para retirar isso, execute este comando no servidor. Ele pode parar um back-end em execução e os Agents nele.",
     "failed": "Não foi possível alterar esta configuração."
   },
+  "HostNotice": {
+    "sameComputer": "O mesmo computador que {host}",
+    "sameComputerDetails": "Este é o mesmo computador que {host}, que já está conectado, por isso não é conectado outra vez. Desligue um dos dois. Se for uma cópia daquele computador, como uma máquina virtual clonada, exclua ~/.antumi/host-id na cópia, reinicie o backend dela e depois desligue e ligue-o aqui.",
+    "noBrowser": "Conectado, sem o navegador integrado",
+    "noBrowserDetails": "Os agentes neste computador não podem usar o navegador integrado ({detail}). Uma nova tentativa é feita quando o computador se reconecta ou quando você o desliga e liga aqui."
+  },
   "BackendLocation": {
     "title": "Localização do tempo de execução",
     "description": "O Antumi pode se conectar a vários locais ao mesmo tempo: esta máquina, distros WSL e servidores. Cada um tem seus próprios projetos, tarefas e conversas.",
@@ -8582,6 +8588,7 @@
     "chooseExportedBookmarks": "Escolha favoritos exportados",
     "bookmarksPage": "Página de favoritos",
     "serverFolderCannotOpen": "Uma pasta no servidor não pode ser aberta neste computador",
+    "serverFileOtherType": "{file} é um link para um arquivo de outro tipo ({real}). Abra esse arquivo pelo próprio caminho.",
     "serverFileTooLarge": "O arquivo tem mais de 100 MB, é muito grande para ser aberto no servidor",
     "cannotOpenFile": "Não é possível abrir o arquivo: {file}",
     "fileCannotBeOpened": "Este arquivo não pode ser aberto",

@@ -8,7 +8,7 @@ import { shallow } from 'zustand/shallow'
 import { onHost } from './host-links'
 import { inOrder } from './merged-hosts'
 import { subscribeCores, useCore, useHostKey, useHosts, useWindowAndCore, useWorkedOut } from './host-scope'
-import { coreOf, hostKeys, hostOf } from './hosts'
+import { coreOf, hostKeys, hostOf, isOthers, onIdsFreed } from './hosts'
 import type { AgentMemoryList, CoreState, LoginState } from './host-store'
 import {
   RpcError,
@@ -1859,9 +1859,18 @@ export function startHostConnection(host: HostKey, scope: 'app' | 'requests' | '
   }
 
   const offReady = typeof window !== 'undefined' ? window.antumi?.onCoreReady?.((ready, endpoint) => { if (ready === host) notifyReady(endpoint) }) : undefined
+  // Its lists are read again by connecting again, so nothing is kept aside of what was left out.
+  const offFreed = onIdsFreed((freed) => {
+    if (freed !== host || !activeRpc) return
+    const rpc = activeRpc
+    readySeq += 1
+    supersedeActiveRpc?.()
+    rpc.close()
+  })
   const stop = () => {
     if (stopped) return
     stopped = true
+    offFreed()
     if (connections.get(host) === stop) connections.delete(host)
     offReady?.()
     abortPendingConnect?.()
@@ -1926,6 +1935,8 @@ export function startHostConnection(host: HostKey, scope: 'app' | 'requests' | '
         })
         // The popup and the pet have no plugin list, only the palette the main window chose.
         if (!full) followPluginPalette(host, rpc)
+        // What a core says of an id goes into its own store, or, where it is kept by id for the whole
+        // window (a chat, its posts and todos, what is selected), is taken only from the id's own host.
         let summariesLoaded = false
         let initialized = false
         const taskChanges = new Map<string, Task | null>()
@@ -1968,15 +1979,18 @@ export function startHostConnection(host: HostKey, scope: 'app' | 'requests' | '
           ...(full ? { accounts: null, usage: null, accountUsage: [] } : {})
         })
         if (withSquads) rpc.on('squads.changed', ({ squad }) => {
+          if (isOthers(host, squad.id)) return
           squadChanges?.set(squad.id, squad)
           coreOf(host).setState((state) => ({ squads: { ...state.squads, [squad.id]: squad } }))
         })
         rpc.on('squads.runChanged', ({ run }) => {
+          if (isOthers(host, run.taskId)) return
           runChanges?.set(run.id, run)
           coreOf(host).setState((state) => ({ squadRuns: { ...state.squadRuns, [run.id]: run } }))
         })
         if (full) rpc.on('git.changed', () => coreOf(host).setState((s) => ({ gitRevision: s.gitRevision + 1 })))
         rpc.on('tasks.changed', ({ task }) => {
+          if (isOthers(host, task.id)) return
           if (!summariesLoaded) taskChanges.set(task.id, task)
           coreOf(host).setState((s) => ({ tasks: { ...s.tasks, [task.id]: task } }))
         })
@@ -1988,12 +2002,14 @@ export function startHostConnection(host: HostKey, scope: 'app' | 'requests' | '
           if (next !== current) setHostPreference(host, 'conversationSidebarOrder', next)
         }
         rpc.on('tasks.deleted', ({ id }) => {
+          if (isOthers(host, id)) return
           forgetSidebarOrder(id)
           if (!summariesLoaded) taskChanges.set(id, null)
           if (useWindow.getState().selectedId === id) useWindow.setState({ selectedId: null })
           coreOf(host).setState((s) => ({ tasks: without(s.tasks, id), squadRuns: Object.fromEntries(Object.entries(s.squadRuns).filter(([, run]) => run.taskId !== id)) }))
         })
         rpc.on('conversations.changed', ({ conversation }) => {
+          if (isOthers(host, conversation.id)) return
           if (!summariesLoaded) conversationChanges.set(conversation.id, conversation)
           coreOf(host).setState((s) => ({
             conversations: { ...s.conversations, [conversation.id]: conversation },
@@ -2007,6 +2023,7 @@ export function startHostConnection(host: HostKey, scope: 'app' | 'requests' | '
           }
         })
         rpc.on('conversations.deleted', ({ id }) => {
+          if (isOthers(host, id)) return
           forgetSidebarOrder(id)
           if (full) forgetDiffCommentDrafts(id)
           forgetFileTabs(host, fileScopeKey({ conversationId: id, roots: [] }))
@@ -2050,12 +2067,12 @@ export function startHostConnection(host: HostKey, scope: 'app' | 'requests' | '
           rpc.on('plugins.checkinsChanged', ({ checkins }) => { heard = true; receivePluginCheckins(host, checkins) })
           void rpc.call('plugins.checkins', {}).then(({ checkins }) => { if (!disconnected && !heard) receivePluginCheckins(host, checkins) }).catch(() => {})
         } else if (full) receivePluginCheckins(host, [])
-        if (withPetContext) rpc.on('conversations.workFailed', (workFailure) => coreOf(host).setState((s) => ({
-          workFailure,
-          workFailureAfterTurn: lastTurnKey(s.conversations[workFailure.conversationId])
-        })))
-        rpc.on('conversations.chatItems', ({ conversationId, items, replaceStage }) => receiveChatItems(conversationId, items, replaceStage))
-        rpc.on('conversations.chatDelta', ({ conversationId, stageId, itemId, append }) => receiveChatDelta(conversationId, stageId, itemId, append))
+        if (withPetContext) rpc.on('conversations.workFailed', (workFailure) => {
+          if (isOthers(host, workFailure.conversationId)) return
+          coreOf(host).setState((s) => ({ workFailure, workFailureAfterTurn: lastTurnKey(s.conversations[workFailure.conversationId]) }))
+        })
+        rpc.on('conversations.chatItems', ({ conversationId, items, replaceStage }) => { if (!isOthers(host, conversationId)) receiveChatItems(conversationId, items, replaceStage) })
+        rpc.on('conversations.chatDelta', ({ conversationId, stageId, itemId, append }) => { if (!isOthers(host, conversationId)) receiveChatDelta(conversationId, stageId, itemId, append) })
         if (full) rpc.on('browser.changed', ({ status }) => coreOf(host).setState({ browser: status }))
         if (full && rpc.features.includes('browser')) rpc.on('browser.showTab', ({ tabId }) => showBrowserTab(host, tabId))
         if (full) rpc.on('system.awakeChanged', ({ status }) => coreOf(host).setState({ awake: status }))
@@ -2133,10 +2150,12 @@ export function startHostConnection(host: HostKey, scope: 'app' | 'requests' | '
           coreOf(host).setState({ routines })
         })
         if (full) rpc.on('discussions.changed', ({ discussion }) => {
+          if (isOthers(host, discussion.id)) return
           discussionChanges?.set(discussion.id, discussion)
           coreOf(host).setState((s) => ({ discussions: { ...s.discussions, [discussion.id]: discussion } }))
         })
         if (full) rpc.on('discussions.deleted', ({ id }) => {
+          if (isOthers(host, id)) return
           forgetSidebarOrder(id)
           discussionChanges?.set(id, null)
           forgetDiscussionPosts(id)
@@ -2150,9 +2169,10 @@ export function startHostConnection(host: HostKey, scope: 'app' | 'requests' | '
           if (!initialized) changedPresets = presets
           coreOf(host).setState({ discussionPresets: presets })
         })
-        if (full) rpc.on('discussions.posts', ({ discussionId, posts }) => receiveDiscussionPosts(discussionId, posts))
-        if (full) rpc.on('todos.changed', ({ conversationId, groups }) => receiveTodos(conversationId, groups))
+        if (full) rpc.on('discussions.posts', ({ discussionId, posts }) => { if (!isOthers(host, discussionId)) receiveDiscussionPosts(discussionId, posts) })
+        if (full) rpc.on('todos.changed', ({ conversationId, groups }) => { if (!isOthers(host, conversationId)) receiveTodos(conversationId, groups) })
         if (full) rpc.on('pullRequests.changed', ({ taskId, links }) => {
+          if (isOthers(host, taskId)) return
           if (!initialized) pullRequestChanges[taskId] = links
           coreOf(host).setState((s) => ({ pullRequests: { ...s.pullRequests, [taskId]: links } }))
         })
@@ -2242,7 +2262,7 @@ export function startHostConnection(host: HostKey, scope: 'app' | 'requests' | '
         if (full && rpc.features.includes('bookmarks')) void rpc.call('bookmarks.list', {}).then((bookmarks) => coreOf(host).setState({ bookmarks })).catch(() => {})
         if (full && rpc.features.includes('keep-awake')) void rpc.call('system.awakeStatus', {}).then((awake) => coreOf(host).setState({ awake })).catch(() => {})
         // What is left to do everywhere, for the overview; todos.changed keeps it current.
-        if (full && rpc.features.includes('todo-overview')) void rpc.call('todos.open', {}).then((open) => open.forEach(({ conversationId, groups }) => receiveTodos(conversationId, groups))).catch(() => {})
+        if (full && rpc.features.includes('todo-overview')) void rpc.call('todos.open', {}).then((open) => open.forEach(({ conversationId, groups }) => { if (!isOthers(host, conversationId)) receiveTodos(conversationId, groups) })).catch(() => {})
         if (full && rpc.features.includes('chat-commands')) void rpc.call('chatCommands.list', {}).then((chatCommands) => coreOf(host).setState({ chatCommands })).catch(() => {})
         if (full && rpc.features.includes('skills-library')) void rpc.call('skills.list', {}).then((skillRepos) => coreOf(host).setState({ skillRepos })).catch(() => {})
         if (full && rpc.features.includes('mcp-servers')) void rpc.call('mcpServers.list', {}).then((mcpServers) => coreOf(host).setState({ mcpServers })).catch(() => {})
@@ -2267,8 +2287,10 @@ export function startHostConnection(host: HostKey, scope: 'app' | 'requests' | '
             if (!inboxes) return
             const currentInboxes = { ...Object.fromEntries(inboxes.map((inbox) => [inboxKey(inbox), inbox])), ...changes }
             if (coreOf(host).getState().rpc !== rpc) return
-            if (useWindow.getState().inboxOpen && !Object.values(currentInboxes).some((inbox) => inbox.active)) openOverview()
             coreOf(host).setState({ inboxes: currentInboxes })
+            // The page shows every host's: it closes only once none has a tracker.
+            const tracked = hostKeys().some((each) => Object.values(coreOf(each).getState().inboxes).some((inbox) => inbox.active))
+            if (useWindow.getState().inboxOpen && !tracked) openOverview()
           })
         }
         const [sourceUpdates, pullRequestLinks, terminalCommands, schedules, routines, discussionPresets, agentGroups] = await Promise.all([
@@ -2280,8 +2302,8 @@ export function startHostConnection(host: HostKey, scope: 'app' | 'requests' | '
           full && rpc.features.includes('discussion-presets') ? optionalStartupRead(rpc.call('discussionPresets.list', {})) : undefined,
           full && rpc.features.includes('agent-groups') ? optionalStartupRead(rpc.call('agentGroups.list', {})) : undefined
         ])
-        // A core without pages (an older one, after a restart) has none to show.
-        if (coreOf(host).getState().rpc === rpc && useWindow.getState().section === 'plugin' && !rpc.features.includes('plugin-pages')) leavePluginPage()
+        // A core without pages (an older one, after a restart) has none to show; another host's stays.
+        if (coreOf(host).getState().rpc === rpc && useWindow.getState().pluginPage?.host === host && !rpc.features.includes('plugin-pages')) leavePluginPage()
         const pullRequests: Record<string, PullRequestLink[]> = {}
         for (const link of pullRequestLinks ?? []) (pullRequests[link.taskId] ??= []).push(link)
         coreOf(host).setState((s) => {

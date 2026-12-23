@@ -3,7 +3,8 @@ import { watchHosts } from './desktop-bridge'
 import { hostKeys, registerHost, removeHost } from './hosts'
 
 // The hosts this window shows: those that are switched on, as main tells of them. Each has a store from
-// then on, which says it is connecting, and is connected to here once its backend is up.
+// then on, which says it is connecting, and is connected to here once its backend is up. One that is
+// the same computer as another has none: everything on it is that one's already.
 
 // What runs for a host; it answers with what ends its connection.
 type Start = (host: HostKey) => () => void
@@ -17,7 +18,7 @@ const running = new Map<HostKey, () => void>()
 // Follows main's hosts for as long as the window is there; answers once it has told of them.
 export function startWindowHosts(start: Start): Promise<void> {
   return new Promise((told) => watchHosts((hosts) => {
-    const on = hosts.filter((host) => host.on)
+    const on = hosts.filter((host) => host.on && host.sameAs === undefined)
     for (const { key } of on) registerHost(key)
     const gone = hostKeys().filter((key) => !on.some((host) => host.key === key))
     for (const host of gone) {

@@ -1,6 +1,6 @@
 import { useId, useState, type FormEvent, type ReactElement } from 'react'
 import { BackendLocation, type ConnectedHost, type HostChange } from '../../../shared/backend-location'
-import { hostLabel, hostLevel, hostStatus } from '../backend-location-labels'
+import { hostLabel, hostLevel, hostStatus, sameComputer } from '../backend-location-labels'
 import { allowSharedStorage, canConnect, connectServer, elsewhere, forgetServer, isLastOn, readHostPlaces, renameServer, switchHost, useBackendLocation } from '../backend-location-state'
 import { askConfirm } from '../confirm-dialog'
 import { HostScope } from '../host-scope'
@@ -90,8 +90,8 @@ function HostRow({ host, last, distrosKnown }: { host: ConnectedHost; last: bool
     : location.kind === 'wsl'
       ? missing ? t('BackendLocation.distroMissing') : distro?.version === 1 ? t('BackendLocation.distroWsl1') : distro?.isDefault ? t('BackendLocation.distroDefault') : null
       : null
-  const foldable = location.kind === 'ssh' || host.problem !== null || host.mismatch !== null || (location.kind === 'wsl' && host.on)
-  const open = foldable && (asked || (expanded ?? host.state === 'failed'))
+  const foldable = location.kind === 'ssh' || host.problem !== null || host.mismatch !== null || host.browserProblem !== undefined || host.sameAs !== undefined || (location.kind === 'wsl' && host.on)
+  const open = foldable && (asked || (expanded ?? (host.state === 'failed' || host.sameAs !== undefined)))
   const toggle = () => {
     if (!foldable) return
     setExpanded(!open)
@@ -147,6 +147,7 @@ function HostDetails({ host, last, run }: { host: ConnectedHost; last: boolean; 
   const { location } = host
   const label = hostLabel(host)
   const problem = host.problem && problemContent(host.problem, host)
+  const same = sameComputer(host)
   const shares = location.kind === 'ssh' && location.allowSharedStorage === true
   const setShared = async (allow: boolean) => {
     if (allow && !await askConfirm({ message: t('BackendLocation.confirmSharedStorage', { host: label }), confirm: t('BackendLocation.acceptSharedStorage') })) return
@@ -158,7 +159,7 @@ function HostDetails({ host, last, run }: { host: ConnectedHost; last: boolean; 
   }
   return (
     <>
-      {startup && host.on && host.state !== 'up' && <SshStartupSteps progress={startup} />}
+      {startup && host.on && host.state !== 'up' && same === null && <SshStartupSteps progress={startup} />}
       {problem && (
         <div className="backend-location-block backend-location-problem" role="alert">
           <p className="backend-location-problem-title"><WarningIcon />{problem.title}</p>
@@ -171,6 +172,8 @@ function HostDetails({ host, last, run }: { host: ConnectedHost; last: boolean; 
       {host.mismatch ? (
         <Warning text={host.mismatch === 'app' ? t('BackendLocation.mismatchApp') : t('BackendLocation.mismatchBackend')} />
       ) : host.newer && host.version && <Warning text={t('BackendLocation.newerBackend', { version: host.version })} />}
+      {same !== null && <Warning text={t('HostNotice.sameComputerDetails', { host: same })} />}
+      {host.browserProblem !== undefined && <Warning text={t('HostNotice.noBrowserDetails', { detail: host.browserProblem })} />}
       {location.kind === 'ssh' && <ServerName key={host.name} host={host} run={run} />}
       {/* Asked of only once a server has reported it, so the others are not asked about it up front. */}
       {shares && (

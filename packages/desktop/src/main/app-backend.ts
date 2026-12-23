@@ -31,7 +31,7 @@ export type AppBackendOptions = SessionOpenerOptions & {
   onHostsChanged?: (hosts: ConnectedHost[]) => void
 }
 
-export type AppBackendParts = Partial<Pick<BackendSessionsParts, 'local' | 'open'>> & {
+export type AppBackendParts = Partial<Pick<BackendSessionsParts, 'local' | 'open' | 'hostId'>> & {
   distros?: typeof listDistros
   wslSupported?: () => Promise<boolean>
 }
@@ -42,6 +42,9 @@ export class AppBackend {
   readonly sessions: BackendSessions
   private on: readonly HostKey[] = []
   private servers: readonly SavedSshServer[] = []
+  // Whether the files say more than was understood of them, which writing over them would lose.
+  private serversWhole = true
+  private switchesUnreadable = false
   private distros: readonly WslDistro[] = []
   private former: HostKey = 'local'
   private read: Promise<void> | null = null
@@ -49,6 +52,8 @@ export class AppBackend {
   private changing: Promise<unknown> = Promise.resolve()
   private browser: BrowserAccess | null = null
   private readonly lending = new Map<HostKey, Promise<void>>()
+  // Why the browser could not be lent to a host, for its row to say.
+  private readonly browserProblems = new Map<HostKey, string>()
   private told = ''
   private stopped = false
   private readonly opener: SessionOpener
@@ -62,8 +67,27 @@ export class AppBackend {
       open: parts.open ?? ((location, reports) => opener.open(location, reports)),
       onCoreReady: (host, endpoint) => options.onCoreReady?.(host, endpoint),
       onSshStartup: (host, progress) => options.onSshStartup?.({ host, progress }),
-      onChange: () => this.tell()
+      onReconnect: (host) => { if (this.browserProblems.has(host)) this.lend(host) },
+      ...(parts.hostId ? { hostId: parts.hostId } : {}),
+      onChange: (host) => this.hostChanged(host)
     })
+  }
+
+  private hostChanged(host: HostKey): void {
+    // One found to be another's computer only after its core restarted may have the browser already.
+    if (this.sessions.sameAs(host)) this.queueLending(host, async (browser) => browser.disconnect(host))
+    this.tell()
+    this.connectFreed()
+  }
+
+  // One that was the same computer as another takes its place once that one is let go of.
+  private connectFreed(): void {
+    if (this.stopped) return
+    for (const host of this.on) {
+      if (!this.sessions.freed(host)) continue
+      this.sessions.stop(host)
+      void this.launch(host)
+    }
   }
 
   // Connects to every host that is on, all at once. Done when each is up or has failed, which none of
@@ -84,15 +108,22 @@ export class AppBackend {
 
   private readHosts(): Promise<void> {
     this.read ??= (async () => {
-      this.servers = await readSavedServers(this.options.serversFile)
+      await this.readServers()
       const former = await readBackendLocation(this.options.locationFile)
       this.former = hostKey(former)
       const on = await readHostSwitches(this.options.hostsFile)
       if (on === 'absent') await this.carryOver(former)
       // This machine asks nothing of any other.
       else this.on = on === 'unreadable' ? ['local'] : on
+      this.switchesUnreadable = on === 'unreadable'
     })()
     return this.read
+  }
+
+  private async readServers(): Promise<void> {
+    const { servers, whole } = await readSavedServers(this.options.serversFile)
+    this.servers = servers
+    this.serversWhole = whole
   }
 
   // The first start with switches: on is what the app was on until now, and nothing else, so that no
@@ -105,8 +136,8 @@ export class AppBackend {
       this.servers = known ? this.servers.map((each) => each === known ? server : each) : [server, ...this.servers]
     }
     try {
-      if (former.kind === 'ssh') await writeSavedServers(this.options.serversFile, [...this.servers])
-      await writeHostSwitches(this.options.hostsFile, this.on)
+      if (former.kind === 'ssh') await this.keepServers([...this.servers])
+      await writeHostSwitches(this.options.hostsFile, this.on, false)
     } catch (error) {
       // The next start works it out again.
       console.error('[antumi] the hosts were not recorded', error)
@@ -147,6 +178,8 @@ export class AppBackend {
     const location = this.locationOf(key)
     const on = this.isOn(key)
     const core = on ? this.sessions.core(key) : null
+    const sameAs = on ? this.sessions.sameAs(key) : null
+    const browserProblem = on ? this.browserProblems.get(key) : undefined
     const distro = location.kind === 'wsl' ? this.distros.find(({ name }) => name === location.distro) : undefined
     return {
       key,
@@ -160,7 +193,9 @@ export class AppBackend {
       // This machine's is kept to this build.
       newer: key !== 'local' && core?.version !== undefined && compareVersions(core.version, this.options.version) > 0,
       mismatch: !core || core.protocolVersion === PROTOCOL_VERSION ? null : core.protocolVersion > PROTOCOL_VERSION ? 'app' : 'backend',
-      distro: distro ? { version: distro.version, isDefault: distro.isDefault } : null
+      distro: distro ? { version: distro.version, isDefault: distro.isDefault } : null,
+      ...(sameAs ? { sameAs } : {}),
+      ...(browserProblem === undefined ? {} : { browserProblem })
     }
   }
 
@@ -199,6 +234,8 @@ export class AppBackend {
   private change(work: () => Promise<HostChange>): Promise<HostChange> {
     const done = this.changing.then(async () => {
       await this.begin()
+      // It may only have been out of reach at the start.
+      if (!this.serversWhole) await this.readServers()
       const result = await work()
       this.tell()
       return result
@@ -244,13 +281,16 @@ export class AppBackend {
   }
 
   private async keepOn(on: HostKey[]): Promise<void> {
-    await writeHostSwitches(this.options.hostsFile, on)
+    await writeHostSwitches(this.options.hostsFile, on, this.switchesUnreadable)
+    this.switchesUnreadable = false
     this.on = on
   }
 
   private letGo(host: HostKey): void {
     this.sessions.stop(host)
+    this.browserProblems.delete(host)
     this.queueLending(host, async (browser) => browser.disconnect(host))
+    this.connectFreed()
   }
 
   // Adds a server and switches it on.
@@ -294,7 +334,8 @@ export class AppBackend {
   }
 
   private async keepServers(servers: SavedSshServer[]): Promise<void> {
-    await writeSavedServers(this.options.serversFile, servers)
+    await writeSavedServers(this.options.serversFile, { servers, whole: this.serversWhole })
+    this.serversWhole = true
     this.servers = servers
   }
 
@@ -314,7 +355,16 @@ export class AppBackend {
 
   private lend(host: HostKey): void {
     this.queueLending(host, async (browser) => {
-      if (this.connected(host)) await this.sessions.joinBrowser(host, browser)
+      if (!this.connected(host)) return
+      try {
+        await this.sessions.joinBrowser(host, browser)
+        this.browserProblems.delete(host)
+      } catch (error) {
+        if (this.connected(host)) this.browserProblems.set(host, error instanceof Error ? error.message : String(error))
+        throw error
+      } finally {
+        this.tell()
+      }
     })
   }
 

@@ -19,7 +19,8 @@ export class ProjectKeys {
   // By repository, so its worktrees and its main checkout never go by different readings.
   private readonly latest = new Map<string, KeyReading>()
   private readonly reading = new Map<string, Promise<KeyReading | undefined>>()
-  private readonly hosts = new Map<string, Promise<string | null>>()
+  // An alias ssh said nothing of is asked about again once a key read with it would be.
+  private readonly hosts = new Map<string, { host: Promise<string | null>; askedAt: number; failed: boolean }>()
 
   constructor(
     private readonly now: () => number = Date.now,
@@ -56,20 +57,33 @@ export class ProjectKeys {
     const remotes = await configuredRemotes(checkout)
     if (!remotes) return undefined
     const remote = identifyingRemote(remotes)
-    const key = remote && projectKey([{ ...remote, url: await this.withRealHost(remote.url) }])
+    const key = remote && projectKey([{ ...remote, url: await this.withRealHost(remote.url, keyReadAt) }])
     return key ? { projectKey: key, keyReadAt } : { keyReadAt }
   }
 
-  private async withRealHost(url: string): Promise<string> {
+  private async withRealHost(url: string, readAt: number): Promise<string> {
     const text = url.trim()
     const match = SSH_ALIAS.exec(text)
     const before = match?.[1] ?? match?.[3] ?? ''
     const alias = match?.[2] ?? match?.[4]
     if (!match || !alias) return text
-    let resolving = this.hosts.get(alias)
-    if (!resolving) this.hosts.set(alias, resolving = this.resolveSsh(alias))
-    const host = await resolving
+    const host = await this.realHost(alias, readAt)
     return host ? `${before}${host.includes(':') ? `[${host}]` : host}${text.slice(match[0].length)}` : text
+  }
+
+  private realHost(alias: string, askedAt: number): Promise<string | null> {
+    const known = this.hosts.get(alias)
+    if (known && (!known.failed || this.current({ keyReadAt: known.askedAt }))) return known.host
+    const asked = {
+      host: this.resolveSsh(alias).then((host) => {
+        asked.failed = host === null
+        return host
+      }),
+      askedAt,
+      failed: false
+    }
+    this.hosts.set(alias, asked)
+    return asked.host
   }
 }
 

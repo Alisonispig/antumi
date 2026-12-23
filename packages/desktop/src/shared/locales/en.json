@@ -7397,6 +7397,12 @@
     "turnedOff": "Off. Antumi's service is removed. Your account may still run services while logged out; to withdraw that, run this on the server. It can stop a backend that is running and the agents in it.",
     "failed": "Could not change this setting."
   },
+  "HostNotice": {
+    "sameComputer": "The same computer as {host}",
+    "sameComputerDetails": "This is the same computer as {host}, which is connected already, so it is not connected a second time. Switch one of the two off. If it is a copy of that computer, such as a cloned virtual machine, delete ~/.antumi/host-id on the copy, restart its backend, then switch it off and on here.",
+    "noBrowser": "Connected, without the built-in browser",
+    "noBrowserDetails": "Agents on this computer cannot use the built-in browser ({detail}). It is tried again when the computer reconnects, or once you switch it off and on."
+  },
   "BackendLocation": {
     "title": "Runtime location",
     "description": "Antumi can be connected to several places at once: this machine, WSL distros and servers. Each has its own projects, tasks and conversations.",
@@ -8582,6 +8588,7 @@
     "chooseExportedBookmarks": "Choose exported bookmarks",
     "bookmarksPage": "Bookmarks page",
     "serverFolderCannotOpen": "A folder on the server cannot be opened on this computer",
+    "serverFileOtherType": "{file} is a link to a file of another type ({real}). Open that file by its own path instead.",
     "serverFileTooLarge": "The file is over 100 MB, too large to open from the server",
     "cannotOpenFile": "Cannot open file: {file}",
     "fileCannotBeOpened": "This file cannot be opened",

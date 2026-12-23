@@ -117,6 +117,10 @@ export class BackendLink {
     this.socks ??= startSocksEntry((host, port, socket) => {
       if (this.link) this.link.connect(host, port, socket)
       else socket.destroy()
+    }).catch((error: unknown) => {
+      // Tried anew when next asked for.
+      this.socks = null
+      throw error
     })
     return this.socks.then((entry) => entry.port)
   }
@@ -126,7 +130,7 @@ export class BackendLink {
     this.stopped = true
     this.run += 1
     this.drop()
-    void this.socks?.then((entry) => entry.close())
+    void this.socks?.then((entry) => entry.close(), () => {})
   }
 
   private drop(): void {

@@ -257,6 +257,22 @@ describe('one host', () => {
     expect(sessions.state('ssh:a')).toBe('up')
   })
 
+  it('is no other\'s double when its core cannot be asked, and is asked again when next reached', async () => {
+    const { a, here } = setup()
+    const asked = vi.fn(async (): Promise<string | null> => 'one')
+    const sessions = new BackendSessions({ local: here, open: async () => a.session, hostId: asked })
+    await sessions.start({ kind: 'local' })
+    asked.mockRejectedValueOnce(new Error('timed out'))
+    a.starting.resolve(null)
+    await sessions.start(at('a'))
+    expect(sessions.state('ssh:a')).toBe('up')
+    expect(await sessions.endpoint('ssh:a')).toBeNull()
+    expect(sessions.sameAs('ssh:a')).toBe('local')
+    // Asked once of each core that answered.
+    await sessions.endpoint('local')
+    expect(asked).toHaveBeenCalledTimes(3)
+  })
+
   it('installs nothing when stopped before its session opened, and opens anew when started again', async () => {
     const { a, open, sessions } = setup()
     const first = sessions.start(at('a'))
@@ -267,6 +283,30 @@ describe('one host', () => {
     a.starting.resolve(null)
     await sessions.start(at('a'))
     expect(open).toHaveBeenCalledTimes(2)
+    expect(sessions.connected('ssh:a')).toBe(true)
+  })
+
+  it('waits, when started again, for the session before it to have ended', async () => {
+    const { a, open, sessions } = setup()
+    const ending = deferred<void>()
+    let over = false
+    void ending.promise.then(() => { over = true })
+    const first = { ...a.session, start: vi.fn(async () => null), ended: () => ending.promise }
+    const second = { ...a.session, start: vi.fn(async () => { expect(over).toBe(true); return null }) }
+    open.mockResolvedValueOnce(first).mockResolvedValueOnce(second)
+    await sessions.start(at('a'))
+    sessions.stop('ssh:a')
+    // Off and on once more in the meantime: the last one waits for the first too.
+    void sessions.start(at('a'))
+    sessions.stop('ssh:a')
+    const again = sessions.start(at('a'))
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    expect(open).toHaveBeenCalledOnce()
+    expect(sessions.state('ssh:a')).toBe('starting')
+    ending.resolve()
+    await again
+    expect(open).toHaveBeenCalledTimes(2)
+    expect(second.start).toHaveBeenCalledOnce()
     expect(sessions.connected('ssh:a')).toBe(true)
   })
 })
