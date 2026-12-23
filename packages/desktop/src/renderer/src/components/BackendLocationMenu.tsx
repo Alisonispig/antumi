@@ -28,7 +28,8 @@ export function BackendLocationMenu({ compact = false }: { compact?: boolean }) 
   // Only this machine: there is nothing to tell apart.
   if (hosts.length <= 1) return null
 
-  const on = hosts.filter((host) => host.on)
+  // One that is the same computer as another is not one more to connect; its row says what it is.
+  const on = hosts.filter((host) => host.on && host.sameAs === undefined)
   const single = on.length === 1 ? on[0] : undefined
   const label = single ? hostLabel(single) : t('BackendLocation.connectedCount', { up: on.filter(({ state }) => state === 'up').length, on: on.length })
   const level = URGENCY.find((each) => on.some((host) => hostLevel(host) === each)) ?? 'muted'
