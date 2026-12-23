@@ -29,6 +29,8 @@ export function HostAway() {
   const text = host.mismatch ? t('HostChoice.awayMismatch', { host: name })
     : host.state === 'starting' || host.state === 'up' ? t('HostChoice.awayStarting', { host: name })
     : t('HostChoice.away', { host: name })
+  // Up as a computer, with its Antumi not answering this window yet: still connecting, to the user.
+  const stands: ConnectedHost = host.state === 'up' && !host.mismatch ? { ...host, state: 'starting' } : host
   const show = () => {
     useBackendLocation.setState({ open: host.key })
     setSettingsOpen(true, 'backend-location')
@@ -38,7 +40,7 @@ export function HostAway() {
       <SettingsRow
         label={name}
         description={text}
-        control={() => <><StatusDot status={{ text: hostStatus(host), level: hostLevel(host) }} /><button type="button" className="button" onClick={show}>{t('BackendLocation.see')}</button></>}
+        control={() => <><StatusDot status={{ text: hostStatus(stands), level: hostLevel(stands) }} /><button type="button" className="button" onClick={show}>{t('BackendLocation.see')}</button></>}
       />
     </div>
   )
