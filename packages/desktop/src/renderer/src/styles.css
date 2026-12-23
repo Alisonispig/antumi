@@ -388,6 +388,9 @@ textarea {
   flex: 1;
   display: flex;
   min-height: 0;
+  /* A panel slides in from beyond the right edge: unclipped, the window has a scrollbar meanwhile,
+     and everything in it is that much shorter. */
+  overflow-x: clip;
 }
 
 /* A maximized utility hides the ordinary workspace but keeps its dock alive. */
