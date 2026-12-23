@@ -6765,6 +6765,10 @@ export interface MessageValues {
   "BackendAutostart.notLingering": NoValues
   "BackendAutostart.turnedOff": NoValues
   "BackendAutostart.failed": NoValues
+  "HostNotice.sameComputer": { host: unknown }
+  "HostNotice.sameComputerDetails": { host: unknown }
+  "HostNotice.noBrowser": NoValues
+  "HostNotice.noBrowserDetails": { detail: unknown }
   "BackendLocation.title": NoValues
   "BackendLocation.description": NoValues
   "BackendLocation.local": NoValues
@@ -7889,6 +7893,7 @@ export interface MessageValues {
   "Native.chooseExportedBookmarks": NoValues
   "Native.bookmarksPage": NoValues
   "Native.serverFolderCannotOpen": NoValues
+  "Native.serverFileOtherType": { file: unknown; real: unknown }
   "Native.serverFileTooLarge": NoValues
   "Native.cannotOpenFile": { file: unknown }
   "Native.fileCannotBeOpened": NoValues

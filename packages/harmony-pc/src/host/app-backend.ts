@@ -65,6 +65,8 @@ export class HostBackend {
   private readonly options: HostBackendOptions
   private chosen: BackendLocation = { kind: 'local' }
   private servers: SavedSshServer[] = []
+  // Whether the file says more than was understood of it, which is then kept beside the one written.
+  private serversWhole = true
   private session: RemoteSession | null = null
   private local: CoreEndpoint | null = null
   private problem: SshBackendProblem | null = null
@@ -291,7 +293,7 @@ export class HostBackend {
           ...(location.allowSharedStorage === true ? { allowSharedStorage: true } : {})
         }
       : server)
-    await writeSavedServers(this.serversFile, this.servers)
+    await this.keepServers(this.servers)
   }
 
   // Moves to a host, or tries again the one that did not start. There is always one on, so the way off
@@ -348,13 +350,16 @@ export class HostBackend {
   }
 
   private async keepServers(servers: SavedSshServer[]): Promise<void> {
-    await writeSavedServers(this.serversFile, servers)
+    await writeSavedServers(this.serversFile, { servers, whole: this.serversWhole })
+    this.serversWhole = true
     this.servers = servers
   }
 
   private async loadServers(): Promise<void> {
     if (this.serversLoaded) return
-    this.servers = await readSavedServers(this.serversFile)
+    const { servers, whole } = await readSavedServers(this.serversFile)
+    this.servers = servers
+    this.serversWhole = whole
     this.serversLoaded = true
   }
 

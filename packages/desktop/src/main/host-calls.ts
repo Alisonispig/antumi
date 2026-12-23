@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { mkdir, stat, writeFile } from 'node:fs/promises'
-import { basename, isAbsolute, join } from 'node:path'
+import { basename, extname, isAbsolute, join } from 'node:path'
 import type { CoreEndpoint } from '@antumi/protocol'
 import type { BackendAccess, HostKey } from '../shared/backend-location'
 import type { NativeRuleTrashResult } from '../shared/native-rule-trash'
@@ -165,15 +165,17 @@ export class HostCalls {
 
   // A file of a backend this machine has no path to, opened here: a copy in this machine's temporary
   // folder, as VS Code's remote windows open one, so the default app shows it. Changes stay here. The
-  // folder is the host's: one path on two servers is two files.
+  // folder is the host's: one path on two servers is two files. Its name, and so the app that opens it,
+  // comes from the path the user chose, never from the server; a link to another type of file is refused.
   private async openCopy(host: HostKey, path: string, read: Promise<BackendFileRead>): Promise<string> {
     const found = await read
     if (found.kind === 'not-a-file') return this.parts.text('Native.serverFolderCannotOpen')
     if (found.kind === 'too-large') return this.parts.text('Native.serverFileTooLarge')
     if (found.kind !== 'file') return this.parts.text('Native.cannotOpenFile', { file: path })
-    const folder = join(this.parts.temp, 'antumi-server-files', createHash('sha256').update(JSON.stringify([host, found.real])).digest('hex').slice(0, 16))
+    if (extname(basename(path)).toLowerCase() !== extname(basename(found.real)).toLowerCase()) return this.parts.text('Native.serverFileOtherType', { file: path, real: found.real })
+    const folder = join(this.parts.temp, 'antumi-server-files', createHash('sha256').update(JSON.stringify([host, path])).digest('hex').slice(0, 16))
     await mkdir(folder, { recursive: true })
-    const copy = join(folder, basename(found.real))
+    const copy = join(folder, basename(path))
     await writeFile(copy, found.bytes)
     return this.parts.shell.openPath(copy)
   }

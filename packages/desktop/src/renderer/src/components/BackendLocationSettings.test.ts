@@ -71,6 +71,20 @@ describe('the list of hosts', () => {
     expect(row(settings([LOCAL, { ...BOX, on: state !== 'off', state }]), '服务器 dev@box')).toContain(text)
   })
 
+  it('says one is the same computer as another, by its name, with its switch still there', () => {
+    const box = row(settings([up(BOX, { name: '生产机' }), up({ ...BOX, key: 'ssh:b', location: { kind: 'ssh', host: 'b' } }, { state: 'off', sameAs: BOX.key })]), '服务器 b')
+    expect(box).toContain('和「生产机」是同一台电脑')
+    expect(box).toContain('host-id')
+    expect(toggle(box)).toContain('checked')
+    expect(toggle(box)).not.toContain('disabled')
+  })
+
+  it('says why one that is connected has no browser', () => {
+    const box = row(settings([LOCAL, up(BOX, { browserProblem: 'listen EMFILE' })], MAC, BOX.key), '服务器 dev@box')
+    expect(box).toContain('内置浏览器不可用')
+    expect(box).toContain('listen EMFILE')
+  })
+
   it('says one that cannot talk to this app needs updating, and which side', () => {
     const html = settings([LOCAL, up(BOX, { mismatch: 'app' })], MAC, BOX.key)
     expect(row(html, '服务器 dev@box')).toContain('需要更新')

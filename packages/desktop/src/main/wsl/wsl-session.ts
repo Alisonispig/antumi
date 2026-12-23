@@ -15,7 +15,7 @@ export type WslSessionOptions = { distro: string; version: string; archive: WslB
 export type WslSessionParts = BackendSessionParts<WslSessionOptions, WslBackendPlace, WslBackendProblem>
 
 const realParts = ({ reportLink }: WslSessionOptions): WslSessionParts => ({
-  ensure: (options) => ensureWslBackend(options),
+  ensure: (options, stop) => ensureWslBackend({ ...options, stop }),
   coreEndpoint: (place) => wslCoreEndpoint(place),
   // A check on a timer must not start a distro the user stopped: only one that runs is asked.
   replaceDaemon: async (place, version) => {

@@ -98,6 +98,21 @@ it('takes a change over an answer that was already on its way', async () => {
   expect(started).toHaveBeenCalledExactlyOnceWith('local')
 })
 
+it('has no store for one that is the same computer as another, until it takes its place', async () => {
+  const main = stubMain(host('local', 'up'), { ...host(SERVER, 'off'), on: true, sameAs: 'local' })
+  main.settle()
+  const { hostKeys, started, stop } = await start()
+  expect(hostKeys()).toEqual(['local'])
+  main.push(host('local', 'off'), host(SERVER, 'up'))
+  expect(stop).toHaveBeenCalledExactlyOnceWith('local')
+  expect(hostKeys()).toEqual([SERVER])
+  // Found out only once it was connected: its store goes.
+  main.push({ ...host('local', 'off'), on: true, sameAs: SERVER }, host(SERVER, 'up'))
+  main.push(host('local', 'up'), { ...host(SERVER, 'off'), on: true, sameAs: 'local' })
+  expect(hostKeys()).toEqual(['local'])
+  expect(started.mock.calls).toEqual([['local'], [SERVER], ['local']])
+})
+
 it('starts each of several, and ends the connection of one that leaves', async () => {
   const main = stubMain(host('local', 'up'), host(SERVER, 'up'))
   main.settle()

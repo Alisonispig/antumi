@@ -1,6 +1,6 @@
-import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { CoreEndpoint } from '@antumi/protocol'
 import type { HostKey } from '../shared/backend-location'
@@ -168,6 +168,25 @@ it('opens copies of one path on two servers apart', async () => {
   expect(opened[0]).not.toBe(opened[1])
   expect(opened[2]).toBe(opened[0])
   expect(await Promise.all(opened.slice(0, 2).map((path) => readFile(path, 'utf8')))).toEqual(['a', 'b'])
+})
+
+it('names the copy after the path asked for, whatever the server says the real one is', async () => {
+  const { calls, a, shell } = await setup()
+  a.files.read.mockResolvedValueOnce({ kind: 'file', real: '/x/2026-final.PDF', bytes: Buffer.from('a') })
+  expect(await calls.openFile(A, '/repo/report.pdf')).toBe('')
+  const [opened] = shell.openPath.mock.calls.map((call: unknown[]) => String(call[0]))
+  expect(basename(opened ?? '')).toBe('report.pdf')
+  expect(await readFile(opened ?? '', 'utf8')).toBe('a')
+})
+
+it('opens nothing where the server answers with another type of file', async () => {
+  const { calls, a, shell } = await setup()
+  for (const real of ['/x/report.bat', '/x/report.pdf.command', '/x/report']) {
+    a.files.read.mockResolvedValueOnce({ kind: 'file', real, bytes: Buffer.from('echo') })
+    expect(await calls.openFile(A, '/repo/report.pdf')).toBe('Native.serverFileOtherType')
+  }
+  expect(shell.openPath).not.toHaveBeenCalled()
+  expect(await readdir(folder)).toEqual([])
 })
 
 it('shows and opens a file of this machine only for a host whose files are here', async () => {

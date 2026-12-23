@@ -30,11 +30,11 @@ export type SshSessionParts = BackendSessionParts<SshSessionOptions, SshBackendP
 
 function realParts({ host, reportTunnelError, reportLink }: SshSessionOptions): SshSessionParts {
   return {
-    async ensure(options) {
-      const result = await ensureSshBackend(options).catch((error: unknown) => ({
+    async ensure(options, stop) {
+      const result = await ensureSshBackend({ ...options, stop }).catch((error: unknown) => ({
         ok: false as const, problem: { kind: 'start' as const, detail: String(error) }
       }))
-      if (!result.ok) options.reportProblem?.(result.problem)
+      if (!result.ok && !stop.aborted) options.reportProblem?.(result.problem)
       return result
     },
     coreEndpoint: (place) => sshCoreEndpoint(host, place),
@@ -67,6 +67,13 @@ export class SshSession extends BackendSession<SshSessionOptions, SshBackendPlac
 
   dialogStart(): undefined {
     return undefined
+  }
+
+  // Nothing here reaches the server's network but through this.
+  override async socksPort(): Promise<number> {
+    const port = await super.socksPort()
+    if (port === null) throw new Error('the tunnel to the server has no proxy')
+    return port
   }
 
   files(): BackendFiles {
