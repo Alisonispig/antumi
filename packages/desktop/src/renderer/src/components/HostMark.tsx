@@ -21,21 +21,27 @@ export function hostColor(host: HostKey): ProjectColor {
   return defaultProjectColor(host)
 }
 
-// Which computer a page or a notice is about. Only where there are several: with one there is nothing
-// to tell apart.
+// Which computer a notice is about, this one too: each has the same of its own, and only the name
+// tells two of them apart. Only where there are several.
 export function HostMark({ host }: { host?: HostKey }) {
   const shown = useHostKey(host)
   const interrupted = useInterruptedHosts()(shown)
   return useSeveralHosts() ? <Mark host={shown} interrupted={interrupted} /> : null
 }
 
-// The same for something listed, in the line of what else is said of it: by the lists' rule, which
-// leaves this computer's out.
+// The same for a page, a panel or something listed, in the line of what else is said of it: by the
+// lists' rule, which leaves this computer's out.
 export function RowHostMark({ host }: { host?: HostKey }) {
   const shown = useHostKey(host)
   const mark = useRowMark()(shown)
   const interrupted = useInterruptedHosts()(shown)
   return <Mark host={shown} mark={mark} interrupted={interrupted} />
+}
+
+// The computer the bars speak of. That it is out of reach the connection's own line says.
+export function BarHostMark() {
+  const shown = useHostKey()
+  return useRowMark()(shown) === 'name' ? <Mark host={shown} /> : null
 }
 
 // Drawn as a list decided for it (host-marks.ts). `interrupted`: the host is out of reach, and what is
@@ -54,6 +60,7 @@ function Drawn({ host, hosts = [], mark, interrupted = false }: { host?: HostKey
     return <span className="host-mark" role="img" aria-label={names} title={names}>{hosts.map((each) => <span key={each} className="host-mark-dot" data-project-color={hostColor(each)} aria-hidden="true" />)}</span>
   }
   const name = hostName(shown)
-  if (mark === 'state') return state && <span className="host-mark" data-interrupted title={name}>{state}</span>
-  return <span className="host-mark" data-project-color={hostColor(shown)} data-interrupted={interrupted || undefined} title={name}><span className="host-mark-dot" aria-hidden="true" /><span className="host-mark-name">{name}</span>{state}</span>
+  const title = interrupted ? t('HostMark.of', { text: t('HostMark.interrupted'), host: name }) : name
+  if (mark === 'state') return state && <span className="host-mark" data-interrupted title={title}>{state}</span>
+  return <span className="host-mark" data-project-color={hostColor(shown)} data-interrupted={interrupted || undefined} title={title}><span className="host-mark-of"><span className="host-mark-dot" aria-hidden="true" /><span className="host-mark-name">{name}</span></span>{state}</span>
 }

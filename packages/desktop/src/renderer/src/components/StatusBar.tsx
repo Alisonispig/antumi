@@ -29,7 +29,7 @@ import { useInstalledAgents } from '../installed-agents'
 import { openSetup } from '../setup-controller'
 import { startFeatureTour } from '../feature-tour-controller'
 import { ContextMenu, MenuItem, type MenuPoint } from './ContextMenu'
-import { Mark } from './HostMark'
+import { BarHostMark, Mark } from './HostMark'
 import { EachHost } from './HostScopes'
 import { useOccludesBrowser } from '../browser-occlusion'
 import wechatGroup from '../assets/wechat-group.png'
@@ -589,6 +589,7 @@ export function StatusBar({ panelsInTitleBar }: { panelsInTitleBar: boolean }) {
       <StatsButton />
       <EachHost><ConnectionStatus /></EachHost>
       <UpdatesButton />
+      <BarHostMark />
       <UsageBar />
       <EachHost><ProviderQuotaAlert /></EachHost>
       <ScheduleButton />
