@@ -1,10 +1,10 @@
-import { PALETTE, agentAvatar, type AgentProfile, type AgentProfileAvatar, type Squad, type SquadMember } from '@antumi/protocol'
+import { PALETTE, agentAvatar, type AgentKind, type AgentProfile, type AgentProfileAvatar, type Squad, type SquadMember } from '@antumi/protocol'
 import { agentLabel } from './labels'
 
 // A picture to introduce an agent or a team with. It leads with who they are: most have finished
 // little inside Antumi, so what they finished is shown only where there is some.
 export type PosterFace = { id: string; avatar?: AgentProfileAvatar | undefined }
-export type PosterMember = { id: string; name: string; tool: string; face: PosterFace; finished: number }
+export type PosterMember = { id: string; name: string; agent: AgentKind; face: PosterFace; finished: number }
 export type Poster = { name: string; description: string } & (
   | { kind: 'agent'; tool: string; face: PosterFace; finished: number }
   // The leader first.
@@ -30,7 +30,7 @@ export function squadPoster(squad: Pick<Squad, 'name' | 'description' | 'leaderI
   return {
     kind: 'squad', name: squad.name, description: squad.description ?? '',
     members: ordered.map((member) => ({
-      id: member.id, name: member.name, tool: agentLabel(member.agent), finished: finished[member.id] ?? 0,
+      id: member.id, name: member.name, agent: member.agent, finished: finished[member.id] ?? 0,
       face: { id: member.profileId ?? member.id, avatar: member.profileId ? profiles[member.profileId]?.avatar : undefined }
     }))
   }

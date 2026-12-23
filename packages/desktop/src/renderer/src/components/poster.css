@@ -31,6 +31,9 @@
 .poster-members li { display: flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; }
 .poster-members b { flex: 0 1 auto; overflow: hidden; font-weight: 600; text-overflow: ellipsis; }
 .poster-members span { flex: none; color: var(--text-muted); }
+.poster .poster-members .poster-tool { display: flex; color: var(--text); }
+.poster-members .agent-mark { width: 18px; height: 18px; }
+.poster-members .agent-mark-claude { color: #d97757; }
 .poster-members .poster-dots, .poster-members em { margin-left: auto; }
 .poster-members .poster-dots i { width: 11px; height: 11px; }
 .poster-members em { flex: none; font-style: normal; font-weight: 600; }

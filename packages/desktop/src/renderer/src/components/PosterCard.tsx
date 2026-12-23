@@ -3,6 +3,8 @@ import { agentAvatarUri } from '@antumi/protocol'
 import appIcon from '../assets/antumi-icon-96.png?inline'
 import { getLanguage, t } from '../i18n'
 import { groupSeats, listedMembers, posterTint, type Poster, type PosterFace, type PosterShape } from '../poster'
+import { agentLabel } from '../labels'
+import { AgentIcon } from './icons'
 import styles from './poster.css?raw'
 
 // The page's variables the sheet reads.
@@ -49,7 +51,7 @@ export function PosterCard({ poster, shape, description, ref }: { poster: Poster
           <ul className="poster-members" data-two={two || undefined}>
             {listed.map((member) => (
               <li key={member.id}>
-                <b>{member.name}</b><span>{member.tool}</span>
+                <span className="poster-tool" role="img" aria-label={agentLabel(member.agent)}><AgentIcon agent={member.agent} /></span><b>{member.name}</b>
                 {member.finished > 0 && (!two && member.finished <= MEMBER_DOTS ? <Dots count={member.finished} /> : <em>{t('Poster.memberFinished', { count: member.finished })}</em>)}
               </li>
             ))}

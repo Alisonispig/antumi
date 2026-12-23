@@ -2,7 +2,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it } from 'vitest'
-import { AgentProfile, SquadMember } from '@antumi/protocol'
+import { AgentKind, AgentProfile, SquadMember } from '@antumi/protocol'
 import { setLocale } from './i18n'
 import { agentPoster, groupSeats, listedMembers, squadPoster, type PosterMember } from './poster'
 import { POSTER_VARIABLES, PosterCard } from './components/PosterCard'
@@ -12,7 +12,7 @@ afterEach(() => setLocale('zh-CN'))
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 const profile = AgentProfile.parse({ id: uuid(1), name: '绘图师', description: '画图', instructions: 'secret-instructions', agent: 'codex', archivedAt: null, createdAt: 0, updatedAt: 0 })
 const member = (n: number, patch: Record<string, unknown> = {}) => SquadMember.parse({ id: uuid(n), name: `成员${n}`, agent: 'claude', role: 'secret-role', ...patch })
-const people = (count: number): PosterMember[] => Array.from({ length: count }, (_, n) => ({ id: uuid(n), name: `成员${n}`, tool: 'Codex', face: { id: uuid(n) }, finished: 0 }))
+const people = (count: number): PosterMember[] => Array.from({ length: count }, (_, n) => ({ id: uuid(n), name: `成员${n}`, agent: 'codex', face: { id: uuid(n) }, finished: 0 }))
 const html = (poster: Parameters<typeof PosterCard>[0]['poster'], description = true) => renderToStaticMarkup(createElement(PosterCard, { poster, shape: 'portrait', description }))
 
 describe('agent poster', () => {
@@ -54,6 +54,15 @@ describe('team poster', () => {
       expect(x - size / 2).toBeGreaterThanOrEqual(-size * 0.12)
       expect(x + size / 2).toBeLessThanOrEqual(540 + size * 0.12)
       expect(bottom + size).toBeLessThanOrEqual(380)
+    }
+  })
+
+  it('draws every tool\'s logo from the poster itself, as a file would be missing from the picture', () => {
+    const members = AgentKind.options.map((agent, n): PosterMember => ({ id: uuid(n), name: agent, agent, face: { id: uuid(n) }, finished: 0 }))
+    for (const each of members) {
+      const shown = html({ kind: 'squad', name: '小队', description: '', members: [each] })
+      expect(shown, each.name).toContain('class="agent-mark')
+      for (const [, href] of shown.matchAll(/(?:href|src)="([^"]*)"/g)) expect(href, each.name).toMatch(/^data:/)
     }
   })
 
