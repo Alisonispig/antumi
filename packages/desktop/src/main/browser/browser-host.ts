@@ -29,7 +29,7 @@ import { opensAsWindow, popupWindowOptions, POPUPS_PER_TAB } from './popup-windo
 // Longer than the gate's wait, so a navigation held for the user is not a timeout.
 const NAVIGATION_TIMEOUT_MS = 35_000
 const REFUSED_ADDRESS = '其他电脑上的插件不能打开这台电脑或本地网络的地址'
-// In Chromium's place, for what it would have opened.
+// For the agent, in Chromium's place; the interface has its own words for the reason (labels.ts).
 const REFUSED_SCHEME = 'a tab of another computer opens only web pages (http, https), not files or pages of this computer'
 const READY: BrowserStatus = { state: 'ready', running: true }
 
@@ -542,7 +542,7 @@ export async function startBrowserHost(slot: WindowSlot, hostFile: string, parti
     const { page } = tab
     const registry = registryOf(tab)
     const reach = reachOf(tab.host, partitionOfTab.get(tab.id))
-    const refusal = () => reach === 'plugin-elsewhere' ? new HostError('plugin-site-denied', REFUSED_ADDRESS) : new HostError('browser-navigation-failed', REFUSED_SCHEME)
+    const refusal = () => reach === 'plugin-elsewhere' ? new HostError('plugin-site-denied', REFUSED_ADDRESS) : new HostError('browser-web-pages-only', REFUSED_SCHEME)
     if ('url' in to && reach !== 'here') {
       const url = normalizeBrowserUrl(to.url)
       // Taken for a bare host, though it names a scheme: chrome://version.

@@ -366,6 +366,7 @@ export interface MessageValues {
   "labels.noTurnIsCurrentlyRunning": NoValues
   "labels.thisRequestIsNoLongerAwaitingAnAnswer": NoValues
   "labels.browserIsNotRunning": NoValues
+  "labels.tabOfAnotherComputerOpensOnlyWebPages": NoValues
   "labels.theBrowserRunsInTheAntumiAppOpen": NoValues
   "labels.antumiAppAndCoreVersionsDifferUpdateThem": NoValues
   "labels.tabHasBeenClosed": NoValues

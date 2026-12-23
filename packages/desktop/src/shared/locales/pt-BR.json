@@ -375,6 +375,7 @@
     "noTurnIsCurrentlyRunning": "Nenhum turno está em execução no momento",
     "thisRequestIsNoLongerAwaitingAnAnswer": "Esta solicitação não está mais aguardando resposta",
     "browserIsNotRunning": "O navegador não está funcionando",
+    "tabOfAnotherComputerOpensOnlyWebPages": "As abas de outro computador abrem apenas páginas da web (http, https), não arquivos deste computador",
     "theBrowserRunsInTheAntumiAppOpen": "O navegador é executado no aplicativo Antumi. Abra Antumi primeiro",
     "antumiAppAndCoreVersionsDifferUpdateThem": "Antumi as versões do aplicativo e do núcleo são diferentes. Atualize-os juntos",
     "tabHasBeenClosed": "A guia foi fechada",

@@ -150,7 +150,7 @@ async function run() {
     writeFileSync(path.join(home, 'note.html'), '<h1>of this computer</h1>')
     const file = pathToFileURL(path.join(home, 'note.html')).href
     const theirs = (await elsewhere.request('tabs.open', {})).tab.id
-    for (const url of [file, `view-source:${file}`, 'chrome://version']) await assert.rejects(elsewhere.request('navigate', { tabId: theirs, to: { url } }), { reason: 'browser-navigation-failed' })
+    for (const url of [file, `view-source:${file}`, 'chrome://version']) await assert.rejects(elsewhere.request('navigate', { tabId: theirs, to: { url } }), { reason: 'browser-web-pages-only' })
     const contents = host.viewOf(theirs)?.webContents
     assert.ok(contents)
     for (const url of [file, `view-source:${file}`, 'devtools://devtools/bundled/inspector.html']) await assert.rejects(contents.loadURL(url), /ERR_BLOCKED_BY_CLIENT/)

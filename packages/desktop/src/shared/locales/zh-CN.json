@@ -375,6 +375,7 @@
     "noTurnIsCurrentlyRunning": "现在没有进行中的回合",
     "thisRequestIsNoLongerAwaitingAnAnswer": "这个请求已经不再等待回答",
     "browserIsNotRunning": "浏览器没有运行",
+    "tabOfAnotherComputerOpensOnlyWebPages": "其他电脑的标签页只能打开网页（http、https），不能打开这台电脑上的文件",
     "theBrowserRunsInTheAntumiAppOpen": "浏览器在 Antumi 应用里运行，先打开 Antumi 应用",
     "antumiAppAndCoreVersionsDifferUpdateThem": "Antumi 应用和 core 版本不一致，请一起升级",
     "tabHasBeenClosed": "标签页已经关闭",

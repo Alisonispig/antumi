@@ -375,6 +375,7 @@
     "noTurnIsCurrentlyRunning": "No turn is currently running",
     "thisRequestIsNoLongerAwaitingAnAnswer": "This request is no longer awaiting an answer",
     "browserIsNotRunning": "Browser is not running",
+    "tabOfAnotherComputerOpensOnlyWebPages": "Tabs of another computer open only web pages (http, https), not files of this computer",
     "theBrowserRunsInTheAntumiAppOpen": "The browser runs in the Antumi app. Open Antumi first",
     "antumiAppAndCoreVersionsDifferUpdateThem": "Antumi app and core versions differ. Update them together",
     "tabHasBeenClosed": "Tab has been closed",

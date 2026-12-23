@@ -566,7 +566,7 @@ describe('a plugin\'s tab of another machine', () => {
 })
 
 describe('this computer\'s files', () => {
-  const refused = { reason: 'browser-navigation-failed', message: expect.stringContaining('only web pages') }
+  const refused = { reason: 'browser-web-pages-only', message: expect.stringContaining('only web pages') }
 
   it('are out of reach of another machine\'s tab, however it is sent there', async () => {
     const a = await join(serverA())
