@@ -338,6 +338,19 @@ export function openOverview(): void {
   useWindow.setState(OVERVIEW)
 }
 
+// The draft goes without its page having been asked to close: what lies over it stays in front, with
+// the overview left behind where nothing else would be.
+export function dropConversationDraft(): void {
+  useWindow.setState((s) => s.section !== 'conversations' ? { conversationDraft: false } : {
+    ...OVERVIEW,
+    settingsOpen: s.settingsOpen,
+    inboxOpen: s.inboxOpen,
+    worktreesOpen: s.worktreesOpen,
+    routinesOpen: s.routinesOpen,
+    overviewOpen: !s.inboxOpen && !s.worktreesOpen && !s.routinesOpen
+  })
+}
+
 export function openGuide(): void {
   useWindow.setState({ ...OVERVIEW, guideOpen: true })
 }

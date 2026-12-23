@@ -12,7 +12,7 @@ import { startUnattendedWidenedNotice } from './unattended-widened'
 import { startUnsavedEditRetries } from './unsaved-edits'
 import { startWebFiles } from './web-files'
 import { openConversationDraft } from './core-store'
-import { openNewTask, openPluginPage, setGitLocation, togglePluginPanel, useWindow } from './window-store'
+import { openNewTask, openPluginPage, setGitLocation, setSettingsOpen, togglePluginPanel, useWindow } from './window-store'
 import { startWorktreeUpdates } from './worktree-store'
 
 vi.mock('./core-endpoint', async (original) => ({ ...await original<typeof import('./core-endpoint')>(), resolveCoreEndpoint: vi.fn(async () => null) }))
@@ -102,6 +102,15 @@ it('closes a draft, a new task and a plugin page of it', () => {
   openPluginPage(BOX, 'a.one', 'page')
   removeHost(BOX)
   expect(useWindow.getState().pluginPage).toBeNull()
+})
+
+it('stays in settings, where it is switched off, when a draft of it lies behind', () => {
+  openConversationDraft(BOX, ['/code/app'])
+  setSettingsOpen(true, 'backend')
+  removeHost(BOX)
+  expect(useWindow.getState()).toMatchObject({ settingsOpen: true, settingsSection: 'backend', conversationDraft: false })
+  setSettingsOpen(false)
+  expect(useWindow.getState()).toMatchObject({ settingsOpen: false, overviewOpen: true })
 })
 
 it('leaves what is open on another host when one goes', () => {
