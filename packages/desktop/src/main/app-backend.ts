@@ -111,6 +111,8 @@ export class AppBackend {
   }
 
   private async launch(host: HostKey): Promise<void> {
+    // A change still on its way as the app quits.
+    if (this.stopped) return
     await this.sessions.start(this.locationOf(host))
     this.lend(host)
   }
@@ -393,10 +395,12 @@ export class AppBackend {
     return this.on.filter((host) => this.sessions.connected(host))
   }
 
-  // One host's failure keeps no other from being looked after.
+  // One host's failure keeps no other from being looked after, nor what the others say now from being
+  // read: it is only logged.
   async replaceOldDaemon(): Promise<void> {
-    const failed = (await Promise.allSettled(this.connectedHosts().map((host) => this.sessions.replaceOldDaemon(host)))).find((each) => each.status === 'rejected')
-    if (failed) throw failed.reason
+    await Promise.all(this.connectedHosts().map((host) => this.sessions.replaceOldDaemon(host).catch((error: unknown) => {
+      console.error(`[antumi] the old daemon at ${host} was not replaced`, error)
+    })))
   }
 
   // The daemon's build at each host where this build can say; none for one that is off, or whose old

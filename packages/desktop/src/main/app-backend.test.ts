@@ -287,9 +287,20 @@ describe('several hosts at once', () => {
     b.settle(NO_ROUTE)
     await started
     local.replaceOldDaemon.mockRejectedValueOnce(new Error('busy'))
-    await expect(backend.replaceOldDaemon()).rejects.toThrow('busy')
+    await backend.replaceOldDaemon()
     expect(a.replaceOldDaemon).toHaveBeenCalledOnce()
     expect(b.replaceOldDaemon).not.toHaveBeenCalled()
+  })
+
+  it('are not started anew by a change still on its way as the app quits', async () => {
+    const { backend, local, opened } = await app({ hosts: { on: ['local'] }, servers: [{ host: 'dev@a' }] })
+    local.settle(null)
+    await backend.start()
+    const change = backend.setOn(A, true)
+    backend.stop()
+    expect(await change).toBe('done')
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    expect(opened).toEqual([])
   })
 
   it('have their connections ended as the app quits, but for one with a step still going', async () => {

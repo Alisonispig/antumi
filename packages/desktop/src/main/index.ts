@@ -1200,9 +1200,7 @@ void app.whenReady().then(async () => {
   setInterval(
     () => {
       if (updater?.current().status !== 'installing') {
-        void backend.replaceOldDaemon()
-          .then(() => publishDaemonBuilds())
-          .catch((error: unknown) => console.error('[antumi] the old daemon was not replaced', error))
+        void backend.replaceOldDaemon().then(publishDaemonBuilds)
       }
     },
     OLD_DAEMON_CHECK_MS
