@@ -8393,7 +8393,7 @@
     "sourceItemArrived": "when a task source has a new item",
     "sourceCommentArrived": "when a source item has a new comment",
     "quotaAlert": "when a quota alert fires",
-    "quotas": "every 15 minutes, to read quotas ({titles})",
+    "quotas": "usually every 15 minutes, at most every 5, to read quotas ({titles})",
     "checkins": "when you press Check in, once you have turned it on ({titles})",
     "installed": "after it is installed",
     "updated": "after it is updated",

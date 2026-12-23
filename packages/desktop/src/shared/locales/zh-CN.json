@@ -8393,7 +8393,7 @@
     "sourceItemArrived": "任务来源有新条目时",
     "sourceCommentArrived": "来源条目有新评论时",
     "quotaAlert": "额度提醒时",
-    "quotas": "每 15 分钟读取一次额度（{titles}）",
+    "quotas": "一般每 15 分钟读取一次额度，最快 5 分钟一次（{titles}）",
     "checkins": "启用签到后，在你点「签到」时提交（{titles}）",
     "installed": "插件安装后",
     "updated": "插件更新后",
