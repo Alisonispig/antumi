@@ -99,7 +99,7 @@ core 只认服务器上的路径，本机的文件对它没有意义。WSL 能�
 
 - **本机**：`linux-backend/socks-entry.ts` 在 `127.0.0.1` 上收 SOCKS5（只有 CONNECT、不认证，Chromium 只用这些），握手完把连接交给转发通道，打开一条 `connect:<端口>:<主机>` 的流。端口在转发程序重启之间不变。
 - **服务器**：转发程序带上 `connect: true` 后，替这种流去连那个主机和端口；服务器上不多开任何监听端口。
-- **浏览器**：标签页的 session（`persist:antumi-browser`）设上这个代理，加 `<-loopback>`，否则 Chromium 对 localhost 不走代理。Chromium 的 socks5 把主机名原样交出，所以 `localhost` 和内网域名由服务器解析。插件页面的 session 不动，仍从本机上网，那里是用户自己登录的社区网站。
+- **浏览器**：这台服务器的标签页所在的 session（每台机器一个分区，记在应用数据的 `browser-partitions.json` 里；升级前就在用的那台沿用 `persist:antumi-browser`）设上这个代理，加 `<-loopback>`，否则 Chromium 对 localhost 不走代理。Chromium 的 socks5 把主机名原样交出，所以 `localhost` 和内网域名由服务器解析。插件页面的 session 不动，仍从本机上网，那里是用户自己登录的社区网站。
 - 连接按两个地址族都试（`localhost` 可能先解析成 `::1`，开发服务器却只监听 `127.0.0.1`）。Node 在这种回退时会丢掉连上之前的 `end()`，所以连上之前收到的数据和结束先存着，连上再交出去。
 - **下载**：文件仍先存到本机的下载目录，下完后放到服务器的 `~/.antumi/downloads/<id>/` 下，交给 core 的记录写服务器上的路径，Agent 照常去读；放到服务器上之后才算下载完成，放不上就算中断。「打开」「在访达中显示」用本机那份。
 - 本机的这个 SOCKS 入口和 `ssh -D` 一样，本机别的程序也能用它经服务器上网；Chromium 的 SOCKS5 不支持认证，无从加锁。
