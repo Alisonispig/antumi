@@ -1,7 +1,7 @@
 import { PROJECT_COLORS, type ProjectColor } from '@antumi/protocol'
 import type { HostKey } from '../../../shared/backend-location'
 import { hostName, useHostLinks, useInterruptedHosts, useSeveralHosts } from '../host-links'
-import { useRowMark, type HeadingMark } from '../host-marks'
+import { useRowMark, type HeadingMark, type RowMark } from '../host-marks'
 import { useHostKey } from '../host-scope'
 import { hostKeys } from '../hosts'
 import { t, useLocale } from '../i18n'
@@ -50,6 +50,19 @@ export function Mark({ mark = 'name', ...of }: { host?: HostKey; hosts?: readonl
   return mark && <Drawn mark={mark} {...of} />
 }
 
+const markTitle = (host: HostKey, interrupted: boolean) => interrupted ? t('HostMark.of', { text: t('HostMark.interrupted'), host: hostName(host) }) : hostName(host)
+
+// For a row of one line, which has no room for the name: its colour alone, hollow while it is out of
+// reach. The list's density says which of the two shows (host-mark.css).
+export function ShortMark({ mark, interrupted }: { mark: RowMark; interrupted: boolean }) {
+  const host = useHostKey()
+  useHostLinks((links) => links)
+  useLocale((state) => state.language)
+  if (!mark) return null
+  const title = markTitle(host, interrupted)
+  return <span className="host-mark-short" role="img" aria-label={title} title={title} data-project-color={hostColor(host)} data-interrupted={interrupted || undefined}><span className="host-mark-dot" aria-hidden="true" /></span>
+}
+
 function Drawn({ host, hosts = [], mark, interrupted = false }: { host?: HostKey; hosts?: readonly HostKey[]; mark: NonNullable<HeadingMark>; interrupted?: boolean }) {
   const shown = useHostKey(host)
   useHostLinks((links) => links)
@@ -57,10 +70,10 @@ function Drawn({ host, hosts = [], mark, interrupted = false }: { host?: HostKey
   const state = interrupted && <span className="host-mark-state">{t('HostMark.interrupted')}</span>
   if (mark === 'hosts') {
     const names = hosts.map(hostName).join(t('labels.listSeparator'))
-    return <span className="host-mark" role="img" aria-label={names} title={names}>{hosts.map((each) => <span key={each} className="host-mark-dot" data-project-color={hostColor(each)} aria-hidden="true" />)}</span>
+    return <span className="host-mark" role="img" aria-label={names} title={names}><span className="host-mark-of">{hosts.map((each) => <span key={each} className="host-mark-dot" data-project-color={hostColor(each)} aria-hidden="true" />)}</span></span>
   }
   const name = hostName(shown)
-  const title = interrupted ? t('HostMark.of', { text: t('HostMark.interrupted'), host: name }) : name
+  const title = markTitle(shown, interrupted)
   if (mark === 'state') return state && <span className="host-mark" data-interrupted title={title}>{state}</span>
   return <span className="host-mark" data-project-color={hostColor(shown)} data-interrupted={interrupted || undefined} title={title}><span className="host-mark-of"><span className="host-mark-dot" aria-hidden="true" /><span className="host-mark-name">{name}</span></span>{state}</span>
 }

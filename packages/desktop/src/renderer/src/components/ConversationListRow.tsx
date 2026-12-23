@@ -1,4 +1,4 @@
-import { memo, type DragEvent, type KeyboardEvent, type MouseEvent } from 'react'
+import { memo, type DragEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { shallow } from 'zustand/shallow'
 import { checkMoveConversationProject, sourceLabel, type Conversation, type ConversationSearchHit, type Discussion, type LineageNode, type OriginKind, type Task } from '@antumi/protocol'
 import type { HostKey } from '../../../shared/backend-location'
@@ -27,7 +27,7 @@ import { ConversationGroupActivity } from './ConversationGroupActivity'
 import type { useConversationPeek } from './ConversationPeek'
 import { ConversationMark } from './ConversationStatus'
 import { DiscussionMark, DiscussionMarks } from './DiscussionActions'
-import { Mark } from './HostMark'
+import { Mark, ShortMark } from './HostMark'
 import { AgentIcon, BoardIcon, ChevronDownIcon } from './icons'
 import { PluginBadges } from './PluginBadges'
 import { ProjectIcon } from './ProjectIcon'
@@ -121,8 +121,8 @@ function FamilyFold({ expanded, onToggle }: { expanded: boolean; onToggle: () =>
 }
 
 // The list's age, short, with the moment itself on hover.
-function Age({ at, now }: { at: number; now: number }) {
-  return <span className="conversation-age" title={new Date(at).toLocaleString(getLanguage())}>{shortTimeAgo(at, now)}</span>
+function Age({ at, now, children }: { at: number; now: number; children?: ReactNode }) {
+  return <span className="conversation-age" title={new Date(at).toLocaleString(getLanguage())}>{children}{shortTimeAgo(at, now)}</span>
 }
 
 function Highlighted({ text, query }: { text: string; query: string }) {
@@ -302,6 +302,7 @@ function ConversationRow({ conversation, host, heading, mark, interrupted, now, 
     </span>
     <span className="conversation-trailing">
       <span className="conversation-trailing-top">
+        <ShortMark mark={mark} interrupted={interrupted} />
         {pane !== undefined
           ? <span className="pane-chip" data-active={current} aria-label={t('ConversationList.inPane', { value1: pane })}>{pane}</span>
           : <Age at={conversation.updatedAt} now={now} />}
@@ -336,7 +337,7 @@ function DiscussionRow({ discussion, host, heading, mark, interrupted, now, curr
   >
     <DiscussionMark discussion={discussion} />
     <span className="task-row-title">{discussion.title}</span>
-    <Age at={discussion.updatedAt} now={now} />
+    <Age at={discussion.updatedAt} now={now}><ShortMark mark={mark} interrupted={interrupted} /></Age>
     {meta}
   </button>
 }
@@ -374,7 +375,7 @@ function TaskRow({ task, conversation, team, host, heading, mark, interrupted, n
       <RowLineage relation={relation} family={family} expanded={expanded} />
     </span>
     <span className="conversation-trailing">
-      <span className="conversation-trailing-top"><Age at={Math.max(task.updatedAt, conversation.updatedAt)} now={now} />{family && <FamilyFold expanded={expanded} onToggle={() => actions.toggleFamily(host, task.id)} />}</span>
+      <span className="conversation-trailing-top"><ShortMark mark={mark} interrupted={interrupted} /><Age at={Math.max(task.updatedAt, conversation.updatedAt)} now={now} />{family && <FamilyFold expanded={expanded} onToggle={() => actions.toggleFamily(host, task.id)} />}</span>
       {conversation.context && <ContextUsage context={conversation.context} showTokens shape="meter" />}
     </span>
     {meta}
