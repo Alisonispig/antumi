@@ -7501,7 +7501,8 @@
     "mismatchApp": "The backend there is newer than this app, so they cannot connect. Update Antumi on this computer.",
     "mismatchBackend": "The backend there is an older version, so they cannot connect. It updates by itself once no Agents or terminals are running.",
     "problemStartLocal": "The backend on this machine did not start.",
-    "problemStartLocalFix": "The full log is in {log}."
+    "problemStartLocalFix": "The full log is in {log}.",
+    "connectDoes": "Connecting installs Antumi’s backend under ~/.antumi on the server and starts it. Nothing else there changes, and your code and files stay where they are."
   },
   "StaleDaemon": {
     "notice": "The backend is still running from {bundle}, so macOS attributes folder and other-app data requests to that copy.",
@@ -8727,5 +8728,35 @@
   },
   "LaterHosts": {
     "groupByComputer": "Group by computer"
+  },
+  "HostChoice": {
+    "thisComputersOwn": "This computer",
+    "eachComputers": "Set on each computer",
+    "automatic": "Automatic",
+    "awayStarting": "Connecting to {host}. This page fills in once it is up.",
+    "away": "{host} can’t be reached, so what is on it can’t be shown.",
+    "awayMismatch": "{host} runs a version this app can’t talk to, so what is on it can’t be shown.",
+    "backend": "Backend and Git",
+    "backendDescription": "The connection to this computer’s backend, and the Git it uses.",
+    "webhooksDescription": "Send word to a chat or your phone when an agent needs you.",
+    "aboutDescription": "Versions and updates.",
+    "newWorkOn": "Start new work on",
+    "newWorkOnDescription": "Where new conversations, tasks and group chats start. Automatic uses the computer you last created something on. One that isn’t connected is passed over.",
+    "changedTo": "Changed to {value}",
+    "changedBecause": "{host} doesn’t have {was}, so this changed to {value}.",
+    "chooseProject": "Choose a project",
+    "projectGone": "{was} isn’t on {host}. Choose a project there.",
+    "projectsPartly": "Without {was}",
+    "defaultAccount": "the default account",
+    "defaultEffort": "default effort",
+    "defaultSpeed": "default speed",
+    "defaultRules": "the rules there",
+    "currentBranch": "the current branch",
+    "later": "choose later",
+    "theseRules": "these rules",
+    "dependenciesGone": "Dependencies were cleared: those tasks aren’t on {host}.",
+    "left": "{names} isn’t on {host}, so only the name stays in the text.",
+    "imagesNotMoved": "Your attachments couldn’t be sent to {host}, so nothing changed. Try again, or remove them first.",
+    "fixedByIssue": "This issue is worked on where its source is set up."
   }
 }

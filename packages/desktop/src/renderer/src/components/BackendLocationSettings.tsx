@@ -1,31 +1,24 @@
 import { useId, useState, type FormEvent, type ReactElement } from 'react'
 import { BackendLocation, type ConnectedHost, type HostChange } from '../../../shared/backend-location'
-import { hostLabel, hostStatus } from '../backend-location-labels'
+import { hostLabel, hostLevel, hostStatus } from '../backend-location-labels'
 import { allowSharedStorage, canConnect, connectServer, elsewhere, forgetServer, isLastOn, readHostPlaces, renameServer, switchHost, useBackendLocation } from '../backend-location-state'
 import { askConfirm } from '../confirm-dialog'
 import { HostScope } from '../host-scope'
 import { t, tr } from '../i18n'
+import { useHostsToChoose } from '../host-choice'
+import { findSavedHost, settleNewWorkHost, useNewWorkHosts } from '../new-work-host'
 import { problemContent } from './BackendLocationProblem'
 import { BackendAutostartSettings } from './BackendAutostartSettings'
 import { SupportActions } from './ContactAuthor'
 import { CopyableCommand } from './CopyableCommand'
+import { HostPicker } from './HostPicker'
 import { ChevronDownIcon, CloudIcon, LaptopIcon, PlusIcon, RefreshIcon, WarningIcon } from './icons'
-import { StatusDot, type StatusLevel } from './RowStatus'
+import { StatusDot } from './RowStatus'
 import { SettingsRow, Toggle } from './SettingsControls'
 import { SshStartupSteps, useSshStartup } from './SshConnectionStatus'
 
 // 设置 → 工作区 → 运行位置: every host there is, each switched on by itself. See docs/WSL.md and
 // docs/REMOTE.md.
-
-export function hostLevel(host: ConnectedHost): StatusLevel {
-  switch (host.state) {
-    case 'off': return 'muted'
-    case 'starting': return 'progress'
-    case 'up': return host.mismatch ? 'warning' : 'ok'
-    case 'interrupted': return 'warning'
-    case 'failed': return 'danger'
-  }
-}
 
 // Why a change was not made; null for one that was.
 export function changeProblem(result: HostChange): string | null {
@@ -76,6 +69,7 @@ export function BackendLocationSettings(): ReactElement {
         </div>
       )}
       {places?.ssh && <ConnectServer />}
+      <NewWorkHost />
     </>
   )
 }
@@ -235,6 +229,22 @@ function ServerName({ host, run }: { host: ConnectedHost; run: (change: Promise<
   )
 }
 
+// Where new things start when nothing they were asked for from says.
+function NewWorkHost() {
+  const settled = useNewWorkHosts((s) => s.settled)
+  const hosts = useHostsToChoose()
+  if (hosts.length < 2) return null
+  return (
+    <div className="settings-card new-work-host">
+      <SettingsRow
+        label={t('HostChoice.newWorkOn')}
+        description={t('HostChoice.newWorkOnDescription')}
+        control={() => <HostPicker automatic label={t('HostChoice.newWorkOn')} value={findSavedHost(settled, hosts.map(({ key }) => key))} onChange={settleNewWorkHost} size="large" align="end" />}
+      />
+    </div>
+  )
+}
+
 function ConnectServer() {
   const [asking, setAsking] = useState(false)
   const [typed, setTyped] = useState('')
@@ -267,6 +277,7 @@ function ConnectServer() {
   }
   return (
     <form className="backend-location-connect" onSubmit={(event) => void connect(event)}>
+      <p className="settings-row-description">{t('BackendLocation.connectDoes')}</p>
       <SettingsRow
         label={t('BackendLocation.sshHost')}
         description={typed.trim() && !destination ? t('BackendLocation.sshHostInvalid') : t('BackendLocation.sshHostDescription')}

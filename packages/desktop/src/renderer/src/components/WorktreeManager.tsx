@@ -2,6 +2,8 @@ import { SupportActions } from './ContactAuthor'
 import { getLanguage, localized, t, tr } from '../i18n'
 import { useEffect, useMemo, useState } from 'react'
 import { openTerminal, selectConversation, selectTask, useCore, useHostKey } from '../core-store'
+import { HostAway } from './HostAway'
+import { HostedTitle } from './HostPicker'
 import { setWorktreesOpen, showError } from '../window-store'
 import { timeAgo } from '../conversation-state'
 import { canRevealFile, revealFile } from '../desktop-bridge'
@@ -203,7 +205,7 @@ export function WorktreeManager() {
     <section className="worktrees-page" aria-label="Worktree">
       <header className="worktrees-header">
         <div className="worktrees-heading">
-          <h2>Worktree</h2>
+          <HostedTitle>Worktree</HostedTitle>
           <p className="muted">{tr('WorktreeManager.totalUsedCleanable', { value1: summary.count, value2: formatBytes(summary.bytes), counting: summary.counting ? 'yes' : 'no', value4: summary.cleanable })}</p>
           {others.count > 0 && <p className="muted">{t('WorktreeManager.othersTotal', { count: others.count, size: formatBytes(others.bytes), counting: others.counting ? 'yes' : 'no' })}</p>}
           <p className="muted">{tr('WorktreeManager.cleanupDeletesOnlyWorktreeDirectories', { CLEAN_NOTE: CLEAN_NOTE() })}</p>
@@ -218,6 +220,7 @@ export function WorktreeManager() {
           <CloseIcon />
         </button>
       </header>
+      <HostAway />
       {branchResults && (
         <section className="worktree-group" aria-live="polite" aria-label={t('WorktreeManager.branchResults')}>
           <h3 className="worktree-group-title">{t('WorktreeManager.branchResults')}</h3>

@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { AGENT_KINDS, agentDescriptor, agentReadiness, agentSetupIdentity, isAgentKind } from '@antumi/protocol'
 import { agentReadinessText } from '../agent-readiness-text'
 import { refreshEnvironment, useCore, useHostKey } from '../core-store'
-import { setSettingsOpen, useWindow } from '../window-store'
+import { useWindow } from '../window-store'
+import { openHostSettings } from '../front-host'
 import { getLocale, t, useLocale } from '../i18n'
 import { agentLabel, sourceProblemText } from '../labels'
 import { setHostPreference, useHostPreferences } from '../host-preferences'
@@ -63,10 +64,10 @@ export function SetupGuide() {
   const resumable = setupResumable(situation)
   const source = sources?.find((entry) => entry.provider === sourceId) ?? sources?.[0]
   const pause = () => updateSetup({ status: 'paused' })
-  const goAgents = () => setSettingsOpen(true, 'agents')
-  const goProviders = () => setSettingsOpen(true, 'model-providers')
+  const goAgents = () => openHostSettings(host, 'agents')
+  const goProviders = () => openHostSettings(host, 'model-providers')
   const canConfigureSource = Boolean(source || features?.includes('plugins'))
-  const goSources = () => { if (canConfigureSource) setSettingsOpen(true, source ? settingsSectionOf(source.provider) : 'plugins') }
+  const goSources = () => { if (canConfigureSource) openHostSettings(host, source ? settingsSectionOf(source.provider) : 'plugins') }
   const providerFirst = canProvide && (readiness?.state === 'needs-provider' || readiness?.state === 'provider-failed' || (readiness?.state === 'unknown-auth' && descriptor?.setup === 'provider'))
   const openAgentFix = providerFirst ? goProviders : goAgents
   const primaryClass = settingsOpen ? 'button' : 'button primary'
@@ -121,11 +122,11 @@ export function SetupGuide() {
               {step === 'agent' && canProvide && descriptor?.setup !== 'provider' && (readiness?.state === 'needs-account' || readiness?.state === 'unknown-auth') && <button type="button" className="button" onClick={goProviders}>{t('SetupGuide.providers')}</button>}
               {step === 'agent' && (readiness?.state === 'unknown-auth' || readiness?.state === 'authorize-on-use') && <button type="button" className="button" onClick={confirm}>{t(readiness.state === 'authorize-on-use' ? 'SetupGuide.deferAuth' : 'SetupGuide.confirm')}</button>}
               {step === 'agent' && <button type="button" className="button ghost" disabled={refreshing || !connected} onClick={() => void refresh()}>{t(refreshing ? 'SetupGuide.checking' : 'SetupGuide.refresh')}</button>}
-              {step === 'sessions' && resumable.count > 0 && <button type="button" className="button ghost" onClick={() => setSettingsOpen(true, 'session-import')}>{t('ResumableSessions.viewAll')}</button>}
+              {step === 'sessions' && resumable.count > 0 && <button type="button" className="button ghost" onClick={() => openHostSettings(host, 'session-import')}>{t('ResumableSessions.viewAll')}</button>}
               {step === 'sessions' && <button type="button" className="button ghost" onClick={() => updateSetup({ sessionChoice: 'skip' })}>{t('SetupGuide.skipSessions')}</button>}
               {step === 'sources' && progress.sourceChoice === 'pending' && canConfigureSource && <button type="button" className={primaryClass} onClick={() => { updateSetup({ sourceChoice: 'configure' }); goSources() }}>{t('SetupGuide.configureSources')}</button>}
               {step === 'sources' && progress.sourceChoice === 'configure' && canConfigureSource && <button type="button" className={primaryClass} onClick={goSources}>{t(source ? 'SetupGuide.configureSources' : 'SetupGuide.installSources')}</button>}
-              {step === 'sources' && progress.sourceChoice === 'configure' && source && features?.includes('plugins') && <button type="button" className="button" onClick={() => setSettingsOpen(true, 'plugins')}>{t('SetupGuide.installSources')}</button>}
+              {step === 'sources' && progress.sourceChoice === 'configure' && source && features?.includes('plugins') && <button type="button" className="button" onClick={() => openHostSettings(host, 'plugins')}>{t('SetupGuide.installSources')}</button>}
               {step === 'sources' && <button type="button" className="button ghost" onClick={() => updateSetup({ sourceChoice: 'skip' })}>{t('SetupGuide.skipSources')}</button>}
               {step === 'done' && <button type="button" className={primaryClass} onClick={() => updateSetup({ status: 'complete' })}>{t('SetupGuide.finish')}</button>}
               {step !== 'waiting' && step !== 'sessions' && provider && <button type="button" className="button ghost" onClick={goProviders}>{t('SetupGuide.providers')}</button>}

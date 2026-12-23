@@ -50,7 +50,8 @@ export function closeAllOf(host: HostKey): void {
       panelWindowHosts: others(s.panelWindowHosts),
       pluginPanelHosts: others(s.pluginPanelHosts),
       lastHost: s.lastHost === host ? null : s.lastHost,
-      configurationHost: s.configurationHost === host ? null : s.configurationHost
+      configurationHost: s.configurationHost === host ? null : s.configurationHost,
+      configurationChoice: s.configurationChoice === host ? null : s.configurationChoice
     }
   })
   forgetTodos(its)

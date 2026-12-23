@@ -61,6 +61,8 @@ export function savedOfEachHost(name: string): { key: string; value: object }[] 
 
 const recordOf = (host: HostKey) => HostRecord.parse(readJson(getItem(recordKey(host))))
 const ownerOf = (host: HostKey): string => learned(host).id ?? recordOf(host).id ?? host
+// The host's id where one is known, else its key: how something kept on this computer names a host.
+export const hostOwner = ownerOf
 
 export const hostItemKey = (host: HostKey, name: string): string => itemKey(ownerOf(host), name)
 

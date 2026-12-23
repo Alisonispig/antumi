@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { AGENT_KINDS, type Conversation, type StageRuleSnapshot } from '@antumi/protocol'
 import { useCodingRulesEnabled, useConversationRuleSnapshots, useHostKey } from '../core-store'
-import { openCodingRulesSettings } from '../window-store'
+import { openHostSettings } from '../front-host'
 import { deliveryLabel, precedenceLabel, scopeLabel, skipReasonLabel } from '../coding-rules-presentation'
 import { showChatFile } from '../file-actions'
 import { t } from '../i18n'
@@ -62,7 +62,7 @@ export function RulesInspector({ conversation }: { conversation: Conversation })
             {activeStage ? `${stageAgentName(activeStage.agent)} · ${dayAndTime(activeStage.builtAt)}` : t('CodingRules.title')}
           </span>
         )}
-        <button type="button" className="link-button" onClick={openCodingRulesSettings}>
+        <button type="button" className="link-button" onClick={() => openHostSettings(host, 'coding-rules')}>
           {t('CodingRules.inspectorManage')}
         </button>
       </div>

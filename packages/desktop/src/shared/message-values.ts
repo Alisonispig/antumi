@@ -6867,6 +6867,7 @@ export interface MessageValues {
   "BackendLocation.mismatchBackend": NoValues
   "BackendLocation.problemStartLocal": NoValues
   "BackendLocation.problemStartLocalFix": { log: unknown }
+  "BackendLocation.connectDoes": NoValues
   "StaleDaemon.notice": { bundle: unknown }
   "StaleDaemon.noticeVersion": { version: unknown; current: unknown }
   "StaleDaemon.noticeUnknown": NoValues
@@ -8022,4 +8023,32 @@ export interface MessageValues {
   "HostMark.showAllComputers": NoValues
   "HostMark.outOfReach": { host: unknown }
   "LaterHosts.groupByComputer": NoValues
+  "HostChoice.thisComputersOwn": NoValues
+  "HostChoice.eachComputers": NoValues
+  "HostChoice.automatic": NoValues
+  "HostChoice.awayStarting": { host: unknown }
+  "HostChoice.away": { host: unknown }
+  "HostChoice.awayMismatch": { host: unknown }
+  "HostChoice.backend": NoValues
+  "HostChoice.backendDescription": NoValues
+  "HostChoice.webhooksDescription": NoValues
+  "HostChoice.aboutDescription": NoValues
+  "HostChoice.newWorkOn": NoValues
+  "HostChoice.newWorkOnDescription": NoValues
+  "HostChoice.changedTo": { value: unknown }
+  "HostChoice.changedBecause": { host: unknown; was: unknown; value: unknown }
+  "HostChoice.chooseProject": NoValues
+  "HostChoice.projectGone": { was: unknown; host: unknown }
+  "HostChoice.projectsPartly": { was: unknown }
+  "HostChoice.defaultAccount": NoValues
+  "HostChoice.defaultEffort": NoValues
+  "HostChoice.defaultSpeed": NoValues
+  "HostChoice.defaultRules": NoValues
+  "HostChoice.currentBranch": NoValues
+  "HostChoice.later": NoValues
+  "HostChoice.theseRules": NoValues
+  "HostChoice.dependenciesGone": { host: unknown }
+  "HostChoice.left": { names: unknown; host: unknown }
+  "HostChoice.imagesNotMoved": { host: unknown }
+  "HostChoice.fixedByIssue": NoValues
 }

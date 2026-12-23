@@ -7501,7 +7501,8 @@
     "mismatchApp": "O back-end de lá é mais recente que este aplicativo e não é possível conectar. Atualize o Antumi neste computador.",
     "mismatchBackend": "O back-end de lá é uma versão antiga e não é possível conectar. Ele se atualiza sozinho quando não houver Agents nem terminais em execução.",
     "problemStartLocal": "O back-end nesta máquina não iniciou.",
-    "problemStartLocalFix": "O log completo está em {log}."
+    "problemStartLocalFix": "O log completo está em {log}.",
+    "connectDoes": "Ao conectar, o Antumi instala seu backend em ~/.antumi no servidor e o inicia. Nada mais muda lá, e seu código e arquivos ficam onde estão."
   },
   "StaleDaemon": {
     "notice": "O back-end ainda está em execução a partir de {bundle}, então macOS atribui solicitações de pasta e de dados de outros aplicativos a essa cópia.",
@@ -8727,5 +8728,35 @@
   },
   "LaterHosts": {
     "groupByComputer": "Agrupar por computador"
+  },
+  "HostChoice": {
+    "thisComputersOwn": "Este computador",
+    "eachComputers": "Definido em cada computador",
+    "automatic": "Automático",
+    "awayStarting": "Conectando a {host}. Esta página aparece assim que estiver pronto.",
+    "away": "Não é possível acessar {host}, então o que há nele não pode ser exibido.",
+    "awayMismatch": "{host} usa uma versão com a qual este app não conversa, então o que há nele não pode ser exibido.",
+    "backend": "Backend e Git",
+    "backendDescription": "A conexão com o backend deste computador e o Git que ele usa.",
+    "webhooksDescription": "Avise um chat ou seu telefone quando um agente precisar de você.",
+    "aboutDescription": "Versões e atualizações.",
+    "newWorkOn": "Iniciar trabalho novo em",
+    "newWorkOnDescription": "Onde novas conversas, tarefas e grupos começam. Automático usa o computador em que você criou algo por último. Um que não esteja conectado é ignorado.",
+    "changedTo": "Alterado para {value}",
+    "changedBecause": "{host} não tem {was}, então mudou para {value}.",
+    "chooseProject": "Escolha um projeto",
+    "projectGone": "{was} não está em {host}. Escolha um projeto lá.",
+    "projectsPartly": "Sem {was}",
+    "defaultAccount": "a conta padrão",
+    "defaultEffort": "esforço padrão",
+    "defaultSpeed": "velocidade padrão",
+    "defaultRules": "as regras de lá",
+    "currentBranch": "o branch atual",
+    "later": "escolher depois",
+    "theseRules": "estas regras",
+    "dependenciesGone": "As dependências foram removidas: essas tarefas não estão em {host}.",
+    "left": "{names} não está em {host}; só o nome ficou no texto.",
+    "imagesNotMoved": "Não foi possível enviar os anexos para {host}, então nada mudou. Tente de novo ou remova-os antes.",
+    "fixedByIssue": "Esta issue é tratada onde a origem dela está configurada."
   }
 }

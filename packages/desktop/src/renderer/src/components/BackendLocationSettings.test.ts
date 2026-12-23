@@ -4,6 +4,7 @@ import type { StateCreator } from 'zustand'
 import type { BackendProblem, ConnectedHost, HostKey, HostPlaces } from '../../../shared/backend-location'
 import { useBackendLocation } from '../backend-location-state'
 import { setLocale } from '../i18n'
+import { useNewWorkHosts } from '../new-work-host'
 import { useWindow } from '../window-store'
 import { BackendLocationMenu } from './BackendLocationMenu'
 import { BackendLocationOverlay, waitingFor } from './BackendLocationOverlay'
@@ -103,6 +104,19 @@ describe('the list of hosts', () => {
     expect(unlisted).not.toContain('找不到这个发行版')
     expect(unlisted).toContain('没能从 wsl.exe 读到发行版列表。')
     expect(settings([LOCAL], WINDOWS)).toContain('<code>wsl --install</code>')
+  })
+})
+
+describe('where new things start', () => {
+  it('is asked only with several hosts on, and is automatic until settled', () => {
+    expect(settings([LOCAL, BOX])).not.toContain('新建默认在')
+    expect(settings([LOCAL, up(BOX)])).toContain('aria-label="新建默认在：自动"')
+  })
+
+  it('names the one settled on, connected or not', () => {
+    useNewWorkHosts.setState({ settled: { key: BOX.key }, last: null })
+    expect(settings([LOCAL, up(BOX, { state: 'interrupted' })])).toContain('aria-label="新建默认在：box · 连接中断"')
+    useNewWorkHosts.setState({ settled: null })
   })
 })
 

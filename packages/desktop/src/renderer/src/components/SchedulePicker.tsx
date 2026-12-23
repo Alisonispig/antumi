@@ -1,8 +1,7 @@
 import { t, tr } from '../i18n'
 import { useId, useState, type ReactNode } from 'react'
 import { useCore, useHostKey } from '../core-store'
-import { rememberConfigurationHost } from '../front-host'
-import { setSettingsOpen } from '../window-store'
+import { openHostSettings } from '../front-host'
 import { fromLocalInput, nextNight, toLocalInput, UNATTENDED_LABEL } from '../schedules'
 import { Popover } from './Popover'
 import { Segmented } from './SettingsControls'
@@ -21,7 +20,7 @@ export function useSettingsLink(): { settings: 'explained' | 'change'; link: (ch
   const fixed = useCore((s) => s.rpc?.features.includes('unattended-allowed') ?? false)
   return {
     settings: fixed ? 'explained' : 'change',
-    link: (children) => <button type="button" className="link-button settings-link" onClick={() => { setSettingsOpen(true, 'permissions'); rememberConfigurationHost(host) }}>{children}</button>
+    link: (children) => <button type="button" className="link-button settings-link" onClick={() => openHostSettings(host, 'permissions')}>{children}</button>
   }
 }
 

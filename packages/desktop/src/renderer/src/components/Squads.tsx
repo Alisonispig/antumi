@@ -507,7 +507,7 @@ function SquadPage({ squad, onCopy }: { squad: Squad; onCopy: () => void }) {
 }
 
 function PageHeader({ title, description, back, actions = null }: { title: string; description: string | null; back: boolean | { label: string; onClick(): void }; actions?: ReactNode }) {
-  return <AgentsPageHeader title={title} description={description} back={!back ? undefined : back === true ? { label: t('Squads.backToSquadList'), onClick: () => selectSquad(null) } : back} actions={actions} />
+  return <AgentsPageHeader title={title} description={description} hosted={!back} back={!back ? undefined : back === true ? { label: t('Squads.backToSquadList'), onClick: () => selectSquad(null) } : back} actions={actions} />
 }
 
 export function SquadsView() {

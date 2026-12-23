@@ -7501,7 +7501,8 @@
     "mismatchApp": "那边的后端比这个应用新，连不上。更新这台电脑上的 Antumi 后再连接。",
     "mismatchBackend": "那边的后端是旧版本，连不上。没有 Agent 和终端在跑时，它会自动更新。",
     "problemStartLocal": "本机的后端没能启动。",
-    "problemStartLocalFix": "完整日志在 {log}。"
+    "problemStartLocalFix": "完整日志在 {log}。",
+    "connectDoes": "连接时，Antumi 会把自己的后端装到服务器的 ~/.antumi 里并启动它。除此之外什么都不改，代码和文件都留在原处。"
   },
   "StaleDaemon": {
     "notice": "后台还在从「{bundle}」运行，系统会把文件夹和「其他 App 数据」的请求记在那一份上。",
@@ -8727,5 +8728,35 @@
   },
   "LaterHosts": {
     "groupByComputer": "按电脑分组"
+  },
+  "HostChoice": {
+    "thisComputersOwn": "这台电脑",
+    "eachComputers": "各台电脑分别设置",
+    "automatic": "自动",
+    "awayStarting": "正在连接 {host}，连上后这里会显示它的内容。",
+    "away": "连不上 {host}，现在看不到它的内容。",
+    "awayMismatch": "{host} 上的后端和这个应用版本不合，现在看不到它的内容。",
+    "backend": "后端与 Git",
+    "backendDescription": "和这台电脑上后端的连接，以及它用的 Git。",
+    "webhooksDescription": "智能体需要你时，发到群聊或手机。",
+    "aboutDescription": "版本与更新。",
+    "newWorkOn": "新建默认在",
+    "newWorkOnDescription": "新会话、任务和群聊默认在哪台电脑上运行。「自动」用上次新建的那台；选定的那台没连上时也按自动。",
+    "changedTo": "已改为「{value}」",
+    "changedBecause": "{host} 上没有{was}，已改为{value}。",
+    "chooseProject": "请重新选择项目",
+    "projectGone": "{host} 上没有 {was}，请重新选择项目。",
+    "projectsPartly": "已去掉 {was}",
+    "defaultAccount": "默认账号",
+    "defaultEffort": "默认思考强度",
+    "defaultSpeed": "默认速度",
+    "defaultRules": "那边的规范",
+    "currentBranch": "当前分支",
+    "later": "稍后选择",
+    "theseRules": "这些规范",
+    "dependenciesGone": "依赖已清空：那些任务不在 {host} 上。",
+    "left": "{host} 上没有 {names}，正文里只留下了名字。",
+    "imagesNotMoved": "附件没能传到 {host}，运行位置没有改。请重试，或先移除附件。",
+    "fixedByIssue": "这个议题在配置了它的来源的那台电脑上处理。"
   }
 }

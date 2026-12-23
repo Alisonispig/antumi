@@ -8,7 +8,8 @@ import { rehypeMath, remarkChatHtml, remarkMathSyntax, remarkPlugins } from '../
 import { codeBlockOf, type HastElement } from '../markdown-code-block'
 import { remarkChatLinks } from '../markdown-links'
 import { useCore, useFindFileSupported, useHostKey, usePerform } from '../core-store'
-import { setSettingsOpen, showError } from '../window-store'
+import { showError } from '../window-store'
+import { openHostSettings } from '../front-host'
 import { canRevealFile, canShowFileImages, revealFile } from '../desktop-bridge'
 import { chatSettingsSection } from '../guide-page'
 import { openWebPage } from '../browser-state'
@@ -134,7 +135,7 @@ function ChatLink({ href, title, className, children }: { href?: string; title?:
   const settings = href ? chatSettingsSection(href) : null
   if (settings) return <a href={href} onClick={(event) => {
     event.preventDefault()
-    setSettingsOpen(true, settings)
+    openHostSettings(host, settings)
   }}>{children}</a>
   const target = href ? linkTarget(href) : null
   const image = localImage(host, target, roots)

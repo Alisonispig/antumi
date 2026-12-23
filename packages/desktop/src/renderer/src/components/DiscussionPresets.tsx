@@ -520,6 +520,7 @@ export function DiscussionPresetsView({ editorBusy, onBusyChange }: { editorBusy
     >
       <AgentsPageHeader
         title={headerTitle}
+        hosted={!editing}
         description={editing ? null : t('DiscussionPresets.description')}
         back={presetEditorHeaderBack(editing, editorBusy, () => leave())}
         closeDisabled={editorBusy}

@@ -8,12 +8,12 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import type { SourceInbox, SourceIssue, Task } from '@antumi/protocol'
 import { shallow } from 'zustand/shallow'
 import type { HostKey } from '../../../shared/backend-location'
-import { rememberConfigurationHost, useFrontHost } from '../front-host'
+import { useFrontHost, openHostSettings } from '../front-host'
 import { HostScope, useHosts, useWorkedOut } from '../host-scope'
 import type { CoreState } from '../host-store'
 import { RowHostMark } from './HostMark'
 import { openConversationDraft, selectConversation, selectTask, setInboxOpen, useCore, useSourceInvestigateSupported, useHostKey, usePerform } from '../core-store'
-import { setInboxTab, setSettingsOpen, useWindow } from '../window-store'
+import { setInboxTab, useWindow } from '../window-store'
 import { defaultAgent } from '../default-agent'
 import { sourceProblemText } from '../labels'
 import { activeInboxes, inboxKey, inboxTab, inboxTypeFilter, investigationProjects, issueTypes, setInboxTypeFilter, type ActiveInbox } from '../source-inboxes'
@@ -176,7 +176,7 @@ function InboxSection({
   const dismiss = (key: string) => act(key, () => perform((rpc) => rpc.call('sources.dismiss', { ...target, key })))
   const restore = (key: string) => act(key, () => perform((rpc) => rpc.call('sources.restore', { ...target, key })))
   const refresh = () => void perform((rpc) => rpc.call('sources.refresh', target))
-  const openSettings = () => { setSettingsOpen(true, settingsSectionOf(inbox.provider)); rememberConfigurationHost(host) }
+  const openSettings = () => { openHostSettings(host, settingsSectionOf(inbox.provider)) }
   const selectedConversationId = selectedIssue ? lookedInto(selectedIssue) : null
   const previousIssue = visibleIssues[selectedIndex - 1]
   const nextIssue = visibleIssues[selectedIndex + 1]
@@ -332,7 +332,7 @@ export function SourceInboxView() {
         <div className="inbox-setup">
           <InboxIcon />
           <p>{installSource ? t('SourceInboxView.installASourcePluginFirst') : t('SourceInboxView.noTaskSourceConnectedConfigureASiteAnd')}</p>
-          <button type="button" className="button primary" onClick={() => setSettingsOpen(true, first ? settingsSectionOf(first.provider) : installSource ? 'plugins' : null)}>{installSource ? t('PluginSettings.installPlugin') : t('SourceInboxView.goToSettings')}</button>
+          <button type="button" className="button primary" onClick={() => openHostSettings(front, first ? settingsSectionOf(first.provider) : installSource ? 'plugins' : null)}>{installSource ? t('PluginSettings.installPlugin') : t('SourceInboxView.goToSettings')}</button>
         </div>
       </section>
     )

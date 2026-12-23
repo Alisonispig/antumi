@@ -38,7 +38,7 @@ import { Segmented } from './SettingsControls'
 import { StatusIcon } from './StatusIcon'
 import { cardAction, moveTask, TaskContextMenu, useChatTurn } from './TaskActions'
 import { TaskAlerts } from './TaskAlerts'
-import { openQuickAdd, TaskQuickAdd } from './TaskQuickAdd'
+import { openQuickAdd, TaskQuickAdd, useQuickAddHost } from './TaskQuickAdd'
 import { TitleEditor } from './TitleEditor'
 import { TaskActivity } from './TaskActivity'
 import { TaskDependencies } from './TaskDependencies'
@@ -96,7 +96,8 @@ export function TaskBoard() {
     return boardTasks(its, { ...filter, project: null }, sort, options)
   }, [each, list, filter, shownHost, projectHost, projects, sort, abandoned, getLanguage()])
   const wantedHost = useHostForNew()
-  const newHost = shownHost ?? wantedHost
+  const boardHost = shownHost ?? wantedHost
+  const newHost = useQuickAddHost(boardHost)
   const [menu, setMenu] = useState<{ id: string; at: MenuPoint } | null>(null)
   const closeMenu = useCallback(() => setMenu(null), [])
   const [renamingId, setRenamingId] = useState<string | null>(null)
@@ -178,7 +179,7 @@ export function TaskBoard() {
       onMenu={openMenu}
     />
   }
-  const quickAdd = <HostScope key={newHost} host={newHost}><TaskQuickAdd onCreated={setFreshId} /></HostScope>
+  const quickAdd = <HostScope key={newHost} host={newHost}><TaskQuickAdd onCreated={setFreshId} instead={boardHost} /></HostScope>
   const empty = <p className="task-board-column-empty">{narrowed ? t('DependencyPicker.noMatchingTasks') : t('TaskBoard.empty')}</p>
   const more = hidden > 0 && (
     <button type="button" className="task-board-more" onClick={() => useBoardFilter.setState({ allDone: true })}>{tr('TaskBoard.showEarlier', { hidden })}</button>

@@ -1,8 +1,11 @@
 import { useCallback, useRef, useSyncExternalStore } from 'react'
 import type { HostKey } from '../../shared/backend-location'
+import { useBackendLocation } from './backend-location-state'
+import { hostIsUp } from './host-choice'
 import { subscribeCores } from './host-scope'
 import { coreOf, hostInFront, hostKeys, hostOf } from './hosts'
-import { useWindow, type WindowState } from './window-store'
+import { findSavedHost, useNewWorkHosts } from './new-work-host'
+import { setSettingsOpen, useWindow, type WindowState } from './window-store'
 
 // Which host a part of the window speaks of when nothing in it says: never a "current" host that an
 // action may fall back on, only where new things start and whose readings the bars show.
@@ -15,9 +18,15 @@ const connectedFirst = (): HostKey =>
 
 const here = (host: HostKey | null): HostKey | null => host !== null && hostKeys().includes(host) ? host : null
 
-// Where something new starts when it was asked for from no project or context: beside what is in front.
+// Where something new starts when it was asked for from no project or context: the host settled on in
+// 运行位置, else the one something was last created on, else the one in front. Never one that does not
+// answer now, unless none does.
 export function hostForNew(): HostKey {
-  return here(hostInFront(useWindow.getState())) ?? connectedFirst()
+  const { settled, last } = useNewWorkHosts.getState()
+  const up = hostKeys().filter(hostIsUp)
+  const inFront = here(hostInFront(useWindow.getState()))
+  return findSavedHost(settled, up) ?? findSavedHost(last, up) ?? (inFront && (up.includes(inFront) || up.length === 0) ? inFront : null)
+    ?? up[0] ?? connectedFirst()
 }
 
 // Whose readings the bars show: what is in front, else what last was.
@@ -26,32 +35,51 @@ export function frontHost(): HostKey {
   return here(hostInFront(w)) ?? here(w.lastHost) ?? connectedFirst()
 }
 
-// The host the pages of settings, agents, routines and worktrees show.
+// The host the pages of settings, agents, routines and worktrees show: the one they were opened on,
+// else the one last chosen on one of them, the one in front, this machine.
 export function configurationHost(): HostKey {
-  return here(useWindow.getState().configurationHost) ?? frontHost()
+  const w = useWindow.getState()
+  return here(w.configurationHost) ?? here(w.configurationChoice) ?? here(hostInFront(w)) ?? here(w.lastHost) ?? here('local') ?? connectedFirst()
 }
 
 const configuring = (w: WindowState): boolean => w.settingsOpen || w.routinesOpen || w.worktreesOpen || (w.section === 'squads' && !w.overviewOpen && !w.inboxOpen)
 
-// One of the configuration pages opens on the host in front, and stays on it while such a page is
-// open, whatever is selected behind it; a team opened by itself is of its own host.
+// One of the configuration pages opens on the host last chosen on one, else on the one in front, and
+// stays on it while such a page is open, whatever is selected behind it; a team opened by itself is of
+// its own host.
 useWindow.subscribe((next, previous) => {
   const front = here(hostInFront(next))
   if (front && front !== next.lastHost) useWindow.setState({ lastHost: front })
   const squad = next.selectedSquadId !== previous.selectedSquadId ? here(hostOf(next.selectedSquadId)) : null
-  if (squad || (configuring(next) && !configuring(previous))) rememberConfigurationHost(squad ?? here(hostInFront(previous)))
+  if (squad || (configuring(next) && !configuring(previous))) showConfigurationOf(squad ?? here(next.configurationChoice) ?? here(hostInFront(previous)) ?? here(next.lastHost) ?? here('local') ?? connectedFirst())
 })
+
+function showConfigurationOf(host: HostKey): void {
+  if (useWindow.getState().configurationHost !== host) useWindow.setState({ configurationHost: host })
+}
 
 // Said after the page opens, for one that is about a host by name.
 export function rememberConfigurationHost(host: HostKey | null): void {
-  const wanted = host ?? configurationHost()
-  if (useWindow.getState().configurationHost !== wanted) useWindow.setState({ configurationHost: wanted })
+  showConfigurationOf(host ?? configurationHost())
+}
+
+// The user's own choice on one of those pages, which the next of them opens on too.
+export function chooseConfigurationHost(host: HostKey): void {
+  useWindow.setState({ configurationHost: host, configurationChoice: host })
+}
+
+// Settings of one host, as what is about it opens them: its account, its providers, its rules.
+export function openHostSettings(host: HostKey, section: string | null = null, codingRulesProject: WindowState['settingsCodingRulesProject'] = null): void {
+  setSettingsOpen(true, section, codingRulesProject)
+  rememberConfigurationHost(host)
 }
 
 function subscribe(listener: () => void): () => void {
   const offWindow = useWindow.subscribe(listener)
   const offCores = subscribeCores(listener)
-  return () => { offWindow(); offCores() }
+  const offHosts = useBackendLocation.subscribe(listener)
+  const offNewWork = useNewWorkHosts.subscribe(listener)
+  return () => { offWindow(); offCores(); offHosts(); offNewWork() }
 }
 
 export const useHostForNew = (): HostKey => useSyncExternalStore(subscribe, hostForNew, hostForNew)

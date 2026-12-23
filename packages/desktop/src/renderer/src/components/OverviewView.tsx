@@ -38,7 +38,7 @@ import { useProviderProbes } from '../provider-probes'
 import { labelValue } from '../text-punctuation'
 import type { CoreState } from '../host-store'
 import { HostScope, useHostKeys, useHosts } from '../host-scope'
-import { rememberConfigurationHost, useFrontHost } from '../front-host'
+import { openHostSettings, rememberConfigurationHost, useFrontHost } from '../front-host'
 import { useMerged } from '../merged-hosts'
 import { EachHost, FrontScope, ItemScope } from './HostScopes'
 import { useInterruptedHosts } from '../host-links'
@@ -474,6 +474,7 @@ function TodoProjectGroupView({ group, now, batch, expanded, onToggleExpand }: {
 // Before there is any work here, the work already under way in a terminal, to go on with. Not while
 // the setup guide offers the same.
 function ResumablePanel() {
+  const host = useHostKey()
   const blank = useCore((s) => Object.keys(s.tasks).length === 0 && Object.keys(s.conversations).length === 0)
   const environment = useCore((s) => s.environment)
   const providers = useCore((s) => s.modelProviders)
@@ -489,7 +490,7 @@ function ResumablePanel() {
       <p className="resumable-note">{resumableSummary(count, agents)}</p>
       <ResumableSessionList sessions={shown} />
       {count > shown.length && <div className="resumable-more">
-        <button type="button" className="link-button" onClick={() => setSettingsOpen(true, 'session-import')}>{t('ResumableSessions.viewAll')}</button>
+        <button type="button" className="link-button" onClick={() => openHostSettings(host, 'session-import')}>{t('ResumableSessions.viewAll')}</button>
       </div>}
     </Panel>
   )

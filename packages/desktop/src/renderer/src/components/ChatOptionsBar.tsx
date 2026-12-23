@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from 'react'
 import { getLocale, localized, t } from '../i18n'
 import { accountsSupported, agentBypassMode, agentDescriptor, permissionModesForClient, agentModeText, hasReadOnlyFence, helperAllowsMode, isHelper, readOnlyManaged, squadTeamModes, startModes, ChatPermissionMode, type AgentKind, type ChatItem, type ChatModel, type ChatOption, type Conversation } from '@antumi/protocol'
-import { setConversationAccount, useCore, usePerform } from '../core-store'
-import { setSettingsOpen, showError } from '../window-store'
+import { setConversationAccount, useCore, useHostKey, usePerform } from '../core-store'
+import { showError } from '../window-store'
+import { openHostSettings } from '../front-host'
 import { agentDefaultModelChoice, useAgentCatalogState } from '../agent-models'
 import { providerFor, servingProviders } from '../model-provider-choice'
 import { beginPermissionSwitch, endPermissionSwitch, usePermissionSwitching } from '../permission-switching'
@@ -169,6 +170,7 @@ export function squadMemberModeSwitchable(conversation: Pick<Conversation, 'squa
 // as a handoff stops it. handoffDisabled: a handoff or start under way holds the whole menu.
 // optionsSupported: off, an older core takes no options, and the route shows for the handoff alone.
 export function ChatOptionsBar({ conversation, state, compact = false, repairPermission, permissionOnly = false, handoff, handoffDisabled = false, optionsSupported = true }: { conversation: Conversation; state: StateItem | null; compact?: boolean; repairPermission?: RepairPermission; permissionOnly?: boolean; handoff?: ComposerHandoff; handoffDisabled?: boolean; optionsSupported?: boolean }) {
+  const host = useHostKey()
   const perform = usePerform()
   const { id, agent, chatOptions: next } = conversation
   // One of an agent that only reads, told so rather than fenced, is the user's to switch.
@@ -297,7 +299,7 @@ export function ChatOptionsBar({ conversation, state, compact = false, repairPer
     accounts: accountChoice?.options ?? [],
     account: accountChoice?.picked ?? '',
     onAccount: (account: string) => void setConversationAccount(id, account || null),
-    onManage: providerSwitchable ? () => setSettingsOpen(true, 'model-providers') : undefined,
+    onManage: providerSwitchable ? () => openHostSettings(host, 'model-providers') : undefined,
     placeholder: refreshingCatalog ? t('AgentModelPicker.loadingModels') : t('ChatPicker.defaultModel'),
     models: models.map((each) => {
       const tiers = tiersFor(each)

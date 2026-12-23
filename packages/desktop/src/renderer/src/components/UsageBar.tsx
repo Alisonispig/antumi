@@ -29,7 +29,8 @@ import {
   type UsageWindow
 } from '@antumi/protocol'
 import { activateAccount, refreshUsage, spendResetCredit, useCore, useHostKey } from '../core-store'
-import { usageCardOpened, setSettingsOpen, useWindow } from '../window-store'
+import { usageCardOpened, useWindow } from '../window-store'
+import { openHostSettings } from '../front-host'
 import { accountName, accountsOf } from '../agent-accounts'
 import { useInstalledAgents } from '../installed-agents'
 import { agentLabel } from '../labels'
@@ -334,7 +335,7 @@ function AccountList({ accounts, active, now }: { accounts: readonly AgentAccoun
           )
         })}
       </div>
-      <button type="button" className="link-button usage-card-accounts-manage" onClick={() => setSettingsOpen(true, 'accounts')}>{t('AgentAccounts.manage')}</button>
+      <button type="button" className="link-button usage-card-accounts-manage" onClick={() => openHostSettings(host, 'accounts')}>{t('AgentAccounts.manage')}</button>
     </div>
   )
 }

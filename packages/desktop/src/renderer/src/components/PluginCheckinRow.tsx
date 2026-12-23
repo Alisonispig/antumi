@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import type { PluginCheckin, RpcConnection } from '@antumi/protocol'
 import { perform, useCore, useHostKey, usePerform } from '../core-store'
-import { setSettingsOpen } from '../window-store'
+import { openHostSettings } from '../front-host'
 import { t } from '../i18n'
 import { checkinLook, checkinOn, receivePluginCheckins, usePluginCheckins, type CheckinAction } from '../plugin-checkins'
 import type { ShownPluginQuota } from '../plugin-quotas'
@@ -97,7 +97,7 @@ export function PluginCheckinRow({ quota, checkin, place, actions = true, onMana
       {place === 'card' ? (
         <div className="plugin-checkin-line plugin-checkin-origin">
           <span>{t('PluginOriginPill.fromPlugin', { name: quota.pluginName })}</span>
-          {actions && <button type="button" className="link-button" onClick={() => { onManage?.(); usePluginCheckins.of(host).setState({ revealed: quota.key }); setSettingsOpen(true, 'usage') }}>{t('PluginCheckin.manage')}</button>}
+          {actions && <button type="button" className="link-button" onClick={() => { onManage?.(); usePluginCheckins.of(host).setState({ revealed: quota.key }); openHostSettings(host, 'usage') }}>{t('PluginCheckin.manage')}</button>}
         </div>
       ) : checkin.phase !== 'off' && (
         <button type="button" className="link-button plugin-checkin-off" disabled={!connected || working} onKeyDown={ignoreHeldKey} onClick={() => turn('off')}>{t('PluginCheckin.turnOff')}</button>

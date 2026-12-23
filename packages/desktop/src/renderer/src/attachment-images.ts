@@ -100,6 +100,25 @@ export async function uploadImageFiles(host: HostKey, files: readonly File[]): P
   return uploaded
 }
 
+// Images one host keeps, put on another, which numbers them itself. Null where any did not get there.
+export async function moveImages(from: HostKey, to: HostKey, images: readonly TaskImage[]): Promise<TaskImage[] | null> {
+  const cache = cacheOf(from)
+  const files: File[] = []
+  for (const { id } of images) {
+    const held = cache.acquire(id)
+    try {
+      const url = await held.url
+      if (!url) return null
+      const blob = await (await fetch(url)).blob()
+      files.push(new File([blob], 'image', { type: blob.type }))
+    } finally {
+      held.release()
+    }
+  }
+  const moved = await uploadImageFiles(to, files)
+  return moved.length === images.length ? moved.map((image, index) => ({ ...image, name: images[index]?.name ?? '' })) : null
+}
+
 export async function uploadAttachment(rpc: Pick<RpcConnection, 'call'>, bytes: Uint8Array): Promise<string> {
   const { uploadId } = await rpc.call('attachments.begin', { size: bytes.byteLength })
   for (let offset = 0; offset < bytes.byteLength; offset += ATTACHMENT_CHUNK_BYTES) {

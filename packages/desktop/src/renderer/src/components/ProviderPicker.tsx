@@ -3,7 +3,7 @@ import { setHostPreference, useHostPreferences } from '../host-preferences'
 import { t } from '../i18n'
 import { agentDescriptor, MODEL_PROVIDER_PRESETS, type AgentKind, type ModelProvider } from '@antumi/protocol'
 import { useCore } from '../core-store'
-import { setSettingsOpen } from '../window-store'
+import { openHostSettings } from '../front-host'
 import { agentLabel } from '../labels'
 import { servingProviders } from '../model-provider-choice'
 import { ChatPicker, type PickerOption, type PickerSize } from './ChatPicker'
@@ -56,7 +56,7 @@ export function ProviderPicker({ agent, value, onChange, disabled = false, hideW
         onChange(provider)
       }}
       footer={(close) => (
-        <button type="button" role="menuitem" className="menu-item" onClick={() => { close(); setSettingsOpen(true, 'model-providers') }}>{t('ProviderPicker.manage')}</button>
+        <button type="button" role="menuitem" className="menu-item" onClick={() => { close(); openHostSettings(host, 'model-providers') }}>{t('ProviderPicker.manage')}</button>
       )}
     />
   )

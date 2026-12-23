@@ -1,3 +1,4 @@
+import type { MovedDiscussion, MovedPicks, MovedTask } from './host-change'
 import { create } from 'zustand'
 import type { AgentKind, ConversationConfiguration, Discussion, DiscussionFormat, DiscussionPreset, SourceTaskDraft, SourceUpdateTarget, SquadPlanRef, TaskSource } from '@antumi/protocol'
 import type { HostKey } from '../../shared/backend-location'
@@ -144,6 +145,8 @@ export type WindowState = {
   lastHost: HostKey | null
   // The host whose agents, routines, worktrees and settings the pages of those show.
   configurationHost: HostKey | null
+  // The one the user last chose on one of them, over whichever they were opened on.
+  configurationChoice: HostKey | null
 }
 
 export const useWindow = create<WindowState>()(() => ({
@@ -220,7 +223,8 @@ export const useWindow = create<WindowState>()(() => ({
   saveDiscussionPresetTarget: null,
   error: null,
   lastHost: null,
-  configurationHost: null
+  configurationHost: null,
+  configurationChoice: null
 }))
 
 // --- Pages, and what is selected on them ---
@@ -250,14 +254,6 @@ useWindow.subscribe((next, previous) => {
   const patch = exclusivePanels(next, previous)
   if (patch) useWindow.setState(patch)
 })
-
-export function openCodingRulesSettings(): void {
-  setSettingsOpen(true, 'coding-rules')
-}
-
-export function openProjectCodingRules(host: HostKey, projectPath: string): void {
-  setSettingsOpen(true, 'coding-rules', { host, path: projectPath })
-}
 
 export function setSettingsOpen(open: boolean, section: string | null = null, codingRulesProject: WindowState['settingsCodingRulesProject'] = null): void {
   useWindow.setState({ settingsOpen: open, settingsSection: section, settingsCodingRulesProject: codingRulesProject, ...(open ? { overviewOpen: false } : {}) })
@@ -598,7 +594,7 @@ export type DraftIssue = { provider: string; instance: string; key: string; titl
 
 export type DraftMode = 'single' | 'group'
 // format: the group chat format the page is to start set to, where one is asked for.
-export type DraftCarry = { text: string; projects: readonly string[]; agent: AgentKind | null; modelProvider?: string | null; model: string | null; format?: DiscussionFormat; productHelp?: true }
+export type DraftCarry = { text: string; projects: readonly string[]; agent: AgentKind | null; modelProvider?: string | null; model: string | null; format?: DiscussionFormat; productHelp?: true; moved?: MovedPicks; movedGroup?: MovedDiscussion }
 
 // The new page switching between one agent and a group chat, taking along what was written.
 export function switchDraftMode(mode: DraftMode, carry: DraftCarry): void {
@@ -611,7 +607,7 @@ export function conversationDraftKey(draftProfileId: string | null, from: Window
 
 // --- Dialogs, search, the overview and messages ---
 
-export type NewTaskDraft = { title: string; details?: string; repos: readonly string[]; agent: AgentKind | null; squadId?: string | null; profileId?: string | null; sourceDraft?: { conversationId: string; source: TaskSource; draft: SourceTaskDraft } }
+export type NewTaskDraft = { title: string; details?: string; repos: readonly string[]; agent: AgentKind | null; squadId?: string | null; profileId?: string | null; sourceDraft?: { conversationId: string; source: TaskSource; draft: SourceTaskDraft }; moved?: MovedTask }
 
 export function openNewTask(host: HostKey | null, draft: NewTaskDraft | null = null): void {
   useWindow.setState({ newTaskOpen: true, newTaskHost: host, newTaskDraft: draft })

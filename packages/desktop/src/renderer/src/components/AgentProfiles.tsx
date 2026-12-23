@@ -3,6 +3,7 @@ import type { AgentProfileFields, AgentProfile, AgentProfileDeletionBlocker, Age
 import { agentProfileTemplateSeed, type AgentProfileTemplate } from '../agent-profile-templates'
 import { useAgentGroupsSupported, useCore, useDiscussionPresetsSupported, useHostKey, usePerform } from '../core-store'
 import { selectSquad, useWindow } from '../window-store'
+import { rememberConfigurationHost } from '../front-host'
 import { askConfirm } from '../confirm-dialog'
 import { agentProfileCopySeed } from '../configuration-copy'
 import { PROFILE_DRAFTED_KEY, PROFILE_IMPORT_DRAFT_KEY, profileCopyDraftKey, saveProfileDraft } from '../agent-profile-drafts'
@@ -16,6 +17,7 @@ import { useJustFinished } from '../chat-motion'
 import { usePinnedAgentStatus } from '../pinned-agent-status'
 import { AgentAvatar } from './AgentAvatar'
 import { AgentIcon, ArchiveIcon, ChannelPlatformIcon, ChatIcon, CheckIcon, ChevronDownIcon, CommentAddIcon, CopyIcon, DocumentIcon, DownloadIcon, FolderIcon, MoreIcon, PencilIcon, PinIcon, PlusIcon, RevertIcon, TrashIcon } from './icons'
+import { HostAway, useHostAway } from './HostAway'
 import { AgentsPageHeader } from './AgentsPageHeader'
 import { DiscussionPresetsView } from './DiscussionPresets'
 import { SquadsView } from './Squads'
@@ -53,17 +55,20 @@ export function openAgentProfile(host: HostKey, id: string, section?: ProfileEdi
   if (!profile) return
   selectSquad(null)
   useWindow.setState({ agentProfilesTab: 'profiles' })
+  rememberConfigurationHost(host)
   useProfileEditor.of(host).setState({ editorKey: crypto.randomUUID(), view: 'editor', templatesOpen: false, importOpen: false, profile, seed: null, template: null, copyFrom: null, imported: null, drafted: null, section })
 }
 export function editAgentProfile(host: HostKey, seed: AgentProfileFields): void {
   selectSquad(null)
   useWindow.setState({ agentProfilesTab: 'profiles' })
+  rememberConfigurationHost(host)
   useProfileEditor.of(host).setState({ editorKey: crypto.randomUUID(), view: 'editor', templatesOpen: false, importOpen: false, profile: null, seed, template: null, copyFrom: null, imported: null, drafted: null, section: undefined, newGroupId: null })
 }
 // As the page's own 新建智能体, from elsewhere: the agents page, with its templates to start from.
 export function createAgentProfile(host: HostKey): void {
   selectSquad(null)
   useWindow.setState({ agentProfilesTab: 'profiles' })
+  rememberConfigurationHost(host)
   useProfileEditor.of(host).setState({ templatesOpen: true, importOpen: false })
 }
 export function AgentsView() {
@@ -72,7 +77,11 @@ export function AgentsView() {
   const presetsSupported = useDiscussionPresetsSupported()
   const tab = useWindow((state) => state.agentProfilesTab)
   const [presetSaving, setPresetSaving] = useState(false)
-  if (!supported && !presetsSupported) return <SquadsView />
+  const away = useHostAway()
+  if (!supported && !presetsSupported) return away ? <section className="worktrees-page agents-page" aria-label={t('AgentProfiles.title')}>
+    <AgentsPageHeader title={t('AgentProfiles.title')} hosted />
+    <HostAway />
+  </section> : <SquadsView />
   const activeTab =
     tab === 'squads' && squadsSupported ? 'squads'
     : tab === 'discussions' && presetsSupported ? 'discussions'
@@ -277,7 +286,7 @@ function ProfilesView() {
   const newCard = tab === 'active' && !searching && !selecting
   return <section className="worktrees-page agents-page agent-profiles-page" data-editing={editing || undefined} aria-label={t('AgentProfiles.roles')}>
     {/* A saved agent's header is its own, drawn by the editor from what its form holds now. */}
-    {!(editing && profile) && <AgentsPageHeader title={t(editing ? 'AgentProfiles.create' : 'AgentProfiles.roles')}
+    {!(editing && profile) && <AgentsPageHeader title={t(editing ? 'AgentProfiles.create' : 'AgentProfiles.roles')} hosted={!editing}
       description={editing ? t('AgentProfiles.createSubtitle') : undefined}
       back={!editing ? undefined : copyFrom ? { label: t('AgentProfiles.back'), onClick: leave } : { label: t('AgentProfiles.restart'), labelled: true, onClick: restart }}
       actions={view === 'list' && <div className="agent-profiles-actions"><button type="button" className="button" onClick={openImport}><DocumentIcon />{t('AgentMarkdown.importButton')}</button><button type="button" className="button primary" data-tour-target="new-agent" onClick={create}><PlusIcon />{t('AgentProfiles.create')}</button></div>} />}

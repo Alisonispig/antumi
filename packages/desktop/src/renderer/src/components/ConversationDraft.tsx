@@ -4,8 +4,9 @@ import { useShortcutLabel } from '../keyboard-shortcuts'
 import { getLanguage, t, tr } from '../i18n'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { accountsSupported, activeAccount, agentDescriptor, isAuthoritativeCatalog, permissionModesForClient, restorePermissionMode, agentMode, offersServiceTier, agentSupportsReadOnly, ChatPermissionMode, heldMode, needsCatalogForMode, quotaVerdict, resolveDefaultPermissionMode, RPC_ERROR, RpcError, type AgentKind, type AgentProfile, type ChatCatalog, type ConversationConfiguration } from '@antumi/protocol'
-import { retryChatSettings, retryEnvironment, startupDeadline, useReadsByInstruction, reusableAgentAccount, reusableAgentProfile, selectConversation, useChatImagesSupported, useChatOptionsSupported, useConversationWorktreesSupported, useCore, useDiscussionModelProvidersSupported, useFileMentionsSupported, usePastedTextSupported, useProductHelpEnabled, useSourceInvestigateSupported, useStartBranchSupported, useHostKey, usePerform } from '../core-store'
-import { type DraftCarry, closeConversationDraft, setSettingsOpen, showError, switchDraftMode, useWindow } from '../window-store'
+import { retryChatSettings, retryEnvironment, useCodingRulesEnabled, startupDeadline, useReadsByInstruction, reusableAgentAccount, reusableAgentProfile, selectConversation, useChatImagesSupported, useChatOptionsSupported, useConversationWorktreesSupported, useCore, useDiscussionModelProvidersSupported, useFileMentionsSupported, usePastedTextSupported, useProductHelpEnabled, useSourceInvestigateSupported, useStartBranchSupported, useHostKey, usePerform } from '../core-store'
+import { type DraftCarry, closeConversationDraft, showError, switchDraftMode, useWindow } from '../window-store'
+import { openHostSettings } from '../front-host'
 import { DraftRulesControl, type DraftCodingRulesSelection } from './DraftRulesControl'
 import { keepHeldPastes, lostPastes, useComposerFiles } from '../composer-files'
 import { OtherProjectsHint } from './OtherProjectsHint'
@@ -36,7 +37,7 @@ import { ChatPicker, modelMeta } from './ChatPicker'
 import { ModelRoutePicker } from './ModelRoutePicker'
 import { AgentIcon, CloseIcon, EnterIcon, ExternalIcon, ShieldCheckIcon } from './icons'
 import { SourceMark } from './SourceMark'
-import { ProjectPicker } from './ProjectPicker'
+import { ProjectPicker, projectNames } from './ProjectPicker'
 import { DraftBranchPicker, useProjectBranches } from './DraftBranchPicker'
 import { useGitShortfall, worktreeBlockerText } from '../git-requirement'
 import { composerDraft, EMPTY_DRAFT, newConversationSlot, saveComposerDraft } from '../composer-drafts'
@@ -51,6 +52,12 @@ import { ModelsUnavailableNote } from './ModelsUnavailableNote'
 import { DraftModeSwitch } from './DraftModeSwitch'
 import { AgentAvatar } from './AgentAvatar'
 import { coreOf, hostKeys } from '../hosts'
+import type { HostKey } from '../../../shared/backend-location'
+import { moveDraft, moveProjects, routeThere, swapDrafts, type MovedPicks } from '../host-change'
+import { hostName } from '../host-links'
+import { createdOn } from '../new-work-host'
+import { ChangedHint, leftNote, ProjectsHint } from './ChangedHint'
+import { HostPicker } from './HostPicker'
 
 type DraftPicks = Record<string, { model?: string; effort?: string; serviceTier?: string }>
 type DraftCatalog = ChatCatalog | null | 'failed' | 'retrying' | 'unsupported'
@@ -93,6 +100,12 @@ export function resolveDraftModel(
     ? pick.effort
     : null
   return { pick, selectedModel, modelId, effort, selectedEffort }
+}
+
+// What was picked on another host, for this one's models to be looked through for.
+function movedDraftPicks({ route }: MovedPicks, agent: AgentKind | null, providerId: string | null): DraftPicks {
+  if (!agent || !route || (!route.model && !route.effort && !route.tier)) return {}
+  return { [`${agent}|${providerId ?? ''}`]: { model: route.model ?? undefined, effort: route.effort ?? undefined, serviceTier: route.tier ?? undefined } }
 }
 
 export type DraftPermissionResolution = {
@@ -167,6 +180,9 @@ export function ConversationDraft() {
   const [carry] = useState(() => useWindow.getState().conversationDraftCarry)
   const helpDraft = carry?.productHelp === true
   const helpEnabled = useProductHelpEnabled()
+  const rulesEnabled = useCodingRulesEnabled()
+  const shown = useRef(false)
+  useEffect(() => { shown.current = true; return () => { shown.current = false } }, [])
   const title = helpDraft ? t('ProductHelp.ask') : t('ConversationDraft.newConversation')
   const sendKey = useShortcutLabel('send-message')
   const sendLabel = [t('ChatComposer.send'), sendKey].filter(Boolean).join(' · ')
@@ -182,7 +198,9 @@ export function ConversationDraft() {
   const initial = from?.configuration
   const draftProfile = reusableAgentProfile(profiles, draftProfileId, initial?.agent)
   const [slot] = useState(() => newConversationSlot(host, hostKeys()))
-  const composerId = helpDraft ? (slot === null ? 'antumi-help' : `antumi-help:${host}`) : from?.key ?? slot
+  const moved = carry?.moved
+  const helpSlot = (own: string | null, on: HostKey) => own === null ? 'antumi-help' : `antumi-help:${on}`
+  const composerId = helpDraft ? helpSlot(slot, host) : from?.key ?? moved?.slot ?? slot
   // Unset when nothing settles it, for each start to pick.
   // The title greets by the time of day until the user picks an agent, then names it.
   const [agentPicked, setAgentPicked] = useState(false)
@@ -196,14 +214,14 @@ export function ConversationDraft() {
   const investigateSupported = useSourceInvestigateSupported()
   const draftIssue = useWindow((s) => s.conversationDraftIssue)
   const issue = investigateSupported ? draftIssue : null
-  const [worktree, setWorktree] = useState(false)
+  const [worktree, setWorktree] = useState(moved?.worktree ?? false)
   const [codingRulesSelection, setCodingRulesSelection] = useState<DraftCodingRulesSelection>(() => ({
-    disabled: Boolean(initial?.codingRulesDisabled),
+    disabled: Boolean(initial?.codingRulesDisabled) || moved?.rules === 'off',
     ruleIds: initial?.codingRuleIds ? [...initial.codingRuleIds] : null
   }))
   useEffect(() => {
     setCodingRulesSelection({
-      disabled: Boolean(initial?.codingRulesDisabled),
+      disabled: Boolean(initial?.codingRulesDisabled) || moved?.rules === 'off',
       ruleIds: initial?.codingRuleIds ? [...initial.codingRuleIds] : null
     })
   }, [composerId, draftProfileId, initial])
@@ -214,15 +232,21 @@ export function ConversationDraft() {
   })
   const { value, setText, setValue } = useMentionedText({ text: draft.text, mentions: draft.mentions })
   const { text } = value
-  const [busy, setBusy] = useState(false)
+  const [starting, setBusy] = useState(false)
+  // Being set to another host, which takes what is attached along first.
+  const [moving, setMoving] = useState(false)
+  const busy = starting || moving
+  // What the change of host is still told of, until each is touched.
+  const [told, setTold] = useState({ projects: true, route: true, mode: true, rules: true, branch: true })
+  const touch = (part: keyof typeof told) => setTold((current) => current[part] ? { ...current, [part]: false } : current)
   const sending = useRef(false)
   // Kept per agent, so switching back finds the mode picked for it.
   const [modes, setModes] = useState<Partial<Record<AgentKind, ChatPermissionMode>>>(() => {
     const mode = ChatPermissionMode.safeParse(initial?.permissionMode)
-    return initial && mode.success ? { [initial.agent]: mode.data } : {}
+    return initial && mode.success ? { [initial.agent]: mode.data } : agent && moved?.mode ? { [agent]: moved.mode } : {}
   })
   // The model provider picked, for whichever agent it serves; null is the agent's own account.
-  const [pickedProviderId, setProviderId] = useState<string | null>(() => profile ? profile.modelProvider ?? null : initial ? initial.modelProvider ?? null : carry?.modelProvider ?? (agent ? useHostPreferences.of(host).getState().defaultProviders[agent] : null) ?? null)
+  const [pickedProviderId, setProviderId] = useState<string | null>(() => profile ? profile.modelProvider ?? null : initial ? initial.modelProvider ?? null : moved ? carry.modelProvider ?? null : carry?.modelProvider ?? (agent ? useHostPreferences.of(host).getState().defaultProviders[agent] : null) ?? null)
   const providerId = profile ? profile.modelProvider ?? null : pickedProviderId
   // With nothing to go on, the recommended or first installed agent, as the picker hides the list.
   const fallbackAgent = recommendation?.agent ?? installed[0] ?? null
@@ -233,7 +257,7 @@ export function ConversationDraft() {
   }, [agent, fallbackAgent])
   const pickKey = agent ? `${agent}|${providerId ?? ''}` : null
   // A model or effort left unpicked is the agent's own default, which the start does not pass.
-  const [picks, setPicks] = useState<DraftPicks>(() => initialDraftPicks(initial, profile, carry, providerId))
+  const [picks, setPicks] = useState<DraftPicks>(() => moved ? movedDraftPicks(moved, agent, providerId) : initialDraftPicks(initial, profile, carry, providerId))
   const providers = useCore((s) => s.modelProviders)
   const providerOf = (kind: AgentKind | null) => providerFor(providers, providerId, kind)
   // The account picked for each agent, kept for the conversation; unpicked follows the active one.
@@ -266,6 +290,11 @@ export function ConversationDraft() {
   const branches = useProjectBranches(primary)
   const [branch, setBranch] = useState<string | null>(null)
   useEffect(() => setBranch(null), [primary])
+  // The branch picked on the host left, where the project here has it too.
+  const wantedBranch = told.branch && told.projects ? moved?.branch ?? null : null
+  useEffect(() => {
+    if (wantedBranch && branches.options?.refs.includes(wantedBranch)) setBranch((current) => current ?? wantedBranch)
+  }, [wantedBranch, branches.options])
   const startBranch = branches.options?.git ? branch : null
   const attached = useComposerImages(draft.images)
   useComposerInsertions(composerId, (insertion) => {
@@ -353,7 +382,9 @@ export function ConversationDraft() {
   const reading = agent && issue ? investigationMode(agent, offeredModes, investigationModes[agent]) : null
   const globalDefaultPermission = useCore((s) => s.chatSettings?.defaultPermissionMode)
   const chatSettingsStatus = useCore((s) => s.chatSettingsStatus)
-  const explicitMode = agent ? modes[agent] : undefined
+  const pickedMode = agent ? modes[agent] : undefined
+  // One brought from another host that this one does not offer is its default instead.
+  const explicitMode = moved && told.mode && pickedMode && !offeredModes.includes(pickedMode) ? undefined : pickedMode
   const usesDefaultPermission = optionsSupported && !issue && !initial && explicitMode === undefined &&
     profile?.capability !== 'readOnly' && !(profile && heldMode(profile, offeredModes))
   const waitingForPermission = Boolean(agent && usesDefaultPermission &&
@@ -371,7 +402,7 @@ export function ConversationDraft() {
   const catalogIsSlow = catalogLoading && slowCatalog?.key === key && slowCatalog?.rpc === rpc
   const needsPermissionCatalog = Boolean(agent && usesDefaultPermission && needsCatalogForMode(agent, globalDefaultPermission, activeBackend, onProvider))
   const waitingForPermissionCatalog = needsPermissionCatalog && (catalogLoading || catalogFailed)
-  const waitingForCatalog = waitingForPermissionCatalog || (catalogLoading && Boolean(initial))
+  const waitingForCatalog = waitingForPermissionCatalog || (catalogLoading && Boolean(initial || moved))
   const { mode, fallbackFrom } = waitingForPermission || waitingForBackend || waitingForPermissionCatalog ? { mode: null, fallbackFrom: null } : resolveDraftPermissionMode({
     agent,
     offeredModes,
@@ -453,6 +484,7 @@ export function ConversationDraft() {
   }
   const choose = (next: { model?: string; effort?: string; serviceTier?: string }) => {
     if (!pickKey) return
+    touch('route')
     setPicks({ ...picks, [pickKey]: next })
     remember({ model: next.model ?? modelId ?? undefined, effort: next.effort })
   }
@@ -516,6 +548,7 @@ export function ConversationDraft() {
       provider: issue.provider, instance: issue.instance, key: issue.key, agent, ...where, ...(note ? { note } : {}), ...(imagesSupported && attached.images.length > 0 ? { images: attached.images.map((image) => image.id) } : {}), ...(rpc.features.includes('chat-references') ? { references: messageReferences(writtenMessage, note) } : {}), ...startOptions(host), ...chosen
     }) : null)
     if (!opened) return
+    createdOn(host)
     rememberInvestigationProjects(host, inboxKey(issue), projectPaths)
     saveComposerDraft(composerId, imagesSupported ? EMPTY_DRAFT : { ...EMPTY_DRAFT, images: attached.images })
     coreOf(host).setState((state) => ({ conversations: { ...state.conversations, [opened.id]: opened } }))
@@ -544,6 +577,7 @@ export function ConversationDraft() {
       }
       const created = await create()
       if (!created) return
+      createdOn(host)
       // The long pastes go to the conversation now that there is one, their paths into the message.
       const kept = agent ? writeMentionedText(await keepHeldPastes(created.id, value), agent) : writtenMessage
       const message = (helpDraft ? productHelpPrompt(kept.text) : typedProductHelp(kept.text, commandEntries)) ?? kept.text.trim()
@@ -556,6 +590,7 @@ export function ConversationDraft() {
   // The agent, its account or provider, model, effort and speed: one picker at the composer's start.
   const pickAgent = (kind: AgentKind) => {
     setAgentPicked(true)
+    touch('route')
     setAgent(kind)
     setProviderId(useHostPreferences.of(host).getState().defaultProviders[kind] ?? null)
     setPicks({})
@@ -595,6 +630,56 @@ export function ConversationDraft() {
       return { value: each.id, label: each.label, description: each.description, suffix: modelMeta(each), efforts: each.efforts.map(effortOption), ...(tiers ? { tiers } : {}) }
     })
   ] : []
+  const modelLabel = (id: string | null) => id && (catalog?.models.find((each) => each.id === id)?.label ?? id)
+  const tierLabel = (id: string | null) => id && (tierOptions?.find((each) => each.value === id)?.label ?? id)
+  const routeText = [profile?.name ?? (agent && agentLabel(agent)), provider?.name, modelLabel(modelId), effort && effortLabel(effort), tierLabel(serviceTier)].filter(Boolean).join(' · ')
+  // What the route picker is now of what it was on the host left, once this one's models are in.
+  const wanted = told.route ? moved?.route : null
+  const routeNow = wanted && agent ? [
+    ...(wanted.changed ? [agentLabel(agent), provider?.name ?? null] : []),
+    ...(wanted.account ? [t('HostChoice.defaultAccount')] : []),
+    ...(catalog && wanted.model !== null && modelId !== wanted.model ? [modelLabel(modelId)] : []),
+    ...(catalog && wanted.effort !== null && effort !== wanted.effort ? [effort ? effortLabel(effort) : t('HostChoice.defaultEffort')] : []),
+    ...(catalog && wanted.tier !== null && serviceTier !== wanted.tier ? [t('HostChoice.defaultSpeed')] : [])
+  ].filter(Boolean).join(' · ') : ''
+  // The page set to another host: what is chosen in it looked up there, what is attached put there.
+  const setHost = async (next: HostKey) => {
+    if (busy || issue) return
+    setMoving(true)
+    try {
+      const projects = await moveProjects(host, next, projectPaths)
+      const text = await moveDraft(host, next, { ...value, images: attached.images }, projects.found)
+      const there = coreOf(next).getState()
+      const to = routeThere(host, next, { agent, profile, provider: providerId }, (each) => reusableAgentProfile({ [each.id]: each }, each.id) !== null, defaultAgent(next, there.tasks, there.conversations))
+      const nextSlot = newConversationSlot(next, hostKeys())
+      const own = from !== null || moved?.slot !== undefined ? composerId : null
+      if (!text || !shown.current || (own === null && !await swapDrafts({ host, slot: composerId }, { host: next, slot: helpDraft ? helpSlot(nextSlot, next) : nextSlot }, text.draft))) {
+        if (shown.current) showError(t('HostChoice.imagesNotMoved', { host: hostName(next) }))
+        return
+      }
+      if (own !== null) saveComposerDraft(own, text.draft)
+      // A saved agent brings its own model; only what was picked over it is looked for there.
+      const chosenHere = profile && to.profile ? pickKey ? picks[pickKey] : undefined : { model: modelId ?? undefined, effort: effort ?? undefined, serviceTier: serviceTier ?? undefined }
+      const sameAgent = to.agent === agent
+      useWindow.setState({
+        conversationDraftHost: next, conversationDraftProjects: null, conversationDraftFrom: null, draftProfileId: to.profile?.id ?? null,
+        conversationDraftCarry: {
+          text: text.draft.text, projects: projects.paths, agent: to.agent, modelProvider: to.provider, model: null, ...(helpDraft ? { productHelp: true } : {}),
+          moved: {
+            from: host,
+            projects: projects.missing.length > 0 ? projectNames(host, projects.missing) : null,
+            route: { was: routeText, agent, changed: to.changed, model: sameAgent ? chosenHere?.model ?? null : null, effort: sameAgent ? chosenHere?.effort ?? null : null, tier: sameAgent ? chosenHere?.serviceTier ?? null : null, account: sameAgent && pickedAccount !== null && to.provider === null },
+            mode: profile && to.profile ? (agent && modes[agent]) ?? null : mode,
+            rules: codingRulesSelection.disabled ? 'off' : codingRulesSelection.ruleIds !== null ? 'picked' : null, worktree, branch: startBranch, left: text.left, ...(own !== null ? { slot: own } : {})
+          }
+        }
+      })
+    } catch (error) {
+      showError(error instanceof Error ? error.message : String(error))
+    } finally {
+      if (shown.current) setMoving(false)
+    }
+  }
   const route = (
     <ModelRoutePicker
       agents={agentChoices.map((kind) => ({ value: kind, label: agentLabel(kind), icon: <AgentIcon agent={kind} />, description: agentNote(kind), level: providerOf(kind) ? undefined : quotaLevel(quotaVerdict(usage?.[kind], now, modelFor(kind))) }))}
@@ -609,6 +694,7 @@ export function ConversationDraft() {
         if (!agent || profile) return
         // Models and remembered modes differ between accounts and providers.
         const next = value || null
+        touch('route')
         setHostPreference(host, 'defaultProviders', { ...useHostPreferences.of(host).getState().defaultProviders, [agent]: next })
         setProviderId(next)
         setPicks({})
@@ -621,6 +707,7 @@ export function ConversationDraft() {
       account={accountChoice?.picked ?? ''}
       onAccount={(value) => {
         if (!agent) return
+        touch('route')
         const next = value || null
         const { [agent]: _previous, ...rest } = accountPicks
         setAccountPicks(next ? { ...rest, [agent]: next } : rest)
@@ -629,7 +716,7 @@ export function ConversationDraft() {
           return remaining
         })
       }}
-      onManage={takesProviders && !profile ? () => setSettingsOpen(true, 'model-providers') : undefined}
+      onManage={takesProviders && !profile ? () => openHostSettings(host, 'model-providers') : undefined}
       providerFixed={Boolean(profile && providerId)}
       split
       placeholder={!agent ? t('ConversationDraft.chooseAnAgent') : optionsSupported && catalog === undefined ? t('AgentModelPicker.loadingModels') : t('AgentModelPicker.agentDefaultModel')}
@@ -702,7 +789,9 @@ export function ConversationDraft() {
           </div>
           <div className="chat-dock">
             <div className="chat-dock-header chat-draft-projects">
-              <ProjectPicker projects={projectPaths.map((path) => ({ path, worktreePath: null }))} onChange={setProjectPaths} locked={busy} />
+              <HostPicker value={host} onChange={(next) => { if (next) void setHost(next) }} label={t('BackendLocation.title')} upOnly placement="above" disabled={busy || Boolean(issue)} title={issue ? t('HostChoice.fixedByIssue') : undefined} />
+              <ProjectPicker projects={projectPaths.map((path) => ({ path, worktreePath: null }))} onChange={(paths) => { touch('projects'); setProjectPaths(paths) }} locked={busy} />
+              {moved?.projects && told.projects && <ProjectsHint was={moved.projects} all={projectPaths.length === 0} />}
               {branches.options?.git && (
                 <DraftBranchPicker
                   options={branches.options}
@@ -710,9 +799,10 @@ export function ConversationDraft() {
                   worktree={inWorktree}
                   locked={busy}
                   onOpen={branches.refresh}
-                  onPick={setBranch}
+                  onPick={(ref) => { touch('branch'); setBranch(ref) }}
                 />
               )}
+              {moved?.branch && told.branch && branches.options?.git && !branches.options.refs.includes(moved.branch) && <ChangedHint now={t('HostChoice.currentBranch')} was={moved.branch.replace('refs/heads/', '')} />}
               {worktreeShown && (
                 <label
                   className="chat-draft-worktree"
@@ -730,14 +820,15 @@ export function ConversationDraft() {
                   profile={profile}
                   disabled={busy}
                   selection={codingRulesSelection}
-                  onChange={setCodingRulesSelection}
+                  onChange={(next) => { touch('rules'); setCodingRulesSelection(next) }}
                 />
               )}
+              {moved?.rules === 'picked' && told.rules && rulesEnabled && <ChangedHint now={t('HostChoice.defaultRules')} was={t('HostChoice.theseRules')} />}
             </div>
             <div
               className="chat-input-card"
               data-tour-target="composer"
-              data-working={busy || undefined}
+              data-working={starting || undefined}
               onDragOver={files.onDragOver}
               onDropCapture={files.onDropCapture}
             >
@@ -770,6 +861,7 @@ export function ConversationDraft() {
               <div className="chat-options">
                 {(imagesSupported || files.picksFiles) && <ChatAddMenu disabled={busy} onAdd={attached.add} onFiles={files.picksFiles ? files.addPicked : undefined} />}
                 {route}
+                {routeNow && moved?.route && <ChangedHint now={routeNow} was={moved.route.was} />}
                 {agent && optionsSupported && catalogResult === null && !provider && <ModelsUnavailableNote agent={agent} />}
                 <span className="chat-dock-spacer" />
                 {agent && optionsSupported && (
@@ -786,19 +878,21 @@ export function ConversationDraft() {
                     onChange={(value) => {
                       const picked = ChatPermissionMode.safeParse(value)
                       if (!picked.success) return
+                      touch('mode')
                       setModes({ ...modes, [agent]: picked.data })
                       if (issue) setHostPreference(host, 'investigationModes', { ...investigationModes, [agent]: picked.data })
                       else remember({ mode: picked.data })
                     }}
                   />
                 )}
+                {agent && mode && moved?.mode && told.mode && mode !== moved.mode && !catalogLoading && <ChangedHint now={modeLabel(agent, mode)} was={modeLabel(moved.route?.agent ?? agent, moved.mode)} />}
                 <PromptEnhanceButton enhance={enhance} />
                 <VoiceInputButton voice={voice} />
                 <button
                   type="button"
                   className="chat-input-button" data-tooltip-side="top-end"
                   aria-label={sendLabel}
-                  data-tooltip={busy && agent ? (issue ? t('ConversationDraft.readingIssueAndStarting', { value1: agentLabel(agent) }) : inWorktree ? t('ConversationDraft.creatingWorktreeAndStarting', { value1: agentLabel(agent) }) : t('ChatComposer.starting', { value1: agentLabel(agent) })) : issue ? investigateLabel : sendLabel}
+                  data-tooltip={starting && agent ? (issue ? t('ConversationDraft.readingIssueAndStarting', { value1: agentLabel(agent) }) : inWorktree ? t('ConversationDraft.creatingWorktreeAndStarting', { value1: agentLabel(agent) }) : t('ChatComposer.starting', { value1: agentLabel(agent) })) : issue ? investigateLabel : sendLabel}
                   disabled={!canSend}
                   onClick={() => void send()}
                 >
@@ -806,6 +900,7 @@ export function ConversationDraft() {
                 </button>
               </div>
             </div>
+            {moved && moved.left.length > 0 && <p className="chat-draft-permission-note" role="status">{leftNote(host, moved.left)}</p>}
             {helpDraft && !helpEnabled && <p className="chat-draft-permission-note" role="status">{t('ProductHelp.disabled')}</p>}
             {waitingForPermission && (
               <p className="chat-draft-permission-note" role="status">

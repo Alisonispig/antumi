@@ -1,4 +1,5 @@
 import type { ConnectedHost, HostKey } from '../../shared/backend-location'
+import type { StatusLevel } from './components/RowStatus'
 import { useBackendLocation } from './backend-location-state'
 import { t } from './i18n'
 
@@ -25,5 +26,15 @@ export function hostStatus(host: ConnectedHost): string {
     case 'up': return t('BackendLocation.stateUp')
     case 'interrupted': return t('BackendLocation.stateInterrupted')
     case 'failed': return t('BackendLocation.stateFailed')
+  }
+}
+
+export function hostLevel(host: ConnectedHost): StatusLevel {
+  switch (host.state) {
+    case 'off': return 'muted'
+    case 'starting': return 'progress'
+    case 'up': return host.mismatch ? 'warning' : 'ok'
+    case 'interrupted': return 'warning'
+    case 'failed': return 'danger'
   }
 }
