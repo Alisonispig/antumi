@@ -96,7 +96,7 @@ it('keeps every section for an agent that only answers on chat platforms, pointi
   expect(markup).toContain('只在聊天平台上回答的智能体没有常驻会话。')
   expect(markup).toContain('去「平台接入」')
   // Who it is for is set among its chat platforms, not at the top of its configuration.
-  expect(markup.indexOf('这个智能体给谁用')).toBeGreaterThan(markup.indexOf('它做什么'))
+  expect(markup.indexOf('只在聊天平台上用')).toBeGreaterThan(markup.indexOf('它做什么'))
 })
 
 it('says an agent cannot take library skills rather than offer a picker that does nothing, and marks a picked skill that is gone', () => {

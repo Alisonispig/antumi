@@ -12,7 +12,9 @@ const StoredData = ChannelFields.omit({ profileId: true, platform: true }).exten
   taskCards: TaskCards.nullable().optional().catch(null),
   tenant: z.string().nullable().catch(null),
   tenantName: z.string().nullable().catch(null),
-  botUserId: z.string().nullable().catch(null)
+  botUserId: z.string().nullable().catch(null),
+  // The paired owner, and the workspace and bot they paired with (channel-askers.ts).
+  owner: z.object({ user: z.string(), pairedAt: z.number(), tenant: z.string().nullable(), botUserId: z.string().nullable() }).nullable().optional().catch(null)
 })
 export type StoredChannel = z.infer<typeof StoredData> & { id: string; profileId: string; platform: ChannelPlatform; createdAt: number; updatedAt: number }
 
@@ -206,13 +208,15 @@ export class ChannelStore {
   }
 
   // Takes the question if the day still has room for it, counting and adding in one step so two at
-  // once cannot both take the last place. What was turned away does not count.
-  reserve(row: StoredRequest, limits: { perUser: number; total: number }, onAccepted: () => void = () => {}): 'ok' | 'user' | 'total' {
+  // once cannot both take the last place. What was turned away does not count, nor does what the
+  // owner asks, which no limit holds.
+  reserve(row: StoredRequest, limits: { perUser: number; total: number; owner?: string | null }, onAccepted: () => void = () => {}): 'ok' | 'user' | 'total' {
     this.db.exec('BEGIN IMMEDIATE')
     try {
       const count = (asker: string | null) => Number(this.db.prepare(`SELECT COUNT(*) AS n FROM channel_requests WHERE channel_id = ? AND day = ? AND state != 'refused' ${asker === null ? '' : 'AND asker = ?'}`)
         .get(...(asker === null ? [row.channelId, row.day] : [row.channelId, row.day, asker]))?.n ?? 0)
-      const verdict = count(row.asker) >= limits.perUser ? 'user' : count(null) >= limits.total ? 'total' : 'ok'
+      const verdict = row.asker === limits.owner ? 'ok'
+        : count(row.asker) >= limits.perUser ? 'user' : count(null) - (limits.owner ? count(limits.owner) : 0) >= limits.total ? 'total' : 'ok'
       this.insertRequest(verdict === 'ok' ? row : { ...row, state: 'refused', refusal: 'quota' })
       if (verdict === 'ok') onAccepted()
       this.db.exec('COMMIT')

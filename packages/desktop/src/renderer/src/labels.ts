@@ -417,6 +417,7 @@ const REASON_WITH_DETAIL: Record<string, string> = localized(() => ({
   'markdown-url-failed': t('AgentMarkdown.urlFailed'),
   'channel-project-not-recent': t('labels.channelProjectNotRecent'),
   'channel-wecom-duplicate': t('labels.channelWecomDuplicate'),
+  'channel-not-connected': t('labels.channelNotConnected'),
   'channel-credential-invalid': t('labels.channelCredentialInvalid'),
   'pull-request-cut-loose-open': t('PullRequest.cutLooseOpen'),
   'skills-none-found': t('labels.noUsableSkillsFoundSkillsNameSkillMd'),

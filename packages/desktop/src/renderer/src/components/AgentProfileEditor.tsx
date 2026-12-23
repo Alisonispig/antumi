@@ -1,6 +1,6 @@
 import { SupportActions } from './ContactAuthor'
 import { Fragment, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { agentDescriptor, agentMode, MAX_CALLABLE_TARGETS, agentSupportsReadOnly, AgentProfileFields, DELEGATION_MODES, AGENT_KINDS, delegatesUnattended, forChannels, allowsChannels, unattendedPermission, savesMemoryDirectly, takesWork, rerolledAvatar, type AgentKind, type AgentProfile, type DelegationMode, type SkillRef, type SkillRepo } from '@antumi/protocol'
+import { agentDescriptor, agentMode, MAX_CALLABLE_TARGETS, agentSupportsReadOnly, AgentProfileFields, DELEGATION_MODES, AGENT_KINDS, delegatesUnattended, forChannels, channelOpenings, unattendedPermission, savesMemoryDirectly, takesWork, rerolledAvatar, type AgentKind, type AgentProfile, type DelegationMode, type SkillRef, type SkillRepo } from '@antumi/protocol'
 import { agentDefaultModelChoice, useAgentCatalogState } from '../agent-models'
 import { agentProfileTemplateModel, startingAgent, type AgentProfileTemplate } from '../agent-profile-templates'
 import { draftAskers, draftedText, redrafted, redraftOverwrites, requestAgentProfileDraft, type DraftFailure } from '../agent-profile-drafting'
@@ -242,7 +242,6 @@ export function AgentProfileEditor({ profile, seed, template, copyFrom, imported
     newAgentConversation(saved.id)
   }
   const agents = installed.includes(fields.agent) ? installed : [fields.agent, ...installed]
-  const onPlatform = channels.some((channel) => channel.profileId === profile?.id)
   const channelsSupported = useChannelsSupported()
   const audience = fields.audience ?? 'user'
   const toChannels = audience === 'channels'
@@ -252,7 +251,7 @@ export function AgentProfileEditor({ profile, seed, template, copyFrom, imported
   // has no tools, mode or memory of its own to set.
   const channelOpen = useChannelOpenSupported()
   const ownedChannels = channels.filter((channel) => channel.profileId === profile?.id)
-  const opened = channelOpen && ownedChannels.some((channel) => channel.open === true)
+  const opened = channelOpen && ownedChannels.some((channel) => channelOpenings(channel).includes(true))
   const lockedDown = toChannels && !opened
   const antumiMcp = agentDescriptor(fields.agent).capabilities.antumiMcp !== false
   const targets = [
@@ -276,8 +275,19 @@ export function AgentProfileEditor({ profile, seed, template, copyFrom, imported
   // Adds or drops a run of targets at once; what is past the limit stays unselected.
   const withTargets = (selected: readonly string[], ids: readonly string[], on: boolean) =>
     on ? [...selected, ...ids.filter((id) => !selected.includes(id))].slice(0, MAX_CALLABLE_TARGETS) : selected.filter((id) => !ids.includes(id))
+  // Connecting it is what lets it answer there, and taking its last connection off gives it back to
+  // the user alone. Saved at once, as connections are; the page is clean then (the fieldset below).
+  const useOn = async (next: 'user' | 'both') => {
+    if (!profile) return false
+    const saved = await perform((rpc) => rpc.call('agentProfiles.save', { ...fields, audience: next, id: profile.id }))
+    if (!saved) return false
+    useCore.setState((state) => ({ agentProfiles: { ...state.agentProfiles, [saved.id]: saved } }))
+    draft.commit(saved, saved.id)
+    onSaved(saved)
+    return true
+  }
   // An agent for a chat platform is one its agent kind can run on each of its connections as set.
-  const opens = channelOpen ? ownedChannels.map((channel) => channel.open === true) : null
+  const opens = channelOpen ? ownedChannels.flatMap((channel) => channelOpenings(channel)) : null
   const blocker = channelsEnabled ? channelBlocker(fields, opens) : null
   const platformUnsupported = blocker !== null
   const problem = error ?? (blocker ? channelBlockerText(blocker, channelOpen) : readOnlyUnsupported ? t('AgentTemplates.readOnlyUnsupported') : null)
@@ -341,14 +351,14 @@ export function AgentProfileEditor({ profile, seed, template, copyFrom, imported
   })
   const activity = {
     home: !toChannels && home !== null, work: work !== null && hasWork(work), routines: routines > 0,
-    channels: channelsEnabled && (ownedChannels.length > 0 || threads.length > 0)
+    channels: ownedChannels.length > 0 || threads.length > 0
   }
   const configDetail = lockedDown ? t('ProfileEditor.platformOnly')
     : [t(fields.capability === 'develop' ? 'ProfileEditor.develops' : 'ProfileEditor.readOnly'), coordinating && t('ProfileEditor.dispatchOnly'), modeSummary].filter(Boolean).join(' · ')
   const homeDetail = toChannels ? t('ProfileEditor.platformOnly') : !profile ? t('ProfileEditor.afterSaving') : home ? conversationState(home).label : t('ProfileEditor.homeNone')
   const workDetail = !working ? t('ProfileEditor.afterSaving') : workSummary || t('ProfileEditor.workIdle')
   const routinesDetail = toChannels ? t('ProfileEditor.platformOnly') : !profile ? t('ProfileEditor.afterSaving') : routines > 0 ? t('ProfileEditor.routineCount', { count: routines }) : t('ProfileEditor.none')
-  const channelsDetail = !channelsEnabled ? t('ProfileEditor.notEnabled') : !profile ? t('ProfileEditor.afterSaving')
+  const channelsDetail = !profile ? t('ProfileEditor.afterSaving')
     : [ownedChannels.length > 0 ? t('ProfileEditor.connectionCount', { count: ownedChannels.length }) : t('ProfileEditor.none'), threadsWaiting > 0 && t('ProfileEditor.workWaiting', { count: threadsWaiting })].filter(Boolean).join(' · ')
   const nav: Record<ProfileEditorSection, { title: string; detail: string; icon: typeof PersonIcon }> = {
     config: { title: t('ProfileEditor.config'), detail: configDetail, icon: SlidersIcon },
@@ -511,16 +521,6 @@ export function AgentProfileEditor({ profile, seed, template, copyFrom, imported
       </ListRow>}
     </div>}
   </>
-  const audienceChoice = <div className="profile-editor-audience" role="group" aria-label={t('AgentProfiles.audience')}>
-    {([['user', PersonIcon, 'AgentProfiles.audienceUser', 'AgentProfiles.audienceUserHint', null], ['channels', GroupChatIcon, 'AgentProfiles.audienceChannels', 'AgentProfiles.audienceChannelsHint', 'AgentProfiles.audienceChannelsDetail']] as const).map(([value, Icon, title, hint, detail]) =>
-      <button key={value} type="button" role="checkbox" aria-checked={value === 'user' ? !toChannels : channelsEnabled} className="profile-editor-entry" disabled={busy || (audience === value) || (onPlatform && value === 'channels' && channelsEnabled)}
-        title={onPlatform && value === 'channels' ? t('AgentProfiles.audienceLocked') : undefined} data-tooltip={detail ? t(channelOpen ? 'AgentProfiles.audienceChannelsOpenDetail' : detail) : t(hint)}
-        onClick={() => setFields({ ...fields, audience: audience === 'both' ? (value === 'user' ? 'channels' : 'user') : 'both' })}>
-        <span className="profile-editor-entry-icon"><Icon /></span>
-        <span className="profile-editor-entry-text"><strong>{t(title)}</strong></span>
-        <span className="profile-editor-entry-check" aria-hidden="true"><CheckIcon /></span>
-      </button>)}
-  </div>
   return <div className="squad-page-body profile-editor" data-creating={creating || undefined} onKeyDown={(event) => { if (event.target instanceof HTMLElement && event.target.closest('dialog')) return; if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') { event.preventDefault(); if (!busy && (draft.dirty || !profile)) event.currentTarget.querySelector('form')?.requestSubmit() } }}>
     {profile && <header className="profile-editor-summary">
       <div className="profile-editor-face">
@@ -618,17 +618,14 @@ export function AgentProfileEditor({ profile, seed, template, copyFrom, imported
     </section>
   </div>}
   {!creating && channelsSupported && <div hidden={section !== 'channels'} className="profile-editor-connections">
-    <section ref={usage} className="profile-editor-section">
-      <div className="profile-editor-section-heading"><h3>{t('AgentProfiles.audience')}</h3></div>
-      {audienceChoice}
-      {!channelsEnabled && <p className="profile-editor-note">{t('ProfileEditor.platformOffNote')}</p>}
-    </section>
-    {channelsEnabled && <>
-      {profile && (draft.dirty || !allowsChannels(profile)) && <p className="profile-editor-note">{t('ProfileEditor.saveBeforeConnect')}</p>}
-      <fieldset className="profile-editor-connection" disabled={draft.dirty || busy} aria-label={t('ProfileEditor.channels')}><AgentChannels profileId={profile && allowsChannels(profile) ? profile.id : null} agent={profile?.agent ?? fields.agent} hasProvider={Boolean(profile ? profile.modelProvider : fields.modelProvider)}
+      {profile && draft.dirty && <p className="profile-editor-note">{t('ProfileEditor.saveBeforeConnect')}</p>}
+      <fieldset className="profile-editor-connection" disabled={draft.dirty || busy} aria-label={t('ProfileEditor.channels')}><AgentChannels profileId={profile?.id ?? null} connects={channelsEnabled} onUse={useOn} agent={profile?.agent ?? fields.agent} hasProvider={Boolean(profile ? profile.modelProvider : fields.modelProvider)}
         capability={profile?.capability ?? fields.capability} blocker={channelBlocker(profile ?? fields, opens)} how={openChannelRunText(profile ?? fields)} /></fieldset>
+      {(ownedChannels.length > 0 || toChannels) && <section ref={usage} className="profile-editor-only-channels">
+        <div><h4 id={`${formId}-only-channels`}>{t('ProfileEditor.onlyChannels')}</h4><p>{t('ProfileEditor.onlyChannelsHint')}</p></div>
+        <Toggle labelId={`${formId}-only-channels`} checked={toChannels} onChange={(on) => setFields({ ...fields, audience: on ? 'channels' : ownedChannels.length > 0 ? 'both' : 'user' })} />
+      </section>}
       <AgentChannelThreads work={work} />
-    </>}
   </div>}
   {!creating && memoryOn && <div hidden={section !== 'memory'}>{remembering ? <AgentMemories profile={remembering} settings={memoryWrite} />
     : <section className="profile-editor-section"><div className="profile-editor-section-heading"><h3>{t('ProfileEditor.memory')}<InfoTip text={t('AgentMemories.hint')} /></h3></div>{memoryWrite}<p className="profile-editor-note">{t('ProfileEditor.afterSaving')}</p></section>}</div>}

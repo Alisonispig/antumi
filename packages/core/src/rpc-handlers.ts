@@ -882,6 +882,8 @@ export function createRpcHandlers(
       finally { savingChannels.delete(input) }
     },
     'channels.remove': ({ id }) => channelService().remove(id),
+    'channels.pairOwner': ({ id }) => channelService().pairOwner(id),
+    'channels.unpairOwner': ({ id }) => channelService().unpairOwner(id),
     'channels.requests': ({ channelId, before, limit }) => channelService().requests(channelId, before ?? null, limit),
     'channels.readiness': () => channelService().readiness(),
     'channels.toolCalls': ({ requestId }) => channelService().toolCalls(requestId),

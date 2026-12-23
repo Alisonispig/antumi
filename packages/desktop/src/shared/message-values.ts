@@ -506,6 +506,7 @@ export interface MessageValues {
   "labels.semicolonSeparator": NoValues
   "labels.parenthesized": { text: unknown }
   "labels.holdsOtherWorktrees": NoValues
+  "labels.channelNotConnected": NoValues
   "AgentCoordinator.workMode": NoValues
   "AgentCoordinator.hands": NoValues
   "AgentCoordinator.coordinates": NoValues
@@ -788,6 +789,33 @@ export interface MessageValues {
   "AgentChannels.scopeAskers": { count: unknown }
   "AgentChannels.scopeDaily": { count: unknown }
   "AgentChannels.none": NoValues
+  "AgentChannels.stepRunHintOwner": NoValues
+  "AgentChannels.runOwner": NoValues
+  "AgentChannels.runOthers": NoValues
+  "AgentChannels.runOwnerOpenHint": { how: unknown }
+  "AgentChannels.runOwnerUnpaired": NoValues
+  "AgentChannels.eachLineOwner": { how: unknown }
+  "AgentChannels.ownerChip": { run: unknown }
+  "AgentChannels.othersChip": { run: unknown }
+  "AgentChannels.usersOthers": NoValues
+  "AgentChannels.ownerMayAsk": NoValues
+  "AgentChannels.cardHandlers": NoValues
+  "AgentChannels.cardHandlersHint": NoValues
+  "AgentChannels.cardHandlersMissing": NoValues
+  "AgentChannels.ownerPaired": NoValues
+  "AgentChannels.ownerUnpaired": NoValues
+  "AgentChannels.ownerUnpairedHint": NoValues
+  "AgentChannels.ownerConnectFirst": NoValues
+  "AgentChannels.ownerPair": NoValues
+  "AgentChannels.ownerRepair": NoValues
+  "AgentChannels.ownerUnpair": NoValues
+  "AgentChannels.ownerUnpairConfirm": NoValues
+  "AgentChannels.pairSend": { platform: unknown }
+  "AgentChannels.pairLeft": { time: unknown }
+  "AgentChannels.pairOpens": { how: unknown }
+  "AgentChannels.pairLocked": NoValues
+  "AgentChannels.pairExpired": NoValues
+  "AgentChannels.pairAgain": NoValues
   "ProfileEditor.work": NoValues
   "ProfileEditor.workIdle": NoValues
   "ProfileEditor.none": NoValues
@@ -805,7 +833,6 @@ export interface MessageValues {
   "ProfileEditor.platformUnattendedUnsupported": NoValues
   "ProfileEditor.channels": NoValues
   "ProfileEditor.navigation": NoValues
-  "ProfileEditor.notEnabled": NoValues
   "ProfileEditor.connectionCount": { count: number | string }
   "ProfileEditor.localAvailable": NoValues
   "ProfileEditor.platformOnly": NoValues
@@ -880,7 +907,6 @@ export interface MessageValues {
   "ProfileEditor.createHint": NoValues
   "ProfileEditor.tryPrompt": NoValues
   "ProfileEditor.goTo": { section: unknown }
-  "ProfileEditor.platformOffNote": NoValues
   "ProfileEditor.memory": NoValues
   "ProfileEditor.memoryOff": NoValues
   "ProfileEditor.memoryCount": { count: number | string }
@@ -891,6 +917,8 @@ export interface MessageValues {
   "ProfileEditor.selectGroup": NoValues
   "ProfileEditor.clearGroup": NoValues
   "ProfileEditor.targetLimit": { count: unknown }
+  "ProfileEditor.onlyChannels": NoValues
+  "ProfileEditor.onlyChannelsHint": NoValues
   "AgentRoutines.hint": NoValues
   "AgentRoutines.none": NoValues
   "AgentRoutines.create": NoValues
@@ -966,7 +994,6 @@ export interface MessageValues {
   "ConversationHandoff.hint": NoValues
   "ConversationHandoff.submit": NoValues
   "AgentProfiles.archiveWithRoutines": { name: unknown; count: number | string }
-  "AgentProfiles.audienceChannelsOpenDetail": NoValues
   "AgentProfiles.archiveSelectedQuestion": { count: unknown }
   "AgentProfiles.createSubtitle": NoValues
   "AgentProfiles.restart": NoValues
@@ -1092,13 +1119,6 @@ export interface MessageValues {
   "AgentProfiles.summaryAwaiting": { count: unknown }
   "AgentProfiles.summaryDone": { count: unknown }
   "AgentProfiles.summaryFailed": { count: unknown }
-  "AgentProfiles.audience": NoValues
-  "AgentProfiles.audienceUser": NoValues
-  "AgentProfiles.audienceChannels": NoValues
-  "AgentProfiles.audienceUserHint": NoValues
-  "AgentProfiles.audienceChannelsHint": NoValues
-  "AgentProfiles.audienceChannelsDetail": NoValues
-  "AgentProfiles.audienceLocked": NoValues
   "AgentProfiles.channelsRunHint": NoValues
   "AgentProfiles.discussions": NoValues
   "AgentProfiles.deleteSelected": NoValues
