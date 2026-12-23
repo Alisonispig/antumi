@@ -1,5 +1,4 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AgentProfile, Squad, SquadRun, Task, createRpcClient, type Conversation, type RpcConnection } from '@antumi/protocol'
 import { actionableItems, attentionCount, noticesBetween } from './attention'
@@ -14,11 +13,13 @@ import { SquadsEntry, SquadsView } from './components/Squads'
 import { useConfirmDialog } from './confirm-dialog'
 import { grantBypass, SquadWorkPanel } from './components/SquadWorkPanel'
 import { squadMemberModeSwitchable } from './components/ChatOptionsBar'
-import { TEST_HOST, seedTask, testCore } from './test-host'
+import { TEST_HOST, seedTask, testCore, renderToStaticMarkup } from './test-host'
 
 vi.mock('./core-store', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./core-store')>()
-  return { ...actual, useSquadsSupported: () => actual.useCore.getState().rpc?.features.includes('squads') ?? false, useSquadMemberModesSupported: () => actual.useCore.getState().rpc?.features.includes('squad-member-modes') ?? false, useCore: Object.assign((selector: (state: import('./core-store').CoreState) => unknown) => selector(actual.useCore.getState()), actual.useCore) }
+  const { coreOf } = await import('./hosts')
+  const live = () => coreOf('local').getState()
+  return { ...actual, useSquadsSupported: () => live().rpc?.features.includes('squads') ?? false, useSquadMemberModesSupported: () => live().rpc?.features.includes('squad-member-modes') ?? false, useCore: (selector: (state: import('./core-store').CoreState) => unknown) => selector(live()) }
 })
 
 vi.mock('./window-store', async (importOriginal) => {

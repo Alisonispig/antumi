@@ -1,12 +1,11 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import type { SourceDescriptor, SourceInstanceInfo } from '@antumi/protocol'
 import { useWindow } from '../window-store'
 import { setLocale } from '../i18n'
 import { SourceSettingsList, sourceRowStatus } from './SourceSettingsList'
-import { testCore } from '../test-host'
+import { testCore, renderToStaticMarkup } from '../test-host'
 
 vi.hoisted(() => {
   const matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} })

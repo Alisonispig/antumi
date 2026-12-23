@@ -1,5 +1,4 @@
 import { createElement, isValidElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import type { StateCreator } from 'zustand'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AgentProfile, createRpcClient, type ChatCatalog, type ConversationConfiguration, type ModelProvider, type RpcConnection } from '@antumi/protocol'
@@ -12,7 +11,7 @@ import { usePreferences } from '../preferences'
 import { ChatPicker } from './ChatPicker'
 import { ModelRoutePicker } from './ModelRoutePicker'
 import { ConversationDraft, initialDraftPicks, resolveDraftModel, resolveDraftPermissionMode } from './ConversationDraft'
-import { testCore } from '../test-host'
+import { testCore, renderToStaticMarkup } from '../test-host'
 
 const captured = vi.hoisted(() => ({ elements: [] as unknown[], chooseMode: null as string | null, chooseAccount: null as string | null }))
 const mountedDraft = vi.hoisted(() => ({

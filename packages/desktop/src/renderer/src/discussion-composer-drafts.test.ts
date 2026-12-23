@@ -1,5 +1,4 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { createRpcClient, Discussion, type RpcConnection } from '@antumi/protocol'
@@ -26,7 +25,7 @@ import { DiscussionView } from './components/DiscussionView'
 import { useWindow } from './window-store'
 import { discussionComposerDraft, EMPTY_DISCUSSION_DRAFT, saveDiscussionComposerDraft, sendDiscussionDraft, uploadDiscussionDraft, useDiscussionComposer } from './discussion-composer-drafts'
 import { setLocale } from './i18n'
-import { testCore } from './test-host'
+import { testCore, renderToStaticMarkup } from './test-host'
 
 const IMAGE = { id: `${'a'.repeat(64)}.png`, width: 640, height: 480 }
 const TEXT_FILE = { id: `${'b'.repeat(64)}.discussion-text`, name: 'spec.md' }

@@ -1,5 +1,4 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { AgentCall, AgentMemory, CallerQuestion, ChatItem, createRpcClient, Task, type Conversation, type ConversationDoing, type RpcConnection } from '@antumi/protocol'
@@ -18,7 +17,7 @@ import { ChatDelegationCard } from './ChatDelegationCard'
 import { ChatDelegationGroup } from './ChatDelegationGroup'
 import { ConversationView } from './ConversationView'
 import { ConversationPaneContext } from './conversation-pane'
-import { testCore } from '../test-host'
+import { testCore, renderToStaticMarkup } from '../test-host'
 
 vi.mock('../agent-calls', async (importOriginal) => ({
   ...await importOriginal<typeof import('../agent-calls')>(),

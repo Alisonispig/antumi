@@ -1,10 +1,9 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { EMPTY_FILE_TABS, fileScopeKey, openedFile, useFileTabs } from '../file-tabs'
 import { FileEditor } from './FileEditor'
-import { TEST_HOST } from '../test-host'
+import { TEST_HOST, renderToStaticMarkup } from '../test-host'
 
 vi.hoisted(() => {
   vi.stubGlobal('window', { antumi: undefined, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }), addEventListener() {}, removeEventListener() {} })

@@ -2,7 +2,7 @@ import type { AutoInvestigationRun } from '@antumi/protocol'
 import { quotaAlertText } from '@antumi/protocol'
 import { getLocale, t } from './i18n'
 import { attentionCount, newSquadQuestions, noticesBetween, unseenConversations, type Notice } from './attention'
-import { openConversationTarget, selectTask, setInboxOpen, useCore } from './core-store'
+import { openConversationTarget, selectTask, setInboxOpen, type CoreState } from './core-store'
 import { openUsageCard, setInboxTab, setInspectorOpen, setRoutinesOpen, setSettingsOpen, setTaskInspectorTab } from './window-store'
 import { pluginNotice } from './plugin-notification'
 import { prNoticesBetween } from './pr-notices'
@@ -200,7 +200,7 @@ function tellRework(runs: readonly AutoInvestigationRun[]): void {
 
 // The latest runs of every source with automation on, read again after a reconnect; a source that
 // cannot be read is left for the next time.
-async function catchUpRework(state: ReturnType<typeof useCore.getState>): Promise<void> {
+async function catchUpRework(state: CoreState): Promise<void> {
   const rpc = state.rpc
   if (!rpc) return
   const instances = (state.sources ?? []).flatMap((source) => source.instances.filter((entry) => entry.autoInvestigation?.config.enabled).map((entry) => ({ provider: source.provider, instance: entry.instance })))

@@ -1,5 +1,4 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import type { AgentAccount, AgentKind, AgentUsage, Environment, EnvironmentCheck } from '@antumi/protocol'
@@ -8,7 +7,7 @@ import { usePreferences } from '../preferences'
 import { UsageSettings } from './UsageSettings'
 import { accountPickerOptions } from './AccountPicker'
 import { AgentAccountSettings } from './AgentAccountSettings'
-import { testCore } from '../test-host'
+import { testCore, renderToStaticMarkup } from '../test-host'
 
 vi.mock('zustand', async (original) => {
   const actual = await original<typeof import('zustand')>()

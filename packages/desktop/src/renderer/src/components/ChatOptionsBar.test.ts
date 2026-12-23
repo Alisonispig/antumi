@@ -1,5 +1,4 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRpcClient, type ChatItem, type Conversation } from '@antumi/protocol'
 import { useAgentCatalog } from '../agent-models'
@@ -7,7 +6,7 @@ import { useWindow } from '../window-store'
 import { t } from '../i18n'
 import { ChatOptionsBar, effortOption, serviceTierOptions, switchesProvider } from './ChatOptionsBar'
 import type { ComposerHandoff } from './ChatHandoff'
-import { testCore } from '../test-host'
+import { testCore, renderToStaticMarkup } from '../test-host'
 
 vi.mock('../agent-models', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../agent-models')>()
@@ -24,8 +23,8 @@ vi.mock('../agent-models', async (importOriginal) => {
 })
 vi.mock('../core-store', async (importOriginal) => {
   const store = await importOriginal<typeof import('../core-store')>()
-  const useCore = Object.assign(<T>(select: (state: ReturnType<typeof store.useCore.getState>) => T) => select(store.useCore.getState()), store.useCore)
-  return { ...store, useCore }
+  const { coreOf } = await import('../hosts')
+  return { ...store, useCore: <T>(select: (state: import('../core-store').CoreState) => T) => select(coreOf('local').getState()) }
 })
 
 const conversation: Conversation = {

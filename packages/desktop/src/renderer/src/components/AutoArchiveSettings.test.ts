@@ -1,10 +1,9 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { useWindow } from '../window-store'
 import { AutoArchiveSettings } from './AutoArchiveSettings'
-import { testCore } from '../test-host'
+import { testCore, renderToStaticMarkup } from '../test-host'
 
 vi.mock('zustand', async (original) => {
   const actual = await original<typeof import('zustand')>()

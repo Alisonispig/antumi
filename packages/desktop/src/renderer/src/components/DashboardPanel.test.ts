@@ -1,12 +1,11 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { DASHBOARD_HISTORY_DAYS, type AgentKind, type DashboardStats, type UsageHistory, type UsageTotals } from '@antumi/protocol'
 import { useWindow } from '../window-store'
 import { useDashboardReport, type DashboardSnapshot } from '../usage-report'
 import { DashboardPanel } from './DashboardPanel'
-import { testCore } from '../test-host'
+import { testCore, renderToStaticMarkup } from '../test-host'
 
 vi.mock('../usage-report', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../usage-report')>()),

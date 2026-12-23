@@ -1,8 +1,8 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { describeBrowserPage, type ChatItem } from '@antumi/protocol'
 import { ChatBrowserCard, ChatBrowserRun } from './ChatBrowserCard'
+import { renderToStaticMarkup } from '../test-host'
 
 const opened = vi.hoisted(() => new Set<string>())
 vi.mock('../appearance', () => ({ isDarkTheme: () => false, onThemeChange: () => () => {} }))

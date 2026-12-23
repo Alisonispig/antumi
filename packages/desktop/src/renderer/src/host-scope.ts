@@ -1,14 +1,10 @@
 import { createContext, createElement, useCallback, useContext, useRef, useSyncExternalStore, type ReactElement, type ReactNode } from 'react'
 import type { HostKey } from '../../shared/backend-location'
 import type { CoreState } from './host-store'
-import { coreOf, hostKeys, registerHost, subscribeHosts } from './hosts'
+import { coreOf, hostKeys, subscribeHosts } from './hosts'
 import { useWindow, type WindowState } from './window-store'
 
 const ScopeContext = createContext<HostKey | null>(null)
-
-// While code outside React still reads the one host without naming it: goes once nothing does.
-const SOLE_HOST: HostKey = 'local'
-const sole = registerHost(SOLE_HOST)
 
 // Everything under it belongs to one host: what useCore reads there, and where its actions go.
 export function HostScope({ host, children }: { host: HostKey; children?: ReactNode }): ReactElement {
@@ -16,14 +12,16 @@ export function HostScope({ host, children }: { host: HostKey; children?: ReactN
 }
 
 export function useHostKey(): HostKey {
-  return useContext(ScopeContext) ?? SOLE_HOST
+  const host = useContext(ScopeContext)
+  if (host === null) throw new Error('no HostScope around this component')
+  return host
 }
 
 // What the host of the nearest HostScope says.
-export const useCore = Object.assign(function useCore<T>(select: (state: CoreState) => T): T {
+export function useCore<T>(select: (state: CoreState) => T): T {
   const useHostStore = coreOf(useHostKey())
   return useHostStore(select)
-}, { getState: sole.getState, setState: sole.setState, subscribe: sole.subscribe, getInitialState: sole.getInitialState })
+}
 
 // What a component derives from what the window shows and what its host says together, as the task of
 // the selected id is. The two stores change one after the other, so this reads both when it draws; as

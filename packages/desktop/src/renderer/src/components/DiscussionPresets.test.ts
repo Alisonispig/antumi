@@ -1,5 +1,4 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { DiscussionPreset, createRpcClient, type ChatCatalog, type ModelProvider, type RpcConnection } from '@antumi/protocol'
@@ -13,7 +12,7 @@ import {
   resolveMemberModelState
 } from './DiscussionMemberModelPicker'
 import { PresetEditor, presetEditorHeaderBack } from './DiscussionPresets'
-import { testCore } from '../test-host'
+import { testCore, renderToStaticMarkup } from '../test-host'
 
 vi.hoisted(() => {
   const matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} })

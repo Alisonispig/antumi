@@ -7,7 +7,7 @@ import { endFeatureTour, startFeatureTour, useFeatureTour } from '../feature-tou
 import { DEFAULT_PREFERENCES, usePreferences } from '../preferences'
 import { useFirstRunSetup } from '../setup-controller'
 import { FeatureTour } from './FeatureTour'
-import { TEST_HOST, testCore } from '../test-host'
+import { TEST_HOST, inTestHost, testCore } from '../test-host'
 
 type Rect = { left: number; top: number; width: number; height: number }
 type Listener = (event?: unknown) => void
@@ -214,7 +214,7 @@ const mount = async () => {
     container = document.createElement('div')
     document.body.appendChild(container)
     root = createRoot(container)
-    root.render(createElement(FirstRun))
+    root.render(inTestHost(createElement(FirstRun)))
   })
 }
 const frames = async (count: number) => {

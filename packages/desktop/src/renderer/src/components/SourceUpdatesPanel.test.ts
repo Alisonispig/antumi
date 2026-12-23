@@ -1,5 +1,4 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import type { StateCreator } from 'zustand'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRpcClient, Task, type Conversation, type RpcConnection, type SourceUpdateSummary } from '@antumi/protocol'
@@ -11,7 +10,7 @@ import { TaskInspector } from './TaskInspector'
 import { useConversationPanel } from './ConversationView'
 import { conversationSurface } from './chat-surface'
 import { ChatIcon, SourceIcon } from './icons'
-import { TEST_HOST, testCore } from '../test-host'
+import { TEST_HOST, testCore, renderToStaticMarkup } from '../test-host'
 
 vi.hoisted(() => {
   vi.stubGlobal('window', { antumi: undefined, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) })

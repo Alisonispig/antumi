@@ -1,5 +1,4 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { Conversation, createRpcClient, type RpcConnection, type SourceInbox, type SourceIssue } from '@antumi/protocol'
@@ -7,7 +6,7 @@ import { openConversationDraft } from '../core-store'
 import { useWindow } from '../window-store'
 import { setInboxTypeFilter } from '../source-inboxes'
 import { SourceInboxView } from './SourceInboxView'
-import { TEST_HOST, testCore } from '../test-host'
+import { TEST_HOST, testCore, renderToStaticMarkup } from '../test-host'
 
 // Read the live store instead of Zustand's fixed SSR hydration snapshot.
 vi.mock('zustand', async (importOriginal) => {

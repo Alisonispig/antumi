@@ -462,7 +462,7 @@ import { receiveDiscussionPosts, useDiscussionPosts } from '../discussions'
 import { setLocale, t } from '../i18n'
 import { DEFAULT_PREFERENCES, setPreference, usePreferences } from '../preferences'
 import { DiscussionView } from './DiscussionView'
-import { testCore } from '../test-host'
+import { inTestHost, testCore } from '../test-host'
 
 const uuid = (n: number) => `${String(n).padStart(8, '0')}-0000-4000-8000-000000000000`
 const DISC_1 = uuid(1)
@@ -574,7 +574,7 @@ function mount(element: ReturnType<typeof createElement>) {
   document.body.appendChild(container)
   root = createRoot(container)
   act(() => {
-    root?.render(element)
+    root?.render(inTestHost(element))
   })
   return container
 }
@@ -932,7 +932,7 @@ describe('DiscussionView typing performance and reactivity', () => {
     expect(firstInput.value).toBe('群聊一的草稿')
 
     // Switch to discussion 2 and type another draft.
-    act(() => { root?.render(createElement(DiscussionView, { id: DISC_2 })) })
+    act(() => { root?.render(inTestHost(createElement(DiscussionView, { id: DISC_2 }))) })
     const secondInput = host.querySelector('textarea')
     if (!(secondInput instanceof HTMLTextAreaElement)) throw new Error('Expected textarea')
     expect(secondInput.value).toBe('')
@@ -940,7 +940,7 @@ describe('DiscussionView typing performance and reactivity', () => {
     expect(secondInput.value).toBe('群聊二的草稿')
 
     // Switch back to discussion 1: original draft is restored intact.
-    act(() => { root?.render(createElement(DiscussionView, { id: DISC_1 })) })
+    act(() => { root?.render(inTestHost(createElement(DiscussionView, { id: DISC_1 }))) })
     const restoredInput = host.querySelector('textarea')
     if (!(restoredInput instanceof HTMLTextAreaElement)) throw new Error('Expected textarea')
     expect(restoredInput.value).toBe('群聊一的草稿')

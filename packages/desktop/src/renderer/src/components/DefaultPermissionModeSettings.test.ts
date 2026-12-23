@@ -1,12 +1,11 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { createRpcClient, type RpcConnection } from '@antumi/protocol'
 import { useWindow } from '../window-store'
 import { setLocale } from '../i18n'
 import { DefaultPermissionModeSettings } from './DefaultPermissionModeSettings'
-import { testCore } from '../test-host'
+import { testCore, renderToStaticMarkup } from '../test-host'
 
 const hoisted = vi.hoisted(() => ({
   select: (_value: string) => {},

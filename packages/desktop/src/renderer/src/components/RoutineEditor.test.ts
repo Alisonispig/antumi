@@ -1,5 +1,4 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { AGENT_KINDS, agentDescriptor, createRpcClient, Routine, rpcSchemas, AgentProfile, Squad, type ChatCatalog, type RpcConnection } from '@antumi/protocol'
@@ -9,7 +8,7 @@ import { usePreferences } from '../preferences'
 import { ROUTINE_TEMPLATES } from '../routine-templates'
 import { filterPickerOptions } from './ChatPicker'
 import { RoutineEditor } from './RoutineEditor'
-import { testCore } from '../test-host'
+import { testCore, renderToStaticMarkup } from '../test-host'
 
 const captured = vi.hoisted(() => ({ nodes: [] as { type: unknown; props: Record<string, unknown> }[] }))
 const catalogs = vi.hoisted(() => ({ value: undefined as ChatCatalog | null | undefined }))

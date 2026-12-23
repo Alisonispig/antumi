@@ -1,12 +1,11 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import type { StateCreator } from 'zustand'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Squad, SquadRun, Task, type Conversation } from '@antumi/protocol'
 import { useWindow } from '../window-store'
 import { setLocale } from '../i18n'
 import { RequestPopup, followRequestPopup } from './RequestPopup'
-import { testCore } from '../test-host'
+import { testCore, renderToStaticMarkup } from '../test-host'
 
 const bridge = vi.hoisted(() => ({
   wanted: (_wanted: boolean) => {}

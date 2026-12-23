@@ -1,10 +1,10 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { leftoverName, useStaleDaemon } from '../stale-daemon-state'
 import { setLocale } from '../i18n'
 import { StaleDaemonNotice } from './StaleDaemonNotice'
+import { renderToStaticMarkup } from '../test-host'
 
 vi.mock('zustand', async (original) => {
   const actual = await original<typeof import('zustand')>()

@@ -1,8 +1,8 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it, vi } from 'vitest'
 import type { Conversation } from '@antumi/protocol'
 import { ChatUsageLimitEntry, usageLimitOpen, usageLimitText, type UsageLimitItem } from './components/ChatUsageLimit'
+import { renderToStaticMarkup } from './test-host'
 
 const NOW = Date.parse('2026-10-09T07:30:00Z')
 const conversation: Conversation = {

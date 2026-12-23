@@ -1,14 +1,14 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { EMPTY_WRITEBACK, createRpcClient, type RpcConnection, type WritebackRuleHints } from '@antumi/protocol'
 import { useWindow } from './window-store'
 import { SourceWritebackSettings } from './components/SourceWritebackSettings'
-import { testCore } from './test-host'
+import { testCore, renderToStaticMarkup } from './test-host'
 
 vi.mock('./core-store', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./core-store')>()
-  return { ...actual, useCore: Object.assign((selector: (state: import('./core-store').CoreState) => unknown) => selector(actual.useCore.getState()), actual.useCore) }
+  const { coreOf } = await import('./hosts')
+  return { ...actual, useCore: (selector: (state: import('./core-store').CoreState) => unknown) => selector(coreOf('local').getState()) }
 })
 
 beforeEach(() => {

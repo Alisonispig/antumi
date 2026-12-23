@@ -1,11 +1,10 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { createRpcClient, type ChatSettings, type RpcConnection } from '@antumi/protocol'
 import { useWindow } from '../window-store'
 import { WorktreeRootSettings } from './WorktreeRootSettings'
-import { testCore } from '../test-host'
+import { testCore, renderToStaticMarkup } from '../test-host'
 
 // Read the live store instead of Zustand's fixed SSR hydration snapshot.
 vi.mock('zustand', async (importOriginal) => {

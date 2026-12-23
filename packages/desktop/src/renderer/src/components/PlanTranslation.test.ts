@@ -1,5 +1,4 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { Conversation, createRpcClient, type ChatItem, type RpcConnection } from '@antumi/protocol'
@@ -8,7 +7,7 @@ import { useWindow } from '../window-store'
 import { usePreferences } from '../preferences'
 import { translationKey, useTranslations } from '../translation'
 import { ChatPlanView } from './ChatPlan'
-import { testCore } from '../test-host'
+import { testCore, renderToStaticMarkup } from '../test-host'
 
 // The chat's markdown reaches modules that read the window as they load.
 vi.hoisted(() => {

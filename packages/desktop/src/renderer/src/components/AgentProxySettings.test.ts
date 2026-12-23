@@ -1,12 +1,11 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { AGENT_KINDS, createRpcClient, DEFAULT_AGENT_PROXY_SETTINGS, type AgentKind, type ChatSettings, type Environment, type RpcConnection } from '@antumi/protocol'
 import { useWindow } from '../window-store'
 import { setLocale } from '../i18n'
 import { AgentProxySettings, isGlobalProxyEffective, partitionProxyAgents, proxySummaryLines, proxyTestErrorText } from './AgentProxySettings'
-import { testCore } from '../test-host'
+import { testCore, renderToStaticMarkup } from '../test-host'
 
 vi.hoisted(() => {
   const matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} })

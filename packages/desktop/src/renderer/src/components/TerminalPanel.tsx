@@ -67,7 +67,7 @@ function QuoteSelection({ terminal, dismiss }: { terminal: Terminal; dismiss: ()
 }
 
 // Finite commands show how they ended; agent terminals also show whose they are.
-function TabLabel({ terminal, agent, profile }: { terminal: Terminal; agent: ReturnType<typeof useCore.getState>['conversations'][string]['agent'] | null; profile: ReturnType<typeof useCore.getState>['conversations'][string]['profile'] }) {
+function TabLabel({ terminal, agent, profile }: { terminal: Terminal; agent: CoreState['conversations'][string]['agent'] | null; profile: CoreState['conversations'][string]['profile'] }) {
   if (!terminal.command) return <>{terminal.title}</>
   const failed = terminal.exited && terminal.exitCode !== 0
   return (

@@ -1,5 +1,4 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { createRpcClient, MODEL_PROVIDER_PRESETS, type ModelProvider, type ModelProviderProbe, type RpcConnection } from '@antumi/protocol'
@@ -9,7 +8,7 @@ import { useProviderProbes } from '../provider-probes'
 import { setLocale } from '../i18n'
 import { DEFAULT_PREFERENCES, usePreferences } from '../preferences'
 import { canRefreshProviderQuota, draftOf, draftOfPreset, inputOf, ModelProviderSettings, ProviderForm, providerStatus } from './ModelProviderSettings'
-import { TEST_HOST, testCore } from '../test-host'
+import { TEST_HOST, testCore, renderToStaticMarkup } from '../test-host'
 
 vi.hoisted(() => {
   const matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} })

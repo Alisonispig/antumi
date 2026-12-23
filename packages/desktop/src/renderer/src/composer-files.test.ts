@@ -1,12 +1,11 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRpcClient, type RpcConnection } from '@antumi/protocol'
 import { CLIPBOARD_TYPE, placeTargets, type MentionedText } from './chat-mentions'
 import { pathForFile } from './desktop-bridge'
 import { holdPaste, keepHeldPastes, lostPastes, pastedLines, useComposerFiles } from './composer-files'
 import { useWindow } from './window-store'
-import { seedConversation, testCore } from './test-host'
+import { seedConversation, testCore, renderToStaticMarkup } from './test-host'
 
 vi.mock('./desktop-bridge', async (load) => ({
   ...await load<typeof import('./desktop-bridge')>(),

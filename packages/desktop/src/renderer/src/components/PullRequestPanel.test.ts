@@ -1,5 +1,4 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { PullRequestLink, Task } from '@antumi/protocol'
@@ -7,7 +6,7 @@ import { useWindow } from '../window-store'
 import { setLocale } from '../i18n'
 import { pullRequestBlockerText, pullRequestProblemText } from '../labels'
 import { PullRequestPanel } from './PullRequestPanel'
-import { testCore } from '../test-host'
+import { testCore, renderToStaticMarkup } from '../test-host'
 
 vi.mock('zustand', async (original) => {
   const actual = await original<typeof import('zustand')>()

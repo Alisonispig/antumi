@@ -1,9 +1,9 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import { describeBrowserPage, describeClosedTab, type BrowserTab, type ChatItem, type ChatToolStatus } from '@antumi/protocol'
 import { ChatBrowserWindow } from './ChatBrowserWindow'
 import { ChatBrowserTabs } from '../browser-state'
+import { renderToStaticMarkup } from '../test-host'
 
 const connected = vi.hoisted(() => ({ features: ['browser'] }))
 vi.mock('../core-store', () => ({ showBrowserTab: vi.fn(), useHostKey: () => 'local', useCore: (select: (state: { rpc: typeof connected }) => unknown) => select({ rpc: connected }) }))

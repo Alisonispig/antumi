@@ -1,5 +1,4 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createRpcClient, Task, type RpcConnection } from '@antumi/protocol'
 import { ChatMarkdown, ChatRoots } from './ChatMarkdown'
@@ -9,7 +8,7 @@ import { FileMarkdown } from './FileMarkdown'
 import { usePreferences } from '../preferences'
 import { MARKDOWN_THEMES } from '../markdown-themes'
 import { MarkdownThemePack } from '../markdown-theme-packs'
-import { testCore } from '../test-host'
+import { testCore, renderToStaticMarkup } from '../test-host'
 
 vi.hoisted(() => {
   vi.stubGlobal('window', { antumi: undefined, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) })
@@ -24,8 +23,8 @@ vi.mock('../preferences', async (load) => {
 })
 vi.mock('../core-store', async (load) => {
   const actual = await load<typeof import('../core-store')>()
-  const useLiveCore = <T>(select: (state: ReturnType<typeof actual.useCore.getState>) => T) => select(actual.useCore.getState())
-  return { ...actual, useCore: Object.assign(useLiveCore, actual.useCore) }
+  const { coreOf } = await import('../hosts')
+  return { ...actual, useCore: <T>(select: (state: import('../core-store').CoreState) => T) => select(coreOf('local').getState()) }
 })
 
 const originalPreferences = usePreferences.getState()

@@ -1,12 +1,11 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { createRpcClient, type RpcConnection, type TitleNaming } from '@antumi/protocol'
 import { useWindow } from '../window-store'
 import { usePreferences } from '../preferences'
 import { TitleNamingSettings } from './TitleNamingSettings'
-import { testCore } from '../test-host'
+import { testCore, renderToStaticMarkup } from '../test-host'
 
 const controls = vi.hoisted(() => ({ select: (_mode: TitleNaming) => {} }))
 vi.mock('./SettingsControls', async (original) => {

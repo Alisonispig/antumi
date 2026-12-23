@@ -1,5 +1,4 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { AgentMemory, AgentProfile, RpcRequest, createRpcClient, describeMemoryWrite, type ChatItem, type MemoryWriteOutcome, type RpcConnection } from '@antumi/protocol'
@@ -8,7 +7,7 @@ import { ChatFindExpansion } from '../chat-disclosure'
 import { StopBackground } from '../background-work'
 import { ChatMemoryOwner, acceptAgentMemory } from '../agent-memories'
 import { useWindow } from '../window-store'
-import { TEST_HOST, testCore } from '../test-host'
+import { TEST_HOST, testCore, renderToStaticMarkup } from '../test-host'
 
 const opened = vi.hoisted(() => {
   vi.stubGlobal('window', { antumi: undefined, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) })

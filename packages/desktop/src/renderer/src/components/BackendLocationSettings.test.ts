@@ -1,5 +1,4 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import type { BackendLocationState, BackendProblem } from '../../../shared/backend-location'
@@ -10,6 +9,7 @@ import { BackendLocationNotice } from './BackendLocationNotice'
 import { BackendLocationMenu } from './BackendLocationMenu'
 import { BackendLocationOverlay } from './BackendLocationOverlay'
 import { backendLocationOptions, BackendLocationSettings, confirmSwitch, locationOfOption, sshLocation } from './BackendLocationSettings'
+import { renderToStaticMarkup } from '../test-host'
 
 vi.mock('zustand', async (original) => {
   const actual = await original<typeof import('zustand')>()

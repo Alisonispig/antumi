@@ -1,5 +1,4 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { AgentProfile, Conversation, Task } from '@antumi/protocol'
@@ -8,7 +7,7 @@ import { useWindow } from '../window-store'
 import type { PinnedAgentEntry } from '../pinned-agent-items'
 import { usePreferences } from '../preferences'
 import { PinnedAgentSection } from './PinnedAgentSection'
-import { testCore } from '../test-host'
+import { testCore, renderToStaticMarkup } from '../test-host'
 
 vi.mock('zustand', async (original) => {
   const zustand = await original<typeof import('zustand')>()

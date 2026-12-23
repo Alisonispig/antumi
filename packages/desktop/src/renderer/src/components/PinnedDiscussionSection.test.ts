@@ -1,5 +1,4 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { Discussion } from '@antumi/protocol'
@@ -7,7 +6,7 @@ import { useWindow } from '../window-store'
 import { usePreferences } from '../preferences'
 import { avatarRows } from './DiscussionAvatar'
 import { PinnedDiscussionSection } from './PinnedDiscussionSection'
-import { testCore } from '../test-host'
+import { testCore, renderToStaticMarkup } from '../test-host'
 
 vi.mock('zustand', async (original) => {
   const zustand = await original<typeof import('zustand')>()

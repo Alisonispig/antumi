@@ -1,5 +1,4 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { ChatSurfaceContext } from './components/chat-surface'
 import { ChatPlanCard } from './components/ChatPlan'
 import { popupSurface } from './components/RequestPopup'
@@ -8,6 +7,7 @@ import { t } from './i18n'
 import { describe, expect, it, vi } from 'vitest'
 import { Squad, SquadRun, type Conversation, type ConversationRequest, type Task } from '@antumi/protocol'
 import { followPopupComposition, islandActivity, newlyWaiting, popupKey, popupLabel, popupQueue } from './request-popup'
+import { renderToStaticMarkup } from './test-host'
 
 vi.hoisted(() => {
   vi.stubGlobal('window', { antumi: undefined, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) })

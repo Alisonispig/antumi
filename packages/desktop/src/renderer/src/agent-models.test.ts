@@ -114,7 +114,7 @@ import { useWindow } from './window-store'
 import { useProviderCatalogState, type AgentCatalogState } from './agent-models'
 import { ModelRoutePicker } from './components/ModelRoutePicker'
 import { ChatOptionsBar } from './components/ChatOptionsBar'
-import { testCore } from './test-host'
+import { inTestHost, testCore } from './test-host'
 
 type PendingRequest = {
   id: number
@@ -177,7 +177,7 @@ function renderHarness(props: { agent: AgentKind | null; selected: string | null
     root = createRoot(container)
   }
   act(() => {
-    root?.render(createElement(Harness, props))
+    root?.render(inTestHost(createElement(Harness, props)))
   })
 }
 
@@ -398,7 +398,7 @@ describe('a conversation left open on a model provider (#544)', () => {
     container = document.createElement('div')
     document.body.appendChild(container)
     root = createRoot(container)
-    act(() => { root?.render(createElement(ChatOptionsBar, { conversation: { ...conversation, sessionId }, state })) })
+    act(() => { root?.render(inTestHost(createElement(ChatOptionsBar, { conversation: { ...conversation, sessionId }, state }))) })
   }
 
   it.each(['running', null])('offers the models saved in settings since, without reopening the chat (session %s)', async (sessionId) => {

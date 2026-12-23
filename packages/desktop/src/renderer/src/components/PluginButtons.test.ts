@@ -1,12 +1,11 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import type { StateCreator } from 'zustand'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRpcClient, type PluginInfo, type RpcConnection } from '@antumi/protocol'
 import { runningKey, usePluginCommandRuns } from '../plugin-command-run'
 import { usePreferences } from '../preferences'
 import { PluginButtons } from './PluginButtons'
-import { TEST_HOST, testCore } from '../test-host'
+import { TEST_HOST, testCore, renderToStaticMarkup } from '../test-host'
 
 vi.mock('zustand', async (load) => {
   const zustand = await load<typeof import('zustand')>()

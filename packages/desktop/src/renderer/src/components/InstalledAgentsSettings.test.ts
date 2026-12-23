@@ -1,14 +1,13 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { createRpcClient, initialAgentCliStatus, ModelProvider, type AgentCliStatus, type AgentKind, type Environment, type RpcConnection } from '@antumi/protocol'
-import { useCore } from '../core-store'
+import type { CoreState } from '../core-store'
 import { useWindow } from '../window-store'
 import { setLocale } from '../i18n'
 import { DEFAULT_PREFERENCES, usePreferences } from '../preferences'
 import { clearDraftModelChoice, InstalledAgentsSettings, RunSettingsDialog } from './InstalledAgentsSettings'
-import { testCore } from '../test-host'
+import { testCore, renderToStaticMarkup } from '../test-host'
 
 vi.hoisted(() => {
   const matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} })
@@ -130,7 +129,7 @@ describe('InstalledAgentsSettings', () => {
       ...testCore.getState().chatSettings,
       version: 1,
       agentBackends
-    }) as ReturnType<typeof useCore.getState>['chatSettings']
+    }) as CoreState['chatSettings']
 
     testCore.setState({
       environment: antigravityEnv('managed-acp', ['agy-cli', 'managed-acp']),

@@ -84,7 +84,7 @@ vi.hoisted(() => {
 
 import { useWindow } from '../window-store'
 import { AccountCheckinRow, NativeAccountCheckinRow } from './AccountCheckin'
-import { testCore } from '../test-host'
+import { inTestHost, testCore } from '../test-host'
 
 // A core that answers the page's reading of today's check-in, and can push what it read or claimed meanwhile.
 function connect(today: AccountCheckin, deferred = false) {
@@ -112,7 +112,7 @@ let container: HTMLElement | null = null
 async function mount(): Promise<HTMLElement> {
   container = document.createElement('div')
   root = createRoot(container)
-  await act(async () => { root?.render(createElement(AccountCheckinRow, { account })) })
+  await act(async () => { root?.render(inTestHost(createElement(AccountCheckinRow, { account }))) })
   return container
 }
 const button = (node: { nodeName: string; textContent: string; childNodes: ArrayLike<unknown> }): boolean =>
@@ -177,7 +177,7 @@ describe('today’s check-in of an agent whose app claims it', () => {
     const row = document.createElement('div')
     container = row
     root = createRoot(row)
-    await act(async () => { root?.render(createElement(NativeAccountCheckinRow, { agent: 'doubao' })) })
+    await act(async () => { root?.render(inTestHost(createElement(NativeAccountCheckinRow, { agent: 'doubao' }))) })
     return { row, asked }
   }
   afterEach(() => { vi.restoreAllMocks(); Reflect.deleteProperty(window, 'antumi') })

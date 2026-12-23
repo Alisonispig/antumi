@@ -1,10 +1,9 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { conversationReference, type ChatReference, type Conversation } from '@antumi/protocol'
 import { ChatUserText } from './ChatUserText'
 import { ChatMarkdown } from './ChatMarkdown'
-import { testCore } from '../test-host'
+import { testCore, renderToStaticMarkup } from '../test-host'
 
 vi.hoisted(() => {
   vi.stubGlobal('window', { antumi: undefined, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) })
@@ -14,8 +13,8 @@ vi.hoisted(() => {
 // Server rendering otherwise reads Zustand's initial snapshot, before the test's fixtures.
 vi.mock('../core-store', async (load) => {
   const actual = await load<typeof import('../core-store')>()
-  const useLiveCore = <T>(select: (state: ReturnType<typeof actual.useCore.getState>) => T) => select(actual.useCore.getState())
-  return { ...actual, useCore: Object.assign(useLiveCore, actual.useCore) }
+  const { coreOf } = await import('../hosts')
+  return { ...actual, useCore: <T>(select: (state: import('../core-store').CoreState) => T) => select(coreOf('local').getState()) }
 })
 
 const original = testCore.getState().conversations

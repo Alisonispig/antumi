@@ -37,7 +37,7 @@ it('opens what a notification from another backend left, once core answers', asy
   const takePendingOpen = vi.fn(async () => ({ kind: 'task', id: 't' }))
   vi.stubGlobal('window', { antumi: { notify: vi.fn(async () => {}), setBadge: vi.fn(async () => {}), onNotificationClick: vi.fn(), takePendingOpen } })
   vi.stubGlobal('document', { hasFocus: () => true })
-  const { useCore: freshCore } = await import('./core-store')
+  const { testCore: freshCore } = await import('./test-host')
   const { useWindow: freshWindow } = await import('./window-store')
   const { startNotifications: freshStart } = await import('./notifications')
   const pendingTask = Task.parse({ id: 't', title: '被通知的任务', details: '', status: 'running', repos: [], dependsOn: [], agent: 'claude', createdAt: 1, updatedAt: 1 })
@@ -80,7 +80,7 @@ it('suppresses duplicate request popups and preserves the DND fallback', () => {
 
 it('routes squad member blocking requests to the request popup when enabled and falls back to system notifications when unavailable', async () => {
   vi.resetModules()
-  const { useCore: freshCore } = await import('./core-store')
+  const { testCore: freshCore } = await import('./test-host')
   const { startNotifications: freshStart } = await import('./notifications')
   const { usePreferences: freshPreferences } = await import('./preferences')
   const uuid = (n: number) => `${String(n).padStart(8, '0')}-0000-4000-8000-000000000000`

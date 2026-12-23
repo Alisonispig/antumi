@@ -1,5 +1,4 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { createRpcClient, type RpcConnection, type SourceDescriptor } from '@antumi/protocol'
@@ -8,7 +7,7 @@ import { setLocale } from '../i18n'
 import { AntumiMobileSettings, PushRow } from './MobileSettings'
 import { SettingsPage } from './SettingsPage'
 import { SkillsSettingsSection } from './SkillsSettingsSection'
-import { testCore } from '../test-host'
+import { testCore, renderToStaticMarkup } from '../test-host'
 
 vi.hoisted(() => {
   const matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} })

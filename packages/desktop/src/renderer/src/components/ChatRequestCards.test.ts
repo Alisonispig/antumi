@@ -1,8 +1,8 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import { Conversation, type ChatItem } from '@antumi/protocol'
 import { ChatApprovalCard, ChatQuestionCard, ChatRequestLine } from './ChatRequestCards'
+import { renderToStaticMarkup } from '../test-host'
 
 const saved = vi.hoisted(() => ({ agentProfiles: {} as Record<string, { id: string; name: string }> }))
 vi.mock('../core-store', () => ({ usePerform: () => vi.fn(), useCore: (select: (state: typeof saved) => unknown) => select(saved) }))

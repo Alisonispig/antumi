@@ -1,5 +1,4 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { agentSetupIdentity, ModelProvider, type Environment, type ExternalSession } from '@antumi/protocol'
@@ -13,7 +12,7 @@ import { useFeatureTour } from '../feature-tour-controller'
 import { SetupProgress } from '../setup-progress'
 import { SetupGuide } from './SetupGuide'
 import { ProviderPicker } from './ProviderPicker'
-import { testCore, TEST_HOST } from '../test-host'
+import { testCore, TEST_HOST, renderToStaticMarkup } from '../test-host'
 
 vi.hoisted(() => {
   const matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} })
