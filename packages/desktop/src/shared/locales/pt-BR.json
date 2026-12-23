@@ -8724,5 +8724,17 @@
     "allComputers": "Todos os computadores",
     "showAllComputers": "Mostrar todos os computadores",
     "outOfReach": "{host} está fora de alcance. Isto é o último estado conhecido; continue quando a conexão voltar."
+  },
+  "HostChoice": {
+    "thisComputersOwn": "Este computador",
+    "eachComputers": "Definido em cada computador",
+    "automatic": "Automático",
+    "awayStarting": "Conectando a {host}. Esta página aparece assim que estiver pronto.",
+    "away": "Não é possível acessar {host}, então o que há nele não pode ser exibido.",
+    "awayMismatch": "{host} usa uma versão com a qual este app não conversa, então o que há nele não pode ser exibido.",
+    "backend": "Backend e Git",
+    "backendDescription": "A conexão com o backend deste computador e o Git que ele usa.",
+    "webhooksDescription": "Avise um chat ou seu telefone quando um agente precisar de você.",
+    "aboutDescription": "Versões e atualizações."
   }
 }

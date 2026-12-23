@@ -14,6 +14,7 @@ import { idlePageSubscription, stepPageSubscription, type PageSubscriptionChange
 import { snapshotPluginPageTheme } from '../plugin-page-theme'
 import { openWebPage } from '../browser-state'
 import { runShortcutChord } from '../panel-shortcuts'
+import { PluginPageHostPicker } from './HostPicker'
 import './plugin-page.css'
 import { coreOf } from '../hosts'
 
@@ -194,6 +195,7 @@ export function PluginPageView({ plugin, page, visible = true, target = null, em
 
   return <section ref={container} className="plugin-page" aria-label={label} hidden={!visible}>
     <div ref={typefaceProbe} className="chat-view plugin-page-typeface" data-width={width} {...typeface} aria-hidden="true" />
+    {!embedded && !target && visible && <PluginPageHostPicker plugin={plugin} page={page} />}
     {!supported ? <div className="detail-empty"><div className="detail-empty-body">{t('PluginPage.unavailable')}</div></div>
       : error ? <div className="detail-empty" role="alert"><div className="detail-empty-body">
         <span>{t('PluginPage.failed', { message: error })}</span><SupportActions error={error} />

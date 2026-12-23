@@ -8021,4 +8021,14 @@ export interface MessageValues {
   "HostMark.allComputers": NoValues
   "HostMark.showAllComputers": NoValues
   "HostMark.outOfReach": { host: unknown }
+  "HostChoice.thisComputersOwn": NoValues
+  "HostChoice.eachComputers": NoValues
+  "HostChoice.automatic": NoValues
+  "HostChoice.awayStarting": { host: unknown }
+  "HostChoice.away": { host: unknown }
+  "HostChoice.awayMismatch": { host: unknown }
+  "HostChoice.backend": NoValues
+  "HostChoice.backendDescription": NoValues
+  "HostChoice.webhooksDescription": NoValues
+  "HostChoice.aboutDescription": NoValues
 }

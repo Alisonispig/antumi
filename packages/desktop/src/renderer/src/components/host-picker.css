@@ -1,0 +1,7 @@
+.host-picker-state { display: inline-flex; margin: 0; margin-right: 6px; vertical-align: 1px; }
+.chat-picker-item .agent-status { margin-top: 1px; }
+.configuration-host { display: inline-flex; min-width: 0; }
+.hosted-title { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin-bottom: 4px; }
+.worktrees-heading .hosted-title h2 { margin: 0; }
+.plugin-page-host { display: flex; flex-shrink: 0; padding: 4px 8px; border-bottom: 1px solid var(--border); }
+.worktrees-page > .host-away { margin-bottom: 16px; }

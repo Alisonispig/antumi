@@ -1,6 +1,6 @@
 import { useId, useState, type FormEvent, type ReactElement } from 'react'
 import { BackendLocation, type ConnectedHost, type HostChange } from '../../../shared/backend-location'
-import { hostLabel, hostStatus } from '../backend-location-labels'
+import { hostLabel, hostLevel, hostStatus } from '../backend-location-labels'
 import { allowSharedStorage, canConnect, connectServer, elsewhere, forgetServer, isLastOn, readHostPlaces, renameServer, switchHost, useBackendLocation } from '../backend-location-state'
 import { askConfirm } from '../confirm-dialog'
 import { HostScope } from '../host-scope'
@@ -10,22 +10,12 @@ import { BackendAutostartSettings } from './BackendAutostartSettings'
 import { SupportActions } from './ContactAuthor'
 import { CopyableCommand } from './CopyableCommand'
 import { ChevronDownIcon, CloudIcon, LaptopIcon, PlusIcon, RefreshIcon, WarningIcon } from './icons'
-import { StatusDot, type StatusLevel } from './RowStatus'
+import { StatusDot } from './RowStatus'
 import { SettingsRow, Toggle } from './SettingsControls'
 import { SshStartupSteps, useSshStartup } from './SshConnectionStatus'
 
 // 设置 → 工作区 → 运行位置: every host there is, each switched on by itself. See docs/WSL.md and
 // docs/REMOTE.md.
-
-export function hostLevel(host: ConnectedHost): StatusLevel {
-  switch (host.state) {
-    case 'off': return 'muted'
-    case 'starting': return 'progress'
-    case 'up': return host.mismatch ? 'warning' : 'ok'
-    case 'interrupted': return 'warning'
-    case 'failed': return 'danger'
-  }
-}
 
 // Why a change was not made; null for one that was.
 export function changeProblem(result: HostChange): string | null {

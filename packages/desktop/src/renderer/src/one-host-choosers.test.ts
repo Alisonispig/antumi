@@ -77,9 +77,14 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-// One element a line, so a difference reads as one, with an icon's drawing left out.
-const draw = <P extends object>(component: FunctionComponent<P>, props: P) => renderToStaticMarkup(createElement(component, props))
-  .replace(/(<svg[^>]*>).*?<\/svg>/gs, '$1').replaceAll('><', '>\n<').replaceAll(packageJson.version, '<version>')
+// One element a line, so a difference reads as one, with an icon's drawing left out. React's ids tell
+// where in the tree of components one was made: they are counted instead.
+function draw<P extends object>(component: FunctionComponent<P>, props: P): string {
+  const ids: string[] = []
+  const counted = (id: string) => `id${(ids.includes(id) ? ids : (ids.push(id), ids)).indexOf(id)}`
+  return renderToStaticMarkup(createElement(component, props))
+    .replace(/(<svg[^>]*>).*?<\/svg>/gs, '$1').replaceAll('><', '>\n<').replaceAll(packageJson.version, '<version>').replace(/_R_\w+?_(?=\W|-)/g, counted)
+}
 
 describe('a window on one host', () => {
   it('draws the settings navigation as before', () => {

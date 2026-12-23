@@ -8724,5 +8724,17 @@
     "allComputers": "All computers",
     "showAllComputers": "Show every computer",
     "outOfReach": "{host} can't be reached. This is what it last said; you can go on once it is back."
+  },
+  "HostChoice": {
+    "thisComputersOwn": "This computer",
+    "eachComputers": "Set on each computer",
+    "automatic": "Automatic",
+    "awayStarting": "Connecting to {host}. This page fills in once it is up.",
+    "away": "{host} can’t be reached, so what is on it can’t be shown.",
+    "awayMismatch": "{host} runs a version this app can’t talk to, so what is on it can’t be shown.",
+    "backend": "Backend and Git",
+    "backendDescription": "The connection to this computer’s backend, and the Git it uses.",
+    "webhooksDescription": "Send word to a chat or your phone when an agent needs you.",
+    "aboutDescription": "Versions and updates."
   }
 }

@@ -25,8 +25,8 @@ exports[`a window on one host > draws the agents page discussions as before 1`] 
 </header>
 <section class="agent-profiles-section" aria-label="My agents">
 <div class="squads-tabs">
-<span id="_R_2_" class="visually-hidden">Show</span>
-<div class="segmented" role="radiogroup" aria-labelledby="_R_2_">
+<span id="id0" class="visually-hidden">Show</span>
+<div class="segmented" role="radiogroup" aria-labelledby="id0">
 <button type="button" role="radio" aria-checked="true" tabindex="0">In use · 1</button>
 <button type="button" role="radio" aria-checked="false" tabindex="-1">Archived · 0</button>
 </div>
@@ -110,8 +110,8 @@ exports[`a window on one host > draws the agents page profiles as before 1`] = `
 </header>
 <section class="agent-profiles-section" aria-label="My agents">
 <div class="squads-tabs">
-<span id="_R_2_" class="visually-hidden">Show</span>
-<div class="segmented" role="radiogroup" aria-labelledby="_R_2_">
+<span id="id0" class="visually-hidden">Show</span>
+<div class="segmented" role="radiogroup" aria-labelledby="id0">
 <button type="button" role="radio" aria-checked="true" tabindex="0">In use · 1</button>
 <button type="button" role="radio" aria-checked="false" tabindex="-1">Archived · 0</button>
 </div>
@@ -192,8 +192,8 @@ exports[`a window on one host > draws the agents page squads as before 1`] = `
 </header>
 <section class="squads-section" aria-label="Teams">
 <div class="squads-tabs">
-<span id="_R_a_" class="visually-hidden">Show</span>
-<div class="segmented" role="radiogroup" aria-labelledby="_R_a_">
+<span id="id0" class="visually-hidden">Show</span>
+<div class="segmented" role="radiogroup" aria-labelledby="id0">
 <button type="button" role="radio" aria-checked="true" tabindex="0">In use · 0</button>
 <button type="button" role="radio" aria-checked="false" tabindex="-1">Archived · 0</button>
 </div>
@@ -494,13 +494,13 @@ exports[`a window on one host > draws the new group chat page as before 1`] = `
 `;
 
 exports[`a window on one host > draws the new task dialog as before 1`] = `
-"<dialog class="modal new-task-dialog" aria-labelledby="_R_0_-heading">
+"<dialog class="modal new-task-dialog" aria-labelledby="id0-heading">
 <div class="modal-body new-task-body">
 <header class="new-task-header">
 <div class="new-task-breadcrumb">
 <span>Antumi</span>
 <span class="new-task-breadcrumb-separator" aria-hidden="true">›</span>
-<h2 id="_R_0_-heading">Created manually</h2>
+<h2 id="id0-heading">Created manually</h2>
 </div>
 <div class="new-task-window-actions">
 <button type="button" class="icon-button" aria-label="Expand window">
@@ -705,7 +705,7 @@ exports[`a window on one host > draws the settings page about as before 1`] = `
 <div class="settings-card">
 <div class="settings-row">
 <div class="settings-row-text">
-<div id="_R_7l_" class="settings-row-label">Desktop version</div>
+<div id="id0" class="settings-row-label">Desktop version</div>
 </div>
 <div class="settings-row-control">
 <span class="mono"><version></span>
@@ -714,7 +714,7 @@ exports[`a window on one host > draws the settings page about as before 1`] = `
 <button type="button" class="button">What’s new</button>
 <div class="settings-row">
 <div class="settings-row-text">
-<div id="_R_fl_" class="settings-row-label">Protocol version</div>
+<div id="id1" class="settings-row-label">Protocol version</div>
 </div>
 <div class="settings-row-control">
 <span class="mono">20</span>
@@ -722,7 +722,7 @@ exports[`a window on one host > draws the settings page about as before 1`] = `
 </div>
 <div class="settings-row">
 <div class="settings-row-text">
-<div id="_R_jl_" class="settings-row-label">Antumi core</div>
+<div id="id2" class="settings-row-label">Antumi core</div>
 </div>
 <div class="settings-row-control">
 <span class="connection" data-state="connected">
@@ -732,7 +732,7 @@ exports[`a window on one host > draws the settings page about as before 1`] = `
 </div>
 <div class="settings-row">
 <div class="settings-row-text">
-<div id="_R_nl_" class="settings-row-label">Git</div>
+<div id="id3" class="settings-row-label">Git</div>
 <p class="settings-row-description">/usr/bin/git</p>
 </div>
 <div class="settings-row-control">
@@ -764,11 +764,11 @@ exports[`a window on one host > draws the settings page general as before 1`] = 
 <div class="settings-card">
 <div class="settings-row">
 <div class="settings-row-text">
-<div id="_R_6nl_" class="settings-row-label">Interface language</div>
+<div id="id0" class="settings-row-label">Interface language</div>
 <p class="settings-row-description">Follow the system or choose a language. Applies to the interface; Agent replies and translation settings remain independent.</p>
 </div>
 <div class="settings-row-control">
-<div class="segmented" role="radiogroup" aria-labelledby="_R_6nl_">
+<div class="segmented" role="radiogroup" aria-labelledby="id0">
 <button type="button" role="radio" aria-checked="true" tabindex="0">System</button>
 <button type="button" role="radio" aria-checked="false" tabindex="-1">简体中文</button>
 <button type="button" role="radio" aria-checked="false" tabindex="-1">English</button>
@@ -778,12 +778,12 @@ exports[`a window on one host > draws the settings page general as before 1`] = 
 </div>
 <div class="settings-row">
 <div class="settings-row-text">
-<div id="_R_inl_" class="settings-row-label">Pause background animations</div>
+<div id="id1" class="settings-row-label">Pause background animations</div>
 <p class="settings-row-description">Pause looping animations when the window loses focus or is hidden to save resources.</p>
 </div>
 <div class="settings-row-control">
 <label class="switch">
-<input type="checkbox" role="switch" aria-labelledby="_R_inl_" checked=""/>
+<input type="checkbox" role="switch" aria-labelledby="id1" checked=""/>
 <span class="switch-track" aria-hidden="true">
 </span>
 </label>
@@ -791,12 +791,12 @@ exports[`a window on one host > draws the settings page general as before 1`] = 
 </div>
 </div>
 </section>
-<section class="settings-subsection" aria-labelledby="_R_bl_">
-<h3 id="_R_bl_" class="settings-subsection-title">Storage</h3>
+<section class="settings-subsection" aria-labelledby="id2">
+<h3 id="id2" class="settings-subsection-title">Storage</h3>
 <div class="settings-card">
 <div class="settings-row">
 <div class="settings-row-text">
-<div id="_R_6rl_" class="settings-row-label">Attachments and images</div>
+<div id="id3" class="settings-row-label">Attachments and images</div>
 <p class="settings-row-description">Counting… this reads every conversation&#x27;s history and may take a few seconds.</p>
 </div>
 <div class="settings-row-control">
@@ -805,7 +805,7 @@ exports[`a window on one host > draws the settings page general as before 1`] = 
 </div>
 <div class="settings-row">
 <div class="settings-row-text">
-<div id="_R_arl_" class="settings-row-label">Automatic clearing</div>
+<div id="id4" class="settings-row-label">Automatic clearing</div>
 <p class="settings-row-description">Deleting a conversation or task also deletes images and long pastes only it used. Attachments used in the last week never count as unused, so pictures in drafts not yet sent are kept.</p>
 </div>
 <div class="settings-row-control">
@@ -832,12 +832,12 @@ exports[`a window on one host > draws the settings page notifications as before 
 <p>Show live commentary and progress danmaku over the window while agents work.</p>
 </header>
 <div class="segmented notification-settings-tabs" role="tablist" aria-label="Notifications">
-<button id="_R_3l_-tab-danmaku" type="button" role="tab" aria-selected="true" aria-controls="_R_3l_-panel-danmaku" tabindex="0">Danmaku</button>
-<button id="_R_3l_-tab-webhooks" type="button" role="tab" aria-selected="false" aria-controls="_R_3l_-panel-webhooks" tabindex="-1">Webhook</button>
+<button id="id0-tab-danmaku" type="button" role="tab" aria-selected="true" aria-controls="id0-panel-danmaku" tabindex="0">Danmaku</button>
+<button id="id0-tab-webhooks" type="button" role="tab" aria-selected="false" aria-controls="id0-panel-webhooks" tabindex="-1">Webhook</button>
 </div>
-<div id="_R_3l_-panel-danmaku" role="tabpanel" aria-labelledby="_R_3l_-tab-danmaku" tabindex="0">
+<div id="id0-panel-danmaku" role="tabpanel" aria-labelledby="id0-tab-danmaku" tabindex="0">
 </div>
-<div id="_R_3l_-panel-webhooks" role="tabpanel" aria-labelledby="_R_3l_-tab-webhooks" hidden="" tabindex="0">
+<div id="id0-panel-webhooks" role="tabpanel" aria-labelledby="id0-tab-webhooks" hidden="" tabindex="0">
 </div>
 </section>
 </div>
@@ -858,18 +858,18 @@ exports[`a window on one host > draws the settings page usage as before 1`] = `
 <p>Agent subscription quota in the status bar.</p>
 </header>
 <div class="quota-settings">
-<section class="settings-subsection" aria-labelledby="_R_7l_">
-<h3 id="_R_7l_" class="settings-subsection-title">
+<section class="settings-subsection" aria-labelledby="id0">
+<h3 id="id0" class="settings-subsection-title">
 <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">Display</h3>
 <div class="settings-card">
 <div class="settings-row">
 <div class="settings-row-text">
-<div id="_R_d7l_" class="settings-row-label">Show usage</div>
+<div id="id1" class="settings-row-label">Show usage</div>
 <p class="settings-row-description">Choose which Agents show usage in the bottom status bar. Turn off the main switch to hide them all.</p>
 </div>
 <div class="settings-row-control">
 <label class="switch">
-<input type="checkbox" role="switch" aria-labelledby="_R_d7l_" checked=""/>
+<input type="checkbox" role="switch" aria-labelledby="id1" checked=""/>
 <span class="switch-track" aria-hidden="true">
 </span>
 </label>
@@ -877,11 +877,11 @@ exports[`a window on one host > draws the settings page usage as before 1`] = `
 </div>
 <div class="settings-row">
 <div class="settings-row-text">
-<div id="_R_l7l_" class="settings-row-label">Percentage display</div>
+<div id="id2" class="settings-row-label">Percentage display</div>
 <p class="settings-row-description">Changes the displayed number only; low-quota warning colors stay the same.</p>
 </div>
 <div class="settings-row-control">
-<div class="segmented" role="radiogroup" aria-labelledby="_R_l7l_">
+<div class="segmented" role="radiogroup" aria-labelledby="id2">
 <button type="button" role="radio" aria-checked="true" tabindex="0">Used</button>
 <button type="button" role="radio" aria-checked="false" tabindex="-1">Remaining</button>
 </div>
@@ -916,12 +916,12 @@ exports[`a window on one host > draws the settings page usage as before 1`] = `
 <summary>Quota advice and alerts</summary>
 <div class="settings-row">
 <div class="settings-row-text">
-<div id="_R_2fl_" class="settings-row-label">Quota advice and alerts</div>
+<div id="id3" class="settings-row-label">Quota advice and alerts</div>
 <p class="settings-row-description">Estimate usage pace against reset times: show advice in usage cards and recommend which Agent to use now. Notify once when substantial quota may expire unused or usage is likely to run out early.</p>
 </div>
 <div class="settings-row-control">
 <label class="switch">
-<input type="checkbox" role="switch" aria-labelledby="_R_2fl_" checked=""/>
+<input type="checkbox" role="switch" aria-labelledby="id3" checked=""/>
 <span class="switch-track" aria-hidden="true">
 </span>
 </label>
@@ -948,17 +948,17 @@ exports[`a window on one host > draws the settings page webhooks as before 1`] =
 <p>How to notify you when Agents need you.</p>
 </header>
 <div class="segmented notification-settings-tabs" role="tablist" aria-label="Notifications">
-<button id="_R_3l_-tab-danmaku" type="button" role="tab" aria-selected="false" aria-controls="_R_3l_-panel-danmaku" tabindex="-1">Danmaku</button>
-<button id="_R_3l_-tab-webhooks" type="button" role="tab" aria-selected="true" aria-controls="_R_3l_-panel-webhooks" tabindex="0">Webhook</button>
+<button id="id0-tab-danmaku" type="button" role="tab" aria-selected="false" aria-controls="id0-panel-danmaku" tabindex="-1">Danmaku</button>
+<button id="id0-tab-webhooks" type="button" role="tab" aria-selected="true" aria-controls="id0-panel-webhooks" tabindex="0">Webhook</button>
 </div>
-<div id="_R_3l_-panel-danmaku" role="tabpanel" aria-labelledby="_R_3l_-tab-danmaku" hidden="" tabindex="0">
+<div id="id0-panel-danmaku" role="tabpanel" aria-labelledby="id0-tab-danmaku" hidden="" tabindex="0">
 </div>
-<div id="_R_3l_-panel-webhooks" role="tabpanel" aria-labelledby="_R_3l_-tab-webhooks" tabindex="0">
+<div id="id0-panel-webhooks" role="tabpanel" aria-labelledby="id0-tab-webhooks" tabindex="0">
 <section class="settings-subsection">
 <div class="settings-card">
 <div class="settings-row">
 <div class="settings-row-text">
-<div id="_R_6mnl_" class="settings-row-label">Webhook</div>
+<div id="id1" class="settings-row-label">Webhook</div>
 <p class="settings-row-description">Platform administrators may see and retain messages. Choose “Event only” to hide conversation titles.</p>
 </div>
 <div class="settings-row-control">

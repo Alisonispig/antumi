@@ -8724,5 +8724,17 @@
     "allComputers": "全部电脑",
     "showAllComputers": "显示全部电脑",
     "outOfReach": "连接不上 {host}，现在显示的是断开前的内容，恢复后可继续操作。"
+  },
+  "HostChoice": {
+    "thisComputersOwn": "这台电脑",
+    "eachComputers": "各台电脑分别设置",
+    "automatic": "自动",
+    "awayStarting": "正在连接 {host}，连上后这里会显示它的内容。",
+    "away": "连不上 {host}，现在看不到它的内容。",
+    "awayMismatch": "{host} 上的后端和这个应用版本不合，现在看不到它的内容。",
+    "backend": "后端与 Git",
+    "backendDescription": "和这台电脑上后端的连接，以及它用的 Git。",
+    "webhooksDescription": "智能体需要你时，发到群聊或手机。",
+    "aboutDescription": "版本与更新。"
   }
 }
