@@ -42,6 +42,9 @@ export class AppBackend {
   readonly sessions: BackendSessions
   private on: readonly HostKey[] = []
   private servers: readonly SavedSshServer[] = []
+  // Whether the files say more than was understood of them, which writing over them would lose.
+  private serversWhole = true
+  private switchesUnreadable = false
   private distros: readonly WslDistro[] = []
   private former: HostKey = 'local'
   private read: Promise<void> | null = null
@@ -84,15 +87,22 @@ export class AppBackend {
 
   private readHosts(): Promise<void> {
     this.read ??= (async () => {
-      this.servers = await readSavedServers(this.options.serversFile)
+      await this.readServers()
       const former = await readBackendLocation(this.options.locationFile)
       this.former = hostKey(former)
       const on = await readHostSwitches(this.options.hostsFile)
       if (on === 'absent') await this.carryOver(former)
       // This machine asks nothing of any other.
       else this.on = on === 'unreadable' ? ['local'] : on
+      this.switchesUnreadable = on === 'unreadable'
     })()
     return this.read
+  }
+
+  private async readServers(): Promise<void> {
+    const { servers, whole } = await readSavedServers(this.options.serversFile)
+    this.servers = servers
+    this.serversWhole = whole
   }
 
   // The first start with switches: on is what the app was on until now, and nothing else, so that no
@@ -105,8 +115,8 @@ export class AppBackend {
       this.servers = known ? this.servers.map((each) => each === known ? server : each) : [server, ...this.servers]
     }
     try {
-      if (former.kind === 'ssh') await writeSavedServers(this.options.serversFile, [...this.servers])
-      await writeHostSwitches(this.options.hostsFile, this.on)
+      if (former.kind === 'ssh') await this.keepServers([...this.servers])
+      await writeHostSwitches(this.options.hostsFile, this.on, false)
     } catch (error) {
       // The next start works it out again.
       console.error('[antumi] the hosts were not recorded', error)
@@ -199,6 +209,8 @@ export class AppBackend {
   private change(work: () => Promise<HostChange>): Promise<HostChange> {
     const done = this.changing.then(async () => {
       await this.begin()
+      // It may only have been out of reach at the start.
+      if (!this.serversWhole) await this.readServers()
       const result = await work()
       this.tell()
       return result
@@ -244,7 +256,8 @@ export class AppBackend {
   }
 
   private async keepOn(on: HostKey[]): Promise<void> {
-    await writeHostSwitches(this.options.hostsFile, on)
+    await writeHostSwitches(this.options.hostsFile, on, this.switchesUnreadable)
+    this.switchesUnreadable = false
     this.on = on
   }
 
@@ -294,7 +307,8 @@ export class AppBackend {
   }
 
   private async keepServers(servers: SavedSshServer[]): Promise<void> {
-    await writeSavedServers(this.options.serversFile, servers)
+    await writeSavedServers(this.options.serversFile, { servers, whole: this.serversWhole })
+    this.serversWhole = true
     this.servers = servers
   }
 

@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PROTOCOL_VERSION, type CoreEndpoint } from '@antumi/protocol'
@@ -168,6 +168,31 @@ describe('which hosts are on at the start', () => {
   it('still lists one that is on whose server is no longer in the list', async () => {
     const { backend } = await app({ hosts: { on: [A] }, servers: '{not json' })
     expect((await backend.hosts()).map(({ key, on }) => [key, on])).toEqual([['local', false], [A, true]])
+  })
+})
+
+describe('files that cannot be read', () => {
+  const asideOf = async (home: string, file: string) => Promise.all((await readdir(home)).filter((name) => name.startsWith(`${file}.unreadable-`)).map((name) => readFile(join(home, name), 'utf8')))
+
+  it('are left alone until a change, which keeps what they held beside them', async () => {
+    const { backend, home, recorded } = await app({ hosts: '{on', servers: '[{"host":"dev@b"' })
+    await backend.hosts()
+    expect(await asideOf(home, 'backend-servers.json')).toEqual([])
+    expect(await backend.addServer({ host: 'dev@a' })).toBe('done')
+    expect(await recorded()).toEqual({ hosts: { on: ['local', A] }, servers: [{ host: 'dev@a' }] })
+    expect(await asideOf(home, 'backend-servers.json')).toEqual(['[{"host":"dev@b"'])
+    expect(await asideOf(home, 'backend-hosts.json')).toEqual(['{on'])
+    await backend.editServer({ key: A, name: '生产机' })
+    expect(await asideOf(home, 'backend-servers.json')).toHaveLength(1)
+  })
+
+  it('are read again at the first change, and used if they can be by then', async () => {
+    const { backend, home, recorded } = await app({ servers: '[{"host":"dev@b"' })
+    await backend.hosts()
+    await writeFile(join(home, 'backend-servers.json'), JSON.stringify([{ host: 'dev@b', name: '生产机' }]))
+    await backend.addServer({ host: 'dev@a' })
+    expect((await recorded()).servers).toEqual([{ host: 'dev@a' }, { host: 'dev@b', name: '生产机' }])
+    expect(await asideOf(home, 'backend-servers.json')).toEqual([])
   })
 })
 
