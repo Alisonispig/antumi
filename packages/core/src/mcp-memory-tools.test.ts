@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { AgentProfile, canDelegate, createRpcClient, MAX_MEMORY_CHARS, MAX_PROJECT_MEMORY_CHARS, MEMORY_NOTE_TOOL, parseMemoryWrite, rpcSchemas, type RpcConnection } from '@antumi/protocol'
+import { AgentProfile, canDelegate, createRpcClient, MAX_MEMORY_CHARS, MAX_PENDING_MEMORIES, MAX_PROJECT_MEMORY_CHARS, MEMORY_NOTE_TOOL, parseMemoryWrite, rpcSchemas, type RpcConnection } from '@antumi/protocol'
 import { antumiReadTools } from './agent-command'
 import { AgentMemoryService } from './agent-memory-service'
 import { AgentMemoryStore } from './agent-memory-store'
@@ -188,7 +188,7 @@ describe('memory MCP tools', () => {
     expect(first).not.toContain('待确认')
     chats.markUnattended(id, 'acceptEdits', 'acceptEdits')
     const waiting = text(await save({ text: '没人看着时记的' }))
-    expect(waiting).toContain(`本处已用 6 / ${MAX_PROJECT_MEMORY_CHARS} 字，还剩 ${MAX_PROJECT_MEMORY_CHARS - 6} 字；当前待确认共 1 条。`)
+    expect(waiting).toContain(`本处已用 6 / ${MAX_PROJECT_MEMORY_CHARS} 字，还剩 ${MAX_PROJECT_MEMORY_CHARS - 6} 字；待确认 1 / ${MAX_PENDING_MEMORIES} 条，不计入已用，用户接受时才占字数。`)
   })
 
   it('say when an entry waits for the user, and what stays as it was until then', async () => {

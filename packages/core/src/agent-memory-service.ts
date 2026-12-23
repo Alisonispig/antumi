@@ -1,5 +1,5 @@
 import path from 'node:path'
-import { MAX_MEMORY_CHARS, savesMemoryDirectly, MAX_PENDING_MEMORIES, MAX_REVIEW_PENDING, isHelper, isLocked, memoryCapacity, memoryUse, type AgentMemory, type AgentMemorySource, type AgentProfile, type Conversation, type ConversationMemory, type MemoryScope, type MemoryWrite } from '@antumi/protocol'
+import { MAX_MEMORY_CHARS, savesMemoryDirectly, MAX_PENDING_MEMORIES, MAX_REVIEW_PENDING, isHelper, isLocked, memoryCapacity, memoryUse, type AgentMemory, type AgentMemorySource, type AgentProfile, type Conversation, type ConversationMemory, type MemoryScope, type MemoryUsage, type MemoryWrite } from '@antumi/protocol'
 import type { AgentMemoryNote, AgentMemoryStore, MemoryFields } from './agent-memory-store'
 import { redact } from './channel-output'
 import { mainCheckout } from './git-workspaces'
@@ -289,8 +289,9 @@ export class AgentMemoryService {
     // kept: the entry in use it names, which this write leaves as it reads.
     const kept = status === 'pending' && replacing?.status === 'active' ? replacing : null
     const written = this.write(profileId, { text, project, origin: 'agent', status, source }, kept?.origin === 'user' ? null : replacing)
-    if (kept && written.memory.replaces !== kept.id) return { ...written, outcome: 'replace-refused' }
-    return input.replaces !== undefined && !replacing && written.outcome === 'saved' ? { ...written, outcome: 'replaced-missing' } : written
+    const outcome = kept && written.memory.replaces !== kept.id ? 'replace-refused'
+      : input.replaces !== undefined && !replacing && written.outcome === 'saved' ? 'replaced-missing' : written.outcome
+    return { memory: written.memory, outcome, usage: this.usage(profileId, written.memory.project) }
   }
 
   // Where its write would wait for the user it may take back what waits, never an entry in use:
@@ -474,14 +475,10 @@ export class AgentMemoryService {
     }
   }
 
-  // What a write tells its agent about the room left in the scope it wrote to and the entries waiting.
-  private withUsage(profileId: string, write: MemoryWrite): MemoryWrite {
+  // What an agent is told of its own memory after a write: the room in that scope, and the entries waiting.
+  private usage(profileId: string, project: string | null): MemoryUsage {
     const all = this.store.list(profileId)
-    const project = write.memory.project
-    return {
-      ...write,
-      usage: { used: memoryUse(all, project), capacity: memoryCapacity(project), pending: all.filter((each) => each.status === 'pending').length }
-    }
+    return { used: memoryUse(all, project), capacity: memoryCapacity(project), pending: all.filter((each) => each.status === 'pending').length }
   }
 
   // One write, checked against what is kept at this moment: nothing is awaited between the checks
@@ -508,7 +505,7 @@ export class AgentMemoryService {
       const memory = promoted ? this.store.update(twin.id, { status: 'active', origin: entry.origin, source: entry.source, replaces: null, quote: entry.quote ?? null })
         : linked ? this.store.update(twin.id, { replaces: held.id }) : twin
       if (promoted || linked || target) this.deps.changed(profileId)
-      return this.withUsage(profileId, { memory, outcome: 'folded' })
+      return { memory, outcome: 'folded' }
     }
     if (entry.status === 'active') this.requireRoom(all, entry.project, entry.text.length, target?.id)
     else if (all.filter((each) => each.status === 'pending' && each.id !== target?.id).length >= MAX_PENDING_MEMORIES) {
@@ -517,6 +514,6 @@ export class AgentMemoryService {
     const memory = target ? this.store.update(target.id, entry.status === 'active' ? { ...entry, replaces: null, quote: entry.quote ?? null } : { ...entry, quote: entry.quote ?? null })
       : this.store.add({ profileId, ...entry, replaces: held?.id ?? null })
     this.deps.changed(profileId)
-    return this.withUsage(profileId, { memory, outcome: target ? 'replaced' : held ? 'replace-held' : 'saved' })
+    return { memory, outcome: target ? 'replaced' : held ? 'replace-held' : 'saved' }
   }
 }
