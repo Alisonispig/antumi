@@ -33,7 +33,7 @@ export function HostPicker({ value, onChange, label = t('HostMark.computer'), am
   id?: string
 }) {
   const all = useHostsToChoose()
-  useHostLinks()
+  useHostLinks((links) => links)
   const hosts = among ? all.filter(({ key }) => among(key)) : all
   if (all.length < 2 || hosts.length < 2) return null
   const chosen = all.find(({ key }) => key === value)

@@ -5,3 +5,4 @@
 .worktrees-heading .hosted-title h2 { margin: 0; }
 .plugin-page-host { display: flex; flex-shrink: 0; padding: 4px 8px; border-bottom: 1px solid var(--border); }
 .worktrees-page > .host-away { margin-bottom: 16px; }
+.new-work-host { margin-top: 24px; }

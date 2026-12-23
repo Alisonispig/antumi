@@ -6867,6 +6867,7 @@ export interface MessageValues {
   "BackendLocation.mismatchBackend": NoValues
   "BackendLocation.problemStartLocal": NoValues
   "BackendLocation.problemStartLocalFix": { log: unknown }
+  "BackendLocation.connectDoes": NoValues
   "StaleDaemon.notice": { bundle: unknown }
   "StaleDaemon.noticeVersion": { version: unknown; current: unknown }
   "StaleDaemon.noticeUnknown": NoValues
@@ -8031,4 +8032,6 @@ export interface MessageValues {
   "HostChoice.backendDescription": NoValues
   "HostChoice.webhooksDescription": NoValues
   "HostChoice.aboutDescription": NoValues
+  "HostChoice.newWorkOn": NoValues
+  "HostChoice.newWorkOnDescription": NoValues
 }

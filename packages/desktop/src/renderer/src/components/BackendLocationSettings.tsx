@@ -5,10 +5,13 @@ import { allowSharedStorage, canConnect, connectServer, elsewhere, forgetServer,
 import { askConfirm } from '../confirm-dialog'
 import { HostScope } from '../host-scope'
 import { t, tr } from '../i18n'
+import { useHostsToChoose } from '../host-choice'
+import { findSavedHost, settleNewWorkHost, useNewWorkHosts } from '../new-work-host'
 import { problemContent } from './BackendLocationProblem'
 import { BackendAutostartSettings } from './BackendAutostartSettings'
 import { SupportActions } from './ContactAuthor'
 import { CopyableCommand } from './CopyableCommand'
+import { HostPicker } from './HostPicker'
 import { ChevronDownIcon, CloudIcon, LaptopIcon, PlusIcon, RefreshIcon, WarningIcon } from './icons'
 import { StatusDot } from './RowStatus'
 import { SettingsRow, Toggle } from './SettingsControls'
@@ -66,6 +69,7 @@ export function BackendLocationSettings(): ReactElement {
         </div>
       )}
       {places?.ssh && <ConnectServer />}
+      <NewWorkHost />
     </>
   )
 }
@@ -225,6 +229,22 @@ function ServerName({ host, run }: { host: ConnectedHost; run: (change: Promise<
   )
 }
 
+// Where new things start when nothing they were asked for from says.
+function NewWorkHost() {
+  const settled = useNewWorkHosts((s) => s.settled)
+  const hosts = useHostsToChoose()
+  if (hosts.length < 2) return null
+  return (
+    <div className="settings-card new-work-host">
+      <SettingsRow
+        label={t('HostChoice.newWorkOn')}
+        description={t('HostChoice.newWorkOnDescription')}
+        control={() => <HostPicker automatic label={t('HostChoice.newWorkOn')} value={findSavedHost(settled, hosts.map(({ key }) => key))} onChange={settleNewWorkHost} size="large" align="end" />}
+      />
+    </div>
+  )
+}
+
 function ConnectServer() {
   const [asking, setAsking] = useState(false)
   const [typed, setTyped] = useState('')
@@ -257,6 +277,7 @@ function ConnectServer() {
   }
   return (
     <form className="backend-location-connect" onSubmit={(event) => void connect(event)}>
+      <p className="settings-row-description">{t('BackendLocation.connectDoes')}</p>
       <SettingsRow
         label={t('BackendLocation.sshHost')}
         description={typed.trim() && !destination ? t('BackendLocation.sshHostInvalid') : t('BackendLocation.sshHostDescription')}

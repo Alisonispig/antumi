@@ -7501,7 +7501,8 @@
     "mismatchApp": "那边的后端比这个应用新，连不上。更新这台电脑上的 Antumi 后再连接。",
     "mismatchBackend": "那边的后端是旧版本，连不上。没有 Agent 和终端在跑时，它会自动更新。",
     "problemStartLocal": "本机的后端没能启动。",
-    "problemStartLocalFix": "完整日志在 {log}。"
+    "problemStartLocalFix": "完整日志在 {log}。",
+    "connectDoes": "连接时，Antumi 会把自己的后端装到服务器的 ~/.antumi 里并启动它。除此之外什么都不改，代码和文件都留在原处。"
   },
   "StaleDaemon": {
     "notice": "后台还在从「{bundle}」运行，系统会把文件夹和「其他 App 数据」的请求记在那一份上。",
@@ -8735,6 +8736,8 @@
     "backend": "后端与 Git",
     "backendDescription": "和这台电脑上后端的连接，以及它用的 Git。",
     "webhooksDescription": "智能体需要你时，发到群聊或手机。",
-    "aboutDescription": "版本与更新。"
+    "aboutDescription": "版本与更新。",
+    "newWorkOn": "新建默认在",
+    "newWorkOnDescription": "新会话、任务和群聊默认在哪台电脑上运行。「自动」用上次新建的那台；选定的那台没连上时也按自动。"
   }
 }
