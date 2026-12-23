@@ -1116,6 +1116,11 @@ export class AgentAccountStore {
     })
   }
 
+  // Whose sign-in the account holds right now, as its adapter tells accounts apart; null where it cannot.
+  async signInOwner(agent: AgentKind, id: string): Promise<string | null> {
+    return await adapterOf(agent).accounts?.signInOwner?.(this.home(agent, id)).catch(() => null) ?? null
+  }
+
   // The terminal of this account's running sign-in, or null when none runs.
   loginTerminal(agent: AgentKind, id: string): string | null {
     return this.activeLogins.has(key(agent, id)) ? this.loginTerminals.get(key(agent, id)) ?? null : null
