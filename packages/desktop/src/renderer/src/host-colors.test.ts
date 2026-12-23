@@ -13,9 +13,14 @@ const many = Array.from({ length: 200 }, (_, n) => ssh(n))
 const [first, other] = [many[0] ?? 'local', many.find((host) => ownColor(host) !== ownColor(many[0] ?? '')) ?? 'local']
 const same = many.find((host) => host !== first && ownColor(host) === ownColor(first)) ?? 'local'
 
-it('is never one that says something failed or needs care, and is spread evenly', () => {
-  expect(HOST_COLORS.filter((color) => ['red', 'orange', 'yellow'].includes(color))).toEqual([])
+it('is never one that says how a computer stands, and is spread evenly', () => {
+  expect(HOST_COLORS.filter((color) => ['red', 'orange', 'yellow', 'green'].includes(color))).toEqual([])
   for (const color of HOST_COLORS) expect(many.filter((host) => ownColor(host) === color).length).toBeGreaterThan(20)
+})
+
+it('is what it was before green was taken out, for all but those that had it', () => {
+  // The fifth and the eleventh were green.
+  expect(many.slice(0, 12).map(ownColor)).toEqual(['teal', 'pink', 'teal', 'blue', 'blue', 'pink', 'teal', 'blue', 'pink', 'purple', 'teal', 'blue'])
 })
 
 it('does not depend on a computer\'s place in the list, nor on those before it', () => {
