@@ -9,6 +9,7 @@ import { basename, dirname, extname, isAbsolute, join } from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, net, Notification, protocol, safeStorage, screen, session, shell, systemPreferences, Tray, type OpenDialogOptions, type WebContents } from 'electron'
 import { z } from 'zod'
 import { agentDescriptor, AgentPreviewRef, connectRpc, coreUrl, decodePreviewRequestPath, PLUGIN_PAGE_SCHEME, PluginPageFiles, PREVIEW_MAX_BYTES, PREVIEW_TYPES, previewHtml, previewPolicy, isAgentKind, VISUALIZATION_SCHEME, type CoreEndpoint } from '@antumi/protocol'
+import { antumiPaths } from '@antumi/protocol/node'
 import { AGENT_PREVIEW_SCHEME } from '../shared/agent-preview'
 import { CloseBehavior, CloseConfirmResponse, DEFAULT_CLOSE_BEHAVIOR, supportsSystemTray } from '../shared/close-behavior'
 import { readCloseBehavior, writeCloseBehavior } from './close-behavior-store'
@@ -71,7 +72,6 @@ function broadcastCoreReady(endpoint: CoreEndpoint): void {
 const backend = new AppBackend({
   locationFile: join(app.getPath('userData'), 'backend.json'),
   serversFile: join(app.getPath('userData'), 'backend-servers.json'),
-  privateHostFile: join(app.getPath('userData'), 'wsl-browser-host.json'),
   version: app.getVersion(),
   packaged: app.isPackaged,
   platform: process.platform,
@@ -1395,22 +1395,10 @@ void app.whenReady().then(async () => {
   createWindow()
   void removeUpdateLeftovers()
   // After the backend: ensureBackend may move the home, and the host file belongs in the one core reads.
-  // Elsewhere, tabs go out through the backend's machine where it can, and downloads are put where
-  // the agent reads them where this machine has no path to its files.
-  const browserServer = async () => {
-    const files = backend.files()
-    return {
-      proxy: await backend.browserProxy(),
-      mirror: files ? async (local: string) => { const put = await files.put(local, 'downloads'); return put.kind === 'ok' ? put.path : null } : null
-    }
-  }
-  void backendStart.then(browserServer).catch(() => null).then((remote) => startBrowserHost(slot, backend.browserHostFile(), confirmLeavePage, remote, (key) => uiText(key)).then(
-    (host) => {
-      browserHost = host
-      backend.browserHostStarted(host.server)
-    },
-    (error: unknown) => console.error('[antumi] the browser host did not start', error)
-  ))
+  void backendStart.catch(() => {}).then(async () => {
+    browserHost = await startBrowserHost(slot, antumiPaths().browserHostFile, confirmLeavePage, (key) => uiText(key))
+    await backend.joinBrowser(browserHost)
+  }).catch((error: unknown) => console.error('[antumi] the browser host did not start', error))
   // The place the app switched away from is still running; its requests and finished turns are
   // told of while this one is shown.
   void backendStart.then(startWatchedBackend, () => {}).catch(() => {}).finally(watchedDecided)

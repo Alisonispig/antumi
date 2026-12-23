@@ -4,10 +4,11 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { CoreEndpoint } from '@antumi/protocol'
-import { antumiPaths, writeCoreEndpoint } from '@antumi/protocol/node'
+import { writeCoreEndpoint } from '@antumi/protocol/node'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { BackendLocation, BackendProblem, SshStartupProgress } from '../shared/backend-location'
 import { AppBackend } from './app-backend'
+import type { BrowserMachine } from './browser/browser-machine'
 import type { HostSession, StartupReports } from './backend-sessions'
 
 const dirs: string[] = []
@@ -18,7 +19,6 @@ async function backend(): Promise<AppBackend> {
   return new AppBackend({
     locationFile: join(dir, 'backend.json'),
     serversFile: join(dir, 'backend-servers.json'),
-    privateHostFile: join(dir, 'browser-host.json'),
     version: '0.0.0',
     packaged: false,
     platform: 'darwin',
@@ -118,8 +118,7 @@ describe('the one host the app is on', () => {
     const backend = new AppBackend({
       locationFile: join(dir, 'backend.json'),
       serversFile: join(dir, 'backend-servers.json'),
-      privateHostFile: join(dir, 'browser-host.json'),
-      version: '1.0.0',
+        version: '1.0.0',
       packaged: false,
       platform: 'darwin',
       resources: dir,
@@ -134,7 +133,7 @@ describe('the one host the app is on', () => {
   }
 
   it('is the chosen server once it runs, and this machine\'s backend is not started', async () => {
-    const { backend, local, server, settle, ready, dir } = await app({ kind: 'ssh', host: 'dev@box', allowSharedStorage: true })
+    const { backend, local, server, settle, ready } = await app({ kind: 'ssh', host: 'dev@box', allowSharedStorage: true })
     const start = backend.start()
     await vi.waitFor(() => expect(server.start).toHaveBeenCalled())
     // As it is while the server still starts: paths are this machine's, and core is not told of yet.
@@ -152,8 +151,11 @@ describe('the one host the app is on', () => {
     expect(backend.access()).toEqual({ where: { kind: 'ssh', host: 'dev@box' }, filesHere: false })
     expect(backend.toBackendPath('/a')).toBeNull()
     expect(backend.files()).toBe(files)
-    expect(await backend.browserProxy()).toBe('socks5://127.0.0.1:1080')
-    expect(backend.browserHostFile()).toBe(join(dir, 'browser-host.json'))
+    // Only the server's core is let into the browser: this machine's must not find it as its own.
+    const connect = vi.fn(async (_machine: BrowserMachine) => ({ port: 9, token: 'server' }))
+    await backend.joinBrowser({ connect })
+    expect(connect.mock.calls).toMatchObject([[{ host: 'ssh:dev@box', proxy: 'socks5://127.0.0.1:1080' }]])
+    expect(server.setBrowserHost.mock.calls).toEqual([[{ port: 9, token: 'server' }]])
     expect(await backend.runningLocation()).toEqual({ kind: 'ssh', host: 'dev@box', allowSharedStorage: true })
     expect(await backend.state()).toMatchObject({ running: 'ssh', problem: null, newerBackend: '9.0.0' })
     await backend.replaceOldDaemon()
@@ -181,8 +183,10 @@ describe('the one host the app is on', () => {
     expect(ready).toEqual([1])
     expect((await backend.coreEndpoint())?.port).toBe(1)
     expect(backend.access()).toEqual({ where: null, filesHere: true })
-    expect(await backend.browserProxy()).toBeNull()
-    expect(backend.browserHostFile()).toBe(antumiPaths().browserHostFile)
+    const connect = vi.fn(async (_machine: BrowserMachine) => ({ port: 9, token: 'here' }))
+    await backend.joinBrowser({ connect })
+    expect(connect.mock.calls).toMatchObject([[{ host: 'local', proxy: null, mirror: null }]])
+    expect(server.setBrowserHost).not.toHaveBeenCalled()
     expect(await backend.runningLocation()).toEqual({ kind: 'local' })
     expect(await backend.state()).toMatchObject({ running: 'local', chosen: { kind: 'ssh', host: 'dev@box' }, problem })
     expect(progress.at(-1)).toMatchObject({ host: 'dev@box', failure: { problem, fellBack: true } })

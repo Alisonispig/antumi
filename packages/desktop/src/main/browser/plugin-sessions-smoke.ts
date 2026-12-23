@@ -53,7 +53,8 @@ async function run() {
   fixturePort = address.port
   const origin = `https://127.0.0.1:${address.port}`
   const hostFile = path.join(home, 'browser-host.json')
-  const host = await startBrowserHost(new WindowSlot(), hostFile, () => true, null, (en) => en)
+  const host = await startBrowserHost(new WindowSlot(), hostFile, () => true, (en) => en)
+  await host.connect({ host: 'local', hostId: async () => null, proxy: null, mirror: null })
   const endpoint = await readBrowserHostEndpoint(hostFile)
   if (!endpoint) throw new Error('No browser host endpoint')
   const link = await connectBrowserHost(endpoint)

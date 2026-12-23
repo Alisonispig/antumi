@@ -1,6 +1,7 @@
-import type { CoreEndpoint } from '@antumi/protocol'
+import { connectRpc, coreUrl, type CoreEndpoint } from '@antumi/protocol'
 import { hostKey, type BackendAccess, type BackendLocation, type BackendProblem, type HostKey, type RemoteBackend, type SshBackendProblem, type SshStartupProgress, type SshStartupStage } from '../shared/backend-location'
 import { backendAccess, type BackendElsewhere, type BackendFiles } from './linux-backend/backend-elsewhere'
+import type { BrowserEntry, BrowserMachine } from './browser/browser-machine'
 import { SshStartup } from './ssh/ssh-startup'
 
 // The backends this app is connected to, one per host: this machine's, a WSL distro's, a server's.
@@ -30,6 +31,15 @@ export type BackendSessionsParts = {
   // Core on a host elsewhere answered for the first time. This machine's session tells of its own.
   onCoreReady?(host: HostKey, endpoint: CoreEndpoint): void
   onSshStartup?(host: HostKey, progress: SshStartupProgress): void
+  // Asks a core which machine it is on; tests answer for it.
+  hostId?(endpoint: CoreEndpoint): Promise<string | null>
+}
+
+// Null from a core too old to say.
+async function askHostId(endpoint: CoreEndpoint): Promise<string | null> {
+  const rpc = await connectRpc(coreUrl(endpoint))
+  rpc.close()
+  return rpc.hostId ?? null
 }
 
 type HostEntry = {
@@ -166,8 +176,36 @@ export class BackendSessions {
   }
 
   // Where core on that host finds the built-in browser; for a host that is connected.
-  setBrowserHost(host: HostKey, browser: { port: number; token: string } | null): void {
+  setBrowserHost(host: HostKey, browser: BrowserEntry | null): void {
     this.entries.get(host)?.session?.setBrowserHost(browser)
+  }
+
+  // Lets that host's core use the built-in browser, its tabs going out through its machine and
+  // their downloads put there, and tells it where to find it. This machine's core reads the host
+  // file, which the browser writes; for a host that is connected.
+  async joinBrowser(host: HostKey, browser: { connect(machine: BrowserMachine): Promise<BrowserEntry> }): Promise<void> {
+    const port = await this.socksPort(host).catch(() => null)
+    const entry = await browser.connect({
+      host,
+      hostId: () => this.hostId(host),
+      proxy: port === null ? null : `socks5://127.0.0.1:${port}`,
+      // The files asked for at each download: the host may have been let go of and started again.
+      mirror: this.files(host) ? async (local) => {
+        const put = await this.files(host)?.put(local, 'downloads')
+        return put?.kind === 'ok' ? put.path : null
+      } : null
+    })
+    this.setBrowserHost(host, entry)
+  }
+
+  private async hostId(host: HostKey): Promise<string | null> {
+    try {
+      const endpoint = await this.endpoint(host)
+      return endpoint ? await (this.parts.hostId ?? askHostId)(endpoint) : null
+    } catch (error) {
+      console.error(`[antumi] the core at ${host} did not say which machine it is on`, error)
+      return null
+    }
   }
 
   // Null for a host with no session, as are the answers below.

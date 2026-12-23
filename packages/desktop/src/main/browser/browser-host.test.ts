@@ -1,0 +1,393 @@
+import { EventEmitter } from 'node:events'
+import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import type { CallbackResponse } from 'electron'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { BrowserHostEvent } from '@antumi/protocol/node'
+import { connectBrowserHost, type HostLink } from '../../../../core/src/browser-host-client'
+import type { HostKey } from '../../shared/backend-location'
+import { startBrowserHost, type BrowserHost } from './browser-host'
+import type { BrowserEntry, BrowserMachine } from './browser-machine'
+import { WindowSlot } from './window-slot'
+
+type GateListener = (details: { url: string; resourceType: string; webContentsId: number }, callback: (response: CallbackResponse) => void) => void
+
+// Electron and Playwright stood in for, down to what the host uses of them: a page's goto goes
+// through its session's request gate, as Chromium's does.
+const fake = await vi.hoisted(async () => {
+  const { EventEmitter } = await import('node:events')
+  const downloads = { dir: '' }
+
+  class FakeSession extends EventEmitter {
+    gate: GateListener | null = null
+    setProxy = vi.fn(async (_config: unknown) => {})
+    cookies = { get: async () => [] }
+    clearStorageData = vi.fn(async () => {})
+    clearCache = async () => {}
+    webRequest = {
+      onBeforeRequest: (_filter: unknown, listener: GateListener) => { this.gate = listener },
+      onBeforeSendHeaders: vi.fn()
+    }
+    constructor(readonly partition: string) { super() }
+    getUserAgent() { return 'Mozilla/5.0 Electron/1' }
+  }
+  const sessions = new Map<string, FakeSession>()
+  const fromPartition = (partition: string) => {
+    const known = sessions.get(partition) ?? new FakeSession(partition)
+    sessions.set(partition, known)
+    return known
+  }
+
+  type OpenHandler = (details: { url: string; disposition: string; features: string }) => { action: string; createWindow?: (options: object) => unknown }
+  let nextId = 1
+  class FakeContents extends EventEmitter {
+    id = nextId++
+    destroyed = false
+    openHandler: OpenHandler | null = null
+    throttled = vi.fn()
+    debugger = { isAttached: () => false }
+    constructor(readonly session: FakeSession) { super() }
+    getUserAgent() { return this.session.getUserAgent() }
+    setUserAgent() {}
+    async loadURL() {}
+    async setVisualZoomLevelLimits() {}
+    setBackgroundThrottling(on: boolean) { this.throttled(on) }
+    setWindowOpenHandler(handler: OpenHandler) { this.openHandler = handler }
+    isDestroyed() { return this.destroyed }
+    close() { this.destroyed = true; this.emit('destroyed') }
+  }
+  const allContents: FakeContents[] = []
+  class WebContentsView {
+    webContents: FakeContents
+    constructor({ webPreferences }: { webPreferences: { partition: string } }) {
+      this.webContents = new FakeContents(fromPartition(webPreferences.partition))
+      allContents.push(this.webContents)
+    }
+    setBounds() {}
+    setVisible() {}
+  }
+  class BrowserWindow extends EventEmitter {
+    static fromWebContents() { return null }
+    webContents: FakeContents
+    destroyed = false
+    constructor({ webPreferences }: { webPreferences: { partition: string } }) {
+      super()
+      this.webContents = new FakeContents(fromPartition(webPreferences.partition))
+      allContents.push(this.webContents)
+    }
+    isDestroyed() { return this.destroyed }
+    show() {}
+    close() { this.destroyed = true; this.emit('closed') }
+  }
+
+  class FakePage extends EventEmitter {
+    href = 'about:blank'
+    constructor(readonly contents: FakeContents) { super() }
+    url() { return this.href }
+    async title() { return '' }
+    isClosed() { return this.contents.destroyed }
+    mainFrame() { return this }
+    async goto(url: string) {
+      const response = await new Promise<{ cancel?: boolean }>((resolve) => {
+        if (this.contents.session.gate) this.contents.session.gate({ url, resourceType: 'mainFrame', webContentsId: this.contents.id }, resolve)
+        else resolve({})
+      })
+      if (response.cancel) throw new Error('net::ERR_BLOCKED_BY_CLIENT')
+      this.href = url
+      this.emit('framenavigated', this)
+    }
+  }
+  const pageOf = (endpoint: string) => {
+    const contents = allContents.find((each) => String(each.id) === endpoint)
+    if (!contents) throw new Error('no such page')
+    return new FakePage(contents)
+  }
+  return { downloads, sessions, fromPartition, allContents, WebContentsView, BrowserWindow, pageOf }
+})
+
+vi.mock('electron', () => ({
+  app: { getPath: () => fake.downloads.dir },
+  session: { fromPartition: fake.fromPartition },
+  screen: { getDisplayMatching: () => ({ workArea: { x: 0, y: 0, width: 1000, height: 800 } }) },
+  WebContentsView: fake.WebContentsView,
+  BrowserWindow: fake.BrowserWindow
+}))
+vi.mock('playwright-core', () => ({
+  chromium: { connectOverCDP: async (endpoint: string) => {
+    const page = fake.pageOf(endpoint)
+    return { contexts: () => [{ pages: () => [page] }], close: async () => {} }
+  } }
+}))
+vi.mock('./tab-cdp-proxy', () => ({ startTabProxy: async (contents: { id: number }) => ({ endpoint: String(contents.id), close: () => {} }) }))
+vi.mock('./actions', () => ({ snapshot: async () => 'snapshot', settle: async () => {}, click: async () => {} }))
+
+const ID_A = 'aaaaaaaa-6a4c-4a6e-9d55-0d1f5c7f3c11'
+const ID_B = 'bbbbbbbb-6a4c-4a6e-9d55-0d1f5c7f3c11'
+const CONVERSATION = 'cccccccc-6a4c-4a6e-9d55-0d1f5c7f3c11'
+const LOCAL = 'persist:antumi-browser'
+
+let dir: string
+let hostFile: string
+let host: BrowserHost
+let links: HostLink[]
+
+const machine = (key: HostKey, patch: Partial<BrowserMachine> = {}): BrowserMachine => ({ host: key, hostId: async () => null, proxy: null, mirror: null, ...patch })
+const serverA = () => machine('ssh:a', { hostId: async () => ID_A, proxy: 'socks5://127.0.0.1:1001' })
+const serverB = () => machine('ssh:b', { hostId: async () => ID_B, proxy: 'socks5://127.0.0.1:1002' })
+
+// A core's side, through core's own client: its link and all it was told.
+async function core(entry: BrowserEntry) {
+  const link = await connectBrowserHost({ ...entry, pid: 1, protocolVersion: 3 })
+  links.push(link)
+  const events: BrowserHostEvent[] = []
+  link.onEvent((event) => events.push(event))
+  const closed = vi.fn()
+  link.onClose(closed)
+  return { link, events, closed }
+}
+const join = async (at: BrowserMachine) => core(await host.connect(at))
+const contentsOf = (tabId: string) => {
+  const id = host.viewOf(tabId)?.webContents.id
+  const found = fake.allContents.find((contents) => contents.id === id)
+  if (!found) throw new Error('no such tab')
+  return found
+}
+const sessionOf = (partition: string) => {
+  const found = fake.sessions.get(partition)
+  if (!found) throw new Error(`no session ${partition}`)
+  return found
+}
+
+beforeEach(async () => {
+  vi.stubGlobal('process', Object.create(process, { versions: { value: { ...process.versions, chrome: '140.0.0.0' } } }))
+  dir = mkdtempSync(path.join(tmpdir(), 'antumi-browser-host-'))
+  hostFile = path.join(dir, 'browser', 'host.json')
+  fake.downloads.dir = dir
+  fake.sessions.clear()
+  fake.allContents.length = 0
+  links = []
+  host = await startBrowserHost(new WindowSlot(false), hostFile, () => true, (key) => key)
+})
+afterEach(async () => {
+  links.forEach((link) => link.close())
+  await host.shutdown()
+  vi.unstubAllGlobals()
+  rmSync(dir, { recursive: true, force: true })
+})
+
+describe('a machine\'s own tabs', () => {
+  it('lists, tells of and acts on the tabs of the core that asks, and no other\'s', async () => {
+    const a = await join(serverA())
+    const b = await join(serverB())
+    const own = (await a.link.request('tabs.open', {})).tab
+    const { tab } = await a.link.request('tabs.open', { conversationId: CONVERSATION })
+    expect((await a.link.request('tabs.list', {})).tabs.map((each) => each.id)).toEqual([own.id, tab.id])
+    expect((await b.link.request('tabs.list', {})).tabs).toEqual([])
+
+    const contents = contentsOf(tab.id)
+    contents.throttled.mockClear()
+    const unknown = { reason: 'browser-tab-not-found', message: '标签页不存在' }
+    for (const tabId of [own.id, tab.id]) {
+      await expect(b.link.request('tabs.close', { tabId })).rejects.toMatchObject(unknown)
+      await expect(b.link.request('tabs.share', { tabId, conversationId: null })).rejects.toMatchObject(unknown)
+      await expect(b.link.request('navigate', { tabId, to: { url: 'http://localhost:3000/' } })).rejects.toMatchObject(unknown)
+      await expect(b.link.request('viewport', { tabId, viewport: null })).rejects.toMatchObject(unknown)
+      await expect(b.link.request('snapshot', { tabId })).rejects.toMatchObject(unknown)
+      await expect(b.link.request('screenshot', { tabId })).rejects.toMatchObject(unknown)
+      await expect(b.link.request('click', { tabId, ref: 'e1' })).rejects.toMatchObject(unknown)
+      await expect(b.link.request('console', { tabId })).rejects.toMatchObject(unknown)
+      await expect(b.link.request('capture', { tabId, mode: 'element' })).rejects.toMatchObject(unknown)
+      await expect(b.link.request('capture.cancel', { tabId })).rejects.toMatchObject(unknown)
+      await expect(b.link.request('devtools', { tabId })).rejects.toMatchObject(unknown)
+    }
+    // Another machine's conversation of the same id closes nothing here.
+    await b.link.request('tabs.closeAll', { conversationId: CONVERSATION })
+    expect(contents.throttled).not.toHaveBeenCalled()
+    expect((await a.link.request('tabs.list', {})).tabs).toHaveLength(2)
+
+    contents.emit('input-event', {}, { type: 'mouseDown' })
+    await vi.waitFor(() => expect(a.events).toContainEqual({ event: 'userInput', tabId: tab.id }))
+    expect(b.events).toEqual([])
+  })
+
+  it('asks the tab\'s own core about a site, and takes no other\'s answer', async () => {
+    const a = await join(serverA())
+    const b = await join(serverB())
+    const opening = a.link.request('tabs.open', { conversationId: CONVERSATION, url: 'https://example.com/' })
+    const check = await vi.waitFor(() => {
+      const found = a.events.find((event) => event.event === 'hostCheck')
+      if (found?.event !== 'hostCheck') throw new Error('not asked yet')
+      return found
+    })
+    expect(b.events).toEqual([])
+    await b.link.request('host.resolve', { checkId: check.checkId, allow: true })
+    await a.link.request('host.resolve', { checkId: check.checkId, allow: false })
+    expect((await opening).outcome).toBe('denied')
+  })
+
+  it('puts a finished download on the machine of the tab, in that machine\'s list only', async () => {
+    const put = vi.fn(async () => '/home/a/.antumi/downloads/1/file.txt')
+    const other = vi.fn(async () => '/home/b/file.txt')
+    const a = await join({ ...serverA(), mirror: put })
+    const b = await join({ ...serverB(), mirror: other })
+    const { tab } = await a.link.request('tabs.open', {})
+    await b.link.request('tabs.open', {})
+    const contents = contentsOf(tab.id)
+    const item = Object.assign(new EventEmitter(), {
+      getFilename: () => 'file.txt', getURL: () => 'http://localhost/file.txt', getReceivedBytes: () => 1, getTotalBytes: () => 1,
+      isPaused: () => false, setSavePath: () => {}, cancel: () => {}
+    })
+    contents.session.emit('will-download', {}, item, contents)
+    item.emit('done', {}, 'completed')
+    await vi.waitFor(async () => expect(await a.link.request('downloads.list', {})).toMatchObject([{ state: 'completed', path: '/home/a/.antumi/downloads/1/file.txt' }]))
+    const [download] = await a.link.request('downloads.list', {})
+    expect(put).toHaveBeenCalledOnce()
+    expect(other).not.toHaveBeenCalled()
+    expect(await b.link.request('downloads.list', {})).toEqual([])
+    await expect(b.link.request('downloads.action', { id: download?.id ?? '', action: 'reveal' })).rejects.toMatchObject({ reason: 'browser-download-not-found' })
+    expect(b.events.some((event) => event.event === 'downloads')).toBe(false)
+  })
+
+  it('leaves another machine\'s tab on a plugin\'s site open when one signs out', async () => {
+    const a = await join(serverA())
+    const b = await join(serverB())
+    const site = { id: 'forum', origin: 'https://forum.test', loginPath: '/login' }
+    const session = { key: 'a'.repeat(64), site }
+    const first = await a.link.request('plugin.session', { ...session, request: { action: 'open', site: 'forum' } })
+    const second = await b.link.request('plugin.session', { ...session, request: { action: 'open', site: 'forum' } })
+    expect(second.tabId).not.toBe(first.tabId)
+    // It goes out from this machine, whoever asks.
+    expect(sessionOf(`persist:antumi-plugin-${session.key}`).setProxy).not.toHaveBeenCalled()
+    await a.link.request('plugin.session', { ...session, request: { action: 'disconnect', site: 'forum' } })
+    expect((await a.link.request('tabs.list', {})).tabs).toEqual([])
+    expect((await b.link.request('tabs.list', {})).tabs.map((tab) => tab.id)).toEqual([second.tabId])
+  })
+})
+
+describe('a machine\'s session', () => {
+  it('is this machine\'s as ever for its own tabs, and one with its own way out for each other', async () => {
+    const here = await join(machine('local'))
+    const a = await join(serverA())
+    const b = await join(serverB())
+    const partitions: string[] = []
+    for (const { link } of [here, a, b]) partitions.push(contentsOf((await link.request('tabs.open', {})).tab.id).session.partition)
+    expect(partitions).toEqual([LOCAL, `${LOCAL}-${ID_A}`, `${LOCAL}-${ID_B}`])
+    expect(sessionOf(LOCAL).setProxy).not.toHaveBeenCalled()
+    expect(sessionOf(`${LOCAL}-${ID_A}`).setProxy.mock.calls).toEqual([[{ proxyRules: 'socks5://127.0.0.1:1001', proxyBypassRules: '<-loopback>' }]])
+    expect(sessionOf(`${LOCAL}-${ID_B}`).setProxy.mock.calls).toEqual([[{ proxyRules: 'socks5://127.0.0.1:1002', proxyBypassRules: '<-loopback>' }]])
+    for (const partition of partitions) {
+      const session = sessionOf(partition)
+      expect(session.gate).not.toBeNull()
+      expect(session.webRequest.onBeforeSendHeaders).toHaveBeenCalledOnce()
+      expect(session.listenerCount('will-download')).toBe(1)
+    }
+  })
+
+  it('asks for the id once, with the first tab, and holds every tab until it is known', async () => {
+    let answer: (id: string) => void = () => {}
+    const hostId = vi.fn(() => new Promise<string>((resolve) => { answer = resolve }))
+    const a = await join({ ...serverA(), hostId })
+    expect(hostId).not.toHaveBeenCalled()
+    const opening = [a.link.request('tabs.open', {}), a.link.request('tabs.open', {})]
+    await vi.waitFor(() => expect(hostId).toHaveBeenCalled())
+    expect(fake.allContents).toHaveLength(0)
+    answer(ID_A)
+    const opened = await Promise.all(opening)
+    expect(opened.map(({ tab }) => contentsOf(tab.id).session.partition)).toEqual([`${LOCAL}-${ID_A}`, `${LOCAL}-${ID_A}`])
+    expect(hostId).toHaveBeenCalledOnce()
+  })
+
+  it('is not shared by two places that give one id, whose ways out differ', async () => {
+    const a = await join(serverA())
+    const copy = await join({ ...serverB(), hostId: async () => ID_A })
+    const first = contentsOf((await a.link.request('tabs.open', {})).tab.id).session
+    const second = contentsOf((await copy.link.request('tabs.open', {})).tab.id).session
+    expect(second.partition).not.toBe(first.partition)
+    expect(second.setProxy).toHaveBeenCalledOnce()
+    expect(first.setProxy).toHaveBeenCalledOnce()
+  })
+
+  it('is the opening tab\'s for a popup and for a link\'s new tab', async () => {
+    const a = await join(serverA())
+    await join(serverB())
+    const contents = contentsOf((await a.link.request('tabs.open', {})).tab.id)
+    contents.emit('input-event', {}, { type: 'mouseDown' })
+    const allowed = contents.openHandler?.({ url: 'http://localhost/pay', disposition: 'new-window', features: 'width=400' })
+    expect(allowed?.action).toBe('allow')
+    allowed?.createWindow?.({})
+    expect(fake.allContents.at(-1)?.session).toBe(contents.session)
+    contents.openHandler?.({ url: 'http://localhost/docs', disposition: 'foreground-tab', features: '' })
+    await vi.waitFor(async () => expect((await a.link.request('tabs.list', {})).tabs).toHaveLength(2))
+    expect(fake.allContents.at(-1)?.session).toBe(contents.session)
+  })
+})
+
+describe('letting go of a machine', () => {
+  it('closes its sockets and ends its token, and keeps its tabs for when it is back', async () => {
+    const entry = await host.connect(serverA())
+    const a = await core(entry)
+    const b = await join(serverB())
+    const { tab } = await a.link.request('tabs.open', { conversationId: CONVERSATION })
+    const contents = contentsOf(tab.id)
+    await host.disconnect('ssh:a')
+    await vi.waitFor(() => expect(a.closed).toHaveBeenCalled())
+    await expect(core(entry)).rejects.toMatchObject({ reason: 'browser-unavailable' })
+    expect(b.closed).not.toHaveBeenCalled()
+    expect(contents.isDestroyed()).toBe(false)
+    expect((await b.link.request('tabs.list', {})).tabs).toEqual([])
+
+    // The tunnel may have another port by then; the session stays the tab's.
+    const again = await host.connect({ ...serverA(), proxy: 'socks5://127.0.0.1:2001' })
+    expect(again.token).not.toBe(entry.token)
+    const back = await core(again)
+    expect((await back.link.request('tabs.list', {})).tabs.map((each) => each.id)).toEqual([tab.id])
+    expect(contents.session.setProxy).toHaveBeenLastCalledWith({ proxyRules: 'socks5://127.0.0.1:2001', proxyBypassRules: '<-loopback>' })
+  })
+
+  it('closes its tabs when asked to, one still opening included, and no other\'s', async () => {
+    let answer: (id: string) => void = () => {}
+    const b = await join(serverB())
+    const kept = (await b.link.request('tabs.open', {})).tab
+    const a = await join({ ...serverA(), hostId: () => new Promise<string>((resolve) => { answer = resolve }) })
+    const opening = a.link.request('tabs.open', {}).catch(() => null)
+    await b.link.request('status', {})
+    await host.disconnect('ssh:a', { closeTabs: true })
+    answer(ID_A)
+    await opening
+    await vi.waitFor(() => expect(fake.allContents.filter((contents) => !contents.isDestroyed())).toHaveLength(1))
+    expect(host.viewOf(kept.id)).not.toBeNull()
+  })
+
+  it('ends the browser only for the core that shuts it down', async () => {
+    const a = await join(serverA())
+    const b = await join(serverB())
+    await a.link.request('tabs.open', {})
+    await b.link.request('tabs.open', {})
+    expect(await a.link.request('shutdown', {})).toEqual({ ok: true })
+    await vi.waitFor(() => expect(a.closed).toHaveBeenCalled())
+    expect((await b.link.request('tabs.list', {})).tabs).toHaveLength(1)
+  })
+})
+
+describe('the host file', () => {
+  it('carries this machine\'s token while its core is let in, beside others', async () => {
+    const a = await host.connect(serverA())
+    // A core of this machine left running from before must not find the browser as its own.
+    expect(existsSync(hostFile)).toBe(false)
+    const here = await host.connect(machine('local'))
+    expect(JSON.parse(await readFile(hostFile, 'utf8'))).toMatchObject({ port: here.port, token: here.token, pid: process.pid })
+    expect(here.token).not.toBe(a.token)
+    await host.disconnect('local')
+    expect(existsSync(hostFile)).toBe(false)
+    await expect(core(here)).rejects.toMatchObject({ reason: 'browser-unavailable' })
+    await core(a)
+  })
+
+  it('goes with the app', async () => {
+    await host.connect(machine('local'))
+    await host.shutdown()
+    expect(existsSync(hostFile)).toBe(false)
+  })
+})
