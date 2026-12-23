@@ -29,11 +29,20 @@ export function usageEvent(agent: AgentKind, id: string, at: number, state: Pick
   }
   if (event.costUsd !== null) event.costKind ??= 'reported'
   else {
-    const price = modelPrice(agentDescriptor(agent).prices, event.model, event.at)
-    event.costUsd = price ? tokenCost(event, price) : null
+    event.costUsd = estimatedCost(event)
     if (event.costUsd !== null) event.costKind = 'estimated'
   }
   return event
+}
+
+// A request on a model provider's plan: its tokens stand, a price for them does not.
+export const withoutPrice = (event: UsageEvent): UsageEvent => ({ ...event, costUsd: null, costKind: null, unpriced: true })
+
+// What the tokens come to at list prices, by the prices known now rather than when they were
+// recorded; null for a model without one.
+export function estimatedCost(event: UsageEvent): number | null {
+  const price = modelPrice(agentDescriptor(event.agent).prices, event.model, event.at)
+  return price ? tokenCost(event, price) : null
 }
 
 const Claude = z.looseObject({ type: z.string(), timestamp: z.string().optional(), sessionId: z.string().optional(),

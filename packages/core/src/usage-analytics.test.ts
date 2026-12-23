@@ -22,10 +22,10 @@ async function setup(stages: ConversationStage[] = []) {
     stages: () => stages, changed: () => {} }, () => now)
   cleanups.push(async () => { await ledger.close(); tasks.close(); await rm(root, { recursive: true, force: true }) })
   // As history() has it, without starting a worker for each question.
-  const history = (filter: UsageFilter) => {
+  const history = (filter: UsageFilter, routed?: Set<string>) => {
     const db = new DatabaseSync(file, { readOnly: true })
     const oldest = db.prepare('SELECT min(at) AS at FROM usage_records').get()?.at
-    try { return usageReport(usageEvents(db, usageReach(filter, now)), filter, { now, project: (event) => event.cwd, since: typeof oldest === 'number' ? oldest : null }) } finally { db.close() }
+    try { return usageReport(usageEvents(db, usageReach(filter, now), routed), filter, { now, project: (event) => event.cwd, since: typeof oldest === 'number' ? oldest : null }) } finally { db.close() }
   }
   return { root, ledger, history }
 }
@@ -72,6 +72,26 @@ describe('usage ledger', () => {
     expect(history(filter).totals).toMatchObject({ requests: 1, input: 10 })
     ledger.put('live:new', [{ ...live('new', 20), ownTurn: true }])
     expect(history(filter).totals).toMatchObject({ requests: 1, input: 20 })
+  })
+  it('counts what an agent spent between two turns once, under the turn whose running count took it in', async () => {
+    const { ledger, history } = await setup()
+    const request = (id: string, at: number, input: number) => usageEvent('claude', id, at, { session: 'session', model: 'model', cwd: null, turn: null }, { input, output: 0 })
+    const turn = (id: string, at: number, input: number) => usageEvent('claude', id, at, { session: 'session', model: 'model', cwd: null, turn: id }, { input, output: 0 },
+      { origin: 'live', source: 'antumi', startedAt: at - 2000, ownTurn: true })
+    ledger.put('native', [request('first', now - 61_000, 10), request('between', now - 30_000, 50), request('second', now - 1000, 20)])
+    ledger.put('live:one', [turn('one', now - 60_000, 10)])
+    // 50 by a subagent after the first turn, 20 by this one's own request, 5 no log holds.
+    ledger.put('live:two', [turn('two', now, 75)])
+    expect(history(filter).totals).toMatchObject({ requests: 3, input: 85 })
+  })
+  it('prices at today\'s list what had no price when it was recorded, but never a model provider\'s plan', async () => {
+    const { ledger, history } = await setup()
+    const tokens = { input: 1_000_000, output: 0, cacheRead: 0, cacheWrite: 0, cacheWrite1h: 0 }
+    const recorded = (id: string, session: string) => ({ ...usageEvent('claude', id, now - 1000, { session, model: 'claude-fable-5-2', cwd: null, turn: null }, tokens), costUsd: null, costKind: null })
+    ledger.put('history', [recorded('unknown then', 'own'), { ...recorded('priced lower then', 'own'), costUsd: 1, costKind: 'estimated' as const }, recorded('on a provider', 'routed')])
+    ledger.quick({ id: 'marked', agent: 'claude', account: null, identity: null, startedAt: now, unpriced: true,
+      metering: { models: [{ model: 'claude-fable-5-2', ...tokens, costUsd: null }], reportedCostUsd: null, calls: 1, callsEstimated: false } })
+    expect(history(filter, new Set(['routed'])).totals).toMatchObject({ requests: 4, priced: 2, estimatedUsd: 16, costUsd: 16 })
   })
   it('starts a day at its own midnight, in a time zone off the hour too', async () => {
     const { ledger, history } = await setup()

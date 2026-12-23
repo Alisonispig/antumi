@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { UsageEvent, UsageScanStatus, forecastUsage, type AgentAccounts, type AgentUsage, type ChatItem, type ConversationStage,
   type UsageFilter, type UsageHistory, type QuotaSample } from '@antumi/protocol'
 import { ScanCheckpoint, type ScanRequest, type ScanRoot } from './usage-scan'
-import { meteredModels, usageEvent } from './usage-events'
+import { meteredModels, usageEvent, withoutPrice } from './usage-events'
 import type { QuickDeps } from './quick-request'
 import type { SmallModelJob } from './small-model-store'
 import type { ProjectLookup } from './usage-projects'
@@ -22,6 +22,8 @@ export type UsageAnalyticsDeps = {
   changed(): void
   cursor?(): Promise<UsageEvent[]>
   projects?(): ProjectLookup
+  // The agent sessions that ran on a model provider, for what was recorded before UsageEvent.unpriced.
+  routed?(): Set<string>
 }
 
 export class UsageAnalytics {
@@ -67,7 +69,7 @@ export class UsageAnalytics {
     const events = meteredModels(facts.metering).map((tokens, index) => {
       const event = usageEvent(facts.agent, `${origin}:${id}/${index}`, facts.endedAt ?? this.now(), { session: null, model: tokens.model, cwd: null, turn: null }, tokens,
         { origin, source: 'antumi', account: facts.account, identity: facts.identity, startedAt: facts.startedAt })
-      return facts.unpriced ? { ...event, costUsd: null, costKind: null } : event
+      return facts.unpriced ? withoutPrice(event) : event
     })
     this.put(`${origin}:${id}`, events); this.deps.changed()
   }
@@ -108,8 +110,9 @@ export class UsageAnalytics {
     const candidates = this.deps.stages(event.session).filter((stage) => stage.agent === event.agent && stage.providerSessionId === event.session &&
       event.at >= stage.startedAt && event.at <= (stage.endedAt ?? Infinity))
     const stage = candidates.length === 1 ? candidates[0] : undefined
-    return stage ? { ...event, source: 'antumi', account: stage.account ?? (event.origin === 'cursor' ? 'default' : null), identity: this.identity(stage) ?? event.identity,
-      ...(stage.route ? { costUsd: null, costKind: null } : {}) } : event
+    if (!stage) return event
+    const owned: UsageEvent = { ...event, source: 'antumi', account: stage.account ?? (event.origin === 'cursor' ? 'default' : null), identity: this.identity(stage) ?? event.identity }
+    return stage.route ? withoutPrice(owned) : owned
   }
 
   put(file: string, events: readonly UsageEvent[], reset = false): void {
@@ -136,7 +139,7 @@ export class UsageAnalytics {
           origin: 'live', ownTurn: true, source: 'antumi', account: stage.account ?? null, identity: this.identity(stage),
           startedAt: item.durationMs === null ? this.starts.get(stage.id) ?? stage.startedAt : item.at - item.durationMs
         })
-        return stage.route ? { ...event, costUsd: null, costKind: null } : event
+        return stage.route ? withoutPrice(event) : event
       })
       this.put(`live:${stage.id}/${item.id}`, events, true)
       this.starts.delete(stage.id)
@@ -226,7 +229,7 @@ export class UsageAnalytics {
   // beside core's main thread.
   history(filter: UsageFilter): Promise<UsageHistory> {
     const lookup = this.deps.projects?.() ?? { sessionsDir: null, sessions: new Map(), known: [] }
-    const request: ReportRequest = { database: this.file, filter, now: this.now(), ...lookup, folders: this.folders }
+    const request: ReportRequest = { database: this.file, filter, now: this.now(), ...lookup, folders: this.folders, routed: this.deps.routed?.() ?? new Set() }
     return new Promise((resolve, reject) => {
       if (this.stopped) { reject(new Error('usage ledger closed')); return }
       const worker = new Worker(new URL(import.meta.url.endsWith('.ts') ? './usage-report-worker-dev.mjs' : './usage-report-worker.mjs', import.meta.url), { workerData: request })
