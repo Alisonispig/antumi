@@ -8022,6 +8022,7 @@ export interface MessageValues {
   "HostMark.allComputers": NoValues
   "HostMark.showAllComputers": NoValues
   "HostMark.outOfReach": { host: unknown }
+  "HostFilter.some": { shown: unknown; total: unknown }
   "LaterHosts.groupByComputer": NoValues
   "HostChoice.thisComputersOwn": NoValues
   "HostChoice.eachComputers": NoValues

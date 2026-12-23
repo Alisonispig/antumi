@@ -14,7 +14,7 @@ import { ConversationSourceFix } from './SourceFixStatus'
 import { TaskChannelSourceCard } from './TaskChannelSourceCard'
 import { BoardCrumb } from './TaskBoard'
 import { TaskAlerts } from './TaskAlerts'
-import { HostMark } from './HostMark'
+import { RowHostMark } from './HostMark'
 import { OutOfReachNotice } from './OutOfReach'
 import { useOutOfReach } from '../host-links'
 import { TaskPlanCard } from './TaskPlanCard'
@@ -117,7 +117,7 @@ function TaskDetailBody({ task }: { task: Task }) {
       <header className="detail-header">
         <BoardCrumb />
         <span className="muted mono">{shortTaskId(task.id)}</span>
-        <HostMark />
+        <RowHostMark />
         <TaskAlerts task={task} />
         <SourceLink source={task.source} />
         {task.plugin && <PluginOriginPill pluginId={task.plugin} />}

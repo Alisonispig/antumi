@@ -168,9 +168,13 @@ export const Preferences = z.object({
   conversationDensity: z.enum(CONVERSATION_DENSITIES).catch('comfortable'),
   // Which the conversation list shows: conversations, group chats and started tasks, or one kind of them.
   conversationKinds: z.enum(CONVERSATION_KINDS).catch('all'),
-  // The one computer the conversation list is kept to, by its key; it shows all while that one is not
-  // connected or is the only one.
-  conversationHost: z.string().nullable().catch(null),
+  // The computers each list leaves out, by key: the conversations, the task board, and the routines and
+  // schedules (host-filter.ts).
+  conversationHiddenHosts: z.array(z.string()).catch([]),
+  boardHiddenHosts: z.array(z.string()).catch([]),
+  laterHiddenHosts: z.array(z.string()).catch([]),
+  // On, routines and schedules are listed under the computer each is on.
+  laterByHost: z.boolean().catch(false),
   // Off, archived conversations and group chats stay out of the sidebar, found only by a search.
   showArchivedConversations: z.boolean().catch(false),
   // Follow the list's sort until a separate order is chosen for the archive.

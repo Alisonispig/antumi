@@ -4,6 +4,7 @@ import { showFilesPanel, useCore, useFilesContextScope, useFilesScope, useHostKe
 import { openSearch, setFilesMaximized, toggleFilesPanel, useWindow } from '../window-store'
 import { fileScopeKey, type FileScope } from '../file-tabs'
 import { usePanelShortcut } from '../panel-shortcuts'
+import { RowHostMark } from './HostMark'
 import { useProjectHeads } from './BranchStatus'
 import { ChatPicker, type PickerOption } from './ChatPicker'
 import { FileEditor } from './FileEditor'
@@ -57,6 +58,7 @@ export function FilesPanel({ windowed = false }: { windowed?: boolean }) {
                 onChange={(picked) => showFilesPanel(host, picked === FOLLOW ? null : { conversationId: null, roots: [picked] })} />
             : <span className="files-panel-name">{scope?.roots.length ? projectNames(host, scope.roots) : t('FilesPanel.files')}</span>}
           {branch && following && <span className="files-panel-branch mono" title={branch}>{branch}</span>}
+          <RowHostMark />
         </div>
         {readable && scope.roots.length > 0 && <button type="button" className="tool-button" aria-label={t('FilesPanel.goToFile')} data-tooltip={t('FilesPanel.goToFile')} onClick={() => openSearch('files')}><SearchIcon /></button>}
         <PanelWindowButton kind="files" windowed={windowed} />

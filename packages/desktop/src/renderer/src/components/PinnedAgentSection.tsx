@@ -20,7 +20,7 @@ import { foldGroup, useGroupFolds } from '../conversation-group-folds'
 import { hostForNew } from '../front-host'
 import type { RowMark } from '../host-marks'
 import { HostScope, useHostKey } from '../host-scope'
-import { Mark } from './HostMark'
+import { Mark, ShortMark } from './HostMark'
 import { OutOfReachMenu } from './OutOfReach'
 
 // home: the conversation kept for it, where it has one.
@@ -101,6 +101,7 @@ function PinnedAgentRow({ entry, now, searching, mark, interrupted, active, menu
       <span className="conversation-row-title"><span className="task-row-title">{profile.name}</span></span>
       <span className="conversation-trailing">
         <span className="conversation-trailing-top">
+          <ShortMark mark={mark} interrupted={interrupted} />
           <span className="conversation-age" title={summary.latest !== null ? new Date(summary.latest).toLocaleString(getLanguage()) : undefined}>{summary.latest !== null ? shortTimeAgo(summary.latest, now) : ''}</span>
           {folds && <span className="conversation-family-fold" data-expanded={open || undefined} title={open ? t('ChatVisualization.collapse') : t('ChatVisualization.expand')}
             onClick={(event) => { event.stopPropagation(); event.preventDefault(); onToggle() }}><ChevronDownIcon /></span>}

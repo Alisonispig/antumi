@@ -8726,6 +8726,9 @@
     "showAllComputers": "Show every computer",
     "outOfReach": "{host} can't be reached. This is what it last said; you can go on once it is back."
   },
+  "HostFilter": {
+    "some": "{shown} of {total} computers"
+  },
   "LaterHosts": {
     "groupByComputer": "Group by computer"
   },

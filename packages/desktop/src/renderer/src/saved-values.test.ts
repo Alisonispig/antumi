@@ -16,7 +16,7 @@ const THIS_COMPUTERS = [
   'backdropOpacity', 'backdropPreset', 'backdropScope', 'backdropSurfaceOpacity', 'browserCaptureStyles',
   'browserHistoryAgents', 'changedFilesView', 'chatCjkFontFamily', 'chatFont', 'chatFontFamily', 'chatFontSize', 'chatLineHeight',
   'chatParagraphSpacing', 'chatWidth', 'codeCjkFontFamily', 'codeFontFamily', 'colorPrompt', 'conversationDensity', 'conversationGroup',
-  'conversationHost', 'conversationKinds', 'conversationListWidth', 'conversationSort', 'diffLayout', 'discussionSideBySide', 'fileTreeWidth', 'foldTurns',
+  'conversationKinds', 'conversationListWidth', 'conversationSort', 'diffLayout', 'discussionSideBySide', 'fileTreeWidth', 'foldTurns',
   'gitBranchWidth', 'gitDetailWidth', 'gitGroupByDirectory', 'gitPushRejectedUpdate', 'gitShowRecent', 'gitShowTags', 'helperContext', 'island',
   'language', 'markdownTheme', 'markdownThemePacks', 'notifications', 'openBrowserOnTab', 'palette', 'panelShortcuts', 'pauseBackgroundAnimations',
   'petDnd', 'petEdgeSnap', 'petLevel', 'petMiniEdge', 'petMode', 'petNotifyEvents', 'petNotifySound', 'petOpacity', 'petRememberPosition',
@@ -28,6 +28,8 @@ const THIS_COMPUTERS = [
   'danmaku',
   // A mode every host's agents have or fall back from, picked once for all of them.
   'planRunMode',
+  // The computers this window's lists leave out, and whether some are listed by computer.
+  'boardHiddenHosts', 'conversationHiddenHosts', 'laterByHost', 'laterHiddenHosts',
   // Which guides this computer's user has been through, not what a host has installed.
   'featureTourSeen', 'guideSeen', 'setup',
   // An app installed here.

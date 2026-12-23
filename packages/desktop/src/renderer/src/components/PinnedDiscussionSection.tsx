@@ -17,7 +17,7 @@ import { DiscussionAvatar } from './DiscussionAvatar'
 import { DiscussionContextMenu, discussionTone } from './DiscussionActions'
 import { TitleEditor } from './TitleEditor'
 import { ChevronDownIcon, GroupChatIcon, PlusIcon } from './icons'
-import { Mark } from './HostMark'
+import { Mark, ShortMark } from './HostMark'
 import { ItemScope } from './HostScopes'
 import { OutOfReachMenu } from './OutOfReach'
 import './pinned-discussion-section.css'
@@ -102,6 +102,7 @@ function PinnedDiscussionRow({ discussion, now, active, mark, interrupted, renam
       <span className="conversation-row-title"><span className="task-row-title">{discussion.title}</span></span>
       <span className="conversation-trailing">
         <span className="conversation-trailing-top">
+          <ShortMark mark={mark} interrupted={interrupted} />
           <span className="conversation-age" title={new Date(discussion.updatedAt).toLocaleString(getLanguage())}>{shortTimeAgo(discussion.updatedAt, now)}</span>
         </span>
       </span>

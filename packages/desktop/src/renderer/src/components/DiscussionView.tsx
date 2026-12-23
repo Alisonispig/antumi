@@ -15,7 +15,7 @@ import { DiscussionComposer, type DiscussionComposerHandle } from './DiscussionC
 import { DiscussionDot } from './DiscussionActions'
 import { DiscussionRequests, openMember } from './AgentRequests'
 import { CloseIcon, PlayIcon, StopIcon } from './icons'
-import { HostMark } from './HostMark'
+import { RowHostMark } from './HostMark'
 import { OutOfReachNotice } from './OutOfReach'
 import { useOutOfReach } from '../host-links'
 import { DiscussionMemberMark } from './DiscussionMemberMark'
@@ -589,7 +589,7 @@ function DiscussionViewBody({ id }: { id: string }) {
           {(steps || free) && <span className="discussion-format">{free ? t('discussionFormats.free') : research ? t('discussionFormats.research') : t('discussionFormats.review')}</span>}
           <span className="muted">{discussionProgress(discussion)}</span>
           {!projectsEditable && discussion.projectPaths.length > 0 && <span className="muted" title={discussion.projectPaths.join('\n')}>{projectNames(host, discussion.projectPaths)}</span>}
-          <HostMark />
+          <RowHostMark />
           {discussion.anonymous && <span className="muted">{t('DiscussionView.anonymousPeerReview')}</span>}
           {archived && <span className="archived-tag">{t('ConversationList.archived')}</span>}
         </div>

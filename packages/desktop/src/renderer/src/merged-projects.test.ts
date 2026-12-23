@@ -20,6 +20,24 @@ describe('one repository on several computers', () => {
     expect(merged.id(HERE, '/code/app')).not.toBe(merged.id(HERE, '/code/app-2'))
   })
 
+  it('goes by the checkout where a computer has worktrees of it too, which stay apart', () => {
+    const merged = mergeProjects([{ host: HERE, value: { '/wt/one': { worktreeOf: KEY }, '/code/app': KEY, '/wt/two': { worktreeOf: KEY } } }, { host: BOX, value: { '/srv/app': KEY } }])
+    expect(merged.places(BOX, '/srv/app')).toEqual([{ host: HERE, project: '/code/app' }, { host: BOX, project: '/srv/app' }])
+    expect(merged.places(HERE, '/wt/one')).toEqual([{ host: HERE, project: '/wt/one' }])
+    expect(new Set([merged.id(HERE, '/code/app'), merged.id(HERE, '/wt/one'), merged.id(HERE, '/wt/two')]).size).toBe(3)
+  })
+
+  it('stays apart where one computer has two checkouts, whatever worktrees there are', () => {
+    const merged = mergeProjects([{ host: HERE, value: { '/code/app': KEY, '/code/app-2': KEY, '/wt/one': { worktreeOf: KEY } } }, { host: BOX, value: { '/srv/app': KEY } }])
+    expect(merged.places(BOX, '/srv/app')).toEqual([{ host: BOX, project: '/srv/app' }])
+  })
+
+  it('takes a worktree for the repository where its checkout is not listed, unless there are two', () => {
+    const box = { host: BOX, value: { '/srv/app': KEY } }
+    expect(mergeProjects([{ host: HERE, value: { '/wt/one': { worktreeOf: KEY } } }, box]).places(BOX, '/srv/app')).toHaveLength(2)
+    expect(mergeProjects([{ host: HERE, value: { '/wt/one': { worktreeOf: KEY }, '/wt/two': { worktreeOf: KEY } } }, box]).places(BOX, '/srv/app')).toHaveLength(1)
+  })
+
   it('never goes by what has no key, at the same path or not', () => {
     const merged = mergeProjects([{ host: HERE, value: { '/code/app': null } }, { host: BOX, value: { '/code/app': null } }])
     expect(merged.places(HERE, '/code/app')).toEqual([{ host: HERE, project: '/code/app' }])

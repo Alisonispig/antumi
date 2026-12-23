@@ -18,13 +18,14 @@ const ownId = (host: HostKey, project: string) => `${host}\n${project}`
 
 export function mergeProjects(each: readonly OfHost<ProjectKeys>[]): MergedProjects {
   const byKey = new Map<string, ProjectPlace[]>()
+  const add = (key: string, place: ProjectPlace) => byKey.set(key, [...byKey.get(key) ?? [], place])
   const ordered = [...each.filter(({ host }) => host === 'local'), ...each.filter(({ host }) => host !== 'local')]
   for (const { host, value } of ordered) {
+    const checkouts = new Set(Object.values(value).filter((key) => typeof key === 'string'))
     for (const [project, key] of Object.entries(value)) {
-      if (key === null) continue
-      const places = byKey.get(key)
-      if (places) places.push({ host, project })
-      else byKey.set(key, [{ host, project }])
+      if (typeof key === 'string') add(key, { host, project })
+      // Beside its repository's checkout a worktree is a group of its own; alone it stands for it.
+      else if (key !== null && !checkouts.has(key.worktreeOf)) add(key.worktreeOf, { host, project })
     }
   }
   const merged = new Map<string, readonly ProjectPlace[]>()
