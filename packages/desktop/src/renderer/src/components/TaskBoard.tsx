@@ -14,6 +14,8 @@ import type { CoreState } from '../host-store'
 import { hostOf } from '../hosts'
 import { mergedRecords } from '../merged-hosts'
 import { useHostMarks, type RowMark } from '../host-marks'
+import { useMergedProjects, type MergedProjects, type ProjectPlace } from '../merged-projects'
+import { placesName } from '../project-names'
 import { hostColor, Mark } from './HostMark'
 import { ItemScope } from './HostScopes'
 import { OutOfReachMenu } from './OutOfReach'
@@ -83,10 +85,15 @@ export function TaskBoard() {
   const kept = (host: HostKey | null) => several && each.some((its) => its.host === host) ? host : null
   const shownHost = kept(filter.host)
   const projectHost = filter.project === null ? null : kept(filter.projectHost)
-  const { columns, rows, hidden } = useMemo(
-    () => boardTasks(shownHost || projectHost ? each.flatMap(({ host, value }) => (!shownHost || host === shownHost) && (!projectHost || host === projectHost) ? Object.values(value) : []) : list, filter, sort, { abandoned, allDone: filter.allDone }),
-    [each, list, filter, shownHost, projectHost, sort, abandoned, getLanguage()]
-  )
+  const projects = useMergedProjects()
+  const { columns, rows, hidden } = useMemo(() => {
+    const options = { abandoned, allDone: filter.allDone }
+    if (!projectHost || filter.project === null) return boardTasks(shownHost ? Object.values(each.find(({ host }) => host === shownHost)?.value ?? {}) : list, filter, sort, options)
+    // Each computer has it at a path of its own.
+    const its = projects.places(projectHost, filter.project).filter(({ host }) => !shownHost || host === shownHost).flatMap(({ host, project }) =>
+      Object.values(each.find((of) => of.host === host)?.value ?? {}).filter((task) => task.repos.some((repo) => repo.path === project)))
+    return boardTasks(its, { ...filter, project: null }, sort, options)
+  }, [each, list, filter, shownHost, projectHost, projects, sort, abandoned, getLanguage()])
   const wantedHost = useHostForNew()
   const newHost = shownHost ?? wantedHost
   const [menu, setMenu] = useState<{ id: string; at: MenuPoint } | null>(null)
@@ -112,8 +119,9 @@ export function TaskBoard() {
     event.dataTransfer.setData('application/x-antumi-task', id)
   }, [])
 
-  function dropZone(status: TaskStatus, lane?: { host: HostKey; project: string | null }) {
-    const allowed = dragId !== null && (!lane || lane.host === hostOf(dragId)) && canDropOn(tasks, dragId, status, lane?.project)
+  function dropZone(status: TaskStatus, lane?: BoardLane) {
+    const place = lane?.places.find(({ host }) => host === hostOf(dragId))
+    const allowed = dragId !== null && (!lane || lane.places.length === 0 || place !== undefined) && canDropOn(tasks, dragId, status, lane && (place?.project ?? null))
     return {
       'data-drop-allowed': allowed || undefined,
       'data-drop-target': (allowed && dropTarget === status) || undefined,
@@ -206,15 +214,17 @@ export function TaskBoard() {
           ))}
         </tr></thead>
         <tbody>
-          {hostLanes(rows, each.map(({ host }) => host)).map(({ host, project, lane }) => {
-            const marks = marksOf('project', { hosts: [host], project })
-            return <tr key={`${host} ${project ?? ''}`}>
-              <th scope="row" title={project ?? undefined}>
-                {project ? <><HostScope host={host}><ProjectIcon path={project} /></HostScope>{projectName(host, project)}</> : t('ProjectPicker.noProject')}
-                <Mark host={host} mark={marks.heading} interrupted={interrupted(host)} />
+          {hostLanes(rows, projects).map((of) => {
+            const { places, lane } = of
+            const hosts = places.map(({ host }) => host)
+            const [lead] = places
+            const marks = marksOf('project', { hosts, project: lead?.project })
+            return <tr key={lead ? `${lead.host} ${lead.project}` : ''}>
+              <th scope="row" title={places.length > 1 ? places.map(({ host, project }) => onHost(host, project)).join('\n') : lead?.project}>
+                {lead ? <><HostScope host={lead.host}><ProjectIcon path={lead.project} /></HostScope>{placesName(places)}<Mark host={lead.host} hosts={hosts} mark={marks.heading} interrupted={interrupted(lead.host)} /></> : t('ProjectPicker.noProject')}
               </th>
               {columns.map(({ status }) => (
-                <td key={status} data-status={status} {...dropZone(status, { host, project })}>{lane[status]?.map((task) => renderTask(task, marks.row))}</td>
+                <td key={status} data-status={status} {...dropZone(status, of)}>{lane[status]?.map((task) => renderTask(task, marks.row))}</td>
               ))}
             </tr>
           })}
@@ -248,7 +258,7 @@ export function TaskBoard() {
           onChange={(event) => useBoardFilter.setState({ query: event.target.value })}
         />
         {several && <HostFilterPicker hosts={each.map(({ host }) => host)} value={shownHost} />}
-        <ProjectFilter each={each} several={several} value={filter.project} valueHost={projectHost} />
+        <ProjectFilter each={each} several={several} merged={projects} value={filter.project} valueHost={projectHost} />
         <AgentFilter tasks={list} agent={filter.agent} profile={filter.profile ?? null} />
         <span className="task-board-spacer" />
         <button
@@ -297,16 +307,24 @@ function ColumnTitle({ column }: { column: BoardColumn }) {
   )
 }
 
-// Each computer's lanes, in the order their first tasks come.
-function hostLanes(rows: readonly Task[], hosts: readonly HostKey[]) {
-  if (hosts.length === 1 && hosts[0]) {
-    const [host] = hosts
-    return boardLanes(rows).map(([project, lane]) => ({ host, project, lane }))
-  }
-  const place = new Map(rows.map((task, index) => [task, index]))
-  const first = (lane: Partial<Record<TaskStatus, Task[]>>) => Math.min(...Object.values(lane).flatMap((cell) => cell[0] ? [place.get(cell[0]) ?? Infinity] : []))
-  return hosts.flatMap((host) => boardLanes(rows.filter((task) => hostOf(task.id) === host)).map(([project, lane]) => ({ host, project, lane })))
-    .sort((a, b) => first(a.lane) - first(b.lane))
+// `places`: where its project is, on each computer with a task here; none for what has no project.
+type BoardLane = { places: readonly ProjectPlace[]; lane: Partial<Record<TaskStatus, Task[]>> }
+
+// The lanes in the order their first tasks come.
+function hostLanes(rows: readonly Task[], projects: MergedProjects): BoardLane[] {
+  const hosts = new Map(rows.map((task) => [task, hostOf(task.id)]))
+  const lanes = boardLanes(rows, (task) => {
+    const host = hosts.get(task)
+    const project = task.repos[0]?.path
+    return host && project ? projects.id(host, project) : null
+  })
+  return lanes.map(([, lane]) => {
+    const tasks = Object.values(lane).flat()
+    const [first] = tasks
+    const host = first && hosts.get(first)
+    const project = first?.repos[0]?.path
+    return { lane, places: host && project ? projects.places(host, project).filter((place) => tasks.some((task) => hosts.get(task) === place.host)) : [] }
+  })
 }
 
 type TaskCardProps = {
@@ -452,17 +470,28 @@ function Card({ mark, view, task, tasks, now, fresh, renaming, menuOpen, draggab
 }
 
 // The board's filters and sort are the app's pickers, as wide as what they say and opening below.
-function ProjectFilter({ each, several, value, valueHost }: { each: readonly OfHost<Readonly<Record<string, Task>>>[]; several: boolean; value: string | null; valueHost: HostKey | null }) {
-  const projects = useMemo(() => each.flatMap(({ host, value: tasks }) => boardProjects(Object.values(tasks)).map((path) => ({ host, path }))), [each, getLanguage()])
+function ProjectFilter({ each, several, merged, value, valueHost }: { each: readonly OfHost<Readonly<Record<string, Task>>>[]; several: boolean; merged: MergedProjects; value: string | null; valueHost: HostKey | null }) {
+  // One on several computers is listed once, where the first of them has it.
+  const projects = useMemo(() => {
+    const every = each.flatMap(({ host, value: tasks }) => boardProjects(Object.values(tasks)).map((path) => ({ host, path, id: merged.id(host, path) })))
+    const ids = new Set(every.map((project) => project.id))
+    return [...ids].flatMap((id) => {
+      const its = every.filter((project) => project.id === id)
+      const [first] = its
+      if (!first) return []
+      const places = merged.places(first.host, first.path).filter((place) => its.some(({ host }) => host === place.host))
+      return [{ ...first, places }]
+    })
+  }, [each, merged, getLanguage()])
   if (projects.length < 2 && value === null) return null
   // A path says which project only together with its computer.
-  const id = (host: HostKey | null, path: string) => several ? `${host} ${path}` : path
+  const id = (host: HostKey | null, path: string) => several && host ? merged.id(host, path) : path
   return (
     <ChatPicker
       label={t('TaskBoard.filterByProject')}
       value={value === null ? '' : id(valueHost, value)}
       placeholder={t('TaskBoard.allProjects')}
-      options={[{ value: '', label: t('TaskBoard.allProjects') }, ...projects.map(({ host, path }) => ({ value: id(host, path), label: projectName(host, path), description: onHost(host, path) }))]}
+      options={[{ value: '', label: t('TaskBoard.allProjects') }, ...projects.map(({ host, path, places }) => ({ value: id(host, path), label: placesName(places), description: places.length > 1 ? places.map((place) => hostName(place.host)).join(t('labels.listSeparator')) : host === 'local' ? path : onHost(host, path) }))]}
       size="large"
       placement="below"
       onChange={(picked) => {

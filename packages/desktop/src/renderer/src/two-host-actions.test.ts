@@ -17,7 +17,8 @@ import { HostScope, ScopeGuard, useHostKey } from './host-scope'
 import { coreOf, registerHost, removeHost } from './hosts'
 import { setLocale } from './i18n'
 import { startBadge } from './notifications'
-import { usePreferences } from './preferences'
+import { setPreference, usePreferences } from './preferences'
+import { useProjectKeys } from './project-keys'
 import { BOX, byId, chat, connected, fakeCore, HERE, outOfReach, task, uuid } from './test-two-hosts'
 import { useWindow } from './window-store'
 
@@ -168,6 +169,22 @@ describe('tasks and search over two computers', () => {
     expect(texts(board, 'host-mark-state')).toEqual(['Connection lost'])
     act(() => coreOf(BOX).setState({ rpc: fakeCore({}, FEATURES).rpc, connection: 'connected' }))
     expect(texts(board, 'host-mark-state')).toEqual([])
+  })
+
+  it('has one lane for a repository both have, and one for each other project', () => {
+    act(() => {
+      setPreference('taskBoardView', 'swimlanes')
+      coreOf(BOX).setState({ tasks: byId(task(2, 'Fix on the box', { repos: [{ path: '/srv/app', worktreePath: null, branch: null, startRef: null, start: null }] }), task(3, 'No project there', { repos: [] })) })
+      coreOf(HERE).setState((s) => ({ tasks: { ...s.tasks, ...byId(task(4, 'No project here', { repos: [] })) } }))
+    })
+    const board = draw(createElement(TaskBoard))
+    const lanes = () => elements(board, (each) => each.nodeName === 'TH' && each.getAttribute('scope') === 'row').map((each) => each.textContent)
+    expect(lanes()).toEqual(['No project', 'APappbox', 'APapp'])
+    act(() => {
+      useProjectKeys.of(HERE).setState({ '/code/app': 'github.com/acme/app' })
+      useProjectKeys.of(BOX).setState({ '/srv/app': 'github.com/acme/app' })
+    })
+    expect(lanes()).toEqual(['No project', 'APapp'])
   })
 
   it('finds what either has', () => {

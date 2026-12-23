@@ -21,6 +21,8 @@ import { agentLabel, agoText, chatDayAndTime, dayWithWeekday, timeOfDay } from '
 import { laterByDay, waitBreakdown, type HostRow, type OverviewRow } from '../overview'
 import { markRoutineAllSeen, runRoutineNow } from '../routines'
 import { rescheduleRun, runScheduleNow, scheduleTime } from '../schedules'
+import { useMergedProjects } from '../merged-projects'
+import { placesName } from '../project-names'
 import { primaryProjectName, projectName } from './ProjectPicker'
 import { ProjectIcon } from './ProjectIcon'
 import { conversationActivity, latestSquadRun, taskActivity, type WorkActivity } from '../work-activity'
@@ -435,8 +437,9 @@ function TodoEntryView({ entry, now, batch, expanded, onToggleExpand }: { entry:
 }
 
 function TodoProjectGroupView({ group, now, batch, expanded, onToggleExpand }: { group: TodoProjectGroup; now: number; batch: TodoBatchControl; expanded: boolean; onToggleExpand: () => void }) {
-  const label = group.projectPath ? projectName(group.host, group.projectPath) : t('ProjectPicker.noProject')
-  const marks = useHostMarks()('project', { hosts: group.host ? [group.host] : [], project: group.projectPath })
+  const label = group.places.length > 1 ? placesName(group.places) : group.projectPath ? projectName(group.host, group.projectPath) : t('ProjectPicker.noProject')
+  const hosts = group.places.map(({ host }) => host)
+  const marks = useHostMarks()('project', { hosts, project: group.projectPath })
   const interrupted = useInterruptedHosts()
   const openCount = group.mine + group.agents
   const openKeys = group.items.filter((item) => !item.line.item.done).map((item) => item.key)
@@ -454,7 +457,7 @@ function TodoProjectGroupView({ group, now, batch, expanded, onToggleExpand }: {
           <span className="overview-count">
             {t('OverviewView.fromConversations', { value1: group.conversationCount })} · {openCount > 0 ? t('OverviewView.items', { value1: openCount }) : t('OverviewView.allDone')}
           </span>
-          {group.host && <Mark host={group.host} hosts={[group.host]} mark={marks.heading} interrupted={interrupted(group.host)} />}
+          {group.host && <Mark host={group.host} hosts={hosts} mark={marks.heading} interrupted={interrupted(group.host)} />}
           {group.stale && <span className="overview-badge" title={chatDayAndTime(group.updatedAt)}>{tr('OverviewView.inactiveForDays', { value1: Math.floor((now - group.updatedAt) / 86_400_000) })}</span>}
         </div>
       </div>
@@ -585,9 +588,10 @@ export function OverviewView() {
   }), [data.running, tasks, conversations, runs, getLanguage()])
   // What is left to do across conversations: not waiting on anyone, so apart from 等我.
   const todos = overviewTodos(allTodos, conversations, tasks, now, withArchived, kept)
+  const projects = useMergedProjects()
   const filteredTodoEntries = filterOverviewTodos(todos.entries, todoOwner)
   const filteredTodoCount = filteredTodoEntries.reduce((sum, entry) => sum + entry.mine + entry.agents, 0)
-  const projectGroups = todoGrouping === 'project' ? groupTodosByProject(filteredTodoEntries, hostOf) : []
+  const projectGroups = todoGrouping === 'project' ? groupTodosByProject(filteredTodoEntries, hostOf, projects) : []
   const selectableTargets = selectableTodoTargets(filteredTodoEntries)
   const activeSelected = batchMode ? pruneTodoSelection(selectedTodos, selectableTargets) : new Set<string>()
   const selectedTargets = selectableTargets.filter((target) => activeSelected.has(target.key))

@@ -12,10 +12,11 @@ import { foldGroup, useGroupFolds } from '../conversation-group-folds'
 import { attentionSummaryMode } from '../attention-summaries'
 import { hostForNew } from '../front-host'
 import { useHostMarks, type HostMarks } from '../host-marks'
-import { hostName, useHostLinks, useInterruptedHosts, useSeveralHosts } from '../host-links'
+import { hostName, onHost, useHostLinks, useInterruptedHosts, useSeveralHosts } from '../host-links'
 import { HostScope, useEachHost, useHostKey, useHosts, useKept, useWorkedOut } from '../host-scope'
 import { coreOf, hostOf } from '../hosts'
 import { inOrder } from '../merged-hosts'
+import { useMergedProjects, type ProjectPlace } from '../merged-projects'
 import { useMessageHits } from '../message-hits'
 import { TaskContextMenu } from './TaskActions'
 import { DiscussionContextMenu } from './DiscussionActions'
@@ -42,7 +43,7 @@ import { defaultProjectColor, PROJECT_COLORS, projectColorKey, setProjectColor }
 import { projectName } from './ProjectPicker'
 import { SidebarSearchField, SidebarSearchToggle } from './SidebarSearch'
 import { TitleEditor } from './TitleEditor'
-import { renameProject } from '../project-names'
+import { placesName, renameProject } from '../project-names'
 import { assignProjectMarks } from '../project-marks'
 
 type GroupBy = Preferences['conversationGroup']
@@ -75,8 +76,9 @@ function useMinute(): number {
   return now
 }
 
-export function ProjectContextMenu({ path, at, conversations, onRename, onClose }: {
+export function ProjectContextMenu({ path, name, at, conversations, onRename, onClose }: {
   path: string
+  name: string
   at: MenuPoint
   // The plain conversations the project's group holds; tasks and group chats keep their own menus.
   conversations: readonly Conversation[]
@@ -91,7 +93,7 @@ export function ProjectContextMenu({ path, at, conversations, onRename, onClose 
   const activeColor = chosen ?? fallback
   const swatch = (color: string) => <span className="project-color-swatch" data-project-color={color} aria-hidden="true" />
   return (
-    <ContextMenu at={at} label={t('GitInspector.actionsFor', { value1: projectName(host, path) })} onClose={onClose}>
+    <ContextMenu at={at} label={t('GitInspector.actionsFor', { value1: name })} onClose={onClose}>
       <MenuItem label={t('ConversationList.renameProject')} icon={<PencilIcon />} onSelect={() => {
         onClose()
         onRename()
@@ -440,7 +442,8 @@ export function ConversationList() {
   const view = { by: groupBy, sort: savedSort, kinds, showArchived, query: needle, several }
   const eachPart = useWorkedOut(inputs, [...Object.values(view), getLanguage(), groupBy === 'host' ? names : null], (input, host) => arrangePart(input, host, view))
   const parts = eachPart.map(({ value }) => value)
-  const groups = useMemo(() => mergeGroups(eachPart.map(({ value }) => value), { by: groupBy, sort: savedSort, query: needle }), [eachPart, groupBy, savedSort, needle])
+  const projects = useMergedProjects()
+  const groups = useMemo(() => mergeGroups(eachPart.map(({ value }) => value), { by: groupBy, sort: savedSort, query: needle }, projects), [eachPart, groupBy, savedSort, needle, projects])
   const partOf = (host: HostKey) => eachPart.find((each) => each.host === host)?.value
   const agents = parts.flatMap((part) => part.agents)
   const discussions = inOrder(parts.map((part) => part.discussions.map(discussionItem)), compareItems(sortBy)).flatMap((item) => item.kind === 'discussion' ? [item.discussion] : [])
@@ -471,8 +474,13 @@ export function ConversationList() {
     refocus.current = null
   }, [preferences])
 
-  const moveRow = (host: HostKey, scope: string, id: string, target: string, edge: 'before' | 'after') => {
+  // A project listed under its lead on another computer has no place of its own here to step over.
+  const orderOf = (host: HostKey, scope: string) => {
     const order = partOf(host)?.scopes.get(scope)
+    return scope === PROJECT_ORDER_SCOPE ? order?.filter((key) => groups.some((group) => group.host === host && group.key === key)) : order
+  }
+  const moveRow = (host: HostKey, scope: string, id: string, target: string, edge: 'before' | 'after') => {
+    const order = orderOf(host, scope)
     if (!order) return
     const latest = useHostPreferences.of(host).getState().conversationSidebarOrder
     const child = scope.startsWith('children:') ? scope.slice('children:'.length) : null
@@ -521,19 +529,21 @@ export function ConversationList() {
   const foldedIn = useGroupFolds()
   const foldKey = (key: string) => `${groupBy}:${key}`
   const legacyFoldKey = (group: ItemGroup) => group.project && group.label !== null ? foldKey(`group:${group.label}`) : undefined
+  // A project's fold is its lead's: the others know it by paths of their own.
+  const foldHosts = (group: HostGroup) => group.host ? [group.host] : group.hosts
   const wasFolded = (group: HostGroup) => {
     const legacy = legacyFoldKey(group)
-    return foldedIn(foldKey(group.key), group.hosts) || (legacy !== undefined && foldedIn(legacy, group.hosts))
+    return foldedIn(foldKey(group.key), foldHosts(group)) || (legacy !== undefined && foldedIn(legacy, foldHosts(group)))
   }
   const toggleFold = (group: HostGroup) => {
     const folded = wasFolded(group)
     const legacy = legacyFoldKey(group)
     // Carry over a saved fold by name for groups that now have their own path keys.
-    if (legacy && foldedIn(legacy, group.hosts)) {
-      foldGroup(legacy, group.hosts, false)
-      for (const other of groups) if (other.host === group.host && legacyFoldKey(other) === legacy) foldGroup(foldKey(other.key), other.hosts, true)
+    if (legacy && foldedIn(legacy, foldHosts(group))) {
+      foldGroup(legacy, foldHosts(group), false)
+      for (const other of groups) if (other.host === group.host && legacyFoldKey(other) === legacy) foldGroup(foldKey(other.key), foldHosts(other), true)
     }
-    foldGroup(foldKey(group.key), group.hosts, !folded)
+    foldGroup(foldKey(group.key), foldHosts(group), !folded)
   }
   // How many rows each group shows beyond the first few; a search shows every row anyway.
   const [limits, setLimits] = useState<Record<string, number>>({})
@@ -544,7 +554,7 @@ export function ConversationList() {
   const [menu, setMenu] = useState<{ id: string; at: MenuPoint } | null>(null)
   const closeMenu = useCallback(() => setMenu(null), [])
   const [renamingId, setRenamingId] = useState<string | null>(null)
-  const [projectMenu, setProjectMenu] = useState<{ host: HostKey; path: string; at: MenuPoint; conversations: Conversation[] } | null>(null)
+  const [projectMenu, setProjectMenu] = useState<{ host: HostKey; path: string; name: string; at: MenuPoint; conversations: Conversation[] } | null>(null)
   const closeProjectMenu = useCallback(() => setProjectMenu(null), [])
   const [renamingProject, setRenamingProject] = useState<{ host: HostKey; path: string } | null>(null)
   const menuItem = menu ? itemById(menu.id) : undefined
@@ -567,7 +577,7 @@ export function ConversationList() {
   const actions = useSteady({
     moveByKey: ({ host, id, scope }, event) => {
       if (!scope) return
-      const move = sidebarKeyboardMove(partOf(host)?.scopes.get(scope) ?? [], id, event.key === 'ArrowDown' ? 1 : -1)
+      const move = sidebarKeyboardMove(orderOf(host, scope) ?? [], id, event.key === 'ArrowDown' ? 1 : -1)
       if (!move) return
       event.preventDefault()
       // Reveal both affected positions so a step across a fold is visible.
@@ -699,22 +709,28 @@ export function ConversationList() {
           const { host, project } = group
           const mark = groupMark(group, groupBy)
           const marks = marksOf(groupBy, group)
+          const places: readonly ProjectPlace[] = group.places ?? (host && project ? [{ host, project }] : [])
+          const startsAt = places.find((place) => !interruptedHost(place.host)) ?? places[0]
           const isFolded = !searching && wasFolded(group)
           const orderScope = manual && project ? group.key : undefined
           const limit = limitOf(group)
           const families = shownFamilies(group.families, current, limit)
-          if (orderScope && host) reveals.set(revealKey(host, orderScope), (_target, through) => {
-            if (through < limit) return
-            const next = Math.ceil((through + 1) / GROUP_LIMIT) * GROUP_LIMIT
-            setLimits((saved) => ({ ...saved, [limitKey(group)]: next }))
-          })
+          if (orderScope) for (const place of places) {
+            // Its rows start after those of the computers before it.
+            const from = group.places ? group.families.findIndex((family) => hostOf(family.item.id) === place.host) : 0
+            reveals.set(revealKey(place.host, `project:${place.project}`), (_target, through) => {
+              if (from + through < limit) return
+              const next = Math.ceil((from + through + 1) / GROUP_LIMIT) * GROUP_LIMIT
+              setLimits((saved) => ({ ...saved, [limitKey(group)]: next }))
+            })
+          }
           const renaming = renamingProject !== null && project === renamingProject.path && host === renamingProject.host
           // A whole project group takes a dropped row, heading and empty space alike; a group without a
           // project, as under a pinned agent or 无项目, has nowhere to move it to.
-          const drop = host && project && projectMoveOn(host) ? projectDrag.target(host, project) : {}
+          const drop = places.some((place) => projectMoveOn(place.host)) ? projectDrag.target(places) : {}
           const heading = <h3 className="conversation-group-title" {...(orderScope && host && sidebarDrag.target({ host, scope: PROJECT_ORDER_SCOPE, id: group.key }))}>
               {renaming
-                ? <TitleEditor title={projectName(host, project)} label={t('ConversationList.projectName')} maxLength={MAX_PROJECT_NAME} onSave={(name) => renameProject(host, project, name)} onDone={() => setRenamingProject(null)} />
+                ? <TitleEditor title={placesName(places)} label={t('ConversationList.projectName')} maxLength={MAX_PROJECT_NAME} onSave={(name) => places.forEach((place) => renameProject(place.host, place.project, name))} onDone={() => setRenamingProject(null)} />
                 : <button
                   type="button"
                   className="conversation-group-fold"
@@ -723,23 +739,23 @@ export function ConversationList() {
                   onClick={() => toggleFold(group)}
                   onContextMenu={host && project ? (event) => {
                     event.preventDefault()
-                    setProjectMenu({ host, path: project, at: menuPoint(event), conversations: group.items.flatMap((item) => item.kind === 'conversation' && !item.conversation.parentConversationId && !item.conversation.squadRunId && !item.conversation.discussionId ? [item.conversation] : []) })
+                    setProjectMenu({ host, path: project, name: placesName(places), at: menuPoint(event), conversations: group.items.flatMap((item) => item.kind === 'conversation' && !item.conversation.parentConversationId && !item.conversation.squadRunId && !item.conversation.discussionId ? [item.conversation] : []) })
                   } : undefined}
                 >
                   {mark ? <span className="conversation-group-mark">{mark}</span> : <ChevronDownIcon />}
-                  <span className="conversation-group-label" title={project}>{group.label}</span>
+                  <span className="conversation-group-label" title={group.places ? places.map((place) => onHost(place.host, place.project)).join('\n') : project}>{group.label}</span>
                   {host && marks.heading && <Mark host={host} hosts={group.hosts} mark={marks.heading} interrupted={interruptedHost(host)} />}
                   <span className="count">{group.families.length}</span>
                   {isFolded && <ConversationGroupActivity items={group.items} />}
                   {mark && <ChevronDownIcon />}
                 </button>}
-              {host && project && !renaming && (
+              {startsAt && !renaming && (
                 <button
                   type="button"
                   className="icon-button conversation-group-new sidebar-add"
                   aria-label={t('ConversationList.newConversationIn', { value1: group.label })}
                   title={t('ConversationList.newConversationIn', { value1: group.label })}
-                  onClick={() => void newConversationInProject(host, project)}
+                  onClick={() => void newConversationInProject(startsAt.host, startsAt.project)}
                 >
                   <PlusIcon />
                 </button>
@@ -749,11 +765,12 @@ export function ConversationList() {
             {host ? <HostScope host={host}>{heading}</HostScope> : heading}
             {!isFolded && <ul>
               {families.flatMap((family) => {
-                const its = host ?? hostOf(family.item.id)
+                const its = group.places ? hostOf(family.item.id) : host ?? hostOf(family.item.id)
                 if (!its) return []
                 // Rows in a project group carry its path; rows in 无项目 carry null and may move to any project.
-                const rowProject = projectMoveOn(its) ? project ?? (group.key === 'pinned' ? undefined : null) : undefined
-                return familyRows(its, family, { heading: group.key === 'pinned' ? 'none' : groupBy, markOf: marks.row, orderScope, project: rowProject })
+                const own = group.places?.find((place) => place.host === its)?.project ?? project
+                const rowProject = projectMoveOn(its) ? own ?? (group.key === 'pinned' ? undefined : null) : undefined
+                return familyRows(its, family, { heading: group.key === 'pinned' ? 'none' : groupBy, markOf: marks.row, orderScope: orderScope && `project:${own}`, project: rowProject })
               })}
               {!searching && group.families.length > GROUP_LIMIT && (() => {
                 const hidden = group.families.length - families.length
@@ -787,6 +804,7 @@ export function ConversationList() {
       {projectMenu && <HostScope host={projectMenu.host}>
         <ProjectContextMenu
           path={projectMenu.path}
+          name={projectMenu.name}
           at={projectMenu.at}
           conversations={projectMenu.conversations}
           onRename={() => setRenamingProject({ host: projectMenu.host, path: projectMenu.path })}

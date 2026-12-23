@@ -31,6 +31,7 @@ import { onHostLeaving } from './hosts'
 import { startNotifications, startWindowNotifications } from './notifications'
 import { startDisabledAgentsMirror } from './installed-agents'
 import { startUnattendedWidenedNotice } from './unattended-widened'
+import { startProjectKeys } from './project-keys'
 import { startProjectColorsMirror } from './project-colors'
 import { followHostPreferences } from './host-preferences'
 import { followPreferences } from './preferences'
@@ -98,6 +99,7 @@ if (playground) {
   startCloseBehavior()
   // What speaks for every host at once, told by each as it comes and goes.
   startWindowNotifications()
+  startProjectKeys()
   startPanelWindowHost()
   window.addEventListener('beforeunload', startDesktopPetHost(), { once: true })
   void startWindowHosts((host) => {

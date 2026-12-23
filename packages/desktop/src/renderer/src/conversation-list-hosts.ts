@@ -9,11 +9,13 @@ import type { HostPreferences } from './host-preferences'
 import type { CoreState } from './host-store'
 import { getLanguage } from './i18n'
 import { inOrder } from './merged-hosts'
+import { APART, type MergedProjects, type ProjectPlace } from './merged-projects'
 import type { MessageHits } from './message-hits'
 import { arrangePinnedAgents, type PinnedAgentEntry } from './pinned-agent-items'
 import { arrangePinnedDiscussions } from './pinned-discussion-items'
 import { pinnedAgents } from './pinned-agents'
 import type { Preferences } from './preferences'
+import { placesName } from './project-names'
 import { orderSidebarGroups } from './sidebar-order'
 import { teamStatus } from './work-activity'
 
@@ -83,8 +85,9 @@ export type ListView = { by: GroupBy; sort: Preferences['conversationSort']; kin
 
 export type AgentPart = PinnedAgentEntry & { host: HostKey; home: Conversation | null; families: LineageNode<ListItem>[] }
 // A group's rows may be of several hosts; `host` is there for one that is a single host's, as a
-// project is: the same path on two hosts is two projects.
-export type HostGroup = ItemGroup & { hosts: readonly HostKey[]; host?: HostKey }
+// project is: the same path on two hosts is two projects. The same repository on several is one, whose
+// `host`, key and project are its lead's (merged-projects.ts); `places` says where each has it.
+export type HostGroup = ItemGroup & { hosts: readonly HostKey[]; host?: HostKey; places?: readonly ProjectPlace[] }
 export type ListPart = {
   agents: AgentPart[]
   discussions: Discussion[]
@@ -142,26 +145,45 @@ export function arrangePart({ state, preferences, rows, current, hits }: ListInp
 
 const listOrder = (by: GroupBy) => (a: HostGroup, b: HostGroup) => (by === 'month' ? b.rank - a.rank : a.rank - b.rank) || (a.label ?? '').localeCompare(b.label ?? '', getLanguage())
 
-// The groups of every host as one list's. A project stays its host's own; a group that says the same
-// of each host's rows, as a month or 无项目 does, holds them all, in the list's order.
-export function mergeGroups(parts: readonly ListPart[], { by, sort: savedSort, query }: Pick<ListView, 'by' | 'sort' | 'query'>): readonly HostGroup[] {
+// One project's groups on several hosts as one. By hand, each host's rows keep the order they were
+// dragged into, one host after another.
+function mergedProject(groups: readonly HostGroup[], places: readonly ProjectPlace[], { byHand, nest, sort }: { byHand: boolean; nest: boolean; sort: 'recent' | 'created' | 'title' }): HostGroup | undefined {
+  const here = places.filter(({ host }) => groups.some((group) => group.host === host))
+  const ordered = here.flatMap(({ host }) => groups.find((group) => group.host === host) ?? [])
+  const [lead] = ordered
+  if (!lead) return
+  const items = byHand ? ordered.flatMap((group) => group.items) : [...inOrder(ordered.map((group) => group.items), compareItems(sort))]
+  const families = byHand ? ordered.flatMap((group) => group.families) : itemFamilies(items, { nest, sort })
+  return { ...lead, label: placesName(here), items, families, hosts: here.map(({ host }) => host), places: here }
+}
+
+// The groups of every host as one list's. A project is its host's own, unless `projects` has it on
+// several; a group that says the same of each host's rows, as a month or 无项目 does, holds them all, in
+// the list's order.
+export function mergeGroups(parts: readonly ListPart[], { by, sort: savedSort, query }: Pick<ListView, 'by' | 'sort' | 'query'>, projects: MergedProjects = APART): readonly HostGroup[] {
   const [first] = parts
   if (parts.length <= 1) return first?.groups ?? []
   const sort = savedSort === 'manual' ? 'recent' : savedSort
   const compare = compareItems(sort)
   const same = new Map<string, HostGroup[]>()
   for (const group of parts.flatMap((part) => part.groups)) {
-    const key = group.host ? `${group.host}\n${group.key}` : group.key
+    const key = group.host ? group.project ? `project:${projects.id(group.host, group.project)}` : `${group.host}\n${group.key}` : group.key
     same.set(key, [...same.get(key) ?? [], group])
   }
+  const byHand = by === 'project' && savedSort === 'manual'
   const merged = [...same.values()].flatMap((groups): HostGroup[] => {
     const [group] = groups
     if (!group || groups.length === 1) return group ? [group] : []
+    if (group.host && group.project) {
+      return [mergedProject(groups, projects.places(group.host, group.project), { byHand: byHand && query === '', nest: query === '', sort }) ?? group]
+    }
     const items = [...inOrder(groups.map((each) => each.items), compare)]
     return [{ ...group, items, hosts: groups.flatMap((each) => each.hosts), families: itemFamilies(items, { nest: by === 'project' && group.key !== 'pinned' && query === '', sort }) }]
   })
-  // By hand, each host's projects keep the order they were dragged into, one host after another; the
-  // computers themselves stand in the order they were connected.
-  const placed = (by === 'project' && savedSort === 'manual') || by === 'host'
-  return placed ? merged.toSorted((a, b) => a.rank - b.rank) : merged.toSorted(listOrder(by))
+  // By hand, each host's projects keep the order they were dragged into, one host after another, and a
+  // merged one its place among its lead's; the computers themselves stand in the order they were connected.
+  if (!byHand && by !== 'host') return merged.toSorted(listOrder(by))
+  const places = new Map(parts.flatMap((part) => part.groups).map((group, index) => [`${group.host}\n${group.key}`, index]))
+  const place = (group: HostGroup) => group.host ? places.get(`${group.host}\n${group.key}`) ?? 0 : 0
+  return merged.toSorted((a, b) => a.rank - b.rank || (a.host && b.host ? place(a) - place(b) : 0))
 }

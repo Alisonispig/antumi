@@ -7,6 +7,8 @@ import { useHostPreferences } from './host-preferences'
 import { coreOf, removeHost } from './hosts'
 import { setLocale } from './i18n'
 import { setPreference, usePreferences } from './preferences'
+import { useProjectKeys } from './project-keys'
+import { renameProject } from './project-names'
 import { BOX, byId, chat, connected, fakeCore, HERE, outOfReach, SILENT, uuid } from './test-two-hosts'
 import { useWindow } from './window-store'
 
@@ -108,6 +110,69 @@ describe('the conversation list of two computers', () => {
     expect(withClass('conversation-row').map((each) => each.getAttribute('data-interrupted'))).toEqual([null, null, null, null])
     act(() => removeHost(BOX))
     expect(titles()).toEqual(['Here new', 'Here old'])
+  })
+})
+
+describe('one repository on two computers', () => {
+  const KEY = 'github.com/acme/app'
+  const sameRepository = () => act(() => {
+    useProjectKeys.of(HERE).setState({ '/code/app': KEY })
+    useProjectKeys.of(BOX).setState({ '/srv/app': KEY, '/code/other': null })
+  })
+  const heading = (at: number) => {
+    const found = withClass('conversation-group-fold')[at]
+    if (!found) throw new Error('no such group')
+    return found
+  }
+  const headingMark = () => withClass('host-mark').flatMap((each) => each.getAttribute('aria-label') ?? [])
+
+  beforeEach(() => {
+    act(() => {
+      setPreference('conversationGroup', 'project')
+      coreOf(BOX).setState({ conversations: byId(chat(3, 'Box middle', { projectPaths: ['/srv/app'] }), chat(7, 'Box newest', { projectPaths: ['/code/other'] })) })
+    })
+  })
+
+  it('is one group of the rows of both in the order of the list, saying which computers it is on', () => {
+    draw()
+    expect(headings()).toEqual(['APapp2', 'APappbox1', 'OTotherbox1'])
+    sameRepository()
+    expect(headings()).toEqual(['APapp3', 'OTotherbox1'])
+    expect(titles()).toEqual(['Here new', 'Box middle', 'Here old', 'Box newest'])
+    expect(headingMark()).toEqual(['This computer, box'])
+    // Under it only the other computer's row says where it is; under one computer's project none does.
+    expect(marks()).toEqual(['', 'box', 'box'])
+  })
+
+  it('folds on this computer, and goes by the first name given on either', () => {
+    sameRepository()
+    draw()
+    act(() => handler(heading(0), 'onClick')({}))
+    expect(titles()).toEqual(['Box newest'])
+    expect(useHostPreferences.of(HERE).getState().foldedConversationGroups).toEqual(['project:project:/code/app'])
+    expect(useHostPreferences.of(BOX).getState().foldedConversationGroups).toEqual([])
+    act(() => renameProject(BOX, '/srv/app', 'Storefront'))
+    expect(headings()[1]).toMatch(/^APStorefront3/)
+    act(() => renameProject(HERE, '/code/app', 'App'))
+    expect(headings()[0]).toMatch(/^APApp3/)
+  })
+
+  it('keeps each computer\'s rows in the order set by hand there', () => {
+    sameRepository()
+    act(() => {
+      setPreference('conversationSort', 'manual')
+      useHostPreferences.of(HERE).setState({ conversationSidebarOrder: { projects: [], rows: { 'project:/code/app': [uuid(1), uuid(5)] }, children: {} } })
+    })
+    draw()
+    expect(titles()).toEqual(['Here old', 'Here new', 'Box middle', 'Box newest'])
+  })
+
+  it('is an ordinary project again once the other computer is gone', () => {
+    sameRepository()
+    draw()
+    act(() => removeHost(BOX))
+    expect(headings()).toEqual(['APapp2'])
+    expect(marks()).toEqual([])
   })
 })
 

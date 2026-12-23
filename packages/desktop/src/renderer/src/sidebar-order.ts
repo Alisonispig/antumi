@@ -3,6 +3,7 @@ import { useRef, useState, type DragEvent } from 'react'
 import type { HostKey } from '../../shared/backend-location'
 import type { ItemGroup } from './conversation-list-items'
 import type { HostPreferences } from './host-preferences'
+import type { ProjectPlace } from './merged-projects'
 
 type SidebarOrder = HostPreferences['conversationSidebarOrder']
 type Unsaved = 'first' | 'last'
@@ -107,38 +108,44 @@ export type ProjectDragSource = { host: HostKey; id: string; title: string; proj
 // A row dropped on another project's group moves to that project; the source project's own manual
 // order keeps its place among its remaining rows (see useSidebarOrderDrag). A projectless row
 // (project null) may move into any project's group.
+// A project on several computers takes a row to where it is on the row's own.
 export function useSidebarProjectDrag(onMove: (source: ProjectDragSource, project: string) => void) {
   const source = useRef<ProjectDragSource | null>(null)
-  const [hover, setHover] = useState<{ host: HostKey; project: string } | null>(null)
+  const [hover, setHover] = useState<ProjectPlace | null>(null)
 
   const finish = () => {
     source.current = null
     setHover(null)
   }
 
-  const match = (host: HostKey, project: string) => source.current !== null && source.current.host === host && source.current.project !== project
-  const over = (at: typeof hover, host: HostKey, project: string) => at?.host === host && at.project === project
+  const match = (places: readonly ProjectPlace[]) => {
+    const dragging = source.current
+    return dragging ? places.find(({ host, project }) => host === dragging.host && project !== dragging.project) : undefined
+  }
+  const over = (at: typeof hover, places: readonly ProjectPlace[]) => places.some(({ host, project }) => at?.host === host && at.project === project)
 
   return {
     start: (item: ProjectDragSource) => { source.current = item },
     finish,
-    target: (host: HostKey, project: string) => ({
-      'data-project-drop': over(hover, host, project) ? 'true' : undefined,
+    target: (places: readonly ProjectPlace[]) => ({
+      'data-project-drop': over(hover, places) ? 'true' : undefined,
       onDragOver: (event: DragEvent<HTMLElement>) => {
-        if (!match(host, project)) return
+        const place = match(places)
+        if (!place) return
         event.preventDefault()
         event.dataTransfer.dropEffect = 'move'
-        setHover((previous) => over(previous, host, project) ? previous : { host, project })
+        setHover((previous) => over(previous, places) ? previous : place)
       },
       onDragLeave: (event: DragEvent<HTMLElement>) => {
         if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) return
-        setHover((previous) => over(previous, host, project) ? null : previous)
+        setHover((previous) => over(previous, places) ? null : previous)
       },
       onDrop: (event: DragEvent<HTMLElement>) => {
         const dragging = source.current
-        if (!dragging || !match(host, project)) return
+        const place = match(places)
+        if (!dragging || !place) return
         event.preventDefault()
-        onMove(dragging, project)
+        onMove(dragging, place.project)
         finish()
       },
     }),
