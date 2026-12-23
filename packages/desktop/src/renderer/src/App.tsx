@@ -197,7 +197,7 @@ export function App() {
             ) : worktreesOpen ? (
               <ConfigurationScope><WorktreeManager /></ConfigurationScope>
             ) : routinesOpen ? (
-              <ConfigurationScope><RoutinesView /></ConfigurationScope>
+              <RoutinesView />
             ) : section === 'squads' ? (
               <ConfigurationScope><AgentsView /></ConfigurationScope>
             ) : section === 'plugin' ? (

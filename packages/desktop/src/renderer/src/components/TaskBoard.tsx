@@ -16,7 +16,8 @@ import { mergedRecords } from '../merged-hosts'
 import { useHostMarks, type RowMark } from '../host-marks'
 import { useMergedProjects, type MergedProjects, type ProjectPlace } from '../merged-projects'
 import { placesName } from '../project-names'
-import { hostColor, Mark } from './HostMark'
+import { Mark } from './HostMark'
+import { HostFilterPicker } from './HostFilterPicker'
 import { ItemScope } from './HostScopes'
 import { OutOfReachMenu } from './OutOfReach'
 import { openNewTask } from '../window-store'
@@ -257,7 +258,7 @@ export function TaskBoard() {
           value={filter.query}
           onChange={(event) => useBoardFilter.setState({ query: event.target.value })}
         />
-        {several && <HostFilterPicker hosts={each.map(({ host }) => host)} value={shownHost} />}
+        {several && <HostFilterPicker hosts={each.map(({ host }) => host)} value={shownHost} onChange={(host) => useBoardFilter.setState({ host, project: null, projectHost: null })} />}
         <ProjectFilter each={each} several={several} merged={projects} value={filter.project} valueHost={projectHost} />
         <AgentFilter tasks={list} agent={filter.agent} profile={filter.profile ?? null} />
         <span className="task-board-spacer" />
@@ -498,20 +499,6 @@ function ProjectFilter({ each, several, merged, value, valueHost }: { each: read
         const project = projects.find(({ host, path }) => id(host, path) === picked)
         useBoardFilter.setState({ project: project?.path ?? null, projectHost: project?.host ?? null })
       }}
-    />
-  )
-}
-
-function HostFilterPicker({ hosts, value }: { hosts: readonly HostKey[]; value: HostKey | null }) {
-  return (
-    <ChatPicker
-      label={t('HostMark.computer')}
-      value={value ?? ''}
-      placeholder={t('HostMark.allComputers')}
-      options={[{ value: '', label: t('HostMark.allComputers') }, ...hosts.map((host) => ({ value: host, label: hostName(host), icon: <span className="host-mark-dot" data-project-color={hostColor(host)} aria-hidden="true" /> }))]}
-      size="large"
-      placement="below"
-      onChange={(picked) => useBoardFilter.setState({ host: hosts.find((host) => host === picked) ?? null, project: null, projectHost: null })}
     />
   )
 }

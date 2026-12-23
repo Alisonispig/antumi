@@ -39,8 +39,7 @@ function openTarget(host: HostKey, target: Notice['target']): void {
     setInboxOpen(true)
     setInboxTab(host, target.key)
   } else {
-    setRoutinesOpen(true, 'routines')
-    rememberConfigurationHost(host)
+    setRoutinesOpen(true, 'routines', host)
   }
 }
 

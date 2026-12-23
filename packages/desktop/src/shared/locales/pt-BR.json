@@ -8724,5 +8724,8 @@
     "allComputers": "Todos os computadores",
     "showAllComputers": "Mostrar todos os computadores",
     "outOfReach": "{host} está fora de alcance. Isto é o último estado conhecido; continue quando a conexão voltar."
+  },
+  "LaterHosts": {
+    "groupByComputer": "Agrupar por computador"
   }
 }

@@ -72,6 +72,8 @@ export type WindowState = {
   // And the page of what runs later: its routines, or its reservations (预约).
   routinesOpen: boolean
   routinesTab: RoutinesTab
+  // The host the routines' page was opened from, where a new one is made; null where nothing said.
+  routinesHost: HostKey | null
   overviewOpen: boolean
   // The getting-started guide stands in the overview's place until anything else is opened.
   guideOpen: boolean
@@ -177,6 +179,7 @@ export const useWindow = create<WindowState>()(() => ({
   worktreesOpen: false,
   routinesOpen: false,
   routinesTab: 'routines',
+  routinesHost: null,
   overviewOpen: true,
   guideOpen: false,
   terminalPanelOpen: false,
@@ -310,14 +313,14 @@ export function setWorktreesOpen(open: boolean): void {
 }
 
 // The reservations are a tab of the routines' page: what runs once, beside what runs again.
-export function setSchedulesOpen(open: boolean): void {
-  setRoutinesOpen(open, 'schedules')
+export function setSchedulesOpen(open: boolean, host?: HostKey): void {
+  setRoutinesOpen(open, 'schedules', host)
 }
 
-// Without a tab, the page opens on the one it was left on.
-export function setRoutinesOpen(open: boolean, tab?: RoutinesTab): void {
+// Without a tab, the page opens on the one it was left on. `host`: whose routines it is opened for.
+export function setRoutinesOpen(open: boolean, tab?: RoutinesTab, host?: HostKey): void {
   if (!open) return openOverview()
-  useWindow.setState({ routinesOpen: true, ...(tab ? { routinesTab: tab } : {}), worktreesOpen: false, overviewOpen: false, inboxOpen: false, settingsOpen: false })
+  useWindow.setState((w) => ({ routinesOpen: true, routinesHost: host ?? (w.routinesOpen ? w.routinesHost : null), ...(tab ? { routinesTab: tab } : {}), worktreesOpen: false, overviewOpen: false, inboxOpen: false, settingsOpen: false }))
 }
 
 export function useSchedulesOpen(): boolean {

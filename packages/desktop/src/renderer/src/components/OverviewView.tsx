@@ -65,9 +65,8 @@ function openRow(host: HostKey, row: OverviewRow): void {
   } else if (row.conversationId && state.conversations[row.conversationId]) {
     selectConversation(row.conversationId)
   } else {
-    if (row.routineId) setRoutinesOpen(true, 'routines')
-    else if (row.scheduleId) setSchedulesOpen(true)
-    rememberConfigurationHost(host)
+    if (row.routineId) setRoutinesOpen(true, 'routines', host)
+    else if (row.scheduleId) setSchedulesOpen(true, host)
   }
 }
 
@@ -233,9 +232,8 @@ function Row({ row, section }: { row: OverviewRow; section: 'mine' | 'running' |
         <div className="overview-actions">
           {section === 'mine' && (failure
             ? <button type="button" className="button" aria-label={t('OverviewView.viewFailed', { value1: KIND_LABEL[row.kind], value2: row.title })} onClick={() => {
-                if (row.kind === 'schedule') setSchedulesOpen(true)
-                else setRoutinesOpen(true, 'routines')
-                rememberConfigurationHost(host)
+                if (row.kind === 'schedule') setSchedulesOpen(true, host)
+                else setRoutinesOpen(true, 'routines', host)
               }}>{row.kind === 'schedule' ? t('OverviewView.goToSchedules') : t('EnvironmentNotice.view')}</button>
             : row.attention && <ApprovalActions item={row.attention} />)}
           {section === 'unread' && <>

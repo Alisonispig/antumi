@@ -1,5 +1,6 @@
 import { localized, t } from '../i18n'
-import { useSchedulesSupported } from '../core-store'
+import { useSeveralHosts } from '../host-links'
+import { useHosts } from '../host-scope'
 import { type RoutinesTab, setRoutinesOpen, useWindow } from '../window-store'
 import { RoutinesSection } from './RoutinesSection'
 import { SchedulesPanel } from './SchedulesPanel'
@@ -11,7 +12,9 @@ const TABS: ReadonlyArray<{ value: RoutinesTab; label: string }> = localized(() 
 // reservations (预约) that run once, each on a tab of its own. The tabs sit above the page as the
 // agents' do, so the sidebar's pages switch alike.
 export function RoutinesView() {
-  const schedulesSupported = useSchedulesSupported()
+  // A computer out of reach still has its reservations to read.
+  const several = useSeveralHosts()
+  const schedulesSupported = useHosts((s) => s.rpc ? s.rpc.features.includes('schedules') : several && s.schedules.length > 0).some(({ value }) => value)
   const chosen = useWindow((s) => s.routinesTab)
   const tab = schedulesSupported ? chosen : 'routines'
   return (

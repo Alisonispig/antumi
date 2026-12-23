@@ -55,7 +55,7 @@ function SavedPatrol({ profile: opened }: { profile: AgentProfile }) {
         <span className="switch-track" aria-hidden="true" />
         <span>{t('AgentPatrol.switch')}</span>
       </label>
-      {routine && <button type="button" className="button ghost" onClick={() => setRoutinesOpen(true, 'routines')}>{t('AgentPatrol.edit')}</button>}
+      {routine && <button type="button" className="button ghost" onClick={() => setRoutinesOpen(true, 'routines', host)}>{t('AgentPatrol.edit')}</button>}
     </div>
     {blocker ? <p className="modal-error" role="alert">{patrolBlockerText(blocker, agentLabel(profile.agent))}</p>
       : <p className="squad-block-hint muted" role="status">{status} · {t('AgentPatrol.quota')}</p>}
