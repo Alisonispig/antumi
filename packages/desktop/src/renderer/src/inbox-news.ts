@@ -61,7 +61,7 @@ export function inboxNoticesBetween(prev: Readonly<Record<string, SourceInbox>>,
 
 // Marks what is on screen as seen while the window is in front, as the inbox fills and when the
 // user comes back to it.
-export function startInboxSeen(host: HostKey): void {
+export function startInboxSeen(host: HostKey): () => void {
   const update = () => {
     const { sources, inboxes } = coreOf(host).getState()
     const { inboxOpen, inboxTab } = useWindow.getState()
@@ -72,11 +72,12 @@ export function startInboxSeen(host: HostKey): void {
     if (next !== seen) setHostPreference(host, 'inboxSeen', next)
   }
   update()
-  coreOf(host).subscribe((next, prev) => {
+  const offCore = coreOf(host).subscribe((next, prev) => {
     if (next.inboxes !== prev.inboxes || next.sources !== prev.sources) update()
   })
-  useWindow.subscribe((next, prev) => {
+  const offWindow = useWindow.subscribe((next, prev) => {
     if (next.inboxOpen !== prev.inboxOpen || next.inboxTab !== prev.inboxTab) update()
   })
   window.addEventListener('focus', update)
+  return () => { offCore(); offWindow(); window.removeEventListener('focus', update) }
 }

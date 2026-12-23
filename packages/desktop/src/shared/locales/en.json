@@ -8715,5 +8715,14 @@
     "scanExpired": "This code has expired.",
     "scanAgain": "Get a new code",
     "orLink": "or use a sign-in link"
+  },
+  "HostMark": {
+    "thisComputer": "This computer",
+    "of": "{text} · {host}",
+    "interrupted": "Connection lost",
+    "computer": "Computer",
+    "allComputers": "All computers",
+    "showAllComputers": "Show every computer",
+    "outOfReach": "{host} can't be reached. This is what it last said; you can go on once it is back."
   }
 }

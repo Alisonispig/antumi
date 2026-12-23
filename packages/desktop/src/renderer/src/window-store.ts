@@ -138,6 +138,10 @@ export type WindowState = {
   saveDiscussionPresetTarget: Discussion | null
   // The last failure to tell the user of, from whatever core: the window has one place to say it.
   error: string | null
+  // The host last in front, which the bars go on speaking of while nothing is (front-host.ts).
+  lastHost: HostKey | null
+  // The host whose agents, routines, worktrees and settings the pages of those show.
+  configurationHost: HostKey | null
 }
 
 export const useWindow = create<WindowState>()(() => ({
@@ -211,7 +215,9 @@ export const useWindow = create<WindowState>()(() => ({
   search: null,
   usageCardAgent: null,
   saveDiscussionPresetTarget: null,
-  error: null
+  error: null,
+  lastHost: null,
+  configurationHost: null
 }))
 
 // --- Pages, and what is selected on them ---
@@ -559,7 +565,7 @@ export function toggleFilesPanel(): void {
 export function openGit(host: HostKey, workspace?: string): void {
   if (workspace) setGitLocation(host, workspace, workspace)
   if (panelIsOut('git')) {
-    if (workspace) sendPanelCommand('git', { type: 'show-git', location: { project: workspace, workspace } })
+    if (workspace) sendPanelCommand('git', { type: 'show-git', location: { project: workspace, workspace }, host })
     focusPanelWindow('git')
     return
   }

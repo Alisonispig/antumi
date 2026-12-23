@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRe
 import { RpcError, type ChatDecision } from '@antumi/protocol'
 import { quickApproval, type ActionableItem } from '../attention'
 import {
-  openAttentionItem, refreshAttentionSummaries, selectConversation, selectTask, showView, useDashboardSupported,
+  openAttentionItem, refreshAttentionSummaries, selectConversation, selectTask, showView, keepsStats, perform,
   useOverview, useCore, usePerform, useHostKey
 } from '../core-store'
 import { type OverviewFilter, setConversationInspectorOpen, setConversationInspectorTab, setInspectorOpen, setOverviewFilter, setOverviewScroll, setOverviewView, setRoutinesOpen, setSchedulesOpen, setSettingsOpen, setTaskInspectorTab, useWindow } from '../window-store'
@@ -15,10 +15,10 @@ import { getAllTodos, receiveTodos, useAllTodos, useTodoOverviewShown } from '..
 import {
   classifyBatchFailures, completeOverviewTodos, filterOverviewTodos, groupTodosByProject, overviewTodos,
   pruneTodoSelection, selectableTodoTargets, selectedConversationCount, todoKey,
-  type TodoCheckOutcome, type TodoEntry, type TodoGrouping, type TodoLine, type TodoOwnerFilter, type TodoProjectGroup
+  type TodoCheckOutcome, type TodoEntry, type TodoGrouping, type TodoLine, type TodoOwnerFilter, type TodoTarget, type TodoProjectGroup
 } from '../overview-todos'
 import { agentLabel, agoText, chatDayAndTime, dayWithWeekday, timeOfDay } from '../labels'
-import { laterByDay, waitBreakdown, type OverviewRow } from '../overview'
+import { laterByDay, waitBreakdown, type HostRow, type OverviewRow } from '../overview'
 import { markRoutineAllSeen, runRoutineNow } from '../routines'
 import { rescheduleRun, runScheduleNow, scheduleTime } from '../schedules'
 import { primaryProjectName, projectName } from './ProjectPicker'
@@ -34,7 +34,13 @@ import { useHostPreferences } from '../host-preferences'
 import { usePreferences } from '../preferences'
 import { useProviderProbes } from '../provider-probes'
 import { labelValue } from '../text-punctuation'
-import { coreOf } from '../hosts'
+import type { CoreState } from '../host-store'
+import { HostScope, useHostKeys, useHosts } from '../host-scope'
+import { rememberConfigurationHost, useFrontHost } from '../front-host'
+import { useMerged } from '../merged-hosts'
+import { EachHost, FrontScope, ItemScope } from './HostScopes'
+import { HostMark } from './HostMark'
+import { coreOf, hostOf } from '../hosts'
 import type { HostKey } from '../../../shared/backend-location'
 
 const KIND_ICON = { task: BoardIcon, conversation: ChatIcon, squad: SquadIcon, routine: RefreshIcon, schedule: ClockIcon }
@@ -54,8 +60,11 @@ function openRow(host: HostKey, row: OverviewRow): void {
     }
   } else if (row.conversationId && state.conversations[row.conversationId]) {
     selectConversation(row.conversationId)
-  } else if (row.routineId) setRoutinesOpen(true, 'routines')
-  else if (row.scheduleId) setSchedulesOpen(true)
+  } else {
+    if (row.routineId) setRoutinesOpen(true, 'routines')
+    else if (row.scheduleId) setSchedulesOpen(true)
+    rememberConfigurationHost(host)
+  }
 }
 
 function markSeen(host: HostKey, row: OverviewRow): void {
@@ -183,6 +192,7 @@ function Meta({ row, reason = false }: { row: OverviewRow; reason?: boolean }) {
       {row.projectPaths.length > 0 && <span className="overview-project" title={row.projectPaths.join('\n')}>{primaryProjectName(host, row.projectPaths)}</span>}
       {reason && row.reason && <span>{row.reason}</span>}
       {row.detail && <span>{row.detail}</span>}
+      <HostMark />
     </div>
   )
 }
@@ -218,7 +228,11 @@ function Row({ row, section }: { row: OverviewRow; section: 'mine' | 'running' |
         <time className="overview-time" dateTime={new Date(row.at).toISOString()} title={chatDayAndTime(row.at)}>{agoText(row.at)}</time>
         <div className="overview-actions">
           {section === 'mine' && (failure
-            ? <button type="button" className="button" aria-label={t('OverviewView.viewFailed', { value1: KIND_LABEL[row.kind], value2: row.title })} onClick={() => row.kind === 'schedule' ? setSchedulesOpen(true) : setRoutinesOpen(true, 'routines')}>{row.kind === 'schedule' ? t('OverviewView.goToSchedules') : t('EnvironmentNotice.view')}</button>
+            ? <button type="button" className="button" aria-label={t('OverviewView.viewFailed', { value1: KIND_LABEL[row.kind], value2: row.title })} onClick={() => {
+                if (row.kind === 'schedule') setSchedulesOpen(true)
+                else setRoutinesOpen(true, 'routines')
+                rememberConfigurationHost(host)
+              }}>{row.kind === 'schedule' ? t('OverviewView.goToSchedules') : t('EnvironmentNotice.view')}</button>
             : row.attention && <ApprovalActions item={row.attention} />)}
           {section === 'unread' && <>
             <span className="overview-secondary"><button type="button" className="button ghost" aria-label={t('OverviewView.markAsRead_1291', { value1: row.title })} onClick={() => markSeen(host, row)}>{t('OverviewView.markAsRead')}</button></span>
@@ -250,8 +264,8 @@ function TimelineItem({ row, time, next }: { row: OverviewRow; time: string; nex
   )
 }
 
-function Timeline({ rows, time, next }: { rows: OverviewRow[]; time: (row: OverviewRow) => string; next?: string }) {
-  return <ol className="overview-timeline">{rows.map((row) => <TimelineItem key={row.key} row={row} time={time(row)} next={row.key === next} />)}</ol>
+function Timeline({ rows, time, next }: { rows: HostRow[]; time: (row: OverviewRow) => string; next?: string }) {
+  return <ol className="overview-timeline">{rows.map((row) => <HostScope key={row.key} host={row.host}><TimelineItem row={row} time={time(row)} next={row.key === next} /></HostScope>)}</ol>
 }
 
 function Panel({ title, count, actions, children }: { title: string; count: number; actions?: ReactNode; children: ReactNode }) {
@@ -267,8 +281,8 @@ function Panel({ title, count, actions, children }: { title: string; count: numb
   )
 }
 
-function Rows({ rows, section }: { rows: OverviewRow[]; section: 'mine' | 'running' | 'unread' }) {
-  return <ul className="overview-rows">{rows.map((row) => <Row key={row.key} row={row} section={section} />)}</ul>
+function Rows({ rows, section }: { rows: HostRow[]; section: 'mine' | 'running' | 'unread' }) {
+  return <ul className="overview-rows">{rows.map((row) => <HostScope key={row.key} host={row.host}><Row row={row} section={section} /></HostScope>)}</ul>
 }
 
 // Where a conversation's (or its task's) to-dos are: its chat, with the inspector on them.
@@ -401,6 +415,7 @@ function TodoEntryView({ entry, now, batch, expanded, onToggleExpand }: { entry:
           <span className="overview-avatar" aria-hidden="true"><AgentIcon agent={entry.agent} /></span>
           <span className="overview-todo-title">{entry.title}</span>
           <span className="overview-count">{entry.mine + entry.agents > 0 ? t('OverviewView.items', { value1: entry.mine + entry.agents }) : t('OverviewView.allDone')}</span>
+          <HostMark />
           {entry.stale && <span className="overview-badge" title={chatDayAndTime(entry.updatedAt)}>{tr('OverviewView.inactiveForDays', { value1: Math.floor((now - entry.updatedAt) / 86_400_000) })}</span>}
         </button>
       </div>
@@ -415,8 +430,7 @@ function TodoEntryView({ entry, now, batch, expanded, onToggleExpand }: { entry:
 }
 
 function TodoProjectGroupView({ group, now, batch, expanded, onToggleExpand }: { group: TodoProjectGroup; now: number; batch: TodoBatchControl; expanded: boolean; onToggleExpand: () => void }) {
-  const host = useHostKey()
-  const label = group.projectPath ? projectName(host, group.projectPath) : t('ProjectPicker.noProject')
+  const label = group.projectPath ? projectName(group.host, group.projectPath) : t('ProjectPicker.noProject')
   const openCount = group.mine + group.agents
   const openKeys = group.items.filter((item) => !item.line.item.done).map((item) => item.key)
   const shown = expanded ? group.items : group.items.slice(0, SHOWN_PROJECT_TODOS)
@@ -427,17 +441,18 @@ function TodoProjectGroupView({ group, now, batch, expanded, onToggleExpand }: {
         {batch.active && <TodoGroupCheckbox label={label} openKeys={openKeys} batch={batch} />}
         <div className="overview-todo-project-head">
           <span className="overview-todo-project-mark" aria-hidden="true">
-            {group.projectPath ? <ProjectIcon path={group.projectPath} /> : <FolderIcon />}
+            {group.projectPath && group.host ? <HostScope host={group.host}><ProjectIcon path={group.projectPath} /></HostScope> : <FolderIcon />}
           </span>
           <span className="overview-todo-title" title={group.projectPath ?? undefined}>{label}</span>
           <span className="overview-count">
             {t('OverviewView.fromConversations', { value1: group.conversationCount })} · {openCount > 0 ? t('OverviewView.items', { value1: openCount }) : t('OverviewView.allDone')}
           </span>
+          {group.host && <HostMark host={group.host} />}
           {group.stale && <span className="overview-badge" title={chatDayAndTime(group.updatedAt)}>{tr('OverviewView.inactiveForDays', { value1: Math.floor((now - group.updatedAt) / 86_400_000) })}</span>}
         </div>
       </div>
       <ul className="overview-todo-lines">
-        {shown.map(({ key, entry, line }) => <TodoLineView key={key} entry={entry} line={line} batch={batch} showSource />)}
+        {shown.map(({ key, entry, line }) => <ItemScope key={key} id={entry.conversationId}><TodoLineView entry={entry} line={line} batch={batch} showSource /></ItemScope>)}
       </ul>
       {more > 0 && (
         <button type="button" className="link-button overview-todo-more" onClick={onToggleExpand}>
@@ -483,23 +498,49 @@ const TODO_OWNERS = localized(() => ([
   { value: 'agent' as const, label: t('OverviewView.ownerAgent') }
 ] as const))
 
-export function OverviewView() {
+const reachedAndRead = (s: CoreState): boolean => s.connection === 'connected' && !s.attentionSummaryLoading && !s.attentionSummaryError && s.attentionSummaryMode !== null
+
+// Beside another that answers, one that never did has nothing here to be out of date: the bars tell of it.
+const neverAnswered = (s: CoreState): boolean => s.connection !== 'connected' && s.attentionSummaryMode === null
+
+// How current what a host has here is; nothing while it is.
+function HostReading({ empty }: { empty: boolean }) {
   const host = useHostKey()
-  const perform = usePerform()
-  const data = useOverview()
-  const [laterOpen, setLaterOpen] = useState(false)
-  const filter = useWindow((s) => s.overviewFilter)
-  // The stats are the overview's other side, where core keeps them.
-  const statsSupported = useDashboardSupported()
-  const chosenPane = useWindow((s) => s.overviewView)
-  const pane = statsSupported ? chosenPane : 'now'
   const connected = useCore((s) => s.connection === 'connected')
   const loading = useCore((s) => s.attentionSummaryLoading)
   const mode = useCore((s) => s.attentionSummaryMode)
   const error = useCore((s) => s.attentionSummaryError)
-  const tasks = useCore((s) => s.tasks)
-  const conversations = useCore((s) => s.conversations)
-  const runs = useCore((s) => s.squadRuns)
+  const unheard = useCore(neverAnswered)
+  const others = useHostKeys().length > 1
+  if (unheard && others) return null
+  return (
+    <>
+      {!connected && <p className="attention-notice muted" role="status"><HostMark />{tr('OverviewView.notConnectedToCoreItemsAreNotUp', { value1: !empty ? t('OverviewView.showingTheLatestReceivedInformation') : t('OverviewView.workOverviewAppearsAfterConnecting') })}</p>}
+      {connected && loading && <p className="attention-notice muted" role="status"><HostMark />{t('OverviewView.loadingPendingItems')}</p>}
+      {mode === 'limited' && <p className="attention-notice muted"><HostMark />{t('OverviewView.currentCoreProvidesIncompleteTaskChatDetails')}</p>}
+      {error && <div className="attention-notice attention-error" role="alert">
+        <div><HostMark />{tr('OverviewView.chatSummariesFailedToLoadItemsMayBe', { value1: <span className="muted">{error}</span> })}</div>
+        <button type="button" className="button ghost" disabled={!connected || loading} onClick={() => void refreshAttentionSummaries(host)}>{t('ChatContextMenu.retry')}</button><SupportActions error={error} />
+      </div>}
+    </>
+  )
+}
+
+export function OverviewView() {
+  const host = useFrontHost()
+  const data = useOverview()
+  const [laterOpen, setLaterOpen] = useState(false)
+  const filter = useWindow((s) => s.overviewFilter)
+  // The stats are the overview's other side, where core keeps them.
+  const statsSupported = useHosts(keepsStats).find((each) => each.host === host)?.value ?? false
+  const chosenPane = useWindow((s) => s.overviewView)
+  const pane = statsSupported ? chosenPane : 'now'
+  const read = useHosts(reachedAndRead)
+  const unheard = useHosts(neverAnswered)
+  const reached = read.some(({ value }) => value) && read.every(({ value }, index) => value || unheard[index]?.value)
+  const tasks = useMerged((s) => s.tasks)
+  const conversations = useMerged((s) => s.conversations)
+  const runs = useMerged((s) => s.squadRuns)
   const todosShown = useTodoOverviewShown()
   const allTodos = useAllTodos()
   const [withArchived, setWithArchived] = useState(false)
@@ -539,7 +580,7 @@ export function OverviewView() {
   const todos = overviewTodos(allTodos, conversations, tasks, now, withArchived, kept)
   const filteredTodoEntries = filterOverviewTodos(todos.entries, todoOwner)
   const filteredTodoCount = filteredTodoEntries.reduce((sum, entry) => sum + entry.mine + entry.agents, 0)
-  const projectGroups = todoGrouping === 'project' ? groupTodosByProject(filteredTodoEntries) : []
+  const projectGroups = todoGrouping === 'project' ? groupTodosByProject(filteredTodoEntries, hostOf) : []
   const selectableTargets = selectableTodoTargets(filteredTodoEntries)
   const activeSelected = batchMode ? pruneTodoSelection(selectedTodos, selectableTargets) : new Set<string>()
   const selectedTargets = selectableTargets.filter((target) => activeSelected.has(target.key))
@@ -592,36 +633,43 @@ export function OverviewView() {
       return next
     })
     try {
-      const supportsBatch = coreOf(host).getState().rpc?.features.includes('todo-batch-check') ?? false
-      const checkOne = async (target: typeof targets[number]): Promise<TodoCheckOutcome> => {
-        let missingReason: string | undefined
-        const groups = await perform(async (rpc) => {
-          try {
-            return await rpc.call('todos.check', { id: target.conversationId, groupId: target.groupId, itemId: target.itemId, done: true })
-          } catch (error) {
-            if (error instanceof RpcError && (error.reason === 'todo-not-found' || error.reason === 'conversation-not-found')) {
-              missingReason = error.reason
-              return null
+      // Each host is asked for its own: one that fails leaves the others' done.
+      const complete = async (on: HostKey | null, there: readonly TodoTarget[]) => {
+        const supportsBatch = coreOf(on).getState().rpc?.features.includes('todo-batch-check') ?? false
+        const checkOne = async (target: typeof targets[number]): Promise<TodoCheckOutcome> => {
+          let missingReason: string | undefined
+          const groups = await perform(on, async (rpc) => {
+            try {
+              return await rpc.call('todos.check', { id: target.conversationId, groupId: target.groupId, itemId: target.itemId, done: true })
+            } catch (error) {
+              if (error instanceof RpcError && (error.reason === 'todo-not-found' || error.reason === 'conversation-not-found')) {
+                missingReason = error.reason
+                return null
+              }
+              throw error
             }
-            throw error
-          }
-        })
-        return groups ? { ok: true, groups } : { ok: false, reason: missingReason }
+          })
+          return groups ? { ok: true, groups } : { ok: false, reason: missingReason }
+        }
+        const checkMany = supportsBatch
+          ? (chunk: readonly typeof targets[number][]) => perform(on, (rpc) => rpc.call('todos.checkMany', {
+              items: chunk.map(({ conversationId, groupId, itemId }) => ({ conversationId, groupId, itemId })),
+              done: true
+            }))
+          : undefined
+        return completeOverviewTodos(
+          there,
+          checkOne,
+          (conversationId, groups) => receiveTodos(conversationId, groups),
+          checkMany
+        )
       }
-      const checkMany = supportsBatch
-        ? (chunk: readonly typeof targets[number][]) => perform((rpc) => rpc.call('todos.checkMany', {
-            items: chunk.map(({ conversationId, groupId, itemId }) => ({ conversationId, groupId, itemId })),
-            done: true
-          }))
-        : undefined
-      const { succeeded, failed } = await completeOverviewTodos(
-        targets,
-        checkOne,
-        (conversationId, groups) => receiveTodos(conversationId, groups),
-        checkMany
-      )
+      const byHost = Map.groupBy(targets, (target) => hostOf(target.conversationId))
+      const results = await Promise.all([...byHost].map(([on, there]) => complete(on, there)))
+      const succeeded = results.flatMap((result) => result.succeeded)
+      const failed = results.flatMap((result) => result.failed)
       if (failed.length > 0) {
-        const { retryable, unavailable, alreadyDone } = classifyBatchFailures(failed, getAllTodos(), coreOf(host).getState().conversations)
+        const { retryable, unavailable, alreadyDone } = classifyBatchFailures(failed, getAllTodos(), conversations)
         const unkept = new Set([...retryable, ...unavailable].map((target) => target.key))
         if (unkept.size > 0) {
           setKept((current) => {
@@ -659,7 +707,6 @@ export function OverviewView() {
     ...(todosShown ? [{ value: 'todos', label: t('chatTools.toDos') } as const] : []),
     { value: 'running', label: t('OverviewView.running') }, { value: 'next', label: t('OverviewView.upNext') }, { value: 'unread', label: t('OverviewView.unread') }
   ] as const
-  const emptyConfirmed = connected && !loading && !error && mode !== null
   const empty = Object.values(counts).every((count) => count === 0)
   const shows = (range: Exclude<OverviewFilter, null>) => (!filter || filter === range) && counts[range] > 0
   const nextUp = data.next.byTime[0] ?? data.next.later[0]
@@ -757,14 +804,13 @@ export function OverviewView() {
           <>
             <ul className="overview-todos">
               {visibleTodos.map((entry) => (
-                <TodoEntryView
-                  key={entry.conversationId}
+                <ItemScope key={entry.conversationId} id={entry.conversationId}><TodoEntryView
                   entry={entry}
                   now={now}
                   batch={todoBatch}
                   expanded={expandedTodoGroups.has(`conversation:${entry.conversationId}`)}
                   onToggleExpand={() => toggleExpandedTodoGroup(`conversation:${entry.conversationId}`)}
-                />
+                /></ItemScope>
               ))}
             </ul>
             {foldedConversations > 0 && <button type="button" className="overview-day overview-disclosure" aria-expanded={moreConversations}
@@ -815,14 +861,8 @@ export function OverviewView() {
           <span id="overview-pane" hidden>{t('OverviewView.overviewContent')}</span>
         </>}
       </header>
-      {pane === 'stats' ? <DashboardPanel /> : <>
-      {!connected && <p className="attention-notice muted" role="status">{tr('OverviewView.notConnectedToCoreItemsAreNotUp', { value1: !empty ? t('OverviewView.showingTheLatestReceivedInformation') : t('OverviewView.workOverviewAppearsAfterConnecting') })}</p>}
-      {connected && loading && <p className="attention-notice muted" role="status">{t('OverviewView.loadingPendingItems')}</p>}
-      {mode === 'limited' && <p className="attention-notice muted">{t('OverviewView.currentCoreProvidesIncompleteTaskChatDetails')}</p>}
-      {error && <div className="attention-notice attention-error" role="alert">
-        <div>{tr('OverviewView.chatSummariesFailedToLoadItemsMayBe', { value1: <span className="muted">{error}</span> })}</div>
-        <button type="button" className="button ghost" disabled={!connected || loading} onClick={() => void refreshAttentionSummaries(host)}>{t('ChatContextMenu.retry')}</button><SupportActions error={error} />
-      </div>}
+      {pane === 'stats' ? <FrontScope><DashboardPanel /></FrontScope> : <>
+      <EachHost><HostReading empty={empty} /></EachHost>
       <div className="overview-kpis" role="group" aria-label={t('OverviewView.workScope')} data-count={ranges.length}>
         {ranges.map(({ value, label }) => <button type="button" key={value} className="overview-kpi" aria-pressed={filter === value}
           aria-label={`${label} ${counts[value]}`} data-waiting={value === 'mine' && data.counts.mine > 0 ? '' : undefined}
@@ -841,8 +881,8 @@ export function OverviewView() {
         {(mine || todoPanel || unread) && <div className="overview-column">{mine}{todoPanel}{unread}</div>}
         {(running || next) && <div className="overview-column">{running}{next}</div>}
       </div>
-      {empty && emptyConfirmed && <>
-        <ResumablePanel />
+      {empty && reached && <>
+        <FrontScope><ResumablePanel /></FrontScope>
         <p className="attention-empty muted">{t('OverviewView.noWorkInProgress')}</p>
       </>}
       </>}

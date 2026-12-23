@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { DEFAULT_DISCUSSION_REQUIREMENTS, MAX_DISCUSSION_MEMBERS, MAX_DISCUSSION_TEXT, MIN_DISCUSSION_MEMBERS, type AgentKind, type Discussion, type DiscussionFormat, type DiscussionPreset } from '@antumi/protocol'
 import { useCore, useDiscussionFormatsSupported, useDiscussionFreeSupported, useDiscussionMemberModesSupported, useDiscussionModelProvidersSupported, useDiscussionPresetsSupported, useDiscussionProfilesSupported, useDiscussionRequirementsSupported, useHostKey } from '../core-store'
 import { type DraftCarry, closeConversationDraft, openDiscussionPresets, selectDiscussion, useWindow } from '../window-store'
-import { composerDraft } from '../composer-drafts'
+import { composerDraft, newConversationSlot } from '../composer-drafts'
 import { createDiscussion, defaultMemberName, discussionPresetDraftSettings, loadDiscussionPosts, memberAsJoining, memberProfileUnavailable, type DiscussionDraftSettings, type DiscussionMemberDraft } from '../discussions'
 import { useInstalledAgents } from '../installed-agents'
 import { agentLabel } from '../labels'
@@ -28,7 +28,7 @@ import { availableFormats, chosenFormat, defaultRounds, DISCUSSION_FORMATS, FORM
 import { flowSteps, memberRole } from '../discussion-flow'
 import { useFormatSuggestion } from '../discussion-format-suggestion'
 import { debateStances } from '../discussion-requirements'
-import { perHost } from '../hosts'
+import { hostKeys, perHost } from '../hosts'
 import { useVoiceInput } from '../voice/use-voice-input'
 import { VoiceErrorNotice, VoiceInputButton, VoicePreviewBar } from './VoiceInputButton'
 import './discussion-draft.css'
@@ -211,7 +211,7 @@ export function DiscussionDraft({ from, preset = null }: { from: Discussion | nu
     setChair(stances.chair)
   }
   // Switching draft type leaves the single chat's attachments in its draft.
-  const [imagesLeft] = useState(() => composerDraft(null).images.length)
+  const [imagesLeft] = useState(() => composerDraft(newConversationSlot(host, hostKeys())).images.length)
   // Names in use more than once would make @ ambiguous. A saved agent's member goes by the agent.
   const joining = members.map((member) => (profilesSupported ? memberAsJoining(member, profiles) : member))
   const blockedModeIndex = modesSupported ? joining.findIndex((member) => discussionModeBlocked(member.agent, member.permissionMode)) : -1

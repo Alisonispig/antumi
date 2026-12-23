@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { PluginInfo } from '@antumi/protocol'
+import type { HostKey } from '../../shared/backend-location'
 import { availablePluginPages, findFramedSurface, findPluginPage, keptPluginPages, nextPluginPageExpiry, PLUGIN_PAGE_KEEP_MS, pluginPageLabel, pluginSettingsPage } from './plugin-pages'
 
 const plugin = (id: string, enabled: boolean, pages: string[]) => PluginInfo.parse({
@@ -41,11 +42,13 @@ describe('plugin pages', () => {
   })
 })
 
+const HOST: HostKey = 'local'
+
 describe('kept plugin pages', () => {
-  const a = { plugin: 'p', page: 'a' }
-  const b = { plugin: 'p', page: 'b' }
-  const c = { plugin: 'q', page: 'c' }
-  const d = { plugin: 'q', page: 'd' }
+  const a = { host: HOST, plugin: 'p', page: 'a' }
+  const b = { host: HOST, plugin: 'p', page: 'b' }
+  const c = { host: HOST, plugin: 'q', page: 'c' }
+  const d = { host: HOST, plugin: 'q', page: 'd' }
 
   it('keeps a page left, hidden, and shows it again on return', () => {
     let kept = keptPluginPages([], a, 0)

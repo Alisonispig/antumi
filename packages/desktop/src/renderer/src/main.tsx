@@ -25,7 +25,10 @@ import { ServerFolderDialog } from './components/ServerFolderDialog'
 import { SettingsPage } from './components/SettingsPage'
 import { applyTitleBar } from './desktop-bridge'
 import { startInboxSeen } from './inbox-news'
-import { startNotifications } from './notifications'
+import { closeAllOf } from './host-leaving'
+import { startHostLinks } from './host-links'
+import { onHostLeaving } from './hosts'
+import { startNotifications, startWindowNotifications } from './notifications'
 import { startDisabledAgentsMirror } from './installed-agents'
 import { startUnattendedWidenedNotice } from './unattended-widened'
 import { startProjectColorsMirror } from './project-colors'
@@ -35,7 +38,8 @@ import { followDismissedPetFailures } from './pet-dismissed-failures'
 import { startUnsavedEditRetries } from './unsaved-edits'
 import { startUiLanguage } from './language'
 import { languageReady } from './i18n'
-import { startWindowHosts, WindowHostScope } from './window-host'
+import { HostsKnown } from './components/HostScopes'
+import { startWindowHosts } from './window-host'
 import { startWebFiles } from './web-files'
 import { startWorktreeUpdates } from './worktree-store'
 
@@ -54,6 +58,9 @@ startUiLanguage()
 followPreferences()
 followHostPreferences()
 followDismissedPetFailures()
+
+onHostLeaving(closeAllOf)
+startHostLinks()
 
 // Everything that is of a host starts once that host is up: at once on this machine, and on a server
 // when the connection to it is, before which there is nothing to show of it.
@@ -89,20 +96,23 @@ if (playground) {
   startCodeFont()
   applyTitleBar()
   startCloseBehavior()
+  // What speaks for every host at once, told by each as it comes and goes.
+  startWindowNotifications()
+  startPanelWindowHost()
+  window.addEventListener('beforeunload', startDesktopPetHost(), { once: true })
   void startWindowHosts((host) => {
-    const stop = startHostConnection(host)
-    startUnsavedEditRetries(host)
-    startWorktreeUpdates(host)
-    startWebFiles(host)
-    startNotifications(host)
-    const stopDesktopPetHost = startDesktopPetHost(host)
-    window.addEventListener('beforeunload', stopDesktopPetHost, { once: true })
-    startInboxSeen(host)
-    startDisabledAgentsMirror(host)
-    startUnattendedWidenedNotice(host)
-    startProjectColorsMirror(host)
-    startPanelWindowHost(host)
-    return stop
+    const stops = [
+      startHostConnection(host),
+      startUnsavedEditRetries(host),
+      startWorktreeUpdates(host),
+      startWebFiles(host),
+      startNotifications(host),
+      startInboxSeen(host),
+      startDisabledAgentsMirror(host),
+      startUnattendedWidenedNotice(host),
+      startProjectColorsMirror(host)
+    ]
+    return () => stops.forEach((stop) => stop())
   })
 }
 
@@ -114,7 +124,7 @@ if (!root) {
 void languageReady().then(() => createRoot(root).render(
   <StrictMode>
     <WindowErrorBoundary>
-      <WindowHostScope>
+      <HostsKnown>
         {desktopPet
           ? <DesktopPetWindow />
           : (
@@ -125,7 +135,7 @@ void languageReady().then(() => createRoot(root).render(
               <ServerFolderDialog />
             </>
           )}
-      </WindowHostScope>
+      </HostsKnown>
     </WindowErrorBoundary>
     {!desktopPet && <ContactAuthorDialog />}
   </StrictMode>

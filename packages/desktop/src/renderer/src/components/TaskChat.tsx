@@ -26,6 +26,8 @@ import { showSquadRun, useSquadRuns } from '../squads'
 import { TaskInspector } from './TaskInspector'
 import { TaskAlerts } from './TaskAlerts'
 import { TaskToolbar } from './TaskActions'
+import { HostMark } from './HostMark'
+import { OutOfReachNotice } from './OutOfReach'
 import { Spinner } from './Spinner'
 import { useTaskHandoff } from './TaskHandoff'
 import { useTodosShown } from '../conversation-todos'
@@ -163,6 +165,7 @@ export function TaskChat({ taskId }: { taskId: string }) {
               {primaryProjectName(host, task.repos.map((repo) => repo.path))}
             </span>
           )}
+          <HostMark />
           <BranchStatus target={{ kind: 'task', id: task.id }} updatedAt={task.updatedAt} />
           {conversation && <ChatRulesChip conversation={conversation} onOpen={showTaskRules} />}
           <span className="status-pill" data-status={task.status}>
@@ -182,6 +185,7 @@ export function TaskChat({ taskId }: { taskId: string }) {
         )}
         <TaskToolbar task={task} view="chat" chat={memberChatId ? memberConversation ?? null : undefined} />
       </header>
+      <OutOfReachNotice />
       {memberChatId && <div className="squad-member-nav"><button type="button" className="button ghost" onClick={() => setMemberChatId(null)}>{t('TaskChat.backToLeader')}</button><span>{memberConversation?.title ?? t('TaskChat.loadingMemberConversation')}</span></div>}
       <div className="terminal-body">
         {memberChatId ? (

@@ -4,9 +4,8 @@ import type { StateCreator } from 'zustand'
 import { AgentProfile, Conversation, Task } from '@antumi/protocol'
 import { conversationItem, type ListItem } from '../conversation-list-items'
 import { useWindow } from '../window-store'
-import type { PinnedAgentEntry } from '../pinned-agent-items'
 import { usePreferences } from '../preferences'
-import { PinnedAgentSection } from './PinnedAgentSection'
+import { PinnedAgentSection, type HostAgentEntry } from './PinnedAgentSection'
 import { testCore, renderToStaticMarkup, TEST_HOST } from '../test-host'
 import { DEFAULT_HOST_PREFERENCES, useHostPreferences } from '../host-preferences'
 
@@ -24,10 +23,10 @@ const conversation = Conversation.parse({ id: '22222222-2222-4222-8222-222222222
 const home = { ...conversation, id: '33333333-3333-4333-8333-333333333333', title: '代码审查', chat: { turn: 'idle' as const } }
 
 const render = (props: { items?: ListItem[]; homes?: Map<string, Conversation>; searching?: boolean; current?: string | null } = {}) => {
-  const agents: PinnedAgentEntry[] = [{ profile, items: props.items ?? [conversationItem(conversation)] }]
+  const agents: HostAgentEntry[] = [{ profile, host: TEST_HOST, home: props.homes?.get(id) ?? null, items: props.items ?? [conversationItem(conversation)] }]
   return renderToStaticMarkup(createElement(PinnedAgentSection, {
-    agents, homes: props.homes ?? new Map(), searching: props.searching ?? false, current: props.current ?? null, now: 60_000 * 5,
-    rows: (entry: PinnedAgentEntry) => entry.items.map((item) => createElement('li', { key: item.id, 'data-row': item.id }))
+    agents, searching: props.searching ?? false, current: props.current ?? null, now: 60_000 * 5,
+    rows: (entry: HostAgentEntry) => entry.items.map((item) => createElement('li', { key: item.id, 'data-row': item.id }))
   }))
 }
 
@@ -95,5 +94,5 @@ it('rings the agent by all it has going, waiting first, and marks what is unread
 })
 
 it('shows nothing without a pinned agent', () => {
-  expect(renderToStaticMarkup(createElement(PinnedAgentSection, { agents: [], homes: new Map(), searching: false, current: null, now: 0, rows: () => null }))).toBe('')
+  expect(renderToStaticMarkup(createElement(PinnedAgentSection, { agents: [], searching: false, current: null, now: 0, rows: () => null }))).toBe('')
 })

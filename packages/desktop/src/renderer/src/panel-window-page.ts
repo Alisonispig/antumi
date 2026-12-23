@@ -6,6 +6,8 @@ import { showFilesPanel } from './core-store'
 import { useWindow } from './window-store'
 import { FilesSnapshot, PanelCommand, panelKindFromHash, type PanelHandoff, type PanelKind } from '../../shared/panel-window'
 import { panelContext } from './panel-window-context'
+import { frontHost } from './front-host'
+import { hostOf } from './hosts'
 import type { HostKey } from '../../shared/backend-location'
 
 export function thisPanelKind(): PanelKind | null {
@@ -20,6 +22,7 @@ function handoff(host: HostKey): PanelHandoff {
   const kind = thisPanelKind()
   const location = useWindow.getState().gitLocation
   return {
+    host: (kind === 'git' ? location?.host : null) ?? host,
     context: panelContext(useWindow.getState()),
     ...(kind === 'git' ? { gitLocation: location && { project: location.project, workspace: location.workspace } } : {}),
     files: kind === 'files' ? filesSnapshot(host) : null,
@@ -53,9 +56,17 @@ function focusAddress(): void {
   focus(20)
 }
 
+// Whose files, tabs or repository main's window speaks of.
+function hostTold(command: PanelCommand): HostKey {
+  if (command.type !== 'focus-address' && command.host) return command.host
+  const conversation = 'scope' in command ? command.scope?.conversationId : command.type === 'focus-conversation' ? command.conversationId : command.type === 'select-terminal' ? command.id : null
+  return hostOf(conversation) ?? frontHost()
+}
+
 function apply(host: HostKey, command: PanelCommand): void {
   if (command.type === 'context') {
     useWindow.setState({
+      lastHost: host,
       section: command.section,
       selectedConversationId: command.selectedConversationId,
       selectedId: command.selectedId,
@@ -107,14 +118,14 @@ function apply(host: HostKey, command: PanelCommand): void {
 
 // Commands from the main window. Registered before the first paint, so the opening snapshot is not
 // missed, and followed once it is known which host the panel is of.
-export function startPanelWindowPage(known: Promise<HostKey>): void {
+export function startPanelWindowPage(known: Promise<void>): void {
   if (!thisPanelKind()) return
   document.documentElement.dataset.window = 'panel'
   onPanelCommand((raw) => {
     const parsed = PanelCommand.safeParse(raw)
-    if (parsed.success) void known.then((host) => apply(host, parsed.data))
+    if (parsed.success) void known.then(() => apply(hostTold(parsed.data), parsed.data))
   })
-  onPanelRequestClose(() => void known.then(hideThisPanel))
+  onPanelRequestClose(() => void known.then(() => hideThisPanel(frontHost())))
 }
 
 export function quoteFromPanel(conversationId: string, text: string, note?: string): Promise<boolean> {

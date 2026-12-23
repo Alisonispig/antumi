@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { t } from '../i18n'
-import { useOverview, useHostKey } from '../core-store'
+import { useOverview } from '../core-store'
+import { hostForNew } from '../front-host'
 import { openOverview, openSearch, openNewTask } from '../window-store'
 import { useShortcutLabel } from '../keyboard-shortcuts'
 import { useCompactToolbar } from '../toolbar-layout'
@@ -62,7 +63,6 @@ function Activity() {
 }
 
 function NewMenu() {
-  const host = useHostKey()
   const trigger = useRef<HTMLButtonElement>(null)
   const [at, setAt] = useState<MenuPoint | null>(null)
   const taskShortcut = useShortcutLabel('new-task')
@@ -78,8 +78,8 @@ function NewMenu() {
         <PlusIcon />
       </button>
       {at && <ContextMenu at={at} align="end" trigger={trigger.current} label={t('TitleBar.new')} onClose={() => setAt(null)}>
-        <MenuItem icon={<ChatIcon />} label={t('ConversationList.newConversation')} onSelect={() => select(() => newConversation(host))} />
-        <MenuItem icon={<BoardIcon />} label={t('SettingsPage.newTask')} hint={taskShortcut} onSelect={() => select(() => openNewTask(host))} />
+        <MenuItem icon={<ChatIcon />} label={t('ConversationList.newConversation')} onSelect={() => select(() => newConversation(hostForNew()))} />
+        <MenuItem icon={<BoardIcon />} label={t('SettingsPage.newTask')} hint={taskShortcut} onSelect={() => select(() => openNewTask(hostForNew()))} />
       </ContextMenu>}
     </>
   )

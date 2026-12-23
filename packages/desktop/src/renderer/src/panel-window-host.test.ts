@@ -51,7 +51,7 @@ afterEach(() => { stop(); stop = () => {}; vi.unstubAllGlobals() })
 
 it('delivers a file selection with its comment once, while accepting older quotes without comments', () => {
   testCore.setState({ connection: 'connected', conversations: { [conversation.id]: conversation } })
-  stop = startPanelWindowHost(TEST_HOST)
+  stop = startPanelWindowHost()
   const delivery: PanelDelivery = { id: 1, action: { type: 'quote', conversationId: conversation.id, text: '/project/a.ts:2\nconst x = 1', note: 'Rename x' } }
   emit([delivery])
   emit([delivery])
@@ -64,7 +64,7 @@ it('delivers a file selection with its comment once, while accepting older quote
 it('subscribes before requesting retained deliveries and adds browser text and images exactly once', () => {
   ready.mockImplementationOnce(() => expect(receive).toBeTypeOf('function'))
   testCore.setState({ connection: 'connected', conversations: { [conversation.id]: conversation } })
-  stop = startPanelWindowHost(TEST_HOST)
+  stop = startPanelWindowHost()
   const images = [{ id: `${'a'.repeat(64)}.jpg`, width: 100, height: 60 }]
   const delivery: PanelDelivery = { id: 1, action: { type: 'browser-context', tab, text: 'Selected element', images } }
   emit([delivery], ['browser'])
@@ -74,7 +74,7 @@ it('subscribes before requesting retained deliveries and adds browser text and i
 })
 
 it('waits for conversations to load before resolving a browser context target', () => {
-  stop = startPanelWindowHost(TEST_HOST)
+  stop = startPanelWindowHost()
   emit([{ id: 1, action: { type: 'browser-context', tab, text: 'Feedback', images: [] } }])
   expect(receipt).not.toHaveBeenCalled()
   testCore.setState({ connection: 'connected', conversations: { [conversation.id]: conversation } })
@@ -84,7 +84,7 @@ it('waits for conversations to load before resolving a browser context target', 
 })
 
 it('restores files and selection when docking into a newly created main window', () => {
-  stop = startPanelWindowHost(TEST_HOST)
+  stop = startPanelWindowHost()
   emit([{ id: 1, action: {
     type: 'handoff', kind: 'files', docked: true,
     handoff: {
@@ -113,7 +113,7 @@ it('moves the selected Git checkout into its window', async () => {
   const gitLocation = { project: '/project', workspace: '/project/feature' }
   useWindow.setState({ gitPanelOpen: true, gitMaximized: true, utilityPanelOrder: ['git'], gitLocation: { host: TEST_HOST, ...gitLocation } })
   await detachPanel(TEST_HOST, 'git')
-  expect(open).toHaveBeenCalledWith('git', [{ type: 'context', ...panelContext(useWindow.getState()) }, { type: 'show-git', location: gitLocation }])
+  expect(open).toHaveBeenCalledWith('git', [{ type: 'context', ...panelContext(useWindow.getState()), host: TEST_HOST }, { type: 'show-git', location: gitLocation, host: TEST_HOST }])
   expect(useWindow.getState()).toMatchObject({ gitPanelOpen: false, gitMaximized: false, panelWindows: ['git'], utilityPanelOrder: [] })
 })
 
@@ -124,11 +124,11 @@ it('focuses the personal tab the dock falls back to when moving the browser into
   useWindow.setState({ section: 'conversations', selectedConversationId: conversation.id, browserPanelOpen: true, utilityPanelOrder: ['browser'] })
   useBrowserTabs.of(TEST_HOST).setState({ [USER_TABS]: { tabs: [personal], selectedId: null } })
   await detachPanel(TEST_HOST, 'browser')
-  expect(open).toHaveBeenCalledWith('browser', [{ type: 'context', ...panelContext(useWindow.getState()) }, { type: 'focus-tab', tabId: personal.id }])
+  expect(open).toHaveBeenCalledWith('browser', [{ type: 'context', ...panelContext(useWindow.getState()), host: TEST_HOST }, { type: 'focus-tab', tabId: personal.id, host: TEST_HOST }])
 })
 
 it.each([true, false])('retains the Git checkout when its window returns with docked=%s', (docked) => {
-  stop = startPanelWindowHost(TEST_HOST)
+  stop = startPanelWindowHost()
   const gitLocation = { project: '/other', workspace: '/other/worktree' }
   emit([{ id: 1, action: { type: 'handoff', kind: 'git', docked, handoff: {
     context: panelContext(useWindow.getState()), gitLocation, files: null, terminalId: null, browserTabId: null
@@ -145,7 +145,7 @@ it('restores Git and its checkout if the native window cannot open', async () =>
 })
 
 it('opens a conflict investigation handed back by the Git window', () => {
-  stop = startPanelWindowHost(TEST_HOST)
+  stop = startPanelWindowHost()
   emit([{ id: 1, action: { type: 'handoff', kind: 'git', docked: true, handoff: {
     context: panelContext(useWindow.getState()), files: null, terminalId: null, browserTabId: null,
     gitNavigation: { type: 'conversation-draft', project: '/project/feature', text: 'Resolve this merge' }
@@ -154,7 +154,7 @@ it('opens a conflict investigation handed back by the Git window', () => {
 })
 
 it('shows a conflict terminal handed back by the Git window alongside Git', () => {
-  stop = startPanelWindowHost(TEST_HOST)
+  stop = startPanelWindowHost()
   emit([{ id: 1, action: { type: 'handoff', kind: 'git', docked: true, handoff: {
     context: panelContext(useWindow.getState()), files: null, terminalId: null, browserTabId: null,
     gitNavigation: { type: 'terminal', id: 'conflict-terminal' }

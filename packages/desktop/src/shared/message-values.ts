@@ -8014,4 +8014,11 @@ export interface MessageValues {
   "WebPage.scanExpired": NoValues
   "WebPage.scanAgain": NoValues
   "WebPage.orLink": NoValues
+  "HostMark.thisComputer": NoValues
+  "HostMark.of": { text: unknown; host: unknown }
+  "HostMark.interrupted": NoValues
+  "HostMark.computer": NoValues
+  "HostMark.allComputers": NoValues
+  "HostMark.showAllComputers": NoValues
+  "HostMark.outOfReach": { host: unknown }
 }

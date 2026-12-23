@@ -14,7 +14,8 @@ import { chatBlocks, chatPageCursor, olderChatParams, disclosuresOfTools, finalR
 import { DelegationRequests } from './AgentRequests'
 import { TaskCallCard, TaskReviews } from './TaskCalls'
 import { useTaskCalls } from '../task-calls'
-import { holdChat, useFailedChatWatches } from '../chat-watch'
+import { useFailedChatWatches, useHeldChat } from '../chat-watch'
+import { useOutOfReach } from '../host-links'
 import { ChatDisclosureScope, ChatFindExpansion, setOpened, useDisclosure } from '../chat-disclosure'
 import { isCompaction, noticeSummary, readableNotice } from '../chat-notices'
 import { parseQuotes, withoutQuoteMarkers } from '../chat-quotes'
@@ -892,6 +893,7 @@ export function ConversationChat({ conversation, surface, onHandoff, variant = '
   const shown = surface ?? own
   const rpc = useCore((s) => s.rpc)
   const page = useChat((s) => s[id])
+  const outOfReach = useOutOfReach() !== null
   const [stages, setStages] = useState<ConversationStage[]>([])
   const list = useRef<HTMLDivElement>(null)
   const pinned = useRef(true)
@@ -924,7 +926,7 @@ export function ConversationChat({ conversation, surface, onHandoff, variant = '
 
   // Watching makes core send this conversation's item changes to this window until it lets go.
   // Held, not just watched: a panel answering this chat's requests may show it at the same time.
-  useEffect(() => (rpc ? holdChat(rpc, id) : undefined), [rpc, id])
+  useHeldChat(useHostKey(), id)
 
   // Adding a project also records where earlier stages ran.
   useEffect(() => {
@@ -1341,7 +1343,7 @@ export function ConversationChat({ conversation, surface, onHandoff, variant = '
         }}
       >
         {page?.before && <button type="button" className="link-button chat-older" onClick={() => void loadOlder()}>{t('ConversationChat.loadEarlierMessages')}</button>}
-        {!page && !initialMessage && items.length === 0 && !conversation.preparing && <ChatSkeleton />}
+        {!page && !initialMessage && items.length === 0 && !conversation.preparing && !outOfReach && <ChatSkeleton />}
         {blocks.map((block, index) => {
           const next = blocks[index + 1]
           const message = userItem(block)

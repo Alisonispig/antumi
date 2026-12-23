@@ -1,6 +1,7 @@
 import { t } from '../i18n'
 import { tasksWaitingOnUser } from '../attention'
-import { selectTask, useActionableItems, useHostKey } from '../core-store'
+import { selectTask, useActionableItems } from '../core-store'
+import { hostForNew } from '../front-host'
 import { openNewTask, useTaskBoardOpen } from '../window-store'
 import { useShortcutLabel } from '../keyboard-shortcuts'
 import { CountBadge } from './CountBadge'
@@ -9,7 +10,6 @@ import { BoardIcon, PlusIcon } from './icons'
 // The sidebar's way to the task board, which holds every task: the entry counts only the ones held
 // up on the user, as the board shows the rest, and its ＋ starts a new one from anywhere.
 export function SidebarTasks() {
-  const host = useHostKey()
   const shortcut = useShortcutLabel('new-task')
   const open = useTaskBoardOpen()
   const waiting = tasksWaitingOnUser(useActionableItems())
@@ -26,7 +26,7 @@ export function SidebarTasks() {
           className="icon-button sidebar-tasks-add sidebar-add"
           aria-label={t('SettingsPage.newTask')}
           data-tooltip={[t('SettingsPage.newTask'), shortcut].filter(Boolean).join(' · ')}
-          onClick={() => openNewTask(host)}
+          onClick={() => openNewTask(hostForNew())}
         >
           <PlusIcon />
         </button>

@@ -48,7 +48,7 @@ export function ArchivedConversationSettings() {
     if (!picked.length || busy) return
     setBusy(true)
     try {
-      await deleteConversations(host, picked.map((conversation) => conversation.id))
+      await deleteConversations(picked.map((conversation) => conversation.id))
     } finally {
       // What went is gone from the store; only what is still archived stays picked.
       const left = new Set(Object.values(coreOf(host).getState().conversations).filter((each) => each.archivedAt != null).map((each) => each.id))

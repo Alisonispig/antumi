@@ -1,5 +1,6 @@
 import { useRef, useState, type DragEvent } from 'react'
 
+import type { HostKey } from '../../shared/backend-location'
 import type { ItemGroup } from './conversation-list-items'
 import type { HostPreferences } from './host-preferences'
 
@@ -74,7 +75,8 @@ export function removeSidebarItem(order: SidebarOrder, id: string): SidebarOrder
   return changed ? { ...order, rows, children } : order
 }
 
-type RowLocation = { scope: string; id: string }
+// host: a project's path may be on two hosts, and nothing is dragged from one to the other.
+type RowLocation = { host: HostKey; scope: string; id: string }
 type DropLocation = RowLocation & { edge: Edge }
 
 function dropLocation(event: DragEvent<HTMLElement>, target: RowLocation): DropLocation {
@@ -100,40 +102,41 @@ export function moveSidebarRowToProject(order: SidebarOrder, fromScope: string |
 }
 
 // scope: the saved order the row sits in, when the list is ordered by hand (a child's is its family's).
-export type ProjectDragSource = { id: string; title: string; project: string | null; scope?: string }
+export type ProjectDragSource = { host: HostKey; id: string; title: string; project: string | null; scope?: string }
 
 // A row dropped on another project's group moves to that project; the source project's own manual
 // order keeps its place among its remaining rows (see useSidebarOrderDrag). A projectless row
 // (project null) may move into any project's group.
 export function useSidebarProjectDrag(onMove: (source: ProjectDragSource, project: string) => void) {
   const source = useRef<ProjectDragSource | null>(null)
-  const [hover, setHover] = useState<string | null>(null)
+  const [hover, setHover] = useState<{ host: HostKey; project: string } | null>(null)
 
   const finish = () => {
     source.current = null
     setHover(null)
   }
 
-  const match = (project: string) => source.current !== null && source.current.project !== project
+  const match = (host: HostKey, project: string) => source.current !== null && source.current.host === host && source.current.project !== project
+  const over = (at: typeof hover, host: HostKey, project: string) => at?.host === host && at.project === project
 
   return {
     start: (item: ProjectDragSource) => { source.current = item },
     finish,
-    target: (project: string) => ({
-      'data-project-drop': hover === project ? 'true' : undefined,
+    target: (host: HostKey, project: string) => ({
+      'data-project-drop': over(hover, host, project) ? 'true' : undefined,
       onDragOver: (event: DragEvent<HTMLElement>) => {
-        if (!match(project)) return
+        if (!match(host, project)) return
         event.preventDefault()
         event.dataTransfer.dropEffect = 'move'
-        setHover((previous) => previous === project ? previous : project)
+        setHover((previous) => over(previous, host, project) ? previous : { host, project })
       },
       onDragLeave: (event: DragEvent<HTMLElement>) => {
         if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) return
-        setHover((previous) => previous === project ? null : previous)
+        setHover((previous) => over(previous, host, project) ? null : previous)
       },
       onDrop: (event: DragEvent<HTMLElement>) => {
         const dragging = source.current
-        if (!dragging || !match(project)) return
+        if (!dragging || !match(host, project)) return
         event.preventDefault()
         onMove(dragging, project)
         finish()
@@ -151,23 +154,23 @@ export function useSidebarOrderDrag(onMove: (source: RowLocation, target: DropLo
     setHover(null)
   }
 
-  const match = ({ scope, id }: RowLocation) => source.current?.scope === scope && source.current.id !== id
+  const match = ({ host, scope, id }: RowLocation) => source.current?.host === host && source.current.scope === scope && source.current.id !== id
 
   return {
     start: (item: RowLocation) => { source.current = item },
     finish,
     target: (item: RowLocation) => ({
-      'data-sidebar-drop': hover?.scope === item.scope && hover.id === item.id ? hover.edge : undefined,
+      'data-sidebar-drop': hover?.host === item.host && hover.scope === item.scope && hover.id === item.id ? hover.edge : undefined,
       onDragOver: (event: DragEvent<HTMLElement>) => {
         if (!match(item)) return
         event.preventDefault()
         event.dataTransfer.dropEffect = 'move'
         const next = dropLocation(event, item)
-        setHover((previous) => previous?.scope === next.scope && previous.id === next.id && previous.edge === next.edge ? previous : next)
+        setHover((previous) => previous?.host === next.host && previous.scope === next.scope && previous.id === next.id && previous.edge === next.edge ? previous : next)
       },
       onDragLeave: (event: DragEvent<HTMLElement>) => {
         if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) return
-        setHover((previous) => previous?.scope === item.scope && previous.id === item.id ? null : previous)
+        setHover((previous) => previous?.host === item.host && previous.scope === item.scope && previous.id === item.id ? null : previous)
       },
       onDrop: (event: DragEvent<HTMLElement>) => {
         const dragging = source.current

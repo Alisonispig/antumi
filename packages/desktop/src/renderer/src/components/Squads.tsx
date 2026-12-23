@@ -6,6 +6,7 @@ import { agentMode, forChannels, takesWork, AgentKind, SquadFields, SquadMember,
 import { openConversationDraft, useCore, useDiscussionPresetsSupported, useReadsByInstruction, useSquadMemberModesSupported, useSquadsSupported, useHostKey, usePerform } from '../core-store'
 import { selectSquad, useWindow } from '../window-store'
 import { squadCopySeed } from '../configuration-copy'
+import { useHosts } from '../host-scope'
 import { useInstalledAgents } from '../installed-agents'
 import { agentLabel, reasonText } from '../labels'
 import { defaultAddedMember, defaultSquadMembers, readOnlySeat, resolveSquadRoster, saveSquad, squadModeLabel, squadReadOnlyIssueText, squadSeatIssues } from '../squads'
@@ -60,9 +61,11 @@ function showSaveError(message: string) {
 // The squads live on a page of their own, opened from here like the routines; the sidebar keeps
 // no list of them.
 export function SquadsEntry() {
-  const supported = useSquadsSupported()
-  const profilesSupported = useCore((state) => state.rpc?.features.includes('agent-profiles') ?? false)
-  const presetsSupported = useDiscussionPresetsSupported()
+  const features = useHosts((state) => state.rpc?.features)
+  const has = (feature: string) => features.some(({ value }) => value?.includes(feature))
+  const supported = has('squads')
+  const profilesSupported = has('agent-profiles')
+  const presetsSupported = has('discussion-presets')
   const open = useWindow((state) => state.section === 'squads' && !state.routinesOpen && !state.overviewOpen && !state.worktreesOpen)
   if (!supported && !profilesSupported && !presetsSupported) return null
   const hubTitle = profilesSupported || presetsSupported

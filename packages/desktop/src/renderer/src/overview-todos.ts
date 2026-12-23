@@ -1,3 +1,4 @@
+import type { HostKey } from '../../shared/backend-location'
 import { MAX_TODO_BATCH_ITEMS, conversationProject, isHelper, projectColorKey, type AgentKind, type Conversation, type Task, type TodoBatchFailure, type TodoGroup, type TodoItem, type TodoOwner } from '@antumi/protocol'
 
 // A list nobody has touched for this long is called out, so old ones do not bury new ones.
@@ -42,6 +43,8 @@ export type TodoProjectItem = {
 
 export type TodoProjectGroup = {
   key: string
+  // Whose project it is; null for what is of none.
+  host: HostKey | null
   projectPath: string | null
   entries: TodoEntry[]
   items: TodoProjectItem[]
@@ -149,14 +152,17 @@ export function filterOverviewTodos(entries: readonly TodoEntry[], owner: TodoOw
 
 // Group conversations belonging to the same project into one card while preserving every item and
 // its source conversation so similar items stay individually actionable.
-export function groupTodosByProject(entries: readonly TodoEntry[]): TodoProjectGroup[] {
-  const buckets = new Map<string, { projectPath: string | null; entries: TodoEntry[] }>()
+// Two hosts may have a project at the same path, which are two.
+export function groupTodosByProject(entries: readonly TodoEntry[], hostOf: (conversationId: string) => HostKey | null = () => null): TodoProjectGroup[] {
+  const buckets = new Map<string, { host: HostKey | null; projectPath: string | null; entries: TodoEntry[] }>()
   for (const entry of entries) {
     const normalized = entry.projectPath ? projectColorKey(entry.projectPath) : ''
     const projectPath = normalized ? entry.projectPath : null
-    const bucket = buckets.get(normalized) ?? { projectPath, entries: [] }
+    const host = projectPath ? hostOf(entry.conversationId) : null
+    const key = host ? `${host} ${normalized}` : normalized
+    const bucket = buckets.get(key) ?? { host, projectPath, entries: [] }
     bucket.entries.push(entry)
-    buckets.set(normalized, bucket)
+    buckets.set(key, bucket)
   }
   const groups: TodoProjectGroup[] = []
   for (const [key, bucket] of buckets) {
@@ -173,6 +179,7 @@ export function groupTodosByProject(entries: readonly TodoEntry[]): TodoProjectG
     ]
     groups.push({
       key,
+      host: bucket.host,
       projectPath: bucket.projectPath,
       entries: bucket.entries,
       items,

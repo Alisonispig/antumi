@@ -5,6 +5,7 @@ import { setSettingsOpen, useWindow } from '../window-store'
 import { getLocale, t } from '../i18n'
 import { usePreferences } from '../preferences'
 import { scheduleErrorToastDismiss } from './ErrorToast'
+import { HostMark } from './HostMark'
 import { CheckIcon, CloseIcon, WarningIcon } from './icons'
 
 export const QUOTA_RESTORED_DURATION_MS = 6_000
@@ -62,6 +63,7 @@ function ProviderQuotaAlertPill({ alert, onView }: { alert: QuotaAlert; onView: 
           {' · '}
           {body}
         </span>
+        <HostMark />
       </button>
       <button
         type="button"

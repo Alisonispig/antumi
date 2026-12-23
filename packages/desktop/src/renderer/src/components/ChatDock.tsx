@@ -25,6 +25,7 @@ import { ChatPaths } from './ChatToolCard'
 import { ChatTodosChip } from './ChatTodos'
 import { useConversationPane, type ConversationPane } from './conversation-pane'
 import { ArrowUpIcon, ClockIcon, CloseIcon } from './icons'
+import { useOutOfReach } from '../host-links'
 import { changeLineTotals, useChangedFiles } from './Inspector'
 import { SourceUpdatesButton } from './SourceUpdatesPanel'
 import { DelegationDeliveryWaiting } from './DelegationDelivery'
@@ -162,6 +163,7 @@ export function ChatDock({ conversation, state, pending, tools, finishedCalls, o
   repairPermission?: RepairPermission
 }) {
   const surface = useChatSurface()
+  const outOfReach = useOutOfReach() !== null
   const inspectable = surface.changes !== null
   const runs = openRunsForConversation(useCore((s) => s.schedules), conversation.id)
   const running = conversation.sessionId !== null
@@ -183,7 +185,7 @@ export function ChatDock({ conversation, state, pending, tools, finishedCalls, o
     <p className="chat-dock-note muted">{t('ChannelConversation.readOnly')}</p>
   </div>
   return (
-    <div className="chat-dock">
+    <div className="chat-dock" inert={outOfReach || undefined}>
       {!compact && <div className="chat-dock-header">
         <ChatProjects conversation={conversation} />
         {running && state && <ChatTodosChip todos={state.todos} />}

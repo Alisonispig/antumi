@@ -20,16 +20,16 @@ import { hideReason } from '../pet-yield'
 import { usePreferences } from '../preferences'
 import { useReducedMotion } from '../reduced-motion'
 import { DanmakuStage, type DanmakuStageHandle } from './DanmakuStage'
-import { coreOf } from '../hosts'
-import type { HostKey } from '../../../shared/backend-location'
+import { coreOf, followCores, hostKeys, hostOf } from '../hosts'
+import { mergedRecords } from '../merged-hosts'
 
 const DRAIN_MS = 300
 // Every conversations.changed would otherwise walk every task, chat and squad run again.
 const OBSERVE_MS = 400
 
-function navigateToTarget(host: HostKey, target: DanmakuJumpTarget): void {
+function navigateToTarget(target: DanmakuJumpTarget): void {
   if (target.kind === 'task') {
-    const task = coreOf(host).getState().tasks[target.id]
+    const task = coreOf(hostOf(target.id)).getState().tasks[target.id]
     selectTask(target.id, task?.conversationId ? 'chat' : 'detail')
     return
   }
@@ -76,10 +76,13 @@ export function ActiveDanmaku({ settingsOpen }: { settingsOpen: boolean }) {
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const kickRef = useRef<() => void>(() => {})
 
+  const hostRef = useRef(host)
+  hostRef.current = host
+
   const schedulerRef = useRef<DanmakuScheduler | null>(null)
   if (!schedulerRef.current) {
     schedulerRef.current = new DanmakuScheduler({
-      requestAi: (params) => generateDanmaku(host, params),
+      requestAi: (params) => generateDanmaku(hostRef.current, params),
       aiSupported: () => aiSupportedRef.current,
       onQueued: () => kickRef.current()
     })
@@ -167,7 +170,7 @@ export function ActiveDanmaku({ settingsOpen }: { settingsOpen: boolean }) {
   kickRef.current = kick
 
   const observe = useCallback(() => {
-    const core = coreOf(host).getState()
+    const every = <T,>(select: (state: CoreState) => Readonly<Record<string, T>>) => mergedRecords(hostKeys().map((host) => ({ host, value: select(coreOf(host).getState()) })))
     const w = useWindow.getState()
     const { events, running, activities } = trackerRef.current.observe({
       section: w.section,
@@ -175,10 +178,10 @@ export function ActiveDanmaku({ settingsOpen }: { settingsOpen: boolean }) {
       selectedConversationId: w.selectedConversationId,
       selectedDiscussionId: w.selectedDiscussionId,
       splitPanes: usePreferences.getState().splitPanes,
-      tasks: core.tasks,
-      conversations: core.conversations,
-      squadRuns: core.squadRuns,
-      discussions: core.discussions
+      tasks: every((s) => s.tasks),
+      conversations: every((s) => s.conversations),
+      squadRuns: every((s) => s.squadRuns),
+      discussions: every((s) => s.discussions)
     }, ctxRef.current.prefs.scope)
     runningRef.current = running
     activitiesRef.current = activities
@@ -190,12 +193,12 @@ export function ActiveDanmaku({ settingsOpen }: { settingsOpen: boolean }) {
       if (events.length > 0) applyStageEffect(scheduler.handleEvents(events, running, ctxRef.current))
     }
     if (events.length > 0 || running.length > 0 || scheduler.pendingCount() > 0) kick()
-  }, [applyStageEffect, kick, scheduler, suspended, host])
+  }, [applyStageEffect, kick, scheduler, suspended])
 
   const handleJump = useCallback((target: DanmakuJumpTarget, awaitingKey?: string) => {
     if (awaitingKey) scheduler.markAwaitingJumped(awaitingKey)
-    navigateToTarget(host, target)
-  }, [scheduler, host])
+    navigateToTarget(target)
+  }, [scheduler])
 
   const handleDismiss = useCallback((awaitingKey: string) => {
     applyStageEffect(scheduler.dismissAwaiting(awaitingKey, ctxRef.current))
@@ -213,9 +216,9 @@ export function ActiveDanmaku({ settingsOpen }: { settingsOpen: boolean }) {
       }, OBSERVE_MS)
     }
     observe()
-    const offCore = coreOf(host).subscribe((next, prev) => {
+    const offCore = followCores((_host, next, prev) => {
       if (saidMore(next, prev)) later()
-    })
+    }, later)
     const offWindow = useWindow.subscribe((next, prev) => {
       if (movedOn(next, prev)) later()
     })
@@ -233,7 +236,7 @@ export function ActiveDanmaku({ settingsOpen }: { settingsOpen: boolean }) {
       if (pending !== null) clearTimeout(pending)
       stop()
     }
-  }, [kick, observe, stop, host])
+  }, [kick, observe, stop])
 
   // Back from settings or a pause: tell what happened meanwhile.
   useEffect(() => {

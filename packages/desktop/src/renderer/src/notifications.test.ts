@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { createRpcClient, Squad, SquadRun, Task, type Conversation } from '@antumi/protocol'
-import { desktopPetHandlesPermissions, startNotifications } from './notifications'
+import { desktopPetHandlesPermissions, startNotifications, startWindowNotifications } from './notifications'
 import { usePreferences } from './preferences'
 import { TEST_HOST, testCore } from './test-host'
 
@@ -39,7 +39,7 @@ it('opens a click only on the host it is of', async () => {
   vi.stubGlobal('document', { hasFocus: () => true })
   const { registerHost, coreOf } = await import('./hosts')
   const { useWindow } = await import('./window-store')
-  const { startNotifications: start } = await import('./notifications')
+  const { startNotifications: start, startWindowNotifications } = await import('./notifications')
   const task = (title: string) => Task.parse({ id: 't', title, details: '', status: 'running', repos: [], dependsOn: [], agent: 'claude', createdAt: 1, updatedAt: 1 })
   registerHost('ssh:a')
   registerHost('ssh:b')
@@ -47,6 +47,7 @@ it('opens a click only on the host it is of', async () => {
   coreOf('ssh:b').setState({ tasks: { t: task('b') } })
   start('ssh:a')
   start('ssh:b')
+  startWindowNotifications()
   const click = (host: string) => listeners.forEach((listener) => listener({ host, target: { kind: 'task', id: 't' } }))
   click('ssh:a')
   click('ssh:c')
@@ -77,6 +78,7 @@ it('suppresses duplicate request popups and preserves the DND fallback', () => {
   usePreferences.setState({ petMode: 'desktop', petShowPermissionBubble: true, petDnd: false, island: 'requests' })
   testCore.setState({ conversations: { pending: conversation } })
   startNotifications(TEST_HOST)
+  startWindowNotifications()
   testCore.setState({ conversations: { pending: { ...conversation, chat: { turn: 'awaiting' } } } })
   expect(requestPopup).not.toHaveBeenCalled()
   testCore.setState({ conversations: { pending: conversation } })
@@ -89,7 +91,7 @@ it('suppresses duplicate request popups and preserves the DND fallback', () => {
 it('routes squad member blocking requests to the request popup when enabled and falls back to system notifications when unavailable', async () => {
   vi.resetModules()
   const { testCore: freshCore } = await import('./test-host')
-  const { startNotifications: freshStart } = await import('./notifications')
+  const { startNotifications: freshStart, startWindowNotifications: freshWindowStart } = await import('./notifications')
   const { usePreferences: freshPreferences } = await import('./preferences')
   const uuid = (n: number) => `${String(n).padStart(8, '0')}-0000-4000-8000-000000000000`
   const squad = Squad.parse({
@@ -122,6 +124,7 @@ it('routes squad member blocking requests to the request popup when enabled and 
   freshPreferences.setState({ notifications: true, island: 'requests', petMode: 'off' })
   freshCore.setState({ ...freshCore.getInitialState(), tasks: { [squadTask.id]: squadTask }, squadRuns: { [runId]: squadRun }, conversations: { [memberId]: runningMember } }, true)
   freshStart('local')
+  freshWindowStart()
 
   // With request popup enabled: opens popup and suppresses duplicate waiting system notification.
   freshCore.setState((state) => ({ conversations: { ...state.conversations, [memberId]: { ...runningMember, chat: { turn: 'awaiting', request: approval } } } }))

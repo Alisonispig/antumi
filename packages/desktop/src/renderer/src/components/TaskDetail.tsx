@@ -14,6 +14,9 @@ import { ConversationSourceFix } from './SourceFixStatus'
 import { TaskChannelSourceCard } from './TaskChannelSourceCard'
 import { BoardCrumb } from './TaskBoard'
 import { TaskAlerts } from './TaskAlerts'
+import { HostMark } from './HostMark'
+import { OutOfReachNotice } from './OutOfReach'
+import { useOutOfReach } from '../host-links'
 import { TaskPlanCard } from './TaskPlanCard'
 import { TaskImages, useImageAdder } from './TaskImages'
 import { reopenTask, TaskStatusMenu, TaskSteps, TaskToolbar } from './TaskActions'
@@ -97,6 +100,7 @@ export function TaskDetail({ taskId }: { taskId: string }) {
 }
 
 function TaskDetailBody({ task }: { task: Task }) {
+  const outOfReach = useOutOfReach() !== null
   const host = useHostKey()
   const tasks = useCore((s) => s.tasks)
   // Text core has not confirmed yet wins over core's copy, so a failed save stays on screen.
@@ -113,6 +117,7 @@ function TaskDetailBody({ task }: { task: Task }) {
       <header className="detail-header">
         <BoardCrumb />
         <span className="muted mono">{shortTaskId(task.id)}</span>
+        <HostMark />
         <TaskAlerts task={task} />
         <SourceLink source={task.source} />
         {task.plugin && <PluginOriginPill pluginId={task.plugin} />}
@@ -120,8 +125,9 @@ function TaskDetailBody({ task }: { task: Task }) {
         <SaveIndicator taskId={task.id} />
         <TaskToolbar task={task} view="detail" />
       </header>
+      <OutOfReachNotice />
 
-      <div className="task-detail-layout">
+      <div className="task-detail-layout" inert={outOfReach || undefined}>
         <div className="task-detail-heading">
           <input className="input title-input" {...title} maxLength={200} aria-label={t('ConversationList.title')} />
           <Lineage task={task} tasks={tasks} />

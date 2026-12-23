@@ -23,7 +23,7 @@ async function loadImage(host: HostKey, id: string): Promise<string | null> {
   return URL.createObjectURL(new Blob(parts, { type: info.mime }))
 }
 
-const cacheOf = perHost((host) => new ImageCache((id) => loadImage(host, id), (url) => URL.revokeObjectURL(url)))
+const cacheOf = perHost((host) => new ImageCache((id) => loadImage(host, id), (url) => URL.revokeObjectURL(url)), (cache) => cache.clear())
 
 export function useImageUrl(id: string): string | null {
   const cache = cacheOf(useHostKey())

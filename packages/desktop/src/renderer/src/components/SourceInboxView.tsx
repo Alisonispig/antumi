@@ -6,6 +6,12 @@ import { SourceCommentBadge } from './SourceUpdatesPanel'
 import { getLanguage, t, tr } from '../i18n'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import type { SourceInbox, SourceIssue, Task } from '@antumi/protocol'
+import { shallow } from 'zustand/shallow'
+import type { HostKey } from '../../../shared/backend-location'
+import { rememberConfigurationHost, useFrontHost } from '../front-host'
+import { HostScope, useHosts, useWorkedOut } from '../host-scope'
+import type { CoreState } from '../host-store'
+import { HostMark } from './HostMark'
 import { openConversationDraft, selectConversation, selectTask, setInboxOpen, useCore, useSourceInvestigateSupported, useHostKey, usePerform } from '../core-store'
 import { setInboxTab, setSettingsOpen, useWindow } from '../window-store'
 import { defaultAgent } from '../default-agent'
@@ -60,15 +66,17 @@ function IssueRow({ issue, name, busy, investigating = false, selected = false, 
   )
 }
 
+type HostInbox = ActiveInbox & { host: HostKey }
+
 // One tab per inbox. What waits behind the others is out of sight, so each tab carries its count
 // and whether its last sync failed.
-function InboxTabs({ active, selected }: { active: readonly ActiveInbox[]; selected: string }) {
-  const host = useHostKey()
+function InboxTabs({ active, selected }: { active: readonly HostInbox[]; selected: HostInbox }) {
   return (
     <div className="inbox-tabs" role="tablist" aria-label={t('SourceInboxView.taskSources')}>
-      {active.map(({ key, inbox, name }) => (
-        <button key={key} type="button" role="tab" aria-selected={key === selected} onClick={() => setInboxTab(host, key)}>
+      {active.map(({ host, key, inbox, name }) => (
+        <button key={`${host} ${key}`} type="button" role="tab" aria-selected={key === selected.key && host === selected.host} onClick={() => setInboxTab(host, key)}>
           {name}
+          <HostMark host={host} />
           {inbox.problem && <span className="inbox-tab-alert" role="img" aria-label={t('SourceInboxView.syncFailed')} />}
           {inbox.items.length > 0 && <span className="count">{inbox.items.length}</span>}
         </button>
@@ -168,7 +176,7 @@ function InboxSection({
   const dismiss = (key: string) => act(key, () => perform((rpc) => rpc.call('sources.dismiss', { ...target, key })))
   const restore = (key: string) => act(key, () => perform((rpc) => rpc.call('sources.restore', { ...target, key })))
   const refresh = () => void perform((rpc) => rpc.call('sources.refresh', target))
-  const openSettings = () => setSettingsOpen(true, settingsSectionOf(inbox.provider))
+  const openSettings = () => { setSettingsOpen(true, settingsSectionOf(inbox.provider)); rememberConfigurationHost(host) }
   const selectedConversationId = selectedIssue ? lookedInto(selectedIssue) : null
   const previousIssue = visibleIssues[selectedIndex - 1]
   const nextIssue = visibleIssues[selectedIndex + 1]
@@ -286,32 +294,38 @@ function InboxHeader() {
   )
 }
 
+const inboxState = ({ sources, inboxes, rpc }: CoreState) => ({ sources, inboxes, rpc })
+
+// The sources of every computer. A tracker signed in to on two is two inboxes: each issue becomes a
+// task of the one it was found on.
 export function SourceInboxView() {
-  const host = useHostKey()
-  const sources = useCore((s) => s.sources)
-  const inboxes = useCore((s) => s.inboxes)
-  const wanted = useWindow((s) => s.inboxTab?.host === host ? s.inboxTab.key : null)
-  const pluginsSupported = useCore((s) => s.rpc?.features.includes('plugins') ?? false)
-  const automationSupported = useCore((s) => s.rpc?.features.includes('source-auto-investigation') ?? false)
+  const front = useFrontHost()
+  const each = useHosts(inboxState, shallow)
+  const wantedTab = useWindow((s) => s.inboxTab)
   const [imported, setImported] = useState<Task | null>(null)
   const [view, setView] = useState<'issues' | 'automation'>('issues')
-  const active = activeInboxes(sources, inboxes)
+  const eachActive = useWorkedOut(each, [], ({ sources, inboxes }, host) => activeInboxes(sources, inboxes).map((entry): HostInbox => ({ ...entry, host })))
+  const active = eachActive.flatMap(({ value }) => value)
   const tabbed = active.length > 1
-  const selected = tabbed ? inboxTab(active, wanted) : null
+  const wanted = wantedTab ? active.find((entry) => entry.key === wantedTab.key && entry.host === wantedTab.host) : undefined
+  const first = inboxTab(active, null)
+  const selected = tabbed ? wanted ?? active.find((entry) => entry.key === first) ?? null : null
   // What automatic runs are doing, across sources, once any source has automation on.
-  const automation = automationSupported && active.some(({ inbox }) => inbox.autoInvestigation?.config.enabled)
+  const automated = eachActive.filter(({ host, value }) => each.some((its) => its.host === host && its.value.rpc?.features.includes('source-auto-investigation')) && value.some(({ inbox }) => inbox.autoInvestigation?.config.enabled))
+  const automation = automated.length > 0
   const shown = automation ? view : 'issues'
 
   // Pin the tab once it is shown, so importing its last issue does not switch to another source.
+  const selectedHost = selected?.host
+  const selectedKey = selected?.key
   useEffect(() => {
-    if (selected !== null && selected !== wanted) {
-      setInboxTab(host, selected)
-    }
-  }, [selected, wanted, host])
+    if (selectedHost && selectedKey !== undefined && !wanted) setInboxTab(selectedHost, selectedKey)
+  }, [selectedHost, selectedKey, wanted])
 
   if (active.length === 0) {
-    const first = sources?.[0]
-    const installSource = !first && pluginsSupported
+    const here = each.find(({ host }) => host === front)?.value
+    const first = here?.sources?.[0]
+    const installSource = !first && (here?.rpc?.features.includes('plugins') ?? false)
     return (
       <section className="worktrees-page inbox-page" aria-label={t('InboxEntry.inbox_1125')}>
         <InboxHeader />
@@ -333,20 +347,21 @@ export function SourceInboxView() {
           <button type="button" role="radio" aria-checked={shown === 'automation'} onClick={() => setView('automation')}>{t('SourceAutomation.title')}</button>
         </div>
       )}
-      {shown === 'automation' && <SourceAutomationView inboxes={active} />}
+      {shown === 'automation' && automated.map(({ host, value }) => <HostScope key={host} host={host}><SourceAutomationView inboxes={value} /></HostScope>)}
       {shown === 'issues' && imported && (
         <p className="restore-bar" role="status">{tr('SourceInboxView.importedAsTaskChooseItsProjectsNext', { title: imported.title, link: (children) => <button type="button" className="link-button" onClick={() => selectTask(imported.id)}>{children}</button> })}</p>
       )}
       {shown === 'issues' && active
-        .filter((entry) => !tabbed || entry.key === selected)
-        .map(({ key, inbox, name }) => (
-          <InboxSection
-            key={key}
-            inbox={inbox}
-            name={name}
-            tabs={selected !== null ? <InboxTabs active={active} selected={selected} /> : undefined}
-            onImported={setImported}
-          />
+        .filter((entry) => !tabbed || entry === selected)
+        .map(({ host, key, inbox, name }) => (
+          <HostScope key={`${host} ${key}`} host={host}>
+            <InboxSection
+              inbox={inbox}
+              name={name}
+              tabs={selected !== null ? <InboxTabs active={active} selected={selected} /> : undefined}
+              onImported={setImported}
+            />
+          </HostScope>
         ))}
     </section>
   )

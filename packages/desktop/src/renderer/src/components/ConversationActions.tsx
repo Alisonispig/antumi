@@ -1,6 +1,6 @@
 import { editAgentProfile, openAgentProfile } from './AgentProfiles'
 import { t } from '../i18n'
-import { agentDescriptor, canReuseConversation, ChatPermissionMode, conversationCrashed, isHelper, isLocked, shortTaskId, type AgentKind, type ChatReference, type ChatImage, type ChatItem, type Conversation, type RpcResult, type Terminal } from '@antumi/protocol'
+import { agentDescriptor, canReuseConversation, ChatPermissionMode, conversationCrashed, isHelper, isLocked, shortTaskId, type AgentKind, type ChatReference, type ChatImage, type ChatItem, type Conversation, type RpcConnection, type RpcResult, type Terminal } from '@antumi/protocol'
 import { loadAgentProfiles, openBeside, openConversationDraft, perform, readsByInstruction, reusableAgentAccount, reusableAgentProfile, selectConversation, selectTask, showView, stopTerminals, useConversationArchiveSupported, useConversationPinSupported, useCore, useHostKey } from '../core-store'
 import { showError, useWindow } from '../window-store'
 import { performStart } from '../start-report'
@@ -25,6 +25,7 @@ import { useHostPreferences } from '../host-preferences'
 import { pinAgent } from '../pinned-agents'
 import { sourceProject } from '../project-choices'
 import { coreOf, hostOf } from '../hosts'
+import { onHost } from '../host-links'
 import type { HostKey } from '../../../shared/backend-location'
 
 // Every way into a handoff ends in the conversation's composer, with the agent picked there (by
@@ -284,39 +285,61 @@ async function delegatesNote(host: HostKey | null, ids: readonly string[]): Prom
   return count > 0 ? `\n\n${t('ConversationActions.alsoDeletesItsDelegates', { count })}` : ''
 }
 
-// Several at once, asked once; resolves how many went. One core refuses stops the rest, and says why.
-export async function deleteConversations(host: HostKey, ids: readonly string[]): Promise<number> {
+function byHost(ids: readonly string[]): Map<HostKey, string[]> {
+  const hosts = new Map<HostKey, string[]>()
+  for (const id of ids) {
+    const host = hostOf(id)
+    if (host) hosts.set(host, [...(hosts.get(host) ?? []), id])
+  }
+  return hosts
+}
+
+// One after another on each host, all hosts at once: one core refuses stops the rest of its own host
+// only, and each that did says why. Resolves how many went.
+async function onEachHost(ids: readonly string[], act: (rpc: RpcConnection, id: string) => Promise<unknown>, after?: (host: HostKey, done: number) => Promise<unknown>): Promise<number> {
+  const failures: string[] = []
+  const counts = await Promise.all([...byHost(ids)].map(async ([host, its]) => {
+    let done = 0
+    for (const id of its) {
+      if ((await perform(host, (rpc) => act(rpc, id), (message) => failures.push(onHost(host, message)))) === null) break
+      done++
+    }
+    await after?.(host, done)
+    return done
+  }))
+  if (failures.length > 0) showError(failures.join('\n'))
+  return counts.reduce((sum, count) => sum + count, 0)
+}
+
+// Several at once, asked once however many hosts they are on; resolves how many went.
+export async function deleteConversations(ids: readonly string[]): Promise<number> {
   if (ids.length === 0) return 0
-  const { note, delegates } = await deleteImpact(host, ids)
-  const worktrees = await worktreesToOffer(host, ids, delegates)
-  const message = t('ConversationActions.deleteConversations', { count: ids.length }) + note
+  const worktrees = new Map<HostKey, string[]>()
+  const notes = await Promise.all([...byHost(ids)].map(async ([host, its]) => {
+    const { note, delegates } = await deleteImpact(host, its)
+    worktrees.set(host, await worktreesToOffer(host, its, delegates))
+    return note
+  }))
+  const message = t('ConversationActions.deleteConversations', { count: ids.length }) + notes.join('')
+  const count = [...worktrees.values()].flat().length
   let clean = false
-  if (worktrees.length > 0) {
-    const answer = await askConfirmWithOption({ message, confirm: t('ChatCommandSettings.delete'), danger: true, option: { label: t('ConversationActions.alsoCleanTheirWorktrees', { count: worktrees.length }), checked: true } })
+  if (count > 0) {
+    const answer = await askConfirmWithOption({ message, confirm: t('ChatCommandSettings.delete'), danger: true, option: { label: t('ConversationActions.alsoCleanTheirWorktrees', { count }), checked: true } })
     if (!answer) return 0
     clean = answer.option
   } else if (!await askConfirm({ message, confirm: t('ChatCommandSettings.delete'), danger: true })) {
     return 0
   }
-  let deleted = 0
-  for (const id of ids) {
-    if ((await perform(host, (rpc) => rpc.call('conversations.delete', { id }))) === null) break
-    deleted++
-  }
-  if (deleted > 0 && clean) await cleanAway(host, worktrees)
-  return deleted
+  return onEachHost(ids, (rpc, id) => rpc.call('conversations.delete', { id }), async (host, deleted) => {
+    const its = worktrees.get(host) ?? []
+    if (deleted > 0 && clean && its.length > 0) await cleanAway(host, its)
+  })
 }
 
-// Several at once, asked once; stops at the first one core refuses, and says why.
+// Several at once, asked once.
 export async function archiveConversations(ids: readonly string[]): Promise<number> {
-  const host = hostOf(ids[0])
   if (ids.length === 0 || !await askConfirm({ message: t('ConversationActions.archiveConversations', { count: ids.length }), confirm: t('ConversationActions.archive') })) return 0
-  let archived = 0
-  for (const id of ids) {
-    if ((await perform(host, (rpc) => rpc.call('conversations.setArchived', { id, archived: true }))) === null) break
-    archived++
-  }
-  return archived
+  return onEachHost(ids, (rpc, id) => rpc.call('conversations.setArchived', { id, archived: true }))
 }
 
 export async function deleteConversation(conversation: Conversation): Promise<boolean> {

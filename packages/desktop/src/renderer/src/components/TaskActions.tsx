@@ -43,6 +43,7 @@ import { effortLabel, modeLabel, modeOptions } from './ChatOptionsBar'
 import { ContextMenu, MenuItem, type MenuPoint } from './ContextMenu'
 import { PluginCommandMenuItems } from './PluginCommandMenuItems'
 import { ArrowUpIcon, ChatIcon, CheckIcon, ChevronDownIcon, ClockIcon, CloseIcon, CopyIcon, DocumentIcon, DownloadIcon, FolderRemoveIcon, InspectorIcon, LinkIcon, MergeIcon, MoreIcon, PencilIcon, PinIcon, PlayIcon, RefreshIcon, ReopenIcon, SubmitIcon, TrashIcon } from './icons'
+import { useOutOfReach } from '../host-links'
 import { CreatePullRequestDialog } from './CreatePullRequestDialog'
 import { livePullRequests, openPullRequest, pullRequestsHost, refreshPullRequests, unlinkPullRequests, usePullRequests, usePullRequestsSupported } from '../pull-requests'
 import { pinConversation } from './ConversationActions'
@@ -796,6 +797,7 @@ export function TaskToolbar({ task, view, chat = task.conversationId ? { id: tas
   view: TaskView
   chat?: TaskChatExport | null
 }) {
+  const outOfReach = useOutOfReach() !== null
   const sourceUpdates = useSourceUpdateSummary(task.source ? { kind: 'task', id: task.id } : null)
   const parent = useCore((state) => state.conversations[task.conversationId ?? ''])
   const delegationSupported = useAgentCallsSupported(parent)
@@ -809,10 +811,10 @@ export function TaskToolbar({ task, view, chat = task.conversationId ? { id: tas
   const rulesVisible = codingRulesEnabled && summarizeConversationRules(ruleSnapshots, Boolean(parent?.codingRulesDisabled)).visible
   return (
     <div className="toolbar">
-      {view === 'chat' && <TaskSteps task={task} />}
+      {view === 'chat' && (outOfReach ? <span className="task-steps" inert><TaskSteps task={task} /></span> : <TaskSteps task={task} />)}
       {task.conversationId && (calls?.length || helperSupported || worktree || wire || todosShown || sourceUpdates || rulesVisible) ? <InspectorToggle view={view} conversationId={task.conversationId} /> : null}
       {task.conversationId && <ViewToggle view={view} />}
-      <MoreMenu task={task} chat={chat} />
+      {outOfReach ? <span className="task-steps" inert><MoreMenu task={task} chat={chat} /></span> : <MoreMenu task={task} chat={chat} />}
       <span className="toolbar-separator" aria-hidden="true" />
       <button type="button" className="tool-button" aria-label={t('BackdropPicker.close')} data-tooltip={t('BackdropPicker.close')} onClick={() => selectTask(null)}>
         <CloseIcon />

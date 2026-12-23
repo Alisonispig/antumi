@@ -1,5 +1,3 @@
-import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 const place = (key: string) => key === 'local' ? { kind: 'local' } : { kind: 'ssh', host: key.slice(4) }
@@ -21,41 +19,33 @@ function stubMain(...answer: unknown[]) {
 const settled = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 async function start() {
-  const { startWindowHosts, WindowHostScope } = await import('./window-host')
+  const { startWindowHosts } = await import('./window-host')
   const { hostKeys } = await import('./hosts')
-  const { useHostKey } = await import('./host-scope')
   const { filesHere } = await import('./desktop-bridge')
   const stop = vi.fn()
   const started = vi.fn((key: string) => () => stop(key))
-  const first = vi.fn()
-  void startWindowHosts(started).then(first)
+  void startWindowHosts(started)
   await settled()
-  const Shown = () => useHostKey()
-  const drawn = () => renderToStaticMarkup(createElement(WindowHostScope, null, createElement(Shown)))
-  return { hostKeys, filesHere, started, stop, first, drawn }
+  return { hostKeys, filesHere, started, stop }
 }
 
 beforeEach(() => { vi.resetModules() })
 afterEach(() => { vi.unstubAllGlobals() })
 
-it('starts on the host main tells of, and draws nothing under another name before', async () => {
+it('starts on the host main tells of, and shows nothing under another name before', async () => {
   const main = stubMain(host('local', 'up'))
-  const { hostKeys, started, first, drawn } = await start()
+  const { hostKeys, started } = await start()
   expect(hostKeys()).toEqual([])
-  expect(drawn()).toBe('')
   main.settle()
   await settled()
   expect(hostKeys()).toEqual(['local'])
-  expect(drawn()).toBe('local')
   expect(started).toHaveBeenCalledExactlyOnceWith('local')
-  expect(first).toHaveBeenCalledExactlyOnceWith('local')
 })
 
-it('draws a server that is starting, and connects once it is up', async () => {
+it('shows a server that is starting, and connects once it is up', async () => {
   const main = stubMain(host(SERVER, 'starting'))
   main.settle()
-  const { hostKeys, filesHere, started, stop, first, drawn } = await start()
-  expect(drawn()).toBe(SERVER)
+  const { hostKeys, filesHere, started, stop } = await start()
   expect(started).not.toHaveBeenCalled()
   main.push(host(SERVER, 'up'))
   await settled()
@@ -65,20 +55,16 @@ it('draws a server that is starting, and connects once it is up', async () => {
   main.push({ ...host(SERVER, 'up'), name: '生产机' })
   expect(started).toHaveBeenCalledExactlyOnceWith(SERVER)
   expect(stop).not.toHaveBeenCalled()
-  expect(first).toHaveBeenCalledExactlyOnceWith(SERVER)
 })
 
 it('shows only those that are on, and starts none that did not', async () => {
   const main = stubMain(host('local', 'off'), host(SERVER, 'failed'), host(OTHER, 'starting'))
   main.settle()
-  const { hostKeys, started, drawn } = await start()
+  const { hostKeys, started } = await start()
   expect(hostKeys()).toEqual([SERVER, OTHER])
   expect(started).not.toHaveBeenCalled()
-  expect(drawn()).toBe(SERVER)
-  // The first to be reached takes the page, wherever it is in the list.
   main.push(host('local', 'off'), host(SERVER, 'failed'), host(OTHER, 'up'))
   expect(started).toHaveBeenCalledExactlyOnceWith(OTHER)
-  expect(drawn()).toBe(OTHER)
 })
 
 it('asks this machine from the start, and one out of reach until it is back', async () => {
@@ -91,17 +77,14 @@ it('asks this machine from the start, and one out of reach until it is back', as
   expect(started).toHaveBeenCalledTimes(2)
 })
 
-it('stays on the host it shows while others come and go, and moves on when that one leaves', async () => {
+it('connects anew to one that was switched off and on again', async () => {
   const main = stubMain(host('local', 'off'), host(SERVER, 'up'))
   main.settle()
-  const { started, stop, drawn } = await start()
+  const { started, stop } = await start()
   main.push(host('local', 'up'), host(SERVER, 'interrupted'))
-  expect(drawn()).toBe(SERVER)
   main.push(host('local', 'up'), host(SERVER, 'off'))
-  expect(drawn()).toBe('local')
   expect(stop).toHaveBeenCalledExactlyOnceWith(SERVER)
   main.push(host('local', 'up'), host(SERVER, 'up'))
-  expect(drawn()).toBe('local')
   expect(started.mock.calls).toEqual([[SERVER], ['local'], [SERVER]])
 })
 
@@ -127,7 +110,6 @@ it('starts each of several, and ends the connection of one that leaves', async (
 
 it('is this machine where there is no main to ask, as in a browser', async () => {
   vi.stubGlobal('window', {})
-  const { hostKeys, first } = await start()
+  const { hostKeys } = await start()
   expect(hostKeys()).toEqual(['local'])
-  expect(first).toHaveBeenCalledExactlyOnceWith('local')
 })

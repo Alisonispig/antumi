@@ -5,11 +5,11 @@ import {
   openConversationDraft,
   openConversationTarget,
   selectTask,
-  useCore,
-  visibleConversationIds,
-  useHostKey
+  visibleConversationIds
 } from '../core-store'
 import { openOverview, setSettingsOpen, useWindow } from '../window-store'
+import { hostForNew } from '../front-host'
+import { useLatestWorkFailure, useMerged } from '../merged-hosts'
 import { pickFolder } from '../desktop-bridge'
 import { useLocale } from '../i18n'
 import { computeInAppOverlayBounds, deriveCompanionState, selectDesktopPetPendingRequests, shouldClearFailedNotice } from '../pet-companion-state'
@@ -20,6 +20,7 @@ import { playPetSound } from '../pet-sound'
 import { setPreference, usePreferences } from '../preferences'
 import { useReducedMotion } from '../reduced-motion'
 import { popupKey, type PopupEntry } from '../request-popup'
+import { NewScope } from './HostScopes'
 import { PetContextMenu } from './PetContextMenu'
 import { PetEventToast } from './PetEventToast'
 import { PetHud } from './PetHud'
@@ -54,7 +55,6 @@ function toInAppOverlayStyle(
 }
 
 export function AppPet() {
-  const host = useHostKey()
   const petMode = usePreferences((s) => s.petMode)
   const style = usePreferences((s) => s.petStyle)
   const size = usePreferences((s) => s.petSize)
@@ -79,12 +79,12 @@ export function AppPet() {
   const view = useWindow((s) => s.view)
   const taskMemberConversationId = useWindow((s) => s.taskMemberConversationId)
   const guiding = usePreferences((s) => s.setup.status === 'active')
-  const tasks = useCore((s) => s.tasks)
-  const conversations = useCore((s) => s.conversations)
-  const unseen = useCore((s) => s.unseen)
-  const squadRuns = useCore((s) => s.squadRuns)
-  const agentProfiles = useCore((s) => s.agentProfiles)
-  const workFailure = useCore((s) => s.workFailure)
+  const tasks = useMerged((s) => s.tasks)
+  const conversations = useMerged((s) => s.conversations)
+  const unseen = useMerged((s) => s.unseen)
+  const squadRuns = useMerged((s) => s.squadRuns)
+  const agentProfiles = useMerged((s) => s.agentProfiles)
+  const workFailure = useLatestWorkFailure()
   const dismissedFailures = useDismissedPetFailures((s) => s.keys)
   const language = useLocale((s) => s.language)
   const reduced = useReducedMotion()
@@ -414,15 +414,16 @@ export function AppPet() {
           }}
         >
           {overlayKind === 'menu' && (
-            <PetContextMenu
+            <NewScope><PetContextMenu
               mode="in-app"
               pendingCount={allPendingSummary.pendingQueue.length}
               hudOpen={hudMode !== 'closed'}
               dnd={dnd}
               miniEdge={null}
               onOpenMain={() => openOverview()}
-              onNewConversation={(projectPath) => openConversationDraft(host, projectPath ? [projectPath] : undefined)}
+              onNewConversation={(projectPath) => openConversationDraft(hostForNew(), projectPath ? [projectPath] : undefined)}
               onPickProject={() => {
+                const host = hostForNew()
                 void pickFolder(host).then((picked) => { if (picked) openConversationDraft(host, [picked]) }).catch(() => {})
               }}
               onViewPending={openPendingRequests}
@@ -431,7 +432,7 @@ export function AppPet() {
               onSwitchMode={switchMode}
               onOpenSettings={() => setSettingsOpen(true, 'pet')}
               onClose={() => setMenuAt(null)}
-            />
+            /></NewScope>
           )}
           {overlayKind === 'permission' && (
             <PetPermissionBubble
@@ -452,7 +453,7 @@ export function AppPet() {
               onDismissFailure={dismissFailureEntry}
               onOpenPermission={openPendingRequests}
               onOpenMain={() => openOverview()}
-              onNewConversation={() => openConversationDraft(host)}
+              onNewConversation={() => openConversationDraft(hostForNew())}
               onToggleDnd={() => setPreference('petDnd', !usePreferences.getState().petDnd)}
               onOpenSettings={() => setSettingsOpen(true, 'pet')}
               onClose={() => setHudMode('closed')}

@@ -1,5 +1,5 @@
 import type { HostKey } from '../../shared/backend-location'
-import { createHostStore, type HostStore } from './host-store'
+import { createHostStore, type CoreState, type HostStore } from './host-store'
 import type { WindowState } from './window-store'
 
 // The hosts (backends) this window shows, each with the store of what it says. There is no "current"
@@ -28,11 +28,33 @@ export function registerHost(host: HostKey): HostStore {
   return store
 }
 
+// Whoever holds something of a host in a place of the window's own, told before the host goes: its ids
+// can still be looked up then.
+const leaving = new Set<(host: HostKey) => void>()
+export function onHostLeaving(listener: (host: HostKey) => void): () => void {
+  leaving.add(listener)
+  return () => { leaving.delete(listener) }
+}
+
 // Lets go of what the window holds of a host. Its connection is ended first (startHostConnection).
 export function removeHost(host: HostKey): void {
-  if (!stores.delete(host)) return
+  if (!stores.has(host)) return
+  for (const tell of [...leaving]) tell(host)
+  stores.delete(host)
   for (const forget of kept) forget(host)
   changed()
+}
+
+// Every host's store followed from outside React: what each says, and that the list of them changed.
+export function followCores(each: (host: HostKey, next: CoreState, previous: CoreState) => void, listChanged: () => void = () => {}): () => void {
+  let offStores: (() => void)[] = []
+  const follow = () => {
+    offStores.forEach((off) => off())
+    offStores = [...stores].map(([host, store]) => store.subscribe((next, previous) => each(host, next, previous)))
+  }
+  follow()
+  const offList = subscribeHosts(() => { follow(); listChanged() })
+  return () => { offList(); offStores.forEach((off) => off()) }
 }
 
 export const hostKeys = (): readonly HostKey[] => keys
@@ -66,10 +88,15 @@ export function hostInFront(w: WindowState): HostKey | null {
   return hostOf(w.section === 'discussions' ? w.selectedDiscussionId : w.section === 'squads' ? w.selectedSquadId : w.selectedId)
 }
 
-// One of something for each host, made when first asked for and let go of with the host.
-export function perHost<T>(make: (host: HostKey) => T): (host: HostKey) => T {
+// One of something for each host, made when first asked for and let go of with the host. `end`: for
+// what goes on by itself, as a timer does, or holds something the page would keep.
+export function perHost<T>(make: (host: HostKey) => T, end?: (made: T) => void): (host: HostKey) => T {
   const made = new Map<HostKey, T>()
-  kept.add((host) => { made.delete(host) })
+  kept.add((host) => {
+    const gone = made.get(host)
+    made.delete(host)
+    if (gone !== undefined) end?.(gone)
+  })
   return (host) => {
     const known = made.get(host)
     if (known !== undefined) return known
