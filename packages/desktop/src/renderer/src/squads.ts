@@ -3,7 +3,7 @@ import { agentDescriptor, agentSupportsReadOnly, squadMemberMode, squadMemberOwn
 import { perform, useCore, useHostKey } from './core-store'
 import { selectSquad, useWindow } from './window-store'
 import { isPluginPanel } from './utility-panel-order'
-import { setPreference, usePreferences } from './preferences'
+import { setHostPreference, useHostPreferences } from './host-preferences'
 import { replaySummaryChanges } from './attention-summaries'
 import { t } from './i18n'
 import { agentLabel } from './labels'
@@ -69,9 +69,9 @@ export function squadModeVersion(squadId: string): number {
   return squadModeWrites.get(squadId) ?? 0
 }
 
-export function rememberSquadMode(squadId: string, mode: ChatPermissionMode): void {
+export function rememberSquadMode(host: HostKey | null, squadId: string, mode: ChatPermissionMode): void {
   squadModeWrites.set(squadId, squadModeVersion(squadId) + 1)
-  setPreference('squadModes', { ...usePreferences.getState().squadModes, [squadId]: mode })
+  setHostPreference(host, 'squadModes', { ...useHostPreferences.of(host).getState().squadModes, [squadId]: mode })
 }
 
 // A squad that started shows its run beside the task's chat, if the user is still there; an open

@@ -6,7 +6,8 @@ import { useWindow } from '../window-store'
 import { usePreferences } from '../preferences'
 import { translationKey, useTranslations } from '../translation'
 import { SelectionTranslation } from './ChatContextMenu'
-import { testCore, renderToStaticMarkup } from '../test-host'
+import { testCore, renderToStaticMarkup, TEST_HOST } from '../test-host'
+import { useHostPreferences } from '../host-preferences'
 
 vi.hoisted(() => {
   vi.stubGlobal('window', { antumi: undefined, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }), addEventListener() {}, removeEventListener() {} })
@@ -32,7 +33,8 @@ beforeEach(() => {
     id, title: '会话', titleLocked: false, agent: 'claude', workspacePath: '/w', projectPaths: [], managedWorkspace: false, sessionId: null, createdAt: 0, updatedAt: 0
   }) } }, true)
   useWindow.setState(useWindow.getInitialState(), true)
-  usePreferences.setState({ translateTo: 'zh-CN', quickModels: {} })
+  usePreferences.setState({ translateTo: 'zh-CN' })
+  useHostPreferences.of(TEST_HOST).setState({ quickModels: {} })
   useTranslations.setState({ results: {}, original: {} })
 })
 

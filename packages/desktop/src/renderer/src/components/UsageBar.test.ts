@@ -8,6 +8,7 @@ import { usePluginQuotas } from '../plugin-quotas'
 import { UsageBar } from './UsageBar'
 import { UsageSettings } from './UsageSettings'
 import { testCore, TEST_HOST, renderToStaticMarkup } from '../test-host'
+import { DEFAULT_HOST_PREFERENCES, useHostPreferences } from '../host-preferences'
 
 vi.hoisted(() => {
   vi.stubGlobal('window', { antumi: undefined, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }), addEventListener() {}, removeEventListener() {} })
@@ -43,17 +44,20 @@ beforeEach(() => {
   testCore.setState({ ...testCore.getInitialState(), usage: { claude: reading('claude'), codex: reading('codex') } }, true)
   useWindow.setState(useWindow.getInitialState(), true)
   usePreferences.setState({ ...DEFAULT_PREFERENCES, quotaAdvice: false }, true)
+  useHostPreferences.of(TEST_HOST).setState(DEFAULT_HOST_PREFERENCES, true)
 })
 
 describe('status bar usage visibility', () => {
   it('leaves out an agent turned off, in the bar and in settings', () => {
     testCore.setState({ connection: 'connected', usage: { claude: reading('claude'), codex: reading('codex') } })
-    usePreferences.setState({ ...DEFAULT_PREFERENCES, disabledAgents: ['codex'] })
+    usePreferences.setState({ ...DEFAULT_PREFERENCES })
+    useHostPreferences.of(TEST_HOST).setState({ disabledAgents: ['codex'] })
     expect(render().match(/class="usage-segment"/g)).toHaveLength(1)
     const settings = renderToStaticMarkup(createElement(UsageSettings))
     expect(settings).toContain('Claude Code')
     expect(settings).not.toContain('Codex')
-    usePreferences.setState({ ...DEFAULT_PREFERENCES, disabledAgents: ['claude', 'codex'] })
+    usePreferences.setState({ ...DEFAULT_PREFERENCES })
+    useHostPreferences.of(TEST_HOST).setState({ disabledAgents: ['claude', 'codex'] })
     expect(render()).toBe('')
   })
 
@@ -61,19 +65,20 @@ describe('status bar usage visibility', () => {
     expect(render()).toContain('aria-label="Claude Code"')
     expect(render()).toContain('aria-label="Codex"')
     const usage = testCore.getState().usage
-    usePreferences.setState({ hiddenUsageAgents: ['claude'] })
+    useHostPreferences.of(TEST_HOST).setState({ hiddenUsageAgents: ['claude'] })
     expect(render()).not.toContain('Claude Code')
     expect(render()).toContain('aria-label="Codex"')
     expect(testCore.getState().usage).toBe(usage)
   })
 
   it('renders nothing when every reported Agent is hidden, without a sign-in warning', () => {
-    usePreferences.setState({ hiddenUsageAgents: ['claude', 'codex'] })
+    useHostPreferences.of(TEST_HOST).setState({ hiddenUsageAgents: ['claude', 'codex'] })
     expect(render()).toBe('')
   })
 
   it('keeps individual choices when the main switch is turned off and back on', () => {
-    usePreferences.setState({ showUsage: false, hiddenUsageAgents: ['claude'] })
+    usePreferences.setState({ showUsage: false })
+    useHostPreferences.of(TEST_HOST).setState({ hiddenUsageAgents: ['claude'] })
     expect(render()).toBe('')
     usePreferences.setState({ showUsage: true })
     expect(render()).not.toContain('Claude Code')
@@ -82,7 +87,7 @@ describe('status bar usage visibility', () => {
 
   it('only names visible Agents in a sign-in hint', () => {
     testCore.setState({ usage: { claude: reading('claude', 'signed-out'), codex: reading('codex', 'signed-out') } })
-    usePreferences.setState({ hiddenUsageAgents: ['claude'] })
+    useHostPreferences.of(TEST_HOST).setState({ hiddenUsageAgents: ['claude'] })
     expect(render()).toContain('未检测到 Codex 的登录')
     expect(render()).not.toContain('Claude Code')
   })
@@ -113,9 +118,10 @@ describe('status bar usage visibility', () => {
     expect(render()).toContain('aria-label="MiniMax 套餐"')
     expect(render()).toContain('35%')
     expect(render()).not.toContain('无读数')
-    usePreferences.setState({ hiddenUsageProviders: ['minimax-cn-1'] })
+    useHostPreferences.of(TEST_HOST).setState({ hiddenUsageProviders: ['minimax-cn-1'] })
     expect(render()).not.toContain('MiniMax 套餐')
-    usePreferences.setState({ hiddenUsageProviders: [], showUsage: false })
+    usePreferences.setState({ showUsage: false })
+    useHostPreferences.of(TEST_HOST).setState({ hiddenUsageProviders: [] })
     expect(render()).toBe('')
   })
 
@@ -124,18 +130,18 @@ describe('status bar usage visibility', () => {
     const usage = plan({ windows: [], plan: null, wallet })
     const deepseek = { ...provider(usage), id: 'ds', name: 'DeepSeek', preset: 'deepseek' } as const
     testCore.setState({ modelProviders: [deepseek] })
-    usePreferences.setState({ hiddenUsageAgents: ['claude', 'codex'] })
+    useHostPreferences.of(TEST_HOST).setState({ hiddenUsageAgents: ['claude', 'codex'] })
     expect(render()).toContain('$0.00')
     expect(render()).not.toContain('usage-meter')
     testCore.setState({ modelProviders: [{ ...deepseek, planUsage: { ...usage, status: 'error', error: 'request-failed' } }] })
     expect(render()).toContain('usage-stale')
     expect(render()).toContain('$0.00')
-    usePreferences.setState({ hiddenUsageProviders: ['ds'] })
+    useHostPreferences.of(TEST_HOST).setState({ hiddenUsageProviders: ['ds'] })
     expect(render()).toBe('')
   })
 
   it('shows the quotas plugins read, with their own mark or the plugin\'s, while the plugin is on', () => {
-    usePreferences.setState({ hiddenUsageAgents: ['claude', 'codex'] })
+    useHostPreferences.of(TEST_HOST).setState({ hiddenUsageAgents: ['claude', 'codex'] })
     const odd = { ...session, kindFromLength: true as const }
     usePluginQuotas.of(TEST_HOST).setState({ quotas: [
       { plugin: 'demo.gateway', id: 'extra', usage: plan({ windows: [], plan: null, wallet: { balance: '$4.50', hasCredits: true, unlimited: false } }) },
@@ -146,17 +152,17 @@ describe('status bar usage visibility', () => {
     const html = render()
     expect(html.indexOf('网关套餐')).toBeLessThan(html.indexOf('加油包'))
     // No agent signed in: the quotas there are take the hint's place.
-    usePreferences.setState({ hiddenUsageAgents: ['claude'] })
+    useHostPreferences.of(TEST_HOST).setState({ hiddenUsageAgents: ['claude'] })
     testCore.setState({ usage: { codex: reading('codex', 'signed-out') } })
     expect(render()).toContain('网关套餐')
     expect(render()).not.toContain('未检测到')
     testCore.setState({ usage: { claude: reading('claude'), codex: reading('codex') } })
-    usePreferences.setState({ hiddenUsageAgents: ['claude', 'codex'] })
+    useHostPreferences.of(TEST_HOST).setState({ hiddenUsageAgents: ['claude', 'codex'] })
     for (const text of ['M1 1h8', 'M2 2h9', '5h 35%', '1 小时 30 分 60%', '$4.50']) expect(html.replaceAll('<!-- -->', '')).toContain(text)
     const settings = renderToStaticMarkup(createElement(UsageSettings))
     expect(settings).toContain('来自插件 Gateway')
     expect(settings.match(/quota-agent-row/g)).toHaveLength(4)
-    usePreferences.setState({ hiddenUsagePluginQuotas: ['demo.gateway/plan'] })
+    useHostPreferences.of(TEST_HOST).setState({ hiddenUsagePluginQuotas: ['demo.gateway/plan'] })
     expect(render()).not.toContain('网关套餐')
     expect(render()).toContain('加油包')
     testCore.setState({ plugins: [{ ...plugin, enabled: false }] })
@@ -164,7 +170,7 @@ describe('status bar usage visibility', () => {
   })
 
   it('shows a plan alone when every agent is hidden, and its refused key as one to update', () => {
-    usePreferences.setState({ hiddenUsageAgents: ['claude', 'codex'] })
+    useHostPreferences.of(TEST_HOST).setState({ hiddenUsageAgents: ['claude', 'codex'] })
     testCore.setState({ modelProviders: [provider(plan({ status: 'error', error: 'auth-expired', windows: [] }))] })
     const html = render()
     expect(html).toContain('usage-stale')

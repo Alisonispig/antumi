@@ -5,7 +5,8 @@ import { usePreferences } from '../preferences'
 import { PROJECT_COLORS } from '../project-colors'
 import { MenuCheckboxItem, MenuItem, MenuRadioItem, MenuSubmenu } from './ContextMenu'
 import { ArchiveMenu, metaProjects, ProjectContextMenu } from './ConversationList'
-import { insideTestHost } from '../test-host'
+import { insideTestHost, TEST_HOST } from '../test-host'
+import { DEFAULT_HOST_PREFERENCES, useHostPreferences } from '../host-preferences'
 
 vi.mock('react', async (importOriginal) => {
   const actual = await importOriginal<typeof import('react')>()
@@ -23,6 +24,12 @@ vi.mock('../preferences', async (importOriginal) => {
   }
 })
 
+vi.mock('../host-preferences', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../host-preferences')>()
+  const of = actual.useHostPreferences.of
+  return { ...actual, useHostPreferences: Object.assign(<T>(selector: (state: ReturnType<ReturnType<typeof of>['getState']>) => T) => selector(of('local').getState()), { of }) }
+})
+
 function collect(node: ReactNode, out: ReactElement[] = []): ReactElement[] {
   if (Array.isArray(node)) {
     for (const child of node) collect(child, out)
@@ -36,15 +43,16 @@ function collect(node: ReactNode, out: ReactElement[] = []): ReactElement[] {
 beforeEach(() => {
   setLocale('zh-CN')
   usePreferences.setState(usePreferences.getInitialState(), true)
+  useHostPreferences.of(TEST_HOST).setState(DEFAULT_HOST_PREFERENCES, true)
 })
 
 describe('metaProjects', () => {
   it('leaves the primary project to its heading, naming only the others it reaches', () => {
-    expect(metaProjects(['/code/antumi', '/code/orca', '/code/multica'], true)).toBe('+orca、multica')
-    expect(metaProjects(['/code/antumi'], true)).toBeNull()
-    expect(metaProjects([], true)).toBeNull()
-    expect(metaProjects(['/code/antumi', '/code/orca'], false)).toBe('antumi、orca')
-    expect(metaProjects([], false)).toBe('无项目')
+    expect(metaProjects(TEST_HOST, ['/code/antumi', '/code/orca', '/code/multica'], true)).toBe('+orca、multica')
+    expect(metaProjects(TEST_HOST, ['/code/antumi'], true)).toBeNull()
+    expect(metaProjects(TEST_HOST, [], true)).toBeNull()
+    expect(metaProjects(TEST_HOST, ['/code/antumi', '/code/orca'], false)).toBe('antumi、orca')
+    expect(metaProjects(TEST_HOST, [], false)).toBe('无项目')
   })
 })
 
@@ -83,7 +91,7 @@ describe('ProjectContextMenu', () => {
 
     const purple = radios.find((node) => node.props.label === '紫色')
     purple?.props.onSelect()
-    expect(usePreferences.getState().projectColors).toEqual({ '/code/antumi': 'purple' })
+    expect(useHostPreferences.of(TEST_HOST).getState().projectColors).toEqual({ '/code/antumi': 'purple' })
     expect(onClose).toHaveBeenCalledTimes(1)
 
     const updated = collect(render())
@@ -93,7 +101,7 @@ describe('ProjectContextMenu', () => {
     expect(updatedRadios.find((node) => node.props.label === '紫色')?.props.checked).toBe(true)
 
     updatedRadios[0]?.props.onSelect()
-    expect(usePreferences.getState().projectColors).toEqual({})
+    expect(useHostPreferences.of(TEST_HOST).getState().projectColors).toEqual({})
     expect(onClose).toHaveBeenCalledTimes(2)
   })
 })

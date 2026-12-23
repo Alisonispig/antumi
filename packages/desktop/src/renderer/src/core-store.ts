@@ -80,7 +80,8 @@ import { forgetDiffCommentDrafts } from './diff-comment-drafts'
 import { EMPTY_DISCUSSION_DRAFT, saveDiscussionComposerDraft } from './discussion-composer-drafts'
 import { forgetDiscussionPosts, receiveDiscussionPosts } from './discussions'
 import { fileScopeKey, forgetFileTabs, type FileScope } from './file-tabs'
-import { setPreference, usePreferences } from './preferences'
+import { learnHostId, placeHost, setHostPreference, useHostPreferences } from './host-preferences'
+import { usePreferences } from './preferences'
 import { removeSidebarItem } from './sidebar-order'
 import { closePane, panesAfterSelect, panesBeside, restorePanes, shownPanes, splitPanesOf, type SplitPanes } from './conversation-split'
 import { activeInboxes, inboxKey } from './source-inboxes'
@@ -1793,6 +1794,7 @@ export function retryChatSettings(host: HostKey): void {
 // nothing (the browser host) that the main window already does.
 export function startHostConnection(host: HostKey, scope: 'app' | 'requests' | 'pet' = 'app'): () => void {
   connections.get(host)?.()
+  placeHost(host)
   let stopped = false
 
   const full = scope === 'app'
@@ -1906,6 +1908,7 @@ export function startHostConnection(host: HostKey, scope: 'app' | 'requests' | '
         const rpc = asOffered(await Promise.race([attempt, connectAborted]))
         connectingEndpoint = null
         abortPendingConnect = null
+        learnHostId(host, rpc.hostId)
         activeRpc = rpc
         connectedEndpoint = { port: endpoint.port, token: endpoint.token }
         opened = rpc
@@ -1980,9 +1983,9 @@ export function startHostConnection(host: HostKey, scope: 'app' | 'requests' | '
         // A deletion notification is authoritative even when a list failed to load.
         const forgetSidebarOrder = (id: string) => {
           if (!full) return
-          const current = usePreferences.getState().conversationSidebarOrder
+          const current = useHostPreferences.of(host).getState().conversationSidebarOrder
           const next = removeSidebarItem(current, id)
-          if (next !== current) setPreference('conversationSidebarOrder', next)
+          if (next !== current) setHostPreference(host, 'conversationSidebarOrder', next)
         }
         rpc.on('tasks.deleted', ({ id }) => {
           forgetSidebarOrder(id)

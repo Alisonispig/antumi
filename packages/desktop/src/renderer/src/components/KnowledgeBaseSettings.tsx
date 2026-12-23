@@ -72,7 +72,7 @@ export function KnowledgeBaseSettings() {
         <>
           <ul className="settings-project-list">
             <li className="settings-project">
-              <span className="settings-project-name">{projectName(chosen.path)}</span>
+              <span className="settings-project-name">{projectName(host, chosen.path)}</span>
               <span className="settings-project-path mono" title={chosen.path}>{chosen.path}</span>
               <button type="button" className="button" onClick={() => void setChatSettings(host, { knowledgeBase: null })}>{t('KnowledgeBaseSettings.disable')}</button>
             </li>

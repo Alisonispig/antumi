@@ -584,7 +584,7 @@ function DiscussionViewBody({ id }: { id: string }) {
           <span className="muted">{parenthesized(String(discussion.members.length))}</span>
           {(steps || free) && <span className="discussion-format">{free ? t('discussionFormats.free') : research ? t('discussionFormats.research') : t('discussionFormats.review')}</span>}
           <span className="muted">{discussionProgress(discussion)}</span>
-          {!projectsEditable && discussion.projectPaths.length > 0 && <span className="muted" title={discussion.projectPaths.join('\n')}>{projectNames(discussion.projectPaths)}</span>}
+          {!projectsEditable && discussion.projectPaths.length > 0 && <span className="muted" title={discussion.projectPaths.join('\n')}>{projectNames(host, discussion.projectPaths)}</span>}
           {discussion.anonymous && <span className="muted">{t('DiscussionView.anonymousPeerReview')}</span>}
           {archived && <span className="archived-tag">{t('ConversationList.archived')}</span>}
         </div>

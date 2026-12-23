@@ -1,4 +1,4 @@
-import { usePreferences } from '../preferences'
+import { useHostPreferences } from '../host-preferences'
 import { SupportActions } from './ContactAuthor'
 import { t } from '../i18n'
 import { useEffect, useRef, useState } from 'react'
@@ -65,7 +65,7 @@ function LaunchForm({ task, onSquad }: { task: Task; onSquad(): void }) {
   const providers = useCore((s) => s.modelProviders)
   const providersSupported = rpc?.features.includes('model-providers') ?? false
   const providerFixed = Boolean(task.conversationId)
-  const [pickedProvider, setProviderId] = useState<string | null>(() => conversation ? conversation.modelProvider ?? null : task.launch.modelProvider !== undefined ? task.launch.modelProvider : (agent ? usePreferences.getState().defaultProviders[agent] : null) ?? null)
+  const [pickedProvider, setProviderId] = useState<string | null>(() => conversation ? conversation.modelProvider ?? null : task.launch.modelProvider !== undefined ? task.launch.modelProvider : (agent ? useHostPreferences.of(host).getState().defaultProviders[agent] : null) ?? null)
   const providerId = profile && !providerFixed ? profile.modelProvider : pickedProvider
   const provider = providerFor(providers, providerId, agent)
   const catalog = useAgentCatalog(agent, supported, provider, providerId)
@@ -173,7 +173,7 @@ function LaunchForm({ task, onSquad }: { task: Task; onSquad(): void }) {
                 const chosen = pickedExecutor(value)
                 if (chosen.kind === 'profile') { setProfileId(chosen.id); setChoices({}) }
                 const next = chosen.kind === 'agent' ? agents.find((each) => each === chosen.agent) : undefined
-                if (next) { setProfileId(null); setKind(next); if (!providerFixed) setProviderId(usePreferences.getState().defaultProviders[next] ?? null); setChoices({}) }
+                if (next) { setProfileId(null); setKind(next); if (!providerFixed) setProviderId(useHostPreferences.of(host).getState().defaultProviders[next] ?? null); setChoices({}) }
               }}
             />
           </div>

@@ -12,7 +12,7 @@ import { defaultAddedMember, defaultSquadMembers, readOnlySeat, resolveSquadRost
 import { AgentIcon, AgentsIcon, CopyIcon, PencilIcon, PlusIcon, SlidersIcon, SquadIcon } from './icons'
 import { ProfileAvatar } from './AgentAvatar'
 import { AgentsPageHeader } from './AgentsPageHeader'
-import { usePreferences } from '../preferences'
+import { useHostPreferences } from '../host-preferences'
 import { agentDefaultModelChoice, resolveEffectiveModelChoice, resolveModel, useProviderCatalogState } from '../agent-models'
 import { providerFor } from '../model-provider-choice'
 import { AgentRoutePicker } from './AgentRoutePicker'
@@ -348,7 +348,7 @@ function ChartSeat({ member, lead, selected, flagged, onSelect }: { member: Squa
 function SquadEditor({ squad, seed, onDone }: { squad: Squad | null; seed?: SquadFields; onDone: (saved: boolean) => void }) {
   const host = useHostKey()
   const installed = useInstalledAgents()
-  const defaultProvider = (agent: AgentKind) => usePreferences.getState().defaultProviders[agent] ?? null
+  const defaultProvider = (agent: AgentKind) => useHostPreferences.of(host).getState().defaultProviders[agent] ?? null
   const profiles = useCore((state) => state.agentProfiles)
   const baseline = squad ?? seed
   const [name, setName] = useState(baseline?.name ?? '')

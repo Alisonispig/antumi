@@ -1,6 +1,6 @@
 import { gitTargetKey, type AgentKind, type GitTarget } from '@antumi/protocol'
 import { perform, useCommitMessageSupported, useCore, type CoreState } from './core-store'
-import { usePreferences } from './preferences'
+import { useHostPreferences } from './host-preferences'
 import { coreOf } from './hosts'
 import type { HostKey } from '../../shared/backend-location'
 import { createPerHostStore } from './per-host-store'
@@ -29,7 +29,7 @@ export function useWritingCommit(target: GitTarget): boolean {
 // or else its cheapest; null once perform has shown why not.
 export async function writeCommitMessage(host: HostKey, target: GitTarget): Promise<string | null> {
   const agent = agentOf(coreOf(host).getState(), target)
-  const model = agent ? usePreferences.getState().quickModels[agent] : undefined
+  const model = agent ? useHostPreferences.of(host).getState().quickModels[agent] : undefined
   const written = await perform(host, (rpc) => rpc.call('git.commitMessage', { ...target, ...(model ? { model } : {}) }))
   return written?.message ?? null
 }

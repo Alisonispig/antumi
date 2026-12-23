@@ -30,6 +30,7 @@ import { startWatchedNotifications } from './watched-notifications'
 import { startDisabledAgentsMirror } from './installed-agents'
 import { startUnattendedWidenedNotice } from './unattended-widened'
 import { startProjectColorsMirror } from './project-colors'
+import { followHostPreferences } from './host-preferences'
 import { followPreferences } from './preferences'
 import { followDismissedPetFailures } from './pet-dismissed-failures'
 import { startUnsavedEditRetries } from './unsaved-edits'
@@ -52,6 +53,7 @@ if (window.antumi?.platform) document.documentElement.dataset.platform = window.
 
 startUiLanguage()
 followPreferences()
+followHostPreferences()
 followDismissedPetFailures()
 
 // Everything that is of a host starts once it is known which one: at once on this machine, and on a

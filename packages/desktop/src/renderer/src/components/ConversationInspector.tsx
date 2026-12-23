@@ -1,3 +1,4 @@
+import { useHostKey } from '../host-scope'
 import { AgentCalls } from './AgentCalls'
 import { useAgentCalls, useAgentCallsSupported } from '../agent-calls'
 import { t } from '../i18n'
@@ -50,6 +51,7 @@ export function useFolderChanges(id: string | null, updatedAt: number, refreshCo
 }
 
 function ChangeList({ changes, onOpen }: { changes: FolderChanges[] | null; onOpen: (project: string, file: string) => void }) {
+  const host = useHostKey()
   if (changes === null) return <p className="inspector-empty muted">{t('ConversationInspector.loadingChanges')}</p>
   const repos = changes.filter((folder) => folder.head !== null || folder.files.length > 0)
   if (repos.length === 0) return <p className="inspector-empty muted">{t('ConversationInspector.thisConversationSProjectIsNotInA')}</p>
@@ -57,7 +59,7 @@ function ChangeList({ changes, onOpen }: { changes: FolderChanges[] | null; onOp
     <div className="branch-status inspector-repos">
       <ProjectGroups items={repos}>
         {(folder, primary) => (
-          <section key={folder.path} className="branch-status-project inspector-repo" data-primary={primary || undefined} aria-label={projectName(folder.path)}>
+          <section key={folder.path} className="branch-status-project inspector-repo" data-primary={primary || undefined} aria-label={projectName(host, folder.path)}>
             <ProjectRow path={folder.path} branch={folder.branch} />
             {folder.commits === null
               ? <p className="inspector-row-empty">{t('ConversationInspector.noStartingCommitWasRecordedForThisConversation')}</p>

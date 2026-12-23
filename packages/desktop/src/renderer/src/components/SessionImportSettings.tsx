@@ -173,6 +173,7 @@ export function SessionImportGroup({ project, members, chosen, busy, expanded, t
   toggle: (keys: readonly string[], on: boolean) => void
   onExpand: () => void
 }) {
+  const host = useHostKey()
   const listId = useId()
   const available = members.filter(selectable).map(keyOf)
   const selected = available.filter((key) => chosen.has(key)).length
@@ -182,10 +183,10 @@ export function SessionImportGroup({ project, members, chosen, busy, expanded, t
       <div className="session-import-folder">
         <input type="checkbox" checked={all} disabled={!available.length || busy} onChange={(event) => toggle(available, event.target.checked)}
           ref={(input) => { if (input) input.indeterminate = selected > 0 && !all }}
-          aria-label={t('SessionImportSettings.selectFolder', { value1: projectName(project) })} />
+          aria-label={t('SessionImportSettings.selectFolder', { value1: projectName(host, project) })} />
         <button type="button" className="session-import-folder-toggle" aria-expanded={expanded} aria-controls={listId} onClick={onExpand}>
           <ChevronRightIcon />
-          <span className="settings-project-name">{projectName(project)}</span>
+          <span className="settings-project-name">{projectName(host, project)}</span>
           <span className="settings-project-path mono" title={project}>{project}</span>
           <span className="session-import-count">{t('SessionImportSettings.sessionCount', { count: members.length })}</span>
           {selected > 0 && <span className="session-import-selected">{t('SessionImportSettings.selectedCount', { count: selected })}</span>}

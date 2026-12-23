@@ -7,7 +7,8 @@ import { useWindow } from '../window-store'
 import { usePreferences } from '../preferences'
 import { translationKey, useTranslations } from '../translation'
 import { ChatPlanView } from './ChatPlan'
-import { testCore, renderToStaticMarkup } from '../test-host'
+import { testCore, renderToStaticMarkup, TEST_HOST } from '../test-host'
+import { useHostPreferences } from '../host-preferences'
 
 // The chat's markdown reaches modules that read the window as they load.
 vi.hoisted(() => {
@@ -43,7 +44,8 @@ beforeEach(() => {
   testCore.setState(testCore.getInitialState(), true)
   useWindow.setState(useWindow.getInitialState(), true)
   useTranslations.setState({ results: {}, original: {} })
-  usePreferences.setState({ translateTo: 'zh-CN', autoTranslate: false, quickModels: {} })
+  usePreferences.setState({ translateTo: 'zh-CN', autoTranslate: false })
+  useHostPreferences.of(TEST_HOST).setState({ quickModels: {} })
 })
 
 describe('translating a plan', () => {

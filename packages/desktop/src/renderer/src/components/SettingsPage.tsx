@@ -10,7 +10,8 @@ import { AGENT_KINDS, ANTUMI_TOOL_COUNTS, ANTUMI_TOOL_GROUPS, agentDescriptor, a
 import packageJson from '../../../../package.json'
 import { setAwakeMode, setChatSettings, useAwakeSupported, useCore, useBrowserSupported, useChatCommandsSupported, useCodingRulesSupported, useConfigTransferSupported, useConversationArchiveSupported, useKnowledgeBaseSupported, useMcpServersSupported, useModelProvidersSupported, useSessionImportSupported, useWorkbenchImportSupported, useAccountsSupported, useAgentProxySupported, useProjectConfigEditSupported, useSkillsSupported, useTranslateSupported, useWireLogSupported, useHostKey, usePerform } from '../core-store'
 import { openProjectCodingRules, setSettingsOpen, useWindow } from '../window-store'
-import { MAX_PROJECT_NAME, setPreference, usePreferences, type Preferences } from '../preferences'
+import { MAX_PROJECT_NAME, setHostPreference, useHostPreferences } from '../host-preferences'
+import { setPreference, usePreferences, type Preferences } from '../preferences'
 import { renameProject } from '../project-names'
 import { ProjectColorPicker } from './ProjectColorPicker'
 import { ProjectIcon } from './ProjectIcon'
@@ -203,7 +204,7 @@ function QuickModelPicker({ agent }: { agent: AgentKind }) {
   const providers = servingProviders(useCore((state) => state.modelProviders), agent)
   const provider = useCore((state) => state.modelProviders.find((item) => item.id === providerId))
   const catalog = useProviderCatalog(agent, providerId)
-  const ownModel = usePreferences((s) => s.quickModels[agent])
+  const ownModel = useHostPreferences((s) => s.quickModels[agent])
   const picked = provider?.smallModel ?? ownModel ?? ''
   const cheapest = quickModel(agentDescriptor(agent).quickModels, catalog)
   const cheapestLabel = catalog?.models.find((model) => model.id === cheapest)?.label ?? (catalog === undefined ? '…' : t('ChatPicker.defaultModel'))
@@ -224,10 +225,10 @@ function QuickModelPicker({ agent }: { agent: AgentKind }) {
       void perform((rpc) => rpc.call('modelProviders.save', { ...provider, apiKey: null, smallModel: value }))
       return
     }
-    const { [agent]: _gone, ...rest } = usePreferences.getState().quickModels
-    setPreference('quickModels', value ? { ...rest, [agent]: value } : rest)
+    const { [agent]: _gone, ...rest } = useHostPreferences.of(host).getState().quickModels
+    setHostPreference(host, 'quickModels', value ? { ...rest, [agent]: value } : rest)
     if (coreOf(host).getState().chatSettings?.titleModels !== undefined) {
-      void setChatSettings(host, { titleModels: usePreferences.getState().quickModels })
+      void setChatSettings(host, { titleModels: useHostPreferences.of(host).getState().quickModels })
     }
   }
   // The provider only picks whose small model shows here, so it is not remembered as a chat's is;
@@ -708,8 +709,8 @@ function ProjectRow({ projectPath, onForget }: { projectPath: string; onForget: 
     <li className="settings-project">
       <ProjectIcon path={projectPath} />
       {renaming
-        ? <TitleEditor title={projectName(projectPath)} label={t('ConversationList.projectName')} maxLength={MAX_PROJECT_NAME} onSave={(name) => renameProject(projectPath, name)} onDone={() => setRenaming(false)} />
-        : <span className="settings-project-name">{projectName(projectPath)}</span>}
+        ? <TitleEditor title={projectName(host, projectPath)} label={t('ConversationList.projectName')} maxLength={MAX_PROJECT_NAME} onSave={(name) => renameProject(host, projectPath, name)} onDone={() => setRenaming(false)} />
+        : <span className="settings-project-name">{projectName(host, projectPath)}</span>}
       <span className="settings-project-path mono" title={projectPath}>
         {projectPath}
       </span>

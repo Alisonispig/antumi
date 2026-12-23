@@ -6,7 +6,8 @@ import { useWindow } from '../window-store'
 import { usePreferences } from '../preferences'
 import { avatarRows } from './DiscussionAvatar'
 import { PinnedDiscussionSection } from './PinnedDiscussionSection'
-import { testCore, renderToStaticMarkup } from '../test-host'
+import { testCore, renderToStaticMarkup, TEST_HOST } from '../test-host'
+import { DEFAULT_HOST_PREFERENCES, useHostPreferences } from '../host-preferences'
 
 vi.mock('zustand', async (original) => {
   const zustand = await original<typeof import('zustand')>()
@@ -31,6 +32,7 @@ beforeEach(() => {
   testCore.setState(testCore.getInitialState(), true)
   useWindow.setState(useWindow.getInitialState(), true)
   usePreferences.setState(usePreferences.getInitialState(), true)
+  useHostPreferences.of(TEST_HOST).setState(DEFAULT_HOST_PREFERENCES, true)
 })
 
 describe('avatarRows', () => {
@@ -75,7 +77,7 @@ describe('PinnedDiscussionSection', () => {
   })
 
   it('folds, and a search opens it', () => {
-    usePreferences.setState({ foldedConversationGroups: ['pinnedDiscussions'] })
+    useHostPreferences.of(TEST_HOST).setState({ foldedConversationGroups: ['pinnedDiscussions'] })
     expect(render()).toContain('aria-expanded="false"')
     expect(render()).not.toContain('发布评审')
     expect(render({ searching: true })).toContain('发布评审')

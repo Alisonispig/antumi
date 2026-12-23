@@ -1,9 +1,9 @@
 import { useRef, useState, type DragEvent } from 'react'
 
 import type { ItemGroup } from './conversation-list-items'
-import type { Preferences } from './preferences'
+import type { HostPreferences } from './host-preferences'
 
-type SidebarOrder = Preferences['conversationSidebarOrder']
+type SidebarOrder = HostPreferences['conversationSidebarOrder']
 type Unsaved = 'first' | 'last'
 type Edge = 'before' | 'after'
 

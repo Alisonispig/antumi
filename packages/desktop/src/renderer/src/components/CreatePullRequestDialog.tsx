@@ -112,7 +112,7 @@ export function CreatePullRequestDialog({ task, close }: { task: Task; close: ()
         const blocked = eligibility.blocker !== null && eligibility.blocker !== 'base-missing'
         return (
           <section key={eligibility.repoPath} className="pr-section">
-            {sections.length > 1 && <h3>{projectName(eligibility.repoPath)}</h3>}
+            {sections.length > 1 && <h3>{projectName(host, eligibility.repoPath)}</h3>}
             {eligibility.blocker === 'existing-pr' && eligibility.existing ? (
               <p className="pr-note">{pullRequestBlockerText(eligibility, { gitlab, cnb })}{' '}<button type="button" className="link-button" onClick={() => eligibility.existing && openPullRequest(eligibility.existing)}>{eligibility.existing.repo.host === 'gitlab' ? t('PullRequest.viewNumberMr', { number: eligibility.existing.number }) : t('PullRequest.viewNumber', { number: eligibility.existing.number })}</button></p>
             ) : blocked ? (

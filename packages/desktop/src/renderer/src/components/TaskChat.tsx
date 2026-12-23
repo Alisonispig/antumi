@@ -160,7 +160,7 @@ export function TaskChat({ taskId }: { taskId: string }) {
           {task.agent && <span className="muted">{agentLabel(task.agent)}</span>}
           {task.repos.length > 0 && (
             <span className="muted" title={task.repos.map((repo) => repo.path).join('\n')}>
-              {primaryProjectName(task.repos.map((repo) => repo.path))}
+              {primaryProjectName(host, task.repos.map((repo) => repo.path))}
             </span>
           )}
           <BranchStatus target={{ kind: 'task', id: task.id }} updatedAt={task.updatedAt} />

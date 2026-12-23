@@ -18,7 +18,7 @@ import {
 import { useOccludesBrowser } from '../browser-occlusion'
 import { useCore } from '../core-store'
 import { useInstalledAgents } from '../installed-agents'
-import { usePreferences } from '../preferences'
+import { useHostPreferences } from '../host-preferences'
 import { t } from '../i18n'
 import { reasonText } from '../labels'
 import { CloseIcon, DocumentIcon, FolderIcon } from './icons'
@@ -48,7 +48,7 @@ export function AgentProfileMarkdownDialog({ onImported, onBatchImported, onClos
   const installed = useInstalledAgents()
   const skillRepos = useCore((state) => state.skillRepos)
   const mcpServers = useCore((state) => state.mcpServers)
-  const defaultProviders = usePreferences((state) => state.defaultProviders)
+  const defaultProviders = useHostPreferences((state) => state.defaultProviders)
   const rpc = useCore((state) => state.rpc)
   const canFetch = rpc?.features.includes('agent-profile-markdown-url') ?? false
 

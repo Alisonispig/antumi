@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { PluginInfo } from '@antumi/protocol'
-import { availablePluginPages, findFramedSurface, findPluginPage, keptPluginPages, nextPluginPageExpiry, PLUGIN_PAGE_KEEP_MS, pluginPageLabel, pluginPageStateKey, pluginSettingsPage } from './plugin-pages'
+import { availablePluginPages, findFramedSurface, findPluginPage, keptPluginPages, nextPluginPageExpiry, PLUGIN_PAGE_KEEP_MS, pluginPageLabel, pluginSettingsPage } from './plugin-pages'
 
 const plugin = (id: string, enabled: boolean, pages: string[]) => PluginInfo.parse({
   id, version: '2.0.0', enabled, sources: [], versions: ['2.0.0'], origin: { kind: 'bundled' }, problem: null,
@@ -38,7 +38,6 @@ describe('plugin pages', () => {
     expect(pluginPageLabel(page, 'pt-BR')).toBe('Page forum')
     expect(pluginPageLabel({ ...page, translations: { en: { label: 'Page forum' }, pt: { label: 'Página fórum' } } }, 'pt-BR')).toBe('Página fórum')
     expect(pluginPageLabel({ ...page, translations: { 'pt-BR': { label: 'Página fórum' } } }, 'zh-CN')).toBe('页 forum')
-    expect(pluginPageStateKey({ plugin: 'dev.a.one', page: 'forum' })).not.toBe(pluginPageStateKey({ plugin: 'dev.a.one', page: 'news' }))
   })
 })
 

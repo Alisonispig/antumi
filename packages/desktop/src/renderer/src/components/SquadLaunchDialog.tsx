@@ -9,7 +9,7 @@ import { performStart } from '../start-report'
 import { reasonText } from '../labels'
 import { providerFor } from '../model-provider-choice'
 import { resolveSquadRoster, squadMemberModes, squadSeatIssues, rememberSquadMode, showSquadRun, squadModeLabel, squadModeVersion, squadReadOnlyIssueText } from '../squads'
-import { usePreferences } from '../preferences'
+import { useHostPreferences } from '../host-preferences'
 import { useAgentBackend } from './ChatOptionsBar'
 import { useEditsInPlace } from './TaskLaunch'
 import { ChatPicker } from './ChatPicker'
@@ -38,7 +38,7 @@ export async function launchSquadTask({ taskId, squadId, mode, plan, planning }:
   })))
   if (result) {
     // Keep any newer permission mode switched from the live run panel while setup was in progress.
-    if (mode && squadModeVersion(squadId) === modeVersion) rememberSquadMode(squadId, mode)
+    if (mode && squadModeVersion(squadId) === modeVersion) rememberSquadMode(host, squadId, mode)
     if (!planning) showSquadRun(taskId)
     return true
   }
@@ -64,7 +64,7 @@ export function SquadLaunchDialog({ task, onSingle }: { task: Task; onSingle(): 
   const providers = useCore((state) => state.modelProviders)
   const [squadId, setSquadId] = useState(task.squadId ?? available[0]?.id ?? '')
   // Each team starts in the mode it last started or ran in, until another is picked here.
-  const remembered = usePreferences((state) => state.squadModes)
+  const remembered = useHostPreferences((state) => state.squadModes)
   const [picked, setPicked] = useState<ChatPermissionMode | null>(null)
   const requested = picked ?? remembered[squadId] ?? 'ask'
   // Without a plan to go by, the leader plans with the user first unless told to divide the work up

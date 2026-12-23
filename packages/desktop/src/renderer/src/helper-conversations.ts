@@ -4,7 +4,7 @@ import { perform, showView, useCore, useHostKey } from './core-store'
 import { useWindow } from './window-store'
 import type { InspectorTab } from './components/Inspector'
 import { addQuote } from './chat-quotes'
-import { usePreferences } from './preferences'
+import { useHostPreferences } from './host-preferences'
 import { providerSmallModel } from './model-provider-choice'
 import { coreOf, hostOf, hostInFront } from './hosts'
 import type { HostKey } from '../../shared/backend-location'
@@ -20,7 +20,7 @@ export function helperModel(parent: Conversation, catalog: ChatCatalog | null): 
   const providerId = helperProvider(parent)
   const provider = providerId ? coreOf(host).getState().modelProviders.find((each) => each.id === providerId) : undefined
   if (provider) return providerSmallModel(catalog, provider.smallModel)
-  return usePreferences.getState().quickModels[parent.agent] || quickModel(agentDescriptor(parent.agent).quickModels, catalog)
+  return useHostPreferences.of(host).getState().quickModels[parent.agent] || quickModel(agentDescriptor(parent.agent).quickModels, catalog)
 }
 
 export function helperFor(conversations: Readonly<Record<string, Conversation>>, parentId: string): Conversation | null {

@@ -95,9 +95,9 @@ export function SearchPalette({ initial }: { initial: SearchCategory }) {
   const sections: SearchSection[] = useMemo(() => {
     const conversationProject = (conversation: { projectPaths: readonly string[] }) => {
       const [primary] = conversation.projectPaths
-      return primary ? projectName(primary) : null
+      return primary ? projectName(host, primary) : null
     }
-    const taskProject = (task: { repos: readonly { path: string }[] }) => (task.repos[0] ? projectName(task.repos[0].path) : null)
+    const taskProject = (task: { repos: readonly { path: string }[] }) => (task.repos[0] ? projectName(host, task.repos[0].path) : null)
     if (!needle && category === 'all') {
       const recent = recentEntries(Object.values(conversations), Object.values(tasks), { conversation: conversationProject, task: taskProject }, Object.values(discussions))
       return recent.length > 0 ? [{ kind: 'conversations', entries: recent }] : []

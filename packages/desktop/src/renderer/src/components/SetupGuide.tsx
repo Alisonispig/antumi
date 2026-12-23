@@ -5,7 +5,8 @@ import { refreshEnvironment, useCore, useHostKey } from '../core-store'
 import { setSettingsOpen, useWindow } from '../window-store'
 import { getLocale, t, useLocale } from '../i18n'
 import { agentLabel, sourceProblemText } from '../labels'
-import { setPreference, usePreferences } from '../preferences'
+import { setHostPreference, useHostPreferences } from '../host-preferences'
+import { usePreferences } from '../preferences'
 import { useProviderProbes } from '../provider-probes'
 import { useReducedMotion } from '../reduced-motion'
 import { updateSetup } from '../setup-controller'
@@ -25,7 +26,7 @@ export function SetupGuide() {
   const host = useHostKey()
   useLocale((state) => state.language)
   const progress = usePreferences((state) => state.setup)
-  const disabled = usePreferences((state) => state.disabledAgents)
+  const disabled = useHostPreferences((state) => state.disabledAgents)
   const petMode = usePreferences((state) => state.petMode)
   const petLevel = usePreferences((state) => state.petLevel)
   const petStyle = usePreferences((state) => state.petStyle)
@@ -115,7 +116,7 @@ export function SetupGuide() {
               {step === 'done' && problem && <p>{t('SetupGuide.sourceProblem', { reason: sourceProblemText(problem) })}</p>}
             </div>
             <div className="setup-guide-actions">
-              {step === 'agent' && readiness?.state === 'disabled' && agent && <button type="button" className={primaryClass} onClick={() => setPreference('disabledAgents', disabled.filter((entry) => entry !== agent))}>{t('SetupGuide.enable')}</button>}
+              {step === 'agent' && readiness?.state === 'disabled' && agent && <button type="button" className={primaryClass} onClick={() => setHostPreference(host, 'disabledAgents', disabled.filter((entry) => entry !== agent))}>{t('SetupGuide.enable')}</button>}
               {step === 'agent' && readiness?.state !== 'disabled' && <button type="button" className={primaryClass} onClick={openAgentFix}>{t(providerFirst ? 'SetupGuide.providers' : 'SetupGuide.agents')}</button>}
               {step === 'agent' && canProvide && descriptor?.setup !== 'provider' && (readiness?.state === 'needs-account' || readiness?.state === 'unknown-auth') && <button type="button" className="button" onClick={goProviders}>{t('SetupGuide.providers')}</button>}
               {step === 'agent' && (readiness?.state === 'unknown-auth' || readiness?.state === 'authorize-on-use') && <button type="button" className="button" onClick={confirm}>{t(readiness.state === 'authorize-on-use' ? 'SetupGuide.deferAuth' : 'SetupGuide.confirm')}</button>}

@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createRpcClient, type Conversation, type GitTarget, type RpcConnection } from '@antumi/protocol'
 import { useWindow } from './window-store'
-import { usePreferences } from './preferences'
 import { commitSubject, commitWithWrittenMessage } from './written-commits'
 import { TEST_HOST, testCore } from './test-host'
+import { useHostPreferences } from './host-preferences'
 
 const chat: Conversation = {
   id: 'chat', title: 'Chat', titleLocked: false, agent: 'codex', workspacePath: '/project',
@@ -23,7 +23,7 @@ describe('commits the agent writes the message of', () => {
     rpc = { ...client, features: ['commit-message'], close: () => {}, closed: new Promise(() => {}) }
     testCore.setState({ ...testCore.getInitialState(), rpc, conversations: { chat } }, true)
     useWindow.setState(useWindow.getInitialState(), true)
-    usePreferences.setState({ quickModels: { codex: 'gpt-6-luna' } })
+    useHostPreferences.of(TEST_HOST).setState({ quickModels: { codex: 'gpt-6-luna' } })
   })
 
   it('writes the message on the model picked for small jobs, then commits with it, one at a time', async () => {

@@ -140,7 +140,7 @@ export function PetPermissionBubble({
             {projectPath && (
               <>
                 <span aria-hidden="true">/</span>
-                <span className="pet-permission-project" title={projectPath}>{projectName(projectPath)}</span>
+                <span className="pet-permission-project" title={projectPath}>{projectName(host, projectPath)}</span>
               </>
             )}
           </div>

@@ -7,6 +7,7 @@ import { useOccludesBrowser } from '../browser-occlusion'
 import { useDisclosure } from '../chat-disclosure'
 import { DECLINED, useCore, withProjectTrust, useHostKey } from '../core-store'
 import { agentQuestionCallIds, agentResultCallIds, deliveredQuestions, deliveredResults } from '../delegation-delivery'
+import { useHostPreferences } from '../host-preferences'
 import { usePreferences } from '../preferences'
 import { t } from '../i18n'
 import { agentLabel } from '../labels'
@@ -46,7 +47,7 @@ export function DelegationDialog({ conversation, onClose, onHistory, initial }: 
   const profiles = useCore((state) => state.agentProfiles)
   const groups = useCore((state) => state.agentGroups)
   const [targets, setTargets] = useState<DelegationTarget[]>([])
-  const disabledAgents = usePreferences((state) => state.disabledAgents)
+  const disabledAgents = useHostPreferences((state) => state.disabledAgents)
   const display = usePreferences((state) => state.usageDisplay)
   const now = useNow(60_000)
   const [develop, setDevelop] = useState(false)

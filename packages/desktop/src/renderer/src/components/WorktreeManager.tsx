@@ -93,12 +93,12 @@ function RowState({ row, cleaning, failure }: { row: WorktreeRow; cleaning: RowC
 function Row({ row, now, checked, onToggle, cleaning, failure, locked }: { row: WorktreeRow; now: number; checked: boolean | null; onToggle: () => void; cleaning?: RowCleaning; failure?: string; locked: boolean }) {
   const host = useHostKey()
   const { worktree, task, conversation } = row
-  const project = projectName(worktree.repo ?? worktree.path)
+  const project = projectName(host, worktree.repo ?? worktree.path)
   // A delegated member's worktree goes by the conversation that delegated, which may be gone.
   const parent = useCore((s) => (worktree.agentCall ? s.conversations[worktree.agentCall.parentId] : undefined) ?? null)
   const location = useProjectLocation()
   // One Antumi did not lay out goes by where it is, unless a conversation works in it.
-  const title = worktree.place && !conversation ? `${location(worktree.path)}/${projectName(worktree.path)}` : task?.title ?? (worktree.agentCall ? (parent ? t('WorktreeManager.delegationOf', { title: parent.title }) : t('WorktreeManager.delegationParentDeleted'))
+  const title = worktree.place && !conversation ? `${location(worktree.path)}/${projectName(host, worktree.path)}` : task?.title ?? (worktree.agentCall ? (parent ? t('WorktreeManager.delegationOf', { title: parent.title }) : t('WorktreeManager.delegationParentDeleted'))
     : conversation?.title ?? (worktree.conversationId ? t('BrowserPanel.conversation') : t('WorktreeManager.taskOrConversationDeleted')))
   return (
     <li className="worktree-row" data-cleaning={cleaning}>

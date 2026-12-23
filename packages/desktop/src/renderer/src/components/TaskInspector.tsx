@@ -1,3 +1,4 @@
+import { useHostKey } from '../host-scope'
 import { AgentCalls } from './AgentCalls'
 import { useAgentCalls, useAgentCallsSupported } from '../agent-calls'
 import { t, tr } from '../i18n'
@@ -51,6 +52,7 @@ function useTaskChanges(taskId: string, updatedAt: number, refreshCount: number)
 }
 
 function ChangeList({ changes, onOpen }: { changes: RepoChanges[] | null; onOpen: (repo: string, file: string) => void }) {
+  const host = useHostKey()
   if (changes === null) return <p className="inspector-empty muted">{t('ConversationInspector.loadingChanges')}</p>
   const compared = changes.filter((repo) => repo.base)
   if (compared.length === 0) return <p className="inspector-empty muted">{t('TaskInspector.thisTaskHasNoWorktreeYetAgentChanges')}</p>
@@ -58,7 +60,7 @@ function ChangeList({ changes, onOpen }: { changes: RepoChanges[] | null; onOpen
     <div className="branch-status inspector-repos">
       <ProjectGroups items={compared}>
         {(repo, primary) => (
-          <section key={repo.path} className="branch-status-project inspector-repo" data-primary={primary || undefined} aria-label={projectName(repo.path)}>
+          <section key={repo.path} className="branch-status-project inspector-repo" data-primary={primary || undefined} aria-label={projectName(host, repo.path)}>
             <ProjectRow path={repo.path} branch={repo.branch}>
               <span className="inspector-row-since">{tr('TaskInspector.since', { value1: <span className="mono">{repo.base}</span> })}</span>
             </ProjectRow>

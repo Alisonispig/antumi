@@ -8,12 +8,12 @@ import { defaultAddedMember, defaultSquadMembers, readOnlySeat, rememberSquadMod
 import { getLocale, setLocale } from './i18n'
 import { reasonText } from './labels'
 import { SquadLaunchDialog, launchSquadTask } from './components/SquadLaunchDialog'
-import { usePreferences } from './preferences'
 import { SquadsEntry, SquadsView } from './components/Squads'
 import { useConfirmDialog } from './confirm-dialog'
 import { grantBypass, SquadWorkPanel } from './components/SquadWorkPanel'
 import { squadMemberModeSwitchable } from './components/ChatOptionsBar'
 import { TEST_HOST, seedTask, testCore, renderToStaticMarkup } from './test-host'
+import { useHostPreferences } from './host-preferences'
 
 vi.mock('./core-store', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./core-store')>()
@@ -341,7 +341,7 @@ describe('development squad user paths', () => {
     const pending = Task.parse({ ...task, status: 'pending', conversationId: null, squadId: null, repos: [{ path: '/project', branch: null, worktreePath: null }] })
     testCore.setState({ rpc, tasks: { [pending.id]: pending }, squads: { [squad.id]: squad } })
     useWindow.setState({ taskLaunchId: pending.id, squadLaunch: true, error: 'Stale error' })
-    usePreferences.setState({ squadModes: {} })
+    useHostPreferences.of(TEST_HOST).setState({ squadModes: {} })
 
     const launched = launchSquadTask({ taskId: pending.id, squadId: squad.id, mode: 'bypass', plan: null, planning: false })
     // Dialog closes and chat opens immediately while worktree setup / agent startup is still running.
@@ -360,7 +360,7 @@ describe('development squad user paths', () => {
     expect(await launched).toBe(true)
     expect(testCore.getState()).toMatchObject({ startingTasks: [] })
     expect(useWindow.getState()).toMatchObject({ taskInspectorTab: 'squad', inspectorOpen: false, terminalPanelOpen: true })
-    expect(usePreferences.getState().squadModes[squad.id]).toBe('bypass')
+    expect(useHostPreferences.of(TEST_HOST).getState().squadModes[squad.id]).toBe('bypass')
   })
 
   it('opens the squad inspector when squads.start resolves with no utility panel open, and falls back to detail on pre-start error', async () => {
@@ -394,14 +394,14 @@ describe('development squad user paths', () => {
     const pending = Task.parse({ ...task, status: 'pending', conversationId: null, squadId: null, repos: [{ path: '/project', branch: null, worktreePath: null }] })
     testCore.setState({ rpc, tasks: { [pending.id]: pending }, squads: { [squad.id]: squad } })
     useWindow.setState({ taskLaunchId: pending.id, squadLaunch: true })
-    usePreferences.setState({ squadModes: { [squad.id]: 'ask' } })
+    useHostPreferences.of(TEST_HOST).setState({ squadModes: { [squad.id]: 'ask' } })
 
     const launching = launchSquadTask({ taskId: pending.id, squadId: squad.id, mode: 'bypass', plan: null, planning: false })
     // User switches the live run directly back to 'ask' (same as the previously remembered value) while setup runs.
-    rememberSquadMode(squad.id, 'ask')
+    rememberSquadMode(TEST_HOST, squad.id, 'ask')
     rpc.receive(JSON.stringify({ jsonrpc: '2.0', id: sent[0]?.id, result: { ...pending, status: 'running', squadId: squad.id, conversationId: id(7) } }))
     expect(await launching).toBe(true)
-    expect(usePreferences.getState().squadModes[squad.id]).toBe('ask')
+    expect(useHostPreferences.of(TEST_HOST).getState().squadModes[squad.id]).toBe('ask')
 
     // If the user switched to detail before a post-running failure arrives, do not yank them back to chat.
     const runningTask = Task.parse({ ...pending, status: 'running', squadId: squad.id, conversationId: id(7) })

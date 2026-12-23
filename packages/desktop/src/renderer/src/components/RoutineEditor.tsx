@@ -1,6 +1,6 @@
 import { agentDefaultModelChoice, useProviderCatalog } from '../agent-models'
 import { AgentRoutePicker } from './AgentRoutePicker'
-import { usePreferences } from '../preferences'
+import { useHostPreferences } from '../host-preferences'
 import { SupportActions } from './ContactAuthor'
 import { getLanguage, localized, t, tr } from '../i18n'
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
@@ -104,7 +104,7 @@ export function RoutineEditor({ routine, seed = null, template = null, onClose }
   // A new routine starts on this device's default provider. A saved one, or a copy of it, keeps
   // what it was saved with, where none means the agent's own configuration.
   const [modelProvider, setModelProvider] = useState<string | null>(
-    baseline === null && agent !== 'auto' ? usePreferences.getState().defaultProviders[agent] ?? null : bare?.modelProvider ?? null
+    baseline === null && agent !== 'auto' ? useHostPreferences.of(host).getState().defaultProviders[agent] ?? null : bare?.modelProvider ?? null
   )
   const catalog = useProviderCatalog(profileId || agent === 'auto' ? null : agent, modelProvider)
   const given = baseline?.schedule ?? template?.schedule
@@ -301,7 +301,7 @@ export function RoutineEditor({ routine, seed = null, template = null, onClose }
                 onChange={(value) => {
                   if (value.startsWith(PROFILE)) { setProfileId(value.slice(PROFILE.length)); return }
                   const picked = RoutineAgent.safeParse(value)
-                  if (picked.success) { setProfileId(null); setAgent(picked.data); setModel(null); setEffort(null); setModelProvider(picked.data === 'auto' ? null : usePreferences.getState().defaultProviders[picked.data] ?? null) }
+                  if (picked.success) { setProfileId(null); setAgent(picked.data); setModel(null); setEffort(null); setModelProvider(picked.data === 'auto' ? null : useHostPreferences.of(host).getState().defaultProviders[picked.data] ?? null) }
                 }}
               />
               {profile?.capability === 'develop' && (

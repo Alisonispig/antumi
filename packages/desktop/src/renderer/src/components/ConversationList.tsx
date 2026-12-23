@@ -1,4 +1,5 @@
 import { SourceUpdatesPanel, SourceCommentBadge } from './SourceUpdatesPanel'
+import type { HostKey } from '../../../shared/backend-location'
 import { getLanguage, localized, t, tr } from '../i18n'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { checkMoveConversationProject, conversationProject, ConversationSort, sourceLabel, type Conversation, type ConversationSearchHit, type Discussion, type ItemOrigin, type LineageNode, type OriginKind, type SquadRun, type Task } from '@antumi/protocol'
@@ -21,7 +22,8 @@ import { moveSidebarItem, moveSidebarRowToProject, orderSidebarGroups, PROJECT_O
 import { hasPrimaryModifier } from '../shortcut-keys'
 import { conversationGlyph, conversationState, shortTimeAgo } from '../conversation-state'
 import { agentLabel } from '../labels'
-import { CONVERSATION_DENSITIES, CONVERSATION_GROUPS, CONVERSATION_KINDS, CONVERSATION_SORTS, MAX_PROJECT_NAME, setPreference, usePreferences, type Preferences } from '../preferences'
+import { MAX_PROJECT_NAME, setHostPreference, useHostPreferences } from '../host-preferences'
+import { CONVERSATION_DENSITIES, CONVERSATION_GROUPS, CONVERSATION_KINDS, CONVERSATION_SORTS, setPreference, usePreferences, type Preferences } from '../preferences'
 import { archiveConversations, beginHandoff, ConversationContextMenu, deleteConversations, newConversation, newConversationInProject, renameConversation } from './ConversationActions'
 import { ConversationMark } from './ConversationStatus'
 import { PinnedAgentSection } from './PinnedAgentSection'
@@ -142,10 +144,10 @@ function Highlighted({ text, query }: { text: string; query: string }) {
 }
 
 // Under a project's heading, the primary project goes without saying: only the others it reaches.
-export function metaProjects(paths: readonly string[], underProject: boolean): string | null {
-  if (!underProject) return projectNames(paths)
+export function metaProjects(host: HostKey, paths: readonly string[], underProject: boolean): string | null {
+  if (!underProject) return projectNames(host, paths)
   const others = paths.slice(1)
-  return others.length > 0 ? `+${others.map(projectName).join(t('labels.listSeparator'))}` : null
+  return others.length > 0 ? `+${others.map((path) => projectName(host, path)).join(t('labels.listSeparator'))}` : null
 }
 
 // A saved agent's name stays beside the topic, including when a source mark leads the row.
@@ -168,11 +170,12 @@ function OriginLabel({ label }: { label: string | null }) {
 }
 
 function ConversationMeta({ conversation, heading = 'none', origin = null }: { conversation: Conversation; heading?: GroupBy; origin?: string | null }) {
+  const host = useHostKey()
   const agent = agentLabel(conversation.agent)
   const activity = conversationActivity(conversation, conversation.agent)
   const state = activity?.detail ?? conversationState(conversation).label
   const paths = conversation.projectGroupPath ? [conversation.projectGroupPath, ...conversation.projectPaths.slice(1)] : conversation.projectPaths
-  const projects = metaProjects(paths, heading === 'project')
+  const projects = metaProjects(host, paths, heading === 'project')
   const marked = usePreferences((state) => state.projectIconStyle !== 'folder')
   return (
     <>
@@ -210,10 +213,11 @@ function TaskMark({ task, conversation, team }: { task: Task; conversation: Conv
 
 // As a conversation's, with the task's status between the projects and how its chat stands.
 function TaskMeta({ task, conversation, team, heading = 'none', origin = null }: { task: Task; conversation: Conversation; team?: TeamStatus; heading?: GroupBy; origin?: string | null }) {
+  const host = useHostKey()
   const agent = agentLabel(conversation.agent)
   const activity = conversationActivity(conversation, conversation.agent)
   const state = activity?.detail ?? conversationState(conversation).label
-  const projects = metaProjects(task.repos.map((repo) => repo.path), heading === 'project')
+  const projects = metaProjects(host, task.repos.map((repo) => repo.path), heading === 'project')
   return (
     <>
       <OriginLabel label={origin} />
@@ -233,7 +237,8 @@ function TaskMeta({ task, conversation, team, heading = 'none', origin = null }:
 
 // Its members' marks and where it stands; that it is a group chat, its status mark says.
 function DiscussionMeta({ discussion, heading = 'none' }: { discussion: Discussion; heading?: GroupBy }) {
-  const projects = metaProjects(discussion.projectPaths, heading === 'project')
+  const host = useHostKey()
+  const projects = metaProjects(host, discussion.projectPaths, heading === 'project')
   return (
     <>
       <DiscussionMarks discussion={discussion} />
@@ -264,12 +269,12 @@ export function ProjectContextMenu({ path, at, conversations, onRename, onClose 
   const host = useHostKey()
   const [colorOpen, setColorOpen] = useState(false)
   const key = projectColorKey(path)
-  const chosen = usePreferences((state) => state.projectColors[key])
+  const chosen = useHostPreferences((state) => state.projectColors[key])
   const fallback = defaultProjectColor(path)
   const activeColor = chosen ?? fallback
   const swatch = (color: string) => <span className="project-color-swatch" data-project-color={color} aria-hidden="true" />
   return (
-    <ContextMenu at={at} label={t('GitInspector.actionsFor', { value1: projectName(path) })} onClose={onClose}>
+    <ContextMenu at={at} label={t('GitInspector.actionsFor', { value1: projectName(host, path) })} onClose={onClose}>
       <MenuItem label={t('ConversationList.renameProject')} icon={<PencilIcon />} onSelect={() => {
         onClose()
         onRename()
@@ -287,7 +292,7 @@ export function ProjectContextMenu({ path, at, conversations, onRename, onClose 
           icon={swatch(fallback)}
           checked={!chosen}
           onSelect={() => {
-            setProjectColor(path, 'default')
+            setProjectColor(host, path, 'default')
             onClose()
           }}
         />
@@ -298,7 +303,7 @@ export function ProjectContextMenu({ path, at, conversations, onRename, onClose 
             icon={swatch(color)}
             checked={chosen === color}
             onSelect={() => {
-              setProjectColor(path, color)
+              setProjectColor(host, path, color)
               onClose()
             }}
           />
@@ -446,9 +451,10 @@ function ArchiveGroup({ items, defaultSort, query, row, current, monthly = false
   current: string | null
   monthly?: boolean
 }) {
+  const host = useHostKey()
   const sortBy = usePreferences((p) => p.archivedConversationSort) ?? defaultSort
   const savedOpen = usePreferences((p) => p.archivedConversationsOpen)
-  const folded = usePreferences((p) => p.foldedConversationGroups)
+  const folded = useHostPreferences((p) => p.foldedConversationGroups)
   const [limits, setLimits] = useState<Record<string, number>>({})
   // Reset only the temporary fold so matching rows survive a change of query.
   const [searchOpen, setSearchOpen] = useState(true)
@@ -478,7 +484,7 @@ function ArchiveGroup({ items, defaultSort, query, row, current, monthly = false
           <h4 className="conversation-group-title">
             <button type="button" className="conversation-group-fold" aria-expanded={!isFolded} onClick={() => {
               if (query) return
-              setPreference('foldedConversationGroups', folded.includes(key) ? folded.filter((entry) => entry !== key) : [...folded, key])
+              setHostPreference(host, 'foldedConversationGroups', folded.includes(key) ? folded.filter((entry) => entry !== key) : [...folded, key])
             }}>
               <ChevronDownIcon /><span className="conversation-group-label">{group.label}</span><span className="count">{group.items.length}</span>
             </button>
@@ -526,7 +532,7 @@ export function ConversationList() {
   const groupBy = usePreferences((p) => p.conversationGroup)
   const savedSort = usePreferences((p) => p.conversationSort)
   const sortBy = savedSort === 'manual' ? 'recent' : savedSort
-  const sidebarOrder = usePreferences((p) => p.conversationSidebarOrder)
+  const sidebarOrder = useHostPreferences((p) => p.conversationSidebarOrder)
   // Group chats are listed beside conversations where core runs them, and started tasks where core
   // sends their chats; the view menu can keep to one kind.
   const discussionsSupported = useDiscussionsSupported()
@@ -550,7 +556,7 @@ export function ConversationList() {
   const conversationsById = useCore((s) => s.conversations)
   // Oldest first: the first conversation in a project stands for when it was added.
   const projectOrder = Object.values(conversationsById).toSorted((a, b) => a.createdAt - b.createdAt).flatMap((conversation) => conversationProject(conversation) ?? []).join('\n')
-  useEffect(() => { if (projectOrder) assignProjectMarks([...new Set(projectOrder.split('\n'))]) }, [projectOrder])
+  useEffect(() => { if (projectOrder) assignProjectMarks(host, [...new Set(projectOrder.split('\n'))]) }, [projectOrder, host])
   const showArchived = usePreferences((p) => p.showArchivedConversations)
   // Null while the search box is closed. Groups left empty by a search drop out.
   const [query, setQuery] = useState<string | null>(null)
@@ -564,7 +570,7 @@ export function ConversationList() {
   const found = (item: ListItem) => itemMatches(item, needle) || snippetOf(item) !== undefined
   // Pinned agents head the list, each with all that runs as it; the groups hold the rest.
   const profilesSupported = useCore((s) => s.rpc?.features.includes('agent-profiles') ?? false)
-  const pinnedIds = usePreferences((p) => p.pinnedAgentIds)
+  const pinnedIds = useHostPreferences((p) => p.pinnedAgentIds)
   const profiles = useCore((s) => s.agentProfiles)
   const homesSupported = useAgentHomeSupported()
   const agents = profilesSupported ? pinnedAgents(pinnedIds, profiles) : []
@@ -597,15 +603,15 @@ export function ConversationList() {
   const moveRow = (scope: string, id: string, target: string, edge: 'before' | 'after') => {
     const order = scopes.get(scope)
     if (!order) return
-    const latest = usePreferences.getState().conversationSidebarOrder
+    const latest = useHostPreferences.of(host).getState().conversationSidebarOrder
     const child = scope.startsWith('children:') ? scope.slice('children:'.length) : null
     const projects = scope === PROJECT_ORDER_SCOPE
     const saved = projects ? latest.projects : child ? latest.children[child] : latest.rows[scope]
     const moved = moveSidebarItem(saved ?? [], order, id, target, edge, projects ? 'last' : 'first')
     if (!moved) return
-    if (projects) setPreference('conversationSidebarOrder', { ...latest, projects: moved })
-    else if (child) setPreference('conversationSidebarOrder', { ...latest, children: { ...latest.children, [child]: moved } })
-    else setPreference('conversationSidebarOrder', { ...latest, rows: { ...latest.rows, [scope]: moved } })
+    if (projects) setHostPreference(host, 'conversationSidebarOrder', { ...latest, projects: moved })
+    else if (child) setHostPreference(host, 'conversationSidebarOrder', { ...latest, children: { ...latest.children, [child]: moved } })
+    else setHostPreference(host, 'conversationSidebarOrder', { ...latest, rows: { ...latest.rows, [scope]: moved } })
   }
 
   const sidebarDrag = useSidebarOrderDrag((source, target) => moveRow(source.scope, source.id, target.id, target.edge))
@@ -617,15 +623,15 @@ export function ConversationList() {
   // The agent cannot take its session to another folder, so a slip of the mouse would cost it: ask.
   const moveToProject = async (source: ProjectDragSource, project: string) => {
     const confirmed = await askConfirm({
-      message: t('ConversationList.moveToProjectConfirm', { value1: source.title, value2: projectName(project) }),
+      message: t('ConversationList.moveToProjectConfirm', { value1: source.title, value2: projectName(host, project) }),
       confirm: t('ConversationList.moveToProject'),
     })
     if (!confirmed) return
     const moved = await perform((rpc) => rpc.call('conversations.moveToProject', { id: source.id, projectPath: project }))
     if (!moved || !manual) return
-    const latest = usePreferences.getState().conversationSidebarOrder
+    const latest = useHostPreferences.of(host).getState().conversationSidebarOrder
     const next = moveSidebarRowToProject(latest, source.scope ?? null, `project:${project}`, source.id)
-    if (next !== latest) setPreference('conversationSidebarOrder', next)
+    if (next !== latest) setHostPreference(host, 'conversationSidebarOrder', next)
   }
   const projectDrag = useSidebarProjectDrag((source, project) => void moveToProject(source, project))
   const sortableProps = (id: string, scope?: string, reveal?: RevealKeyboardMove, split = false, projectMove?: ProjectDragSource) => ({
@@ -668,16 +674,16 @@ export function ConversationList() {
   const rowCount = groups.reduce((count, group) => count + group.families.length, agentRowCount + pinnedDiscussions.discussions.length)
   const archived = searching ? archivedAll.filter(found) : showArchived ? archivedAll : []
   // A family (a row with what came from it) stays folded until the user opens it.
-  const expandedFamilies = usePreferences((p) => p.expandedConversationFamilies)
+  const expandedFamilies = useHostPreferences((p) => p.expandedConversationFamilies)
   const toggleFamily = (id: string) => {
     const { conversations, tasks } = coreOf(host).getState()
     // Forget rows that are gone, so the list does not grow forever.
     const kept = expandedFamilies.filter((each) => each !== id && (conversations[each] || tasks[each]))
-    setPreference('expandedConversationFamilies', expandedFamilies.includes(id) ? kept : [...kept, id])
+    setHostPreference(host, 'expandedConversationFamilies', expandedFamilies.includes(id) ? kept : [...kept, id])
   }
   const openTarget = (target: OriginTarget) => target.kind === 'task' ? selectTask(target.id, 'chat') : selectConversation(target.id)
   // A search opens every group, so nothing it found is folded away.
-  const folded = usePreferences((p) => p.foldedConversationGroups)
+  const folded = useHostPreferences((p) => p.foldedConversationGroups)
   const foldKey = (key: string) => `${groupBy}:${key}`
   const legacyFoldKey = (group: ItemGroup) => group.project && group.label !== null ? foldKey(`group:${group.label}`) : undefined
   const wasFolded = (group: ItemGroup) => {
@@ -695,7 +701,7 @@ export function ConversationList() {
       }
     }
     if (!next.delete(id)) next.add(id)
-    setPreference('foldedConversationGroups', [...next])
+    setHostPreference(host, 'foldedConversationGroups', [...next])
   }
   // How many rows each group shows beyond the first few; a search shows every row anyway.
   const [limits, setLimits] = useState<Record<string, number>>({})
@@ -967,7 +973,7 @@ export function ConversationList() {
           return <section key={group.key} className="conversation-group" data-tree={mark ? '' : undefined} aria-label={group.label} {...drop}>
             <h3 className="conversation-group-title" {...(orderScope && sidebarDrag.target(projectRow))}>
               {group.project && renamingProject === group.project
-                ? <TitleEditor title={projectName(group.project)} label={t('ConversationList.projectName')} maxLength={MAX_PROJECT_NAME} onSave={(name) => group.project && renameProject(group.project, name)} onDone={() => setRenamingProject(null)} />
+                ? <TitleEditor title={projectName(host, group.project)} label={t('ConversationList.projectName')} maxLength={MAX_PROJECT_NAME} onSave={(name) => group.project && renameProject(host, group.project, name)} onDone={() => setRenamingProject(null)} />
                 : <button
                   type="button"
                   className="conversation-group-fold"

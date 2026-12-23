@@ -116,14 +116,14 @@ function InboxSection({
   const [history, setHistory] = useState(false)
   const [showDismissed, setShowDismissed] = useState(false)
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
-  const [wantedType, setWantedType] = useState(() => inboxTypeFilter(inboxKey(inbox)))
+  const [wantedType, setWantedType] = useState(() => inboxTypeFilter(host, inboxKey(inbox)))
   const types = issueTypes(inbox.items)
   // A type with nothing left waiting falls back to everything, so a filter never hides the inbox.
   const typeFilter = types.length > 1 && types.some(({ type }) => type === wantedType) ? wantedType : null
   const ofType = (issues: readonly SourceIssue[]) => typeFilter === null ? issues : issues.filter((issue) => issue.type === typeFilter)
   const items = ofType(inbox.items)
   const dismissed = ofType(inbox.dismissed)
-  const chooseType = (type: string | null) => { setInboxTypeFilter(inboxKey(inbox), type); setWantedType(type) }
+  const chooseType = (type: string | null) => { setInboxTypeFilter(host, inboxKey(inbox), type); setWantedType(type) }
   const [modal, setModal] = useState(false)
   const layout = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement | null>(null)
@@ -161,7 +161,7 @@ function InboxSection({
       }
     })
   // The new-conversation page, with the issue on it: the agent, projects and mode are picked there.
-  const investigate = (issue: SourceIssue) => openConversationDraft(host, investigationProjects(inboxKey(inbox)),
+  const investigate = (issue: SourceIssue) => openConversationDraft(host, investigationProjects(host, inboxKey(inbox)),
     { provider: inbox.provider, instance: inbox.instance, key: issue.key, title: issue.title, url: issue.url, source: name })
   // The conversation looking into it, while it is still here to open.
   const lookedInto = (issue: SourceIssue) => (issue.conversationId && conversations[issue.conversationId] ? issue.conversationId : null)

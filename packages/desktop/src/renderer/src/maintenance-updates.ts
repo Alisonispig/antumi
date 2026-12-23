@@ -1,33 +1,24 @@
 import { useEffect } from 'react'
 import type { AgentCliStatus, AgentKind, RpcConnection } from '@antumi/protocol'
-import type { BackendLocationState, HostKey } from '../../shared/backend-location'
+import type { HostKey } from '../../shared/backend-location'
 import { mergeCliStatuses } from './agent-cli-state'
 import { receivePlugins, useCore, useHostKey } from './core-store'
-import { setPreference, usePreferences, type Preferences } from './preferences'
+import { setHostPreference, useHostPreferences, type HostPreferences } from './host-preferences'
 import { coreOf, perHost } from './hosts'
 import { createPerHostStore } from './per-host-store'
 
 export const useMaintenanceUpdates = createPerHostStore<{ checking: boolean; error: string | null }>(() => ({ checking: false, error: null }))
 const checkingOf = perHost((): { rpc: RpcConnection | null } => ({ rpc: null }))
 
-type IgnoredVersions = Preferences['ignoredAgentUpdates'][string]
-
-export function agentUpdateScope(backend: BackendLocationState | null): string {
-  if (backend?.running === 'ssh' && backend.chosen.kind === 'ssh') return `ssh:${backend.chosen.host}`
-  if (backend?.running === 'wsl' && backend.chosen.kind === 'wsl') return `wsl:${backend.chosen.distro}`
-  return 'local'
-}
+type IgnoredVersions = HostPreferences['ignoredAgentUpdates']
 
 export function agentUpdateOffered(status: AgentCliStatus, ignored?: IgnoredVersions): boolean {
   return status.availability === 'available' && status.latestVersion !== ignored?.[status.agent]
 }
 
-export function ignoreAgentUpdate(scope: string, agent: AgentKind, version: string): void {
-  const { ignoredAgentUpdates } = usePreferences.getState()
-  setPreference('ignoredAgentUpdates', {
-    ...ignoredAgentUpdates,
-    [scope]: { ...ignoredAgentUpdates[scope], [agent]: version }
-  })
+export function ignoreAgentUpdate(host: HostKey, agent: AgentKind, version: string): void {
+  const { ignoredAgentUpdates } = useHostPreferences.of(host).getState()
+  setHostPreference(host, 'ignoredAgentUpdates', { ...ignoredAgentUpdates, [agent]: version })
 }
 
 export async function checkMaintenanceUpdates(host: HostKey, refresh = false): Promise<void> {

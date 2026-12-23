@@ -1,6 +1,6 @@
 import { SupportActions } from './ContactAuthor'
 import { ProviderPicker } from './ProviderPicker'
-import { usePreferences } from '../preferences'
+import { useHostPreferences } from '../host-preferences'
 import { t, tr } from '../i18n'
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { AgentKind, IMAGE_MIME_TYPES, type RpcParams, type TaskImage } from '@antumi/protocol'
@@ -53,7 +53,7 @@ export function NewTaskDialog() {
   const [repos, setRepos] = useState<string[]>(() => [...(draft?.repos ?? [])])
   const [agent, setAgent] = useState<AgentKind | null>(() => (draft ? draft.agent : defaultAgent(host, tasks, coreOf(host).getState().conversations)))
   const providersSupported = useCore((state) => state.rpc?.features.includes('provider-selection-v2') ?? false)
-  const defaults = usePreferences((state) => state.defaultProviders)
+  const defaults = useHostPreferences((state) => state.defaultProviders)
   const [providerOverrides, setProviderOverrides] = useState<Partial<Record<AgentKind, string | null>>>({})
   const defaultProvider = agent ? defaults[agent] ?? null : null
   const draftProvider = proposal && agent === proposal.agent ? proposal.modelProvider ?? null : defaultProvider

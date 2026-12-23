@@ -5,7 +5,8 @@ import { AgentProfile, Conversation, SquadRun, Task, createRpcClient, type RpcCo
 import { useWindow } from '../window-store'
 import { usePreferences } from '../preferences'
 import { ConversationList } from './ConversationList'
-import { testCore, renderToStaticMarkup } from '../test-host'
+import { testCore, renderToStaticMarkup, TEST_HOST } from '../test-host'
+import { useHostPreferences } from '../host-preferences'
 
 // Read the live store instead of Zustand's fixed SSR hydration snapshot.
 vi.mock('zustand', async (importOriginal) => {
@@ -33,7 +34,8 @@ beforeEach(() => {
   const client = createRpcClient(() => {})
   const rpc: RpcConnection = { ...client, features: ['conversation-archive', 'agent-profiles', 'task-conversation-summaries', 'task-conversation-rows'], close: () => {}, closed: new Promise(() => {}) }
   testCore.setState({ connection: 'connected', rpc, agentProfiles: { [profile.id]: profile } })
-  usePreferences.setState({ conversationKinds: 'all', conversationGroup: 'none', conversationSort: 'created', foldedConversationGroups: [], expandedConversationFamilies: [] })
+  usePreferences.setState({ conversationKinds: 'all', conversationGroup: 'none', conversationSort: 'created' })
+  useHostPreferences.of(TEST_HOST).setState({ foldedConversationGroups: [], expandedConversationFamilies: [] })
 })
 
 function row(html: string, attribute: string, value: string): string {

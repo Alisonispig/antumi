@@ -1,4 +1,5 @@
-import { setPreference, usePreferences } from '../preferences'
+import { useHostKey } from '../host-scope'
+import { setHostPreference, useHostPreferences } from '../host-preferences'
 import { t } from '../i18n'
 import { agentDescriptor, MODEL_PROVIDER_PRESETS, type AgentKind, type ModelProvider } from '@antumi/protocol'
 import { useCore } from '../core-store'
@@ -32,6 +33,7 @@ export function ProviderPicker({ agent, value, onChange, disabled = false, hideW
   placement?: 'above' | 'below'
   size?: PickerSize
 }) {
+  const host = useHostKey()
   const providers = servingProviders(useCore((s) => s.modelProviders), agent)
   if (agentDescriptor(agent).capabilities.modelProviders.length === 0) return null
   if (hideWhenLocalOnly && !value && providers.length === 0) return null
@@ -50,7 +52,7 @@ export function ProviderPicker({ agent, value, onChange, disabled = false, hideW
       options={providerOptions(agent, providers, value)}
       onChange={(next) => {
         const provider = next || null
-        if (remember) setPreference('defaultProviders', { ...usePreferences.getState().defaultProviders, [agent]: provider })
+        if (remember) setHostPreference(host, 'defaultProviders', { ...useHostPreferences.of(host).getState().defaultProviders, [agent]: provider })
         onChange(provider)
       }}
       footer={(close) => (

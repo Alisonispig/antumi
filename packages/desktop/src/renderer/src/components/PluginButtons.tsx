@@ -4,7 +4,7 @@ import { useCore, useHostKey } from '../core-store'
 import { t, useLocale } from '../i18n'
 import { pluginButtons, type PluginButtonPlace } from '../plugin-buttons'
 import { commandArgs, commandKey, runningKey, PLUGIN_COMMANDS_FEATURE, runPluginCommand, usePluginCommandRuns } from '../plugin-command-run'
-import { usePreferences } from '../preferences'
+import { useHostPreferences } from '../host-preferences'
 import { ContextMenu, type MenuPoint } from './ContextMenu'
 import { PuzzleIcon } from './icons'
 import { PluginCommandGroups } from './PluginCommandMenuItems'
@@ -61,7 +61,7 @@ export function PluginAddMenuItems({ target, onClose }: { target: PluginCommandT
 function usePluginButtons(place: PluginButtonPlace) {
   const plugins = useCore((state) => state.plugins)
   const supported = useCore((state) => state.rpc?.features.includes(PLUGIN_COMMANDS_FEATURE) ?? false)
-  const hidden = usePreferences((state) => state.hiddenPluginButtons)
+  const hidden = useHostPreferences((state) => state.hiddenPluginButtons)
   useLocale((state) => state.language)
   return pluginButtons(plugins, place, supported, hidden)
 }

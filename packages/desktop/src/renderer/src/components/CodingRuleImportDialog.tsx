@@ -386,7 +386,7 @@ export function CodingRuleImportDialog({
                         }}
                       >
                         {projects.map((folder) => (
-                          <option key={folder} value={folder}>{projectName(folder)} — {folder}</option>
+                          <option key={folder} value={folder}>{projectName(host, folder)} — {folder}</option>
                         ))}
                         <option value={CUSTOM_PROJECT}>{t('CodingRules.fieldProjectCustom')}</option>
                       </select>

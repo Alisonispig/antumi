@@ -4,11 +4,11 @@ import type { StateCreator } from 'zustand'
 import { AGENT_KINDS, agentDescriptor, createRpcClient, Routine, rpcSchemas, AgentProfile, Squad, type ChatCatalog, type RpcConnection } from '@antumi/protocol'
 import { routineCopySeed } from '../configuration-copy'
 import { useWindow } from '../window-store'
-import { usePreferences } from '../preferences'
 import { ROUTINE_TEMPLATES } from '../routine-templates'
 import { filterPickerOptions } from './ChatPicker'
 import { RoutineEditor } from './RoutineEditor'
-import { testCore, renderToStaticMarkup } from '../test-host'
+import { testCore, renderToStaticMarkup, TEST_HOST } from '../test-host'
+import { useHostPreferences } from '../host-preferences'
 
 const captured = vi.hoisted(() => ({ nodes: [] as { type: unknown; props: Record<string, unknown> }[] }))
 const catalogs = vi.hoisted(() => ({ value: undefined as ChatCatalog | null | undefined }))
@@ -127,7 +127,7 @@ const handoffRoutine = Routine.parse({
 beforeEach(() => {
   testCore.setState(testCore.getInitialState(), true)
   useWindow.setState(useWindow.getInitialState(), true)
-  usePreferences.setState({ defaultProviders: {} })
+  useHostPreferences.of(TEST_HOST).setState({ defaultProviders: {} })
   catalogs.value = undefined
   captured.nodes = []
   vi.spyOn(Date, 'now').mockReturnValue(now)
@@ -178,20 +178,20 @@ it('closes a copy without creating it', () => {
 })
 
 it('keeps a copied routine on the local provider when the device default changed', () => {
-  usePreferences.setState({ defaultProviders: { codex: id(2) } })
+  useHostPreferences.of(TEST_HOST).setState({ defaultProviders: { codex: id(2) } })
   render(copyWith({}))
   expect(createdParams().target).not.toHaveProperty('modelProvider')
 })
 
 it('still starts a new routine from a template on the device default provider', () => {
-  usePreferences.setState({ defaultProviders: { [firstInstalled]: id(2) } })
+  useHostPreferences.of(TEST_HOST).setState({ defaultProviders: { [firstInstalled]: id(2) } })
   captured.nodes = []
   renderToStaticMarkup(createElement(RoutineEditor, { routine: null, seed: null, template: ROUTINE_TEMPLATES[0], onClose: vi.fn() }))
   expect(createdParams().target).toMatchObject({ agent: firstInstalled, modelProvider: id(2) })
 })
 
 it('keeps the provider the copied rule was saved with', () => {
-  usePreferences.setState({ defaultProviders: { codex: id(2) } })
+  useHostPreferences.of(TEST_HOST).setState({ defaultProviders: { codex: id(2) } })
   render(copyWith({ modelProvider: id(3) }))
   expect(createdParams().target).toMatchObject({ modelProvider: id(3) })
 })

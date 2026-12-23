@@ -47,6 +47,7 @@ vi.mock('../core-store', () => ({
     return action(hooks.state.rpc)
   }
 }))
+vi.mock('../host-scope', () => ({ useHostKey: () => 'local' }))
 vi.mock('../desktop-bridge', () => ({ canPickFolder: () => true, pickFolder: vi.fn() }))
 vi.mock('../project-choices', async (load) => {
   const actual = await load<typeof import('../project-choices')>()

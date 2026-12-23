@@ -1,7 +1,8 @@
 import { t } from '../i18n'
 import { setInboxOpen, useCore } from '../core-store'
 import { useWindow } from '../window-store'
-import { hasFreshIssues, useInboxSeen } from '../inbox-news'
+import { useHostPreferences } from '../host-preferences'
+import { hasFreshIssues } from '../inbox-news'
 import { CountBadge } from './CountBadge'
 import { InboxIcon } from './icons'
 import { inboxLocked } from '../sidebar-entries'
@@ -15,7 +16,7 @@ export function InboxEntry() {
   const inboxes = useCore((s) => s.inboxes)
   const sources = useCore((s) => s.sources)
   const active = Object.values(inboxes).filter((inbox) => inbox.active)
-  const fresh = useInboxSeen((s) => hasFreshIssues(inboxes, s.seen))
+  const fresh = useHostPreferences((s) => hasFreshIssues(inboxes, s.inboxSeen))
   if (!inboxLocked(sources)) return null
   const waiting = active.reduce((sum, inbox) => sum + inbox.items.length, 0)
   const failed = active.some((inbox) => inbox.problem)

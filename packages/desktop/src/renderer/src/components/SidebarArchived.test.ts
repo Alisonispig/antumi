@@ -5,7 +5,8 @@ import { Conversation, createRpcClient, Discussion, type RpcConnection } from '@
 import { useWindow } from '../window-store'
 import { usePreferences } from '../preferences'
 import { ConversationList } from './ConversationList'
-import { testCore, renderToStaticMarkup } from '../test-host'
+import { testCore, renderToStaticMarkup, TEST_HOST } from '../test-host'
+import { useHostPreferences } from '../host-preferences'
 
 // Read the live store instead of Zustand's fixed SSR hydration snapshot.
 vi.mock('zustand', async (importOriginal) => {
@@ -36,7 +37,8 @@ beforeEach(() => {
     conversations: { [id(1)]: chat(1, '在用的会话', null), [id(2)]: chat(2, '归档的会话', 5) },
     discussions: { [id(3)]: discussion(3, '在用的群聊', null), [id(4)]: discussion(4, '归档的群聊', 5) }
   })
-  usePreferences.setState({ showArchivedConversations: false, archivedConversationsOpen: true, archivedConversationSort: null, conversationKinds: 'all', conversationGroup: 'project', foldedConversationGroups: [] })
+  usePreferences.setState({ showArchivedConversations: false, archivedConversationsOpen: true, archivedConversationSort: null, conversationKinds: 'all', conversationGroup: 'project' })
+  useHostPreferences.of(TEST_HOST).setState({ foldedConversationGroups: [] })
 })
 
 describe('conversations and group chats in the sidebar', () => {
@@ -44,7 +46,7 @@ describe('conversations and group chats in the sidebar', () => {
     const first = { ...chat(1, '等待批准', null), sessionId: 's', chat: { turn: 'awaiting' as const } }
     const second = { ...chat(2, '正在运行', null), sessionId: 's', chat: { turn: 'running' as const } }
     testCore.setState({ conversations: { [first.id]: first, [second.id]: second }, discussions: {}, unseen: { [second.id]: true } })
-    usePreferences.setState({ foldedConversationGroups: ['project:group:无项目'] })
+    useHostPreferences.of(TEST_HOST).setState({ foldedConversationGroups: ['project:group:无项目'] })
     const html = renderToStaticMarkup(createElement(ConversationList))
     expect(html).toContain('title="1 个等你处理 · 1 个有新回复 · 1 个运行中"')
     expect(html).toContain('data-state="awaiting"')
@@ -54,17 +56,17 @@ describe('conversations and group chats in the sidebar', () => {
 
   it('shows activity only in folded headings and preserves unread state when the group opens', () => {
     testCore.setState({ unseen: { [id(1)]: true } })
-    usePreferences.setState({ foldedConversationGroups: ['project:group:无项目'] })
+    useHostPreferences.of(TEST_HOST).setState({ foldedConversationGroups: ['project:group:无项目'] })
     const folded = renderToStaticMarkup(createElement(ConversationList))
     expect(folded).toContain('conversation-group-activity')
     expect(folded).toContain('1 个有新回复')
     expect(folded).not.toContain('data-conversation-id')
-    usePreferences.setState({ foldedConversationGroups: [] })
+    useHostPreferences.of(TEST_HOST).setState({ foldedConversationGroups: [] })
     const opened = renderToStaticMarkup(createElement(ConversationList))
     expect(opened).not.toContain('conversation-group-activity')
     expect(opened).toContain('data-glyph="unseen"')
     expect(testCore.getState().unseen[id(1)]).toBe(true)
-    usePreferences.setState({ foldedConversationGroups: ['project:group:无项目'] })
+    useHostPreferences.of(TEST_HOST).setState({ foldedConversationGroups: ['project:group:无项目'] })
     testCore.setState({ unseen: {} })
     expect(renderToStaticMarkup(createElement(ConversationList))).not.toContain('conversation-group-activity')
   })

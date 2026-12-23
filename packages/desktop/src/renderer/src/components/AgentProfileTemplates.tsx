@@ -5,7 +5,7 @@ import { draftAskers, requestAgentProfileDraft, type DraftFailure } from '../age
 import { useOccludesBrowser } from '../browser-occlusion'
 import { openConversationDraft, useCore, useHostKey } from '../core-store'
 import { useInstalledAgents } from '../installed-agents'
-import { usePreferences } from '../preferences'
+import { useHostPreferences } from '../host-preferences'
 import { t } from '../i18n'
 import { BookIcon, BugIcon, ClockIcon, CloseIcon, DocumentIcon, FileChangesIcon, GlobeIcon, MergeIcon, PenLineIcon, PlusIcon, PulseIcon, SearchIcon, SparkIcon, WarningIcon } from './icons'
 import { Segmented } from './SettingsControls'
@@ -36,7 +36,7 @@ export function AgentProfileTemplatesDialog({ description, onDescriptionChange, 
   const rpc = useCore((state) => state.rpc)
   const draftSupported = useCore((state) => state.rpc?.features.includes('agent-profile-draft') ?? false)
   const installed = useInstalledAgents()
-  const quickModels = usePreferences((state) => state.quickModels)
+  const quickModels = useHostPreferences((state) => state.quickModels)
   const [drafting, setDrafting] = useState<Drafting>({ state: 'idle' })
   const [tab, setTab] = useState<AgentProfileTemplateTab>('all')
   // A draft arriving after the dialog closed is dropped: the user has moved on.

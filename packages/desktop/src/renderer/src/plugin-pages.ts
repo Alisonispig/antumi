@@ -1,4 +1,6 @@
-import { translatedText, type PluginInfo, type PluginPage } from '@antumi/protocol'
+import { pluginPageState, translatedText, type PluginInfo, type PluginPage } from '@antumi/protocol'
+import type { HostKey } from '../../shared/backend-location'
+import { readHostItem, readJson, writeHostItem } from './host-storage'
 import { viewTitle } from './plugin-view-surfaces'
 
 // A page a plugin ships, by its plugin's id and its own.
@@ -38,9 +40,20 @@ export function pluginPageLabel(page: PluginPage, language: string): string {
   return translatedText(page, language).label || page.label
 }
 
-// Where a page keeps what it asked to between visits, on this computer.
-export function pluginPageStateKey(ref: PluginPageRef): string {
-  return `antumi.pluginPage:${ref.plugin}:${ref.page}`
+// What a page asked to keep between visits, on this computer. By host: each may have the plugin, with
+// data of its own. The key named below is from before that.
+const stateName = (ref: PluginPageRef) => `plugin-page:${ref.plugin}:${ref.page}`
+
+export function readPluginPageState(host: HostKey, ref: PluginPageRef): unknown {
+  return pluginPageState(readJson(readHostItem(host, stateName(ref), `antumi.pluginPage:${ref.plugin}:${ref.page}`)))
+}
+
+export function savePluginPageState(host: HostKey, ref: PluginPageRef, state: unknown): void {
+  try {
+    writeHostItem(host, stateName(ref), JSON.stringify(state))
+  } catch {
+    // Storage full or blocked: the page starts afresh next time.
+  }
 }
 
 // A page left stays loaded, hidden, for a while: coming back within it finds the page as it was.

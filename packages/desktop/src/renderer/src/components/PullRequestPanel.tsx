@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { mergeMethodsFor, type PullRequestCheck, type PullRequestComment, type PullRequestLink, type PullRequestMergeMethod, type PullRequestReview, type Task } from '@antumi/protocol'
+import { useHostKey } from '../host-scope'
 import { askConfirm } from '../confirm-dialog'
 import { timeAgo } from '../conversation-state'
 import { useCore, usePerform } from '../core-store'
@@ -36,6 +37,7 @@ export function PullRequestPanel({ task }: { task: Task }) {
 }
 
 function LinkSection({ task, link, named }: { task: Task; link: PullRequestLink; named: boolean }) {
+  const host = useHostKey()
   const perform = usePerform()
   const [chosenChecks, setChosenChecks] = useState<Set<string>>(new Set())
   const [chosenReviews, setChosenReviews] = useState<Set<string>>(new Set())
@@ -57,7 +59,7 @@ function LinkSection({ task, link, named }: { task: Task; link: PullRequestLink;
   return (
     <section className="pr-panel-link" aria-label={`${link.repo.host === 'gitlab' ? '!' : '#'}${link.number}`}>
       <header className="pr-panel-head">
-        {named && <span className="pr-panel-project">{projectName(link.repoPath)}</span>}
+        {named && <span className="pr-panel-project">{projectName(host, link.repoPath)}</span>}
         <PullRequestChip link={link} />
         <button type="button" className="link-button pr-panel-title" onClick={() => openPullRequest(link)} title={link.url}>{status?.title ?? link.url}</button>
       </header>

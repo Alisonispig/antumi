@@ -6,8 +6,8 @@ import { setSettingsOpen } from '../window-store'
 import { cliErrorText, cliStatusText } from '../agent-cli-text'
 import { agentLabel } from '../labels'
 import { t } from '../i18n'
-import { agentUpdateOffered, agentUpdateScope, checkMaintenanceUpdates, ignoreAgentUpdate, useMaintenanceUpdates } from '../maintenance-updates'
-import { usePreferences } from '../preferences'
+import { agentUpdateOffered, checkMaintenanceUpdates, ignoreAgentUpdate, useMaintenanceUpdates } from '../maintenance-updates'
+import { useHostPreferences } from '../host-preferences'
 import { checkForUpdate, skipUpdate, useUpdate, updateOffered } from '../update-state'
 import { pluginName } from '../plugin-name'
 import { useBackendLocation } from '../backend-location-state'
@@ -26,8 +26,7 @@ export function UpdatesButton() {
   const statuses = useCore((s) => s.agentCli)
   const conversations = useCore((s) => s.conversations)
   const backend = useBackendLocation((s) => s.state)
-  const scope = agentUpdateScope(backend)
-  const ignored = usePreferences((s) => s.ignoredAgentUpdates[scope])
+  const ignored = useHostPreferences((s) => s.ignoredAgentUpdates)
   const checking = useMaintenanceUpdates((s) => s.checking)
   const checkError = useMaintenanceUpdates((s) => s.error)
   const [open, setOpen] = useState(false)
@@ -98,7 +97,7 @@ export function UpdatesButton() {
                 {status.error && <p className="update-error">{cliErrorText(status.error)}</p>}
               </div>
               <div className="update-actions">
-                {!running && version && <button type="button" className="button ghost" onClick={() => ignoreAgentUpdate(scope, status.agent, version)}>{t('Updates.ignoreAgentVersion')}</button>}
+                {!running && version && <button type="button" className="button ghost" onClick={() => ignoreAgentUpdate(host, status.agent, version)}>{t('Updates.ignoreAgentVersion')}</button>}
                 {status.canUpgrade ? <button className="button" disabled={pending !== null || running || inUse || status.phase === 'checking' || !rpc} onClick={() => void updateAgent(status.agent)}>{t('agentCli.upgrade')}</button> : <button className="button" onClick={() => details('agents')}>{t('Updates.upgradeInstructions')}</button>}
               </div>
             </div>

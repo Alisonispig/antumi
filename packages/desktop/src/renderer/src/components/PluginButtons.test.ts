@@ -3,9 +3,9 @@ import type { StateCreator } from 'zustand'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRpcClient, type PluginInfo, type RpcConnection } from '@antumi/protocol'
 import { runningKey, usePluginCommandRuns } from '../plugin-command-run'
-import { usePreferences } from '../preferences'
 import { PluginButtons } from './PluginButtons'
 import { TEST_HOST, testCore, renderToStaticMarkup } from '../test-host'
+import { useHostPreferences } from '../host-preferences'
 
 vi.mock('zustand', async (load) => {
   const zustand = await load<typeof import('zustand')>()
@@ -27,7 +27,7 @@ const show = (plugins: PluginInfo[], features = ['plugin-commands']) => {
 
 beforeEach(() => {
   usePluginCommandRuns.setState({ running: {}, notice: null })
-  usePreferences.setState({ hiddenPluginButtons: [] })
+  useHostPreferences.of(TEST_HOST).setState({ hiddenPluginButtons: [] })
 })
 
 describe('PluginButtons', () => {
@@ -58,7 +58,7 @@ describe('PluginButtons', () => {
   })
 
   it('leaves out a plugin whose buttons the user put away', () => {
-    usePreferences.setState({ hiddenPluginButtons: ['a'] })
+    useHostPreferences.of(TEST_HOST).setState({ hiddenPluginButtons: ['a'] })
     expect(show([plugin('a', ['sync'])])).toBe('')
   })
 })

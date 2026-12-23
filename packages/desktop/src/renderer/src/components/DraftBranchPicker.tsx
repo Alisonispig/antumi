@@ -1,3 +1,4 @@
+import type { HostKey } from '../../../shared/backend-location'
 import { t } from '../i18n'
 import { useCallback, useEffect, useState, type KeyboardEvent } from 'react'
 import type { ProjectBranches } from '@antumi/protocol'
@@ -37,7 +38,7 @@ export function DraftBranchPicker({ options, picked, worktree, locked, onOpen, o
   onPick: (ref: string | null) => void
 }) {
   const host = useHostKey()
-  const note = worktree ? null : switchNote(options, picked)
+  const note = worktree ? null : switchNote(host, options, picked)
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const close = useCallback(() => setOpen(false), [])
@@ -91,7 +92,7 @@ export function DraftBranchPicker({ options, picked, worktree, locked, onOpen, o
       </button>
       {open && (
         <Popover label={worktree ? t('DraftBranchPicker.chooseStartingBranch') : t('DraftBranchPicker.chooseBranch')} onClose={close}>
-          <p className="menu-label">{worktree ? t('DraftBranchPicker.startingBranchForSNewWorktree', { value1: projectName(options.path) }) : t('DraftBranchPicker.branchToWorkOnIn', { value1: projectName(options.path) })}</p>
+          <p className="menu-label">{worktree ? t('DraftBranchPicker.startingBranchForSNewWorktree', { value1: projectName(host, options.path) }) : t('DraftBranchPicker.branchToWorkOnIn', { value1: projectName(host, options.path) })}</p>
           <input className="input menu-search" autoFocus value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={onKey} placeholder={t('DraftBranchPicker.searchBranchesEnterToSelectTheFirst')} aria-label={t('ConversationBranches.searchBranches')} />
           <ul className="menu-list branch-action-list">
             {refs.map((ref) => {
@@ -116,9 +117,9 @@ export function DraftBranchPicker({ options, picked, worktree, locked, onOpen, o
 }
 
 // What a switch picked without a worktree will do to the project, and what may stop it.
-export function switchNote(options: ProjectBranches, picked: string | null): { text: string; blocked: boolean } | null {
+export function switchNote(host: HostKey, options: ProjectBranches, picked: string | null): { text: string; blocked: boolean } | null {
   if (!picked) return null
-  const project = projectName(options.path)
+  const project = projectName(host, options.path)
   if (options.changes > 0) return { text: t('DraftBranchPicker.hasUncommittedChangesAndCannotSwitchCommitOr', { project: project, value2: options.changes }), blocked: true }
   const shared = options.sharedWith.length > 0 ? t('DraftBranchPicker.conversationsAlsoUseThisDirectory', { value1: options.sharedWith.map((title) => t('labels.quoted', { text: title })).join(t('labels.listSeparator')) }) : ''
   const text = options.branch
