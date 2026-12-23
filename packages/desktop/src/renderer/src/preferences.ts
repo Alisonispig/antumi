@@ -11,6 +11,7 @@ import { DanmakuPreferences } from './danmaku-preferences'
 import { VoicePreferences } from './voice/voice-preferences'
 import { COLLAPSED_NAVIGATION_WIDTH, DEFAULT_CONVERSATION_LIST_WIDTH, DEFAULT_SIDEBAR_WIDTH, MAX_SIDEBAR_WIDTH, MIN_SIDEBAR_WIDTH } from './sidebar-width'
 import { SetupProgress } from './setup-progress'
+import { HOST_PREFERENCES_ITEM, savedOfEachHost } from './host-storage'
 import { ShortcutSettings } from '../../shared/keyboard-shortcuts'
 import { LanguagePreference } from '../../shared/ui-languages'
 
@@ -23,6 +24,9 @@ export const CONVERSATION_DENSITIES = ['comfortable', 'compact'] as const
 // auto: the project's own icon, else its letters; folder: the folder in its colour, as before letters.
 export const PROJECT_ICON_STYLES = ['auto', 'letters', 'folder'] as const
 export const CONVERSATION_KINDS = ['all', 'conversations', 'discussions', 'tasks'] as const
+// The permission modes a plan can be carried out in, in the order the menu offers them.
+export const PLAN_RUN_MODES = ['auto', 'acceptEdits', 'ask', 'bypass'] as const
+const PlanRunMode = z.enum(PLAN_RUN_MODES)
 export const TASK_SORTS = ['recent', 'created', 'title'] as const
 
 const IslandPreference = z.enum(['off', 'requests', 'always'])
@@ -172,6 +176,9 @@ export const Preferences = z.object({
   // Follow the list's sort until a separate order is chosen for the archive.
   archivedConversationSort: ConversationSort.nullable().catch(null),
   archivedConversationsOpen: z.boolean().catch(true),
+  // The permission mode a plan is carried out in, as last picked, on whichever host; where the plan's
+  // agent there lacks it, auto, then accepting edits (ChatPlan).
+  planRunMode: PlanRunMode.catch('auto'),
   // On, a group chat's first round shows its independent answers side by side, for comparing them.
   discussionSideBySide: z.boolean().catch(false),
   // What an agent's reply in another language is translated into, and whether that happens as it
@@ -236,6 +243,16 @@ export function parsePreferences(saved: unknown): Preferences {
   return parsed.success ? parsed.data : Preferences.parse({})
 }
 
+// Unreadable, it is empty: what this window holds replaces it.
+function storedRecord(): object {
+  try {
+    const stored: unknown = JSON.parse(localStorage.getItem(PREFERENCES_KEY) ?? '{}')
+    return typeof stored === 'object' && stored !== null && !Array.isArray(stored) ? stored : {}
+  } catch {
+    return {}
+  }
+}
+
 // Each field falls back on its own, so one bad or outdated value never resets the rest.
 function load(): Preferences {
   let saved: unknown = {}
@@ -262,7 +279,28 @@ function load(): Preferences {
 // What each preference is before the user changes it, for a setting's 恢复默认.
 export const DEFAULT_PREFERENCES: Preferences = Preferences.parse({})
 
-export const usePreferences = create<Preferences>()(() => load())
+// For a while each host kept its own planRunMode. Taken once, from the host that had what was saved
+// before there were several, else the first that has one, and removed there: that says it was taken.
+function takePlanRunMode(): Partial<Preferences> {
+  const held = savedOfEachHost(HOST_PREFERENCES_ITEM).filter(({ value }) => 'planRunMode' in value)
+  const taken = held.flatMap(({ value }) => {
+    const mode = PlanRunMode.safeParse(Reflect.get(value, 'planRunMode'))
+    return mode.success ? [{ planRunMode: mode.data }] : []
+  })[0] ?? {}
+  if (held.length === 0) return taken
+  try {
+    localStorage.setItem(PREFERENCES_KEY, JSON.stringify({ ...storedRecord(), ...taken }))
+    for (const { key, value } of held) localStorage.setItem(key, JSON.stringify(Object.fromEntries(Object.entries(value).filter(([name]) => name !== 'planRunMode'))))
+  } catch {
+    // Storage full or blocked: taken again next time.
+  }
+  return taken
+}
+
+export const usePreferences = create<Preferences>()(() => {
+  const taken = takePlanRunMode()
+  return { ...load(), ...taken }
+})
 
 let syncingFromStorage = false
 
@@ -294,14 +332,7 @@ usePreferences.subscribe((preferences, previous) => {
   const changed = Object.fromEntries(Object.entries(preferences).filter(([key, value]) => value !== Reflect.get(previous, key)))
   if (Object.keys(changed).length === 0) return
   try {
-    let stored: unknown = {}
-    try {
-      stored = JSON.parse(localStorage.getItem(PREFERENCES_KEY) ?? '{}')
-    } catch {
-      // Unreadable: what this window holds replaces it.
-    }
-    const base = typeof stored === 'object' && stored !== null && !Array.isArray(stored) ? stored : {}
-    localStorage.setItem(PREFERENCES_KEY, JSON.stringify({ ...base, ...changed }))
+    localStorage.setItem(PREFERENCES_KEY, JSON.stringify({ ...storedRecord(), ...changed }))
   } catch {
     // Storage full or blocked: the change still applies for this session.
   }

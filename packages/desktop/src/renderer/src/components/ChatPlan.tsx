@@ -14,7 +14,8 @@ import { ChatPicker } from './ChatPicker'
 import { SchedulePicker } from './SchedulePicker'
 import { useCore, usePlanModesSupported, useSchedulesSupported, usePerform, useHostKey } from '../core-store'
 import { useWindow } from '../window-store'
-import { setHostPreference, useHostPreferences, type HostPreferences } from '../host-preferences'
+import { planRunMode, type PlanRunMode as RunMode } from '../plan-run-mode'
+import { PLAN_RUN_MODES, setPreference, usePreferences } from '../preferences'
 import { ContextMenu, type MenuPoint } from './ContextMenu'
 import { CheckIcon, ChevronDownIcon, CopyIcon, DownloadIcon } from './icons'
 import { createSchedule } from '../schedules'
@@ -53,9 +54,6 @@ const RESOLUTION: Record<NonNullable<PlanItem['resolution']>, string> = localize
   cancelled: t('ChatPlan.notExecuted')
 }))
 
-// The permission modes a plan can be carried out in, in the order the menu offers them.
-type RunMode = HostPreferences['planRunMode']
-const RUN_MODES: readonly RunMode[] = ['auto', 'acceptEdits', 'ask', 'bypass']
 const RUN_MODE: Record<RunMode, { label: string; hint: string }> = localized(() => ({
   auto: { label: t('ChatPlan.automaticMode'), hint: t('ChatPlan.runSafeActionsDirectlyAskBeforeRiskyOnes') },
   acceptEdits: { label: t('ChatPlan.acceptEditsAutomatically'), hint: t('ChatPlan.editFilesDirectlyAskBeforeRunningCommands') },
@@ -64,7 +62,7 @@ const RUN_MODE: Record<RunMode, { label: string; hint: string }> = localized(() 
 }))
 
 function isRunMode(mode: string): mode is RunMode {
-  return RUN_MODES.some((each) => each === mode)
+  return PLAN_RUN_MODES.some((each) => each === mode)
 }
 
 function status(plan: PlanItem): string {
@@ -78,7 +76,6 @@ function status(plan: PlanItem): string {
 // The execute button's mode: the one picked last, where the stage offers it; otherwise auto, then
 // accepting edits. The arrow beside it opens the others the stage offers.
 function RunModeButton({ modes, mode, disabled, onRun, agent }: { modes: readonly RunMode[]; mode: RunMode; disabled: boolean; onRun: () => void; agent: AgentKind }) {
-  const host = useHostKey()
   const arrow = useRef<HTMLButtonElement>(null)
   const [at, setAt] = useState<MenuPoint | null>(null)
   const close = useCallback(() => setAt(null), [])
@@ -111,7 +108,7 @@ function RunModeButton({ modes, mode, disabled, onRun, agent }: { modes: readonl
               aria-checked={each === mode}
               className="menu-item plan-run-mode"
               onClick={() => {
-                setHostPreference(host, 'planRunMode', each)
+                setPreference('planRunMode', each)
                 close()
               }}
             >
@@ -173,9 +170,7 @@ export function ChatPlanCard({ conversationId, item, modes }: { conversationId: 
   const schedulable = useSchedulesSupported() && agentDescriptor(agent).capabilities.unattended && !fenced && !savePlan && !routine
   const offeredRunModes = item.runModes ?? modes
   const nativeRunMode = offeredRunModes.length === 1 && offeredRunModes[0] === 'workspace-write' ? 'workspace-write' : null
-  const runModes = RUN_MODES.filter((mode) => offeredRunModes.includes(mode))
-  const picked = useHostPreferences((s) => s.planRunMode)
-  const runMode: RunMode = runModes.includes(picked) ? picked : runModes.includes('auto') ? 'auto' : runModes[0] ?? 'ask'
+  const { modes: runModes, mode: runMode } = planRunMode(usePreferences((s) => s.planRunMode), offeredRunModes)
   const modesSupported = usePlanModesSupported() && (runModes.length > 0 || nativeRunMode !== null)
   const choices: PlanChoice[] = squadStart ? (savePlan ? ['squad', 'save', 'revise', 'stop'] : ['squad', 'revise', 'stop']) : savePlan ? ['save', 'revise', 'stop'] : modesSupported ? ['run', 'revise', 'stop'] : ['allow', 'allowForSession', 'revise', 'stop']
   // Only an untouched card follows a new default. Never substitute another action on Enter.

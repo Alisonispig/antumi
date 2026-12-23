@@ -26,6 +26,8 @@ const THIS_COMPUTERS = [
   'wallpaper',
   // The look of the lines; the model that writes them is a host's (danmakuModel).
   'danmaku',
+  // A mode every host's agents have or fall back from, picked once for all of them.
+  'planRunMode',
   // Which guides this computer's user has been through, not what a host has installed.
   'featureTourSeen', 'guideSeen', 'setup',
   // An app installed here.

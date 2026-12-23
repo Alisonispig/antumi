@@ -23,7 +23,9 @@ beforeEach(() => {
       if (full) throw new Error('quota exceeded')
       storage.set(key, value)
     },
-    removeItem: (key: string) => { storage.delete(key) }
+    removeItem: (key: string) => { storage.delete(key) },
+    key: (index: number) => [...storage.keys()][index] ?? null,
+    get length() { return storage.size }
   })
   vi.stubGlobal('window', { addEventListener: events.addEventListener.bind(events), matchMedia: () => ({ matches: false, addEventListener() {} }) })
 })
@@ -125,6 +127,49 @@ describe('values from when there was one host', () => {
     expect(window.of('local').getState().projectNames).toEqual({ [PROJECT]: 'Shop' })
     window.setHostPreference('local', 'projectNames', { [PROJECT]: 'Store' })
     expect(window.of('local').getState().projectNames).toEqual({ [PROJECT]: 'Store' })
+  })
+})
+
+// Each host had its own for a while.
+describe('the mode plans are carried out in', () => {
+  const record = (mode: string) => JSON.stringify({ planRunMode: mode, projectNames: { [PROJECT]: 'Shop' } })
+  const shown = async () => {
+    vi.resetModules()
+    return (await import('./preferences')).usePreferences.getState().planRunMode
+  }
+
+  it('is taken from the host that had what was saved before there were several', async () => {
+    storage.set('antumi.host-heir', TWO)
+    storage.set(OLD, JSON.stringify({ planRunMode: 'auto', theme: 'dark' }))
+    storage.set(`antumi.host:${ONE}:preferences`, record('bypass'))
+    storage.set(`antumi.host:${TWO}:preferences`, record('ask'))
+    expect(await shown()).toBe('ask')
+    expect(JSON.parse(storage.get(OLD) ?? '')).toMatchObject({ planRunMode: 'ask', theme: 'dark' })
+    expect([saved(ONE), saved(TWO)]).toEqual([{ projectNames: { [PROJECT]: 'Shop' } }, { projectNames: { [PROJECT]: 'Shop' } }])
+  })
+
+  it('is taken from the first host that has one where that one has none', async () => {
+    storage.set('antumi.host-heir', TWO)
+    storage.set(`antumi.host:${TWO}:preferences`, '{}')
+    storage.set(`antumi.host:${BOX}:preferences`, record('no such mode'))
+    storage.set(`antumi.host:${ONE}:preferences`, record('acceptEdits'))
+    expect(await shown()).toBe('acceptEdits')
+  })
+
+  it('is taken once, and is the one picked since after that', async () => {
+    storage.set(`antumi.host:${ONE}:preferences`, record('ask'))
+    expect(await shown()).toBe('ask')
+    const { setPreference } = await import('./preferences')
+    setPreference('planRunMode', 'bypass')
+    expect(await shown()).toBe('bypass')
+  })
+
+  it('stays as it was for one who never had several, and is used where storage is full', async () => {
+    storage.set(OLD, JSON.stringify({ planRunMode: 'acceptEdits' }))
+    expect(await shown()).toBe('acceptEdits')
+    storage.set(`antumi.host:${ONE}:preferences`, record('ask'))
+    full = true
+    expect(await shown()).toBe('ask')
   })
 })
 
