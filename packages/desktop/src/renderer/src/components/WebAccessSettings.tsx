@@ -13,6 +13,7 @@ import { CopyButton } from './CopyButton'
 import { SettingsGroup, SettingsRow, Toggle } from './SettingsControls'
 import { GlobeIcon, MonitorIcon } from './icons'
 import { coreOf } from '../hosts'
+import { useHostPlace } from '../host-place'
 
 // 设置 → 网页访问 (docs/WEB.md). The desktop decides who may sign in; a browser sees only its own sign-in.
 
@@ -53,6 +54,7 @@ export function webStateText(status: WebAccessStatus, sending: boolean): string 
 }
 
 export function WebAccessPanel({ status, onStatus }: { status: WebAccessStatus; onStatus: SetStatus }) {
+  const at = useHostPlace()
   const perform = usePerform()
   const host = useHostKey()
   const [where, setWhere] = useState<RemoteBackend | null>(null)
@@ -62,7 +64,7 @@ export function WebAccessPanel({ status, onStatus }: { status: WebAccessStatus; 
       <SettingsGroup title={t('WebAccess.title')} icon={<GlobeIcon />}>
         <SettingsRow
           label={t('WebAccess.allow')}
-          description={<>{t('WebAccess.allowDescription')}<span className="web-access-warning">{t('WebAccess.warning')}</span></>}
+          description={<>{t('WebAccess.allowDescription', at)}<span className="web-access-warning">{t('WebAccess.warning')}</span></>}
           control={(labelId) => <Toggle labelId={labelId} checked={status.enabled} onChange={(enabled) => void perform((rpc) => rpc.call('web.setEnabled', { enabled })).then(onStatus)} />}
         />
         {status.enabled && <StateRow status={status} elsewhere={where !== null} />}
@@ -71,7 +73,7 @@ export function WebAccessPanel({ status, onStatus }: { status: WebAccessStatus; 
         {status.lanProxy !== undefined && (
           <SettingsRow
             label={t('WebAccess.lanProxy')}
-            description={<>{t('WebAccess.lanProxyDescription')}<span className="web-access-warning">{t('WebAccess.lanProxyWarning')}</span></>}
+            description={<>{t('WebAccess.lanProxyDescription', at)}<span className="web-access-warning">{t('WebAccess.lanProxyWarning', at)}</span></>}
             control={(labelId) => <Toggle labelId={labelId} checked={status.lanProxy === true} onChange={(enabled) => void perform((rpc) => rpc.call('web.setLanProxy', { enabled })).then(onStatus)} />}
           />
         )}

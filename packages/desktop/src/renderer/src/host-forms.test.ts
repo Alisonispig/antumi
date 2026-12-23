@@ -86,5 +86,7 @@ it('says it of a task too', () => {
 
 it('keeps an issue on the computer it was found on', () => {
   useWindow.setState({ conversationDraftIssue: { provider: 'jira', instance: 'default', source: 'Jira', key: 'A-1', title: 'Issue', url: 'https://jira.example.com/A-1' } })
-  expect(draftPage().match(chooser)?.[0]).toContain('disabled')
+  const locked = draftPage().match(chooser)?.[0]
+  expect(locked).toContain('disabled')
+  expect(locked).toContain('title="This issue’s source is set up on box, so it’s worked on there."')
 })

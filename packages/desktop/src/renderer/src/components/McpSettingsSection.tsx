@@ -10,6 +10,7 @@ import { SettingsEmptyState } from './SettingsEmptyState'
 import { PluginOriginPill } from './PluginOriginPill'
 import { DownloadIcon, PlugIcon } from './icons'
 import { coreOf } from '../hosts'
+import { useHostPlace } from '../host-place'
 
 // The agents a server can be handed to, as their descriptors say.
 const TAKERS = AGENT_KINDS.filter((kind) => agentDescriptor(kind).capabilities.userMcp)
@@ -102,6 +103,7 @@ function AgentChoices({ value, onChange, disabled = [] }: { value: readonly Agen
 }
 
 function ServerForm({ initial, onDone }: { initial: Draft; onDone: (saved: string | null) => void }) {
+  const at = useHostPlace()
   const perform = usePerform()
   const [draft, setDraft] = useState(initial)
   const [json, setJson] = useState<string | null>(null)
@@ -196,7 +198,7 @@ function ServerForm({ initial, onDone }: { initial: Draft; onDone: (saved: strin
           </span>
         ))}
         <span><button type="button" className="button ghost" onClick={() => set({ secrets: [...draft.secrets, { key: '', value: '', stored: false }] })}>{t('McpSettingsSection.add', { kind: draft.type === 'stdio' ? 'env' : 'headers' })}</button></span>
-        <span className="chat-command-hint">{t('McpSettingsSection.valuesAreStoredOnlyInAntumiSLocal')}</span>
+        <span className="chat-command-hint">{t('McpSettingsSection.valuesAreStoredOnlyInAntumiSLocal', at)}</span>
       </div>
       <div className="chat-command-field">
         <span>{t('McpSettingsSection.shareWithAgents')}</span>

@@ -50,6 +50,7 @@ import { AgentChannelThreads } from './AgentChannelThreads'
 import { groupSections } from '../agent-groups'
 import './agent-profile-editor.css'
 import { coreOf, hostKeys } from '../hosts'
+import { useHostPlace, type HostPlace } from '../host-place'
 
 // A skill as the checklist names it, and the skills of each repository as its groups.
 const skillId = (ref: SkillRef) => `${ref.repo}/${ref.skill}`
@@ -84,7 +85,7 @@ function openChannelRunText(fields: Parameters<typeof openChannelRun>[0]): strin
 
 export type ProfileEditorSection = AgentPageSection
 
-function markdownWarningText(warning: AgentProfileMarkdownWarning): string {
+function markdownWarningText(warning: AgentProfileMarkdownWarning, at: HostPlace): string {
   if (warning.kind === 'truncated') {
     const field = warning.field === 'name' ? t('AgentProfiles.name')
       : warning.field === 'description' ? t('ProfileEditor.when')
@@ -93,8 +94,8 @@ function markdownWarningText(warning: AgentProfileMarkdownWarning): string {
       : 'MCP'
     return t('AgentMarkdown.warningTruncated', { field, limit: warning.limit })
   }
-  if (warning.kind === 'unmatched-skills') return t('AgentMarkdown.warningUnmatchedSkills', { names: warning.names.join(', ') })
-  return t('AgentMarkdown.warningUnmatchedMcp', { names: warning.names.join(', ') })
+  if (warning.kind === 'unmatched-skills') return t('AgentMarkdown.warningUnmatchedSkills', { ...at, names: warning.names.join(', ') })
+  return t('AgentMarkdown.warningUnmatchedMcp', { ...at, names: warning.names.join(', ') })
 }
 
 // A setting's name with a line under it saying what it is, and its control at the row's end.
@@ -121,6 +122,7 @@ function ListRow({ label, hint, value, warn, open = false, children }: { label: 
 // a new profile goes in; the form has no group field, and saving an existing profile keeps its own.
 // drafted: the user's words a new agent's draft came from (agentProfiles.draft).
 export function AgentProfileEditor({ profile, seed, template, copyFrom, imported, drafted = null, draftKey, onCancel, initialSection, groupId = null, onSaved }: { profile: AgentProfile | null; seed: AgentProfileFields | null; template: AgentProfileTemplate | null; copyFrom?: string | null; imported?: { sourceName: string | null; warnings: readonly AgentProfileMarkdownWarning[] } | null; drafted?: string | null; draftKey?: string; onCancel?: () => void; initialSection?: ProfileEditorSection; groupId?: string | null; onSaved: (profile: AgentProfile) => void }) {
+  const at = useHostPlace()
   const host = useHostKey()
   const perform = usePerform()
   const away = useHostAway() !== null
@@ -570,7 +572,7 @@ export function AgentProfileEditor({ profile, seed, template, copyFrom, imported
     <div hidden={section !== 'config'} className="profile-editor-basics">
       {imported && <div className="agent-template-origin">
         <strong>{imported.sourceName ? t('AgentMarkdown.fromFile', { name: imported.sourceName }) : t('AgentMarkdown.fromMarkdown')}</strong>
-        {imported.warnings.length > 0 && <ul>{imported.warnings.map((warning, index) => <li key={index}>{markdownWarningText(warning)}</li>)}</ul>}
+        {imported.warnings.length > 0 && <ul>{imported.warnings.map((warning, index) => <li key={index}>{markdownWarningText(warning, at)}</li>)}</ul>}
       </div>}
       <div className="squad-field">
         <div className="profile-editor-field-head"><label htmlFor={`${formId}-name`} className="profile-editor-label">{t('AgentProfiles.name')}</label>
@@ -590,7 +592,7 @@ export function AgentProfileEditor({ profile, seed, template, copyFrom, imported
           <span title={drafted}>{t('ProfileEditor.fromDescription', { text: drafted })}</span>
           {draftSupported && <button type="button" className="button ghost" disabled={redrafting.asking} onClick={() => void redraft()}>{redrafting.asking ? <><Spinner />{t('ProfileEditor.redrafting')}</> : <><RefreshIcon />{t('ProfileEditor.redraft')}</>}</button>}
         </div>}
-        {redrafting.failure && <p className="modal-error" role="alert">{redrafting.failure.unsupported ? t('AgentDraft.unsupported') : t('AgentDraft.failed', { detail: redrafting.failure.detail })}</p>}
+        {redrafting.failure && <p className="modal-error" role="alert">{redrafting.failure.unsupported ? t('AgentDraft.unsupported', at) : t('AgentDraft.failed', { detail: redrafting.failure.detail })}</p>}
         {template && <p className="profile-editor-origin">{t('ProfileEditor.fromTemplate', { name: template.name })}</p>}
       </div>
       {!creating && whenField}

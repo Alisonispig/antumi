@@ -91,6 +91,7 @@ import { StorageSettings, useAttachmentSweepSupported } from './StorageSettings'
 import { BackendLocationSettings } from './BackendLocationSettings'
 import { useBackendLocationShown } from '../backend-location-state'
 import { useChoosesHost } from '../host-choice'
+import { useHostPlace, type HostPlace } from '../host-place'
 import { HostScope, useHostKeys } from '../host-scope'
 import { ConfigurationHostMark, ConfigurationHostPicker } from './HostPicker'
 import { HostAway, useEditorOpen, useHostAway } from './HostAway'
@@ -204,6 +205,7 @@ function GeneralAndStorageSettings() {
 // The model one agent does small jobs with: its cheapest by default, which the first option names, or
 // one the user picked from its catalog.
 function QuickModelPicker({ agent }: { agent: AgentKind }) {
+  const at = useHostPlace()
   const host = useHostKey()
   const perform = usePerform()
   const [providerId, setProviderId] = useState<string | null>(null)
@@ -244,7 +246,7 @@ function QuickModelPicker({ agent }: { agent: AgentKind }) {
       <AgentIcon agent={agent} />
       <span className="quick-model-agent">{agentLabel(agent)}</span>
       <ModelRoutePicker
-        providers={hasProviders ? providerOptions(agent, providers, providerId) : []}
+        providers={hasProviders ? providerOptions(agent, providers, providerId, at) : []}
         provider={providerId ?? ''}
         onProvider={(next) => setProviderId(next || null)}
         onManage={hasProviders ? () => setSettingsOpen(true, 'model-providers') : undefined}
@@ -839,6 +841,8 @@ type SettingsPanel = {
   id: string
   title: string
   description?: string
+  // In its place where the settings shown are another computer's, for one that says where it is.
+  descriptionThere?: (host: string) => string
   keywords?: readonly string[]
   Body: (props: { selectedId: string; onSelect: (id: string) => void }) => ReactElement
   grouped?: true
@@ -1100,6 +1104,7 @@ const BACKEND_SECTION: Section = localized(() => ({
   group: t('ChatFontPicker.other'),
   title: t('HostChoice.backend'),
   description: t('HostChoice.backendDescription'),
+  descriptionThere: (host) => t('HostChoice.backendDescriptionThere', { host }),
   keywords: ['core', 'git', t('SettingsPage.connection'), t('SettingsPage.environment')],
   Icon: PlugIcon,
   Body: BackendRows
@@ -1261,6 +1266,7 @@ const SESSION_IMPORT_PANEL: NonNullable<Section['action']> = localized(() => ({
   id: 'session-import',
   title: t('SettingsPage.sessionImport'),
   description: t('SettingsPage.sessionImportDescription'),
+  descriptionThere: (host) => t('SettingsPage.sessionImportDescriptionThere', { host }),
   keywords: [t('SettingsPage.sessionImport'), t('SettingsPage.import'), t('BrowserPanel.conversation'), t('SettingsPage.terminal'), 'import', 'session', 'resume', 'terminal', 'cli', ...AGENT_KINDS],
   back: t('SettingsPage.backToConversations'),
   Body: SessionImportSettings
@@ -1352,6 +1358,7 @@ const MOBILE_SECTION: Section = localized(() => ({
   group: t('SettingsPage.integrations'),
   title: t('MobileSettings.title'),
   description: t('MobileSettings.description'),
+  descriptionThere: (host) => t('MobileSettings.descriptionThere', { host }),
   keywords: ['微信', 'WeChat', 'iLink', 'phone', 'mobile', 'android', '鸿蒙', 'HarmonyOS', 'iPhone', 'Tailscale', 'WireGuard', 'Wi-Fi', 'ntfy', '手机', '配对', '二维码', '推送', '中转', '服务器', t('MobileSettings.addPhone'), t('MobileSettings.push'), t('MobileSettings.port'), t('MobileSettings.ways'), t('MobileSettings.extraHosts')],
   Icon: PhoneIcon,
   Body: MobileSettings,
@@ -1365,6 +1372,7 @@ const WEB_ACCESS_SECTION: Section = localized(() => ({
   group: t('SettingsPage.integrations'),
   title: t('WebAccess.title'),
   description: t('WebAccess.description'),
+  descriptionThere: (host) => t('WebAccess.descriptionThere', { host }),
   keywords: ['web', 'browser', 'remote', 'https', 'Tailscale', 'SSH', 'Caddy', 'nginx', 'proxy', '网页', '浏览器', '远程', '反向代理', '登录', t('WebAccess.origins'), t('WebAccess.createLink'), t('WebAccess.browsers')],
   Icon: GlobeIcon,
   Body: WebAccessSettings,
@@ -1406,7 +1414,10 @@ function sourcesSection(sources: readonly SourceDescriptor[], away: boolean): Se
   }]
 }
 
+const descriptionAt = (panel: SettingsPanel | undefined, { place, host }: HostPlace) => (place === 'there' ? panel?.descriptionThere?.(host) : undefined) ?? panel?.description
+
 export function SettingsPage() {
+  const at = useHostPlace()
   useOccludesBrowser()
   const language = useLocale((state) => state.language)
   const sidebarWidth = usePreferences((p) => p.sidebarWidth)
@@ -1640,7 +1651,7 @@ export function SettingsPage() {
                     </button>
                   )}
                 </div>
-                <p>{danmakuSelected ? t('Danmaku.description') : panel?.description ?? active.description}</p>
+                <p>{danmakuSelected ? t('Danmaku.description') : descriptionAt(panel, at) ?? descriptionAt(active, at)}</p>
               </header>
               {!actionOpen && active.tabs && active.tabs.length > 1 && selectedId && (
                 <div className="settings-panel-tabs">

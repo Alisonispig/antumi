@@ -46,6 +46,7 @@ import { useHostMarks, type HostMarks } from '../host-marks'
 import { HostMark, Mark, RowHostMark } from './HostMark'
 import { coreOf, hostOf } from '../hosts'
 import type { HostKey } from '../../../shared/backend-location'
+import { useHostPlace } from '../host-place'
 
 const KIND_ICON = { task: BoardIcon, conversation: ChatIcon, squad: SquadIcon, routine: RefreshIcon, schedule: ClockIcon }
 const KIND_LABEL = localized(() => ({ task: t('GitInspector.task'), conversation: t('BrowserPanel.conversation'), squad: t('NewTaskDialog.developmentSquad'), routine: t('OverviewView.routines'), schedule: t('OverviewView.schedules') }))
@@ -474,6 +475,7 @@ function TodoProjectGroupView({ group, now, batch, expanded, onToggleExpand }: {
 // Before there is any work here, the work already under way in a terminal, to go on with. Not while
 // the setup guide offers the same.
 function ResumablePanel() {
+  const at = useHostPlace()
   const host = useHostKey()
   const blank = useCore((s) => Object.keys(s.tasks).length === 0 && Object.keys(s.conversations).length === 0)
   const environment = useCore((s) => s.environment)
@@ -487,7 +489,7 @@ function ResumablePanel() {
   if (!shown.length) return null
   return (
     <Panel title={t('ResumableSessions.title')} count={count}>
-      <p className="resumable-note">{resumableSummary(count, agents)}</p>
+      <p className="resumable-note">{resumableSummary(count, agents, at)}</p>
       <ResumableSessionList sessions={shown} />
       {count > shown.length && <div className="resumable-more">
         <button type="button" className="link-button" onClick={() => openHostSettings(host, 'session-import')}>{t('ResumableSessions.viewAll')}</button>

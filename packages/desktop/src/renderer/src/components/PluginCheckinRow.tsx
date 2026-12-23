@@ -7,6 +7,7 @@ import { checkinLook, checkinOn, receivePluginCheckins, usePluginCheckins, type 
 import type { ShownPluginQuota } from '../plugin-quotas'
 import { Spinner } from './Spinner'
 import type { HostKey } from '../../../shared/backend-location'
+import { useHostPlace } from '../host-place'
 
 const ACTIONS = { enable: 'PluginCheckin.enable', claim: 'PluginCheckin.claim', inspect: 'PluginCheckin.inspect' } as const satisfies Record<CheckinAction, string>
 
@@ -18,6 +19,7 @@ export function ignoreHeldKey(event: KeyboardEvent): void {
 // The daily check-in of a plugin's quota, under its balance: in the status bar's card and in the
 // settings alike. actions: false while the card is only hovered.
 export function PluginCheckinRow({ quota, checkin, place, actions = true, onManage }: { quota: ShownPluginQuota; checkin: PluginCheckin; place: 'card' | 'settings'; actions?: boolean; onManage?: () => void }) {
+  const at = useHostPlace()
   const host = useHostKey()
   const perform = usePerform()
   const { plugin, id, dayEndsAt, revision } = checkin
@@ -28,7 +30,7 @@ export function PluginCheckinRow({ quota, checkin, place, actions = true, onMana
   const [asking, setAsking] = useState<string | null>(null)
   const [working, setWorking] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const look = checkinLook(checkin, quota.identity, Date.now())
+  const look = checkinLook(checkin, quota.identity, Date.now(), at)
   const confirming = actions && look.action === 'enable' && asking === revision
 
   const run = async (call: (rpc: RpcConnection) => Promise<unknown>) => {

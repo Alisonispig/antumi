@@ -14,6 +14,7 @@ import { t, tr } from '../i18n'
 import { SettingsGroup } from './SettingsControls'
 import { ArrowUpIcon, DownloadIcon } from './icons'
 import { labelValue } from '../text-punctuation'
+import { useHostPlace, type HostPlace } from '../host-place'
 
 const CATEGORIES: readonly ConfigTransferCategory[] = ['agents', 'squads', 'discussionPresets', 'chatCommands', 'modelProviders', 'mcpServers']
 const CATEGORY_LABEL = {
@@ -29,9 +30,9 @@ const ACTION_LABEL = {
   update: 'ConfigTransfer.actionUpdate',
   conflict: 'ConfigTransfer.actionConflict'
 } as const
-function skipReasonLabel(reason: string): string {
+function skipReasonLabel(reason: string, at: HostPlace): string {
   switch (reason) {
-    case 'conflict-kept': return t('ConfigTransfer.skipConflictKept')
+    case 'conflict-kept': return t('ConfigTransfer.skipConflictKept', at)
     case 'path-missing': return t('ConfigTransfer.skipPathMissing')
     default: return t('ConfigTransfer.skipOther')
   }
@@ -50,6 +51,7 @@ export function previewCounts(items: readonly ConfigTransferPreviewItem[]) {
 }
 
 export function ConfigTransferSettings() {
+  const at = useHostPlace()
   const host = useHostKey()
   const [categories, setCategories] = useState<ConfigTransferCategory[]>([...CATEGORIES])
   const [busy, setBusy] = useState<'export' | 'preview' | 'import' | 'folder' | null>(null)
@@ -140,7 +142,7 @@ export function ConfigTransferSettings() {
   const pick = async (path: ConfigTransferPreview['paths'][number]) => {
     if (busy) return
     setBusy('folder')
-    const picked = await pickFolder(host, undefined, t('ConfigTransfer.pathsTitle')).catch(() => null)
+    const picked = await pickFolder(host, undefined, t('ConfigTransfer.pathsTitle', at)).catch(() => null)
     setBusy(null)
     if (picked) setPaths((current) => ({ ...current, [path.path]: picked }))
   }
@@ -195,7 +197,7 @@ export function ConfigTransferSettings() {
       </SettingsGroup>
 
       <SettingsGroup title={t('ConfigTransfer.importTitle')} icon={<DownloadIcon />}>
-        <p className="settings-note">{t('ConfigTransfer.importHint')}</p>
+        <p className="settings-note">{t('ConfigTransfer.importHint', at)}</p>
         <input
           ref={fileRef}
           id={fileId}
@@ -251,7 +253,7 @@ export function ConfigTransferSettings() {
                       <div className="config-transfer-conflict">
                         <label className="mcp-agent">
                           <input type="radio" checked={(conflicts[key] ?? 'keep') === 'keep'} onChange={() => setConflicts((current) => ({ ...current, [key]: 'keep' }))} />
-                          {t('ConfigTransfer.keepLocal')}
+                          {t('ConfigTransfer.keepLocal', at)}
                         </label>
                         <label className="mcp-agent">
                           <input type="radio" checked={conflicts[key] === 'overwrite'} onChange={() => setConflicts((current) => ({ ...current, [key]: 'overwrite' }))} />
@@ -265,21 +267,21 @@ export function ConfigTransferSettings() {
             </ul>
             {preview.paths.length > 0 && (
               <div className="config-transfer-paths">
-                <p className="settings-note">{t('ConfigTransfer.pathsTitle')}</p>
+                <p className="settings-note">{t('ConfigTransfer.pathsTitle', at)}</p>
                 {preview.paths.map((path) => {
                   const key = `${path.category}:${path.sourceId}:${path.path}`
                   return (
                     <div key={key} className="config-transfer-path">
                       <div className="settings-row-text">
                         <span className="settings-row-label mono">{path.path}</span>{' '}
-                        <span className="settings-row-description">{t(CATEGORY_LABEL[path.category])} · {path.ownerName} · {path.known ? t('ConfigTransfer.pathKnown') : t('ConfigTransfer.pathUnknown')}</span>
+                        <span className="settings-row-description">{t(CATEGORY_LABEL[path.category])} · {path.ownerName} · {path.known ? t('ConfigTransfer.pathKnown', at) : t('ConfigTransfer.pathUnknown', at)}</span>
                         {path.blankEffect && <span className="settings-row-description warning"> · {path.blankEffect}</span>}
                       </div>
                       <div className="settings-inline-actions">
                         <input
                           className="input mono"
                           value={Object.hasOwn(paths, path.path) ? paths[path.path] : ''}
-                          placeholder={t('ConfigTransfer.pathPlaceholder')}
+                          placeholder={t('ConfigTransfer.pathPlaceholder', at)}
                           onChange={(event) => setPaths((current) => ({ ...current, [path.path]: event.target.value }))}
                           disabled={busy !== null}
                           spellCheck={false}
@@ -314,7 +316,7 @@ export function ConfigTransferSettings() {
             {result.notes.map((note, index) => <p key={`${note.code}-${index}`} className="settings-note warning">{note.message}</p>)}
             {result.skipped.map((item) => (
               <p key={`skip:${item.category}:${item.sourceId}`} className="settings-note">
-                {labelValue(`${t(CATEGORY_LABEL[item.category])} · ${item.name ?? item.sourceId}`, skipReasonLabel(item.reason))}
+                {labelValue(`${t(CATEGORY_LABEL[item.category])} · ${item.name ?? item.sourceId}`, skipReasonLabel(item.reason, at))}
               </p>
             ))}
             {result.failed.map((item) => <p key={`fail:${item.category}:${item.sourceId}`} className="settings-note warning">{labelValue(`${t(CATEGORY_LABEL[item.category])} · ${item.name ?? item.sourceId}`, item.error)}</p>)}

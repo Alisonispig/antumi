@@ -7,6 +7,7 @@ import { openConversationDraft, useCore, useHostKey } from '../core-store'
 import { useInstalledAgents } from '../installed-agents'
 import { useHostPreferences } from '../host-preferences'
 import { t } from '../i18n'
+import { useHostPlace } from '../host-place'
 import { BookIcon, BugIcon, ClockIcon, CloseIcon, DocumentIcon, FileChangesIcon, GlobeIcon, MergeIcon, PenLineIcon, PlusIcon, PulseIcon, SearchIcon, SparkIcon, WarningIcon } from './icons'
 import { Segmented } from './SettingsControls'
 import { Spinner } from './Spinner'
@@ -27,6 +28,7 @@ export function AgentProfileTemplatesDialog({ description, onDescriptionChange, 
   onImportMarkdown?: () => void
   onClose: () => void
 }) {
+  const at = useHostPlace()
   const host = useHostKey()
   useOccludesBrowser()
   const dialog = useRef<HTMLDialogElement>(null)
@@ -75,7 +77,7 @@ export function AgentProfileTemplatesDialog({ description, onDescriptionChange, 
           onKeyDown={(event) => { if ((event.metaKey || event.ctrlKey) && event.key === 'Enter' && !event.nativeEvent.isComposing) { event.preventDefault(); void generate() } }} />
         {drafting.state === 'failed' && <div className="agent-draft-error" role="alert">
           <WarningIcon />
-          <span title={drafting.failure.unsupported ? undefined : drafting.failure.detail}>{drafting.failure.unsupported ? t('AgentDraft.unsupported') : t('AgentDraft.failed', { detail: drafting.failure.detail })}</span>
+          <span title={drafting.failure.unsupported ? undefined : drafting.failure.detail}>{drafting.failure.unsupported ? t('AgentDraft.unsupported', at) : t('AgentDraft.failed', { detail: drafting.failure.detail })}</span>
           {!drafting.failure.unsupported && <button type="button" className="button" onClick={() => void generate()}>{t('AgentDraft.retry')}</button>}
           <button type="button" className="button ghost" onClick={() => choose(onBlank)}>{t('AgentDraft.blankInstead')}</button>
         </div>}

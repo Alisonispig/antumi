@@ -30,6 +30,7 @@ import { executorThere, moveProjects, moveTaskImages, routeThere } from '../host
 import { hostName } from '../host-links'
 import { agentLabel } from '../labels'
 import { createdOn } from '../new-work-host'
+import { useHostPlace } from '../host-place'
 import { ChangedHint, ProjectsHint } from './ChangedHint'
 import { HostPicker } from './HostPicker'
 
@@ -42,6 +43,7 @@ function PaperclipIcon() {
 }
 
 export function NewTaskDialog() {
+  const at = useHostPlace()
   const host = useHostKey()
   const perform = usePerform()
   const submitKey = useShortcutLabel('submit-form')
@@ -305,7 +307,7 @@ export function NewTaskDialog() {
         )}
 
         <div className="new-task-properties">
-          <HostPicker value={host} onChange={(next) => { if (next) void setHost(next) }} label={t('BackendLocation.title')} upOnly size="large" disabled={busy || uploading > 0 || Boolean(sourceDraft)} title={sourceDraft ? t('HostChoice.fixedByIssue') : undefined} />
+          <HostPicker value={host} onChange={(next) => { if (next) void setHost(next) }} label={t('BackendLocation.title')} upOnly size="large" disabled={busy || uploading > 0 || Boolean(sourceDraft)} title={sourceDraft ? t('HostChoice.fixedByIssue', { host: hostName(host) }) : undefined} />
           <ProjectPicker
             projects={repos.map((repoPath) => ({ path: repoPath, worktreePath: null }))}
             onChange={(paths) => { touch('projects'); setRepos(paths) }}
@@ -339,7 +341,7 @@ export function NewTaskDialog() {
             touch('provider')
             if (sourceDraft || moved) setProviderOverrides((known) => ({ ...known, [agent]: provider }))
           }} size="large" placement="below" />}
-          {moved && moved.providerWas !== null && told.provider && agent && !squadId && !profileId && <ChangedHint now={providers.find(({ id }) => id === providerId)?.name ?? t('ProviderPicker.ownAccount')} was={moved.providerWas} />}
+          {moved && moved.providerWas !== null && told.provider && agent && !squadId && !profileId && <ChangedHint now={providers.find(({ id }) => id === providerId)?.name ?? t('ProviderPicker.ownAccount', at)} was={moved.providerWas} />}
           <span className="menu-anchor">
             <button type="button" className="new-task-property-chip" aria-label={t('NewTaskDialog.moreOptions')} aria-haspopup="dialog" aria-expanded={moreOpen} onClick={() => setMoreOpen((open) => !open)}>
               <MoreIcon />

@@ -7,9 +7,11 @@ import { canClaimCheckin, canRetryCheckin, checkinDayChanged, checkinOutcomeText
 import { canOpenCheckinApp, openCheckinApp } from '../desktop-bridge'
 import { agentLabel } from '../labels'
 import { useNow } from '../usage-format'
+import { useHostPlace } from '../host-place'
 import { SettingsRow } from './SettingsControls'
 
 export function AccountCheckinRow({ account }: { account: AgentAccount }) {
+  const at = useHostPlace()
   const host = useHostKey()
   const { agent, id } = account
   const [status, setStatus] = useState<AccountCheckin | null>()
@@ -50,13 +52,13 @@ export function AccountCheckinRow({ account }: { account: AgentAccount }) {
     const result = await claimAccountCheckin(host, agent, id)
     if (signal?.aborted) return
     if (result && result.outcome !== 'failed') setStatus(result.status)
-    setFeedback(checkinOutcomeText(result, agent))
+    setFeedback(checkinOutcomeText(result, agent, at))
     setClaiming(false)
   }
 
   const canClaim = canClaimCheckin(status, now)
   const canRetry = canRetryCheckin(status, now)
-  const text = status === null ? t('AgentAccounts.checkinFailed') : checkinStatusText(status, now, agent)
+  const text = status === null ? t('AgentAccounts.checkinFailed') : checkinStatusText(status, now, agent, at)
   return (
     <SettingsRow
       label={t('AgentAccounts.checkinStatus')}
@@ -76,6 +78,7 @@ export function AccountCheckinRow({ account }: { account: AgentAccount }) {
 // Today's check-in of a single-account agent (Doubao): read only, never claimed here. When the day is
 // open the user opens the app and checks in there.
 export function NativeAccountCheckinRow({ agent }: { agent: AgentKind }) {
+  const at = useHostPlace()
   const host = useHostKey()
   const [status, setStatus] = useState<AccountCheckin | null>()
   const [opening, setOpening] = useState(false)
@@ -128,7 +131,7 @@ export function NativeAccountCheckinRow({ agent }: { agent: AgentKind }) {
     }
   }
 
-  const base = status === null ? t('AgentAccounts.checkinFailed') : checkinStatusText(status, now, agent)
+  const base = status === null ? t('AgentAccounts.checkinFailed') : checkinStatusText(status, now, agent, at)
   const text = status?.state === 'available' ? `${base} · ${t('AgentAccounts.checkinReadOnlyHint', { value1: agentLabel(agent) })}` : base
   const canRetry = status !== undefined && (status === null || status.state === 'error')
   return (

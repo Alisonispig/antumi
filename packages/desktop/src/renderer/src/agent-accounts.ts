@@ -1,9 +1,10 @@
+import { HERE } from './host-place'
 import { t } from './i18n'
 import { DEFAULT_ACCOUNT, type AgentAccount, type AgentAccounts, type AgentKind } from '@antumi/protocol'
 
 // What the user calls an account: their name for it, else who signed in, else which it is.
-export function accountName(account: Pick<AgentAccount, 'id' | 'label' | 'email'>): string {
-  return account.label || account.email || (account.id === DEFAULT_ACCOUNT ? t('AgentAccounts.own') : t('AgentAccounts.unnamed', { value1: account.id }))
+export function accountName(account: Pick<AgentAccount, 'id' | 'label' | 'email'>, at = HERE): string {
+  return account.label || account.email || (account.id === DEFAULT_ACCOUNT ? t('AgentAccounts.own', at) : t('AgentAccounts.unnamed', { value1: account.id }))
 }
 
 export function accountsOf(accounts: AgentAccounts | null, agent: AgentKind): AgentAccount[] {

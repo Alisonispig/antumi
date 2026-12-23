@@ -79,6 +79,9 @@ it('says beside the title whose a section is, this computer\'s too, and nothing 
   expect(box).toMatch(/<h2[^>]*>Accounts<\/h2><span id="settings-host" class="configuration-mark">.*?Computer.*?box/)
   expect(marked(HERE, 'usage')).toMatch(/<h2[^>]*>Quota<\/h2><span id="settings-host" class="configuration-mark">/)
   expect(marked(BOX, 'general')).not.toContain('configuration-mark')
+  // What a section says of itself is of the same computer.
+  expect(marked(BOX, 'git')).toContain('The connection to the backend on box')
+  expect(marked(HERE, 'git')).toContain('this computer’s backend')
   tellHosts(told(HERE), told(BOX, 'off', { on: false }))
   const alone = marked(HERE, 'usage')
   expect(alone).not.toContain('configuration-mark')

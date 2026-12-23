@@ -11,6 +11,7 @@ import { openGuide, setSettingsOpen } from '../window-store'
 import { t } from '../i18n'
 import { canPickFolder, pickFolder } from '../desktop-bridge'
 import { agoText } from '../labels'
+import { useHostPlace, type HostPlace } from '../host-place'
 import { CopyButton } from './CopyButton'
 import { SponsorDialog } from './SponsorDialog'
 import { Segmented, SettingsGroup, SettingsRow, Toggle } from './SettingsControls'
@@ -221,22 +222,24 @@ function localAddresses(status: MobileStatus): string[] {
 }
 
 function WifiRow({ status }: { status: MobileStatus }) {
+  const at = useHostPlace()
   const local = localAddresses(status)
   return (
     <SettingsRow
       label={t('MobileSettings.wifi')}
-      description={t('MobileSettings.wifiDescription')}
+      description={t('MobileSettings.wifiDescription', at)}
       control={() => <span className="muted">{local.length > 0 ? local.join(t('labels.listSeparator')) : t('MobileSettings.wifiNone')}</span>}
     />
   )
 }
 
 function TailscaleRow({ status }: { status: MobileStatus }) {
+  const at = useHostPlace()
   const name = status.addresses.find((address) => address.endsWith('.ts.net'))
   return (
     <SettingsRow
       label={t('MobileSettings.tailscale')}
-      description={t('MobileSettings.tailscaleDescription')}
+      description={t('MobileSettings.tailscaleDescription', at)}
       control={() => name
         ? <span className="mobile-ready">{t('MobileSettings.tailscaleReady', { name })}</span>
         : <a className="button" href="https://tailscale.com/download" target="_blank" rel="noreferrer">{t('MobileSettings.tailscaleDownload')}</a>}
@@ -255,6 +258,7 @@ function relayStateText(relay: MobileRelay): string {
 }
 
 function RelayRow({ relay, onStatus }: { relay: MobileRelay | null; onStatus: (status: MobileStatus | null) => void }) {
+  const at = useHostPlace()
   const [open, setOpen] = useState(false)
   return (
     <>
@@ -262,7 +266,7 @@ function RelayRow({ relay, onStatus }: { relay: MobileRelay | null; onStatus: (s
         label={t('MobileSettings.relay')}
         description={relay && !open
           ? <span className={relay.state === 'failed' ? 'mobile-field-error' : relay.state === 'connected' ? 'mobile-ready' : undefined}>{relayStateText(relay)}</span>
-          : t('MobileSettings.relayDescription')}
+          : t('MobileSettings.relayDescription', at)}
         control={() => (
           <button type="button" className="button" aria-expanded={open} onClick={() => setOpen(!open)}>
             {open ? t('MobileSettings.relayHide') : relay ? t('MobileSettings.relayShow') : t('MobileSettings.relaySetUp')}
@@ -308,6 +312,7 @@ function RelayForm({ relay, onStatus, onDone }: { relay: MobileRelay | null; onS
 }
 
 function RelayPanel({ relay, onStatus }: { relay: MobileRelay | null; onStatus: (status: MobileStatus | null) => void }) {
+  const at = useHostPlace()
   const perform = usePerform()
   const [editing, setEditing] = useState(false)
   const [setup, setSetup] = useState<MobileRelaySetup | null>(null)
@@ -322,7 +327,7 @@ function RelayPanel({ relay, onStatus }: { relay: MobileRelay | null; onStatus: 
   }, [server, port, perform])
   if (!relay || editing) return <div className="mobile-relay"><RelayForm relay={relay} onStatus={onStatus} onDone={() => setEditing(false)} /></div>
   const stop = async () => {
-    const confirmed = await askConfirm({ message: t('MobileSettings.relayRemoveConfirm'), confirm: t('MobileSettings.relayRemove'), danger: true })
+    const confirmed = await askConfirm({ message: t('MobileSettings.relayRemoveConfirm', at), confirm: t('MobileSettings.relayRemove'), danger: true })
     if (confirmed) onStatus(await perform((rpc) => rpc.call('mobile.removeRelay', {})))
   }
   return (
@@ -335,7 +340,7 @@ function RelayPanel({ relay, onStatus }: { relay: MobileRelay | null; onStatus: 
         </div>
       </div>
       <div className="mobile-relay-step">
-        <p className="settings-row-label">{t('MobileSettings.relayStep2')}</p>
+        <p className="settings-row-label">{t('MobileSettings.relayStep2', at)}</p>
         <p className="settings-row-description" role="status">{relayStateText(relay)}</p>
         {relay.state === 'failed' && (
           <div className="mobile-pairing-actions">
@@ -387,7 +392,7 @@ const BRIDGE_ERRORS = {
   drained: 'MobileSettings.bridgeDrained'
 } as const
 
-function bridgeStateText(bridge: MobileBridge): string {
+function bridgeStateText(bridge: MobileBridge, at: HostPlace): string {
   if (bridge.state === 'off') return t('MobileSettings.bridgeOff')
   if (bridge.state === 'connecting') return t('MobileSettings.bridgeConnecting')
   if (bridge.state === 'connected') {
@@ -397,10 +402,11 @@ function bridgeStateText(bridge: MobileBridge): string {
       : t('MobileSettings.bridgeConnected', { address: bridge.address })
   }
   const error = Object.entries(BRIDGE_ERRORS).find(([code]) => code === bridge.error)?.[1]
-  return error ? t(error) : t('MobileSettings.bridgeFailed', { error: bridge.error ?? '' })
+  return error ? t(error, at) : t('MobileSettings.bridgeFailed', { error: bridge.error ?? '' })
 }
 
 function BridgePanel({ bridge, onStatus }: { bridge: MobileBridge | null; onStatus: (status: MobileStatus | null) => void }) {
+  const at = useHostPlace()
   const perform = usePerform()
   const [installing, setInstalling] = useState(false)
   const [sponsorDialog, setSponsorDialog] = useState<'manual' | 'connected' | null>(null)
@@ -412,7 +418,7 @@ function BridgePanel({ bridge, onStatus }: { bridge: MobileBridge | null; onStat
     if (bridge.authorInvited) setSponsorDialog('connected')
   }, [bridge?.address, bridge?.authorInvited, connected, pendingInvitation])
   const stop = async () => {
-    const confirmed = await askConfirm({ message: t('MobileSettings.bridgeRemoveConfirm'), confirm: t('MobileSettings.relayRemove'), danger: true })
+    const confirmed = await askConfirm({ message: t('MobileSettings.bridgeRemoveConfirm', at), confirm: t('MobileSettings.relayRemove'), danger: true })
     if (confirmed) {
       setPendingInvitation(null)
       onStatus(await perform((rpc) => rpc.call('mobile.removeBridge', {})))
@@ -431,9 +437,9 @@ function BridgePanel({ bridge, onStatus }: { bridge: MobileBridge | null; onStat
           </div>
           <p className={`settings-row-description mobile-bridge-state${connected ? ' mobile-ready' : bridge.state === 'failed' ? ' mobile-field-error' : ''}`} role="status">
             {connected && <span className="mobile-device-online" aria-hidden="true" />}
-            {bridgeStateText(bridge)}
+            {bridgeStateText(bridge, at)}
           </p>
-          <p className="settings-row-description mobile-bridge-hint">{t('MobileSettings.bridgeStep3Description')}</p>
+          <p className="settings-row-description mobile-bridge-hint">{t('MobileSettings.bridgeStep3Description', at)}</p>
         </div>
       )}
       {connected && bridge.authorInvited && (
@@ -465,11 +471,12 @@ type BridgeFormEvents = {
 
 // Before one is set up: the author's bridge first, the user's own folded below it.
 function BridgeChoice(events: BridgeFormEvents) {
+  const at = useHostPlace()
   const [selfHosted, setSelfHosted] = useState(false)
   const id = useId()
   return (
     <>
-      <p className="settings-row-description mobile-bridge-lead">{t('MobileSettings.bridgeLead')}</p>
+      <p className="settings-row-description mobile-bridge-lead">{t('MobileSettings.bridgeLead', at)}</p>
       <section className="mobile-bridge-card" aria-labelledby={`${id}-official`}>
         <header>
           <h4 id={`${id}-official`}>{t('MobileSettings.bridgeOfficial')}<span className="agent-row-pill">{t('MobileSettings.bridgeRecommended')}</span></h4>
@@ -587,6 +594,7 @@ function hostsOf(text: string): string[] {
 }
 
 function ExtraHostsRow({ saved, onStatus }: { saved: readonly string[]; onStatus: (status: MobileStatus | null) => void }) {
+  const at = useHostPlace()
   const perform = usePerform()
   const joined = saved.join(', ')
   const [draft, setDraft] = useState(joined)
@@ -599,7 +607,7 @@ function ExtraHostsRow({ saved, onStatus }: { saved: readonly string[]; onStatus
   return (
     <SettingsRow
       label={t('MobileSettings.extraHosts')}
-      description={problem ? <span className="mobile-field-error" role="alert">{problem}</span> : t('MobileSettings.extraHostsDescription')}
+      description={problem ? <span className="mobile-field-error" role="alert">{problem}</span> : t('MobileSettings.extraHostsDescription', at)}
       control={(labelId) => (
         <form className="mobile-inline-form" onSubmit={(event) => {
           event.preventDefault()
@@ -659,10 +667,11 @@ function PairingPanel({ pairing, onStatus }: { pairing: MobilePairing; onStatus:
 }
 
 function DeviceRow({ device, onStatus }: { device: MobileDevice; onStatus: (status: MobileStatus | null) => void }) {
+  const at = useHostPlace()
   const perform = usePerform()
   const seen = device.online ? t('MobileSettings.online') : device.lastSeenAt ? t('MobileSettings.lastSeen', { ago: agoText(device.lastSeenAt) }) : t('MobileSettings.neverSeen')
   const revoke = async () => {
-    const confirmed = await askConfirm({ message: t('MobileSettings.revokeConfirm', { name: device.name }), confirm: t('MobileSettings.revoke'), danger: true })
+    const confirmed = await askConfirm({ message: t('MobileSettings.revokeConfirm', { ...at, name: device.name }), confirm: t('MobileSettings.revoke'), danger: true })
     if (confirmed) onStatus(await perform((rpc) => rpc.call('mobile.revoke', { deviceId: device.id })))
   }
   return (

@@ -21,6 +21,7 @@ import { IntegrationHelp } from './IntegrationHelp'
 import { ClaudeRuntimeFields, claudeRuntimeShown } from './ClaudeRuntimeSettings'
 import { CodexRuntimeFields, codexRuntimeShown } from './CodexRuntimeSettings'
 import { useAgentCatalog } from '../agent-models'
+import { useHostPlace, type HostPlace } from '../host-place'
 import { AgentRoutePicker } from './AgentRoutePicker'
 import { StatusDot, type RowStatus } from './RowStatus'
 import { StartupTimeoutControl } from './StartupTimeoutSetting'
@@ -103,6 +104,7 @@ function preferredBackend(kind: AgentKind, settings: ChatSettings, runtime?: Env
 }
 
 function BackendControl({ kind, runtime }: { kind: AgentKind; runtime?: EnvironmentCheck['runtime'] }) {
+  const at = useHostPlace()
   const host = useHostKey()
   const labelId = useId()
   const settings = useCore((s) => s.chatSettings)
@@ -128,7 +130,7 @@ function BackendControl({ kind, runtime }: { kind: AgentKind; runtime?: Environm
       </p>
       {preferred && (
         <p className="settings-row-description" role="status">
-          {t('InstalledAgentsSettings.backendUpgradeHint', { preferred: name(preferred) })}
+          {t('InstalledAgentsSettings.backendUpgradeHint', { ...at, preferred: name(preferred) })}
         </p>
       )}
     </div>
@@ -316,21 +318,22 @@ function CliMaintenance({ kind, check, cli, updateShown }: { kind: AgentKind; ch
 
 type NativeModelsCheck = { state: 'idle' } | { state: 'checking' } | { state: 'listed'; count: number } | { state: 'unavailable'; reason?: string; detail?: string }
 
-function nativeModelsBadge(check: NativeModelsCheck): { text: string; level?: 'ok' | 'warning' } {
-  if (check.state === 'listed') return { text: t('InstalledAgentsSettings.nativeModelsListed', { count: check.count }), level: 'ok' }
-  if (check.state === 'unavailable') return { text: t('InstalledAgentsSettings.nativeModelsUnavailable'), level: 'warning' }
-  return { text: t(check.state === 'checking' ? 'InstalledAgentsSettings.nativeModelsChecking' : 'InstalledAgentsSettings.nativeModelsUnchecked') }
+function nativeModelsBadge(check: NativeModelsCheck, at: HostPlace): { text: string; level?: 'ok' | 'warning' } {
+  if (check.state === 'listed') return { text: t('InstalledAgentsSettings.nativeModelsListed', { ...at, count: check.count }), level: 'ok' }
+  if (check.state === 'unavailable') return { text: t('InstalledAgentsSettings.nativeModelsUnavailable', at), level: 'warning' }
+  return { text: t(check.state === 'checking' ? 'InstalledAgentsSettings.nativeModelsChecking' : 'InstalledAgentsSettings.nativeModelsUnchecked', at) }
 }
 
 // The one thing a row says in its header: what needs the user first, else an update, else that it is
 // ready. The full sentence stays in the expanded part.
-function rowStatus({ kind, enabled, check, readiness, cli, native }: {
+function rowStatus({ kind, enabled, check, readiness, cli, native, at }: {
   kind: AgentKind
   enabled: boolean
   check: EnvironmentCheck
   readiness: AgentReadiness
   cli: CliMaintenanceState
   native: RowStatus | null
+  at: HostPlace
 }): RowStatus {
   const status = cli.status
   if (cli.running && status) return { text: cliStatusText(status), level: 'progress' }
@@ -353,7 +356,7 @@ function rowStatus({ kind, enabled, check, readiness, cli, native }: {
     case 'ready': return { text: t('InstalledAgentsSettings.ready'), level: 'ok' }
     case 'authorize-on-use': return { text: t('InstalledAgentsSettings.authorizeOnUse'), level: 'ok' }
     case 'unknown-auth': return { text: t(agentDescriptor(kind).setup === 'provider' ? 'InstalledAgentsSettings.providerUnconfirmed' : 'InstalledAgentsSettings.signInUnconfirmed'), level: 'muted' }
-    default: return { text: agentReadinessText(readiness, kind), level: 'muted' }
+    default: return { text: agentReadinessText(readiness, kind, at), level: 'muted' }
   }
 }
 
@@ -374,6 +377,7 @@ type AgentDragHandlers = {
 }
 
 function AgentRow({ kind, check, enabled, last, drag }: { kind: AgentKind; check: EnvironmentCheck; enabled: boolean; last: boolean; drag: AgentDragHandlers }) {
+  const at = useHostPlace()
   const host = useHostKey()
   const labelId = useId()
   const bodyId = useId()
@@ -389,13 +393,13 @@ function AgentRow({ kind, check, enabled, last, drag }: { kind: AgentKind; check
   const checkNative = enabled && check.status === 'ok' && !check.problem && agentDescriptor(kind).environment.verifyNativeModels
   const canVerifyNative = rpc?.features.includes('chat-catalog-refresh') ?? false
   const nativeBadge = checkNative && readiness.state === 'unknown-auth'
-  const nativeStatus = nativeModelsBadge(nativeModels)
-  const nativeHelp = t('InstalledAgentsSettings.nativeModelsHelp', { agent: agentLabel(kind) })
+  const nativeStatus = nativeModelsBadge(nativeModels, at)
+  const nativeHelp = t('InstalledAgentsSettings.nativeModelsHelp', { ...at, agent: agentLabel(kind) })
   const status = rowStatus({
-    kind, enabled, check, readiness, cli,
+    kind, enabled, check, readiness, cli, at,
     native: nativeBadge ? { text: nativeStatus.text, level: nativeStatus.level ?? (nativeModels.state === 'checking' ? 'progress' : 'muted') } : null
   })
-  const readinessText = enabled ? agentReadinessText(readiness, kind) : null
+  const readinessText = enabled ? agentReadinessText(readiness, kind, at) : null
   const verifyNative = async () => {
     if (!rpc || !canVerifyNative || nativeModels.state === 'checking') return
     setNativeModels({ state: 'checking' })
@@ -435,7 +439,7 @@ function AgentRow({ kind, check, enabled, last, drag }: { kind: AgentKind; check
     </button>
   ) : nativeBadge && canVerifyNative ? (
     <button type="button" className="button" onClick={() => void verifyNative()} disabled={nativeModels.state === 'checking'}>
-      {t(nativeModels.state === 'idle' || nativeModels.state === 'checking' ? 'InstalledAgentsSettings.verifyNativeModels' : 'InstalledAgentsSettings.verifyNativeModelsAgain')}
+      {t(nativeModels.state === 'idle' || nativeModels.state === 'checking' ? 'InstalledAgentsSettings.verifyNativeModels' : 'InstalledAgentsSettings.verifyNativeModelsAgain', at)}
     </button>
   ) : !open && (readiness.state === 'needs-account' || readiness.state === 'needs-provider') ? (
     // Signing in happens in a terminal; the instruction is in the row's body.
@@ -517,7 +521,7 @@ function AgentRow({ kind, check, enabled, last, drag }: { kind: AgentKind; check
       </div>
       <div id={bodyId} className="agent-item-body" hidden={!open}>
         {readinessText && <p className="settings-row-description">{readinessText}</p>}
-        {readiness.state === 'ready' && readiness.via === 'account' && readiness.authSource === 'native-provider' && <p className="settings-row-description">{t('InstalledAgentsSettings.nativeProviderHint')}</p>}
+        {readiness.state === 'ready' && readiness.via === 'account' && readiness.authSource === 'native-provider' && <p className="settings-row-description">{t('InstalledAgentsSettings.nativeProviderHint', at)}</p>}
         {check.requiresStandaloneCli ? (
           <Fix label={checkStatusText(check)} command={agentDescriptor(kind, getLocale()).environment.install} />
         ) : check.status === 'unknown' && <p className="settings-row-description">{tr('InstalledAgentsSettings.checkWhetherTheCliCanStart', { value1: checkStatusText(check), value2: agentDescriptor(kind, getLocale()).environment.outdated?.hint ?? '' })}</p>}
@@ -525,7 +529,7 @@ function AgentRow({ kind, check, enabled, last, drag }: { kind: AgentKind; check
           <div className="agent-install-actions">
             {!nativeBadge && canVerifyNative && (
               <button type="button" className="button" onClick={() => void verifyNative()} disabled={nativeModels.state === 'checking'}>
-                {t(nativeModels.state === 'idle' || nativeModels.state === 'checking' ? 'InstalledAgentsSettings.verifyNativeModels' : 'InstalledAgentsSettings.verifyNativeModelsAgain')}
+                {t(nativeModels.state === 'idle' || nativeModels.state === 'checking' ? 'InstalledAgentsSettings.verifyNativeModels' : 'InstalledAgentsSettings.verifyNativeModelsAgain', at)}
               </button>
             )}
             {!nativeBadge && nativeModels.state !== 'idle' && <span className="environment-pill" data-level={nativeStatus.level} aria-live="polite">{nativeStatus.text}</span>}
@@ -535,7 +539,7 @@ function AgentRow({ kind, check, enabled, last, drag }: { kind: AgentKind; check
             </span>
           </div>
         ) : (readiness.state === 'needs-account' || readiness.state === 'needs-provider' || readiness.state === 'unknown-auth' || readiness.state === 'authorize-on-use') && <Fix label={t('InstalledAgentsSettings.signIn')} command={agentDescriptor(kind, getLocale()).environment.signIn} />}
-        {backendHint && <p className="settings-row-description" role="status">{t('InstalledAgentsSettings.backendUpgradeHintRow', { preferred: backendName(kind, backendHint) })}</p>}
+        {backendHint && <p className="settings-row-description" role="status">{t('InstalledAgentsSettings.backendUpgradeHintRow', { ...at, preferred: backendName(kind, backendHint) })}</p>}
         <CliMaintenance kind={kind} check={check} cli={cli} updateShown={status.update === true} />
       </div>
       {runSettingsOpen && (
@@ -658,6 +662,7 @@ function Group({ title, count, note, collapsible = false, children }: { title: s
 // ones it runs that are not installed, with how to install them; and others it found but cannot
 // run yet. Git, which is not an agent, is under 关于.
 export function InstalledAgentsSettings() {
+  const at = useHostPlace()
   const host = useHostKey()
   const environment = useCore((s) => s.environment)
   const installationSupported = useCore((s) => s.rpc?.features.includes('agent-cli-installation') ?? false)
@@ -724,7 +729,7 @@ export function InstalledAgentsSettings() {
   return (
     <div className="agent-list">
       <div className="agent-list-head">
-        <span className="agent-list-title">{t('InstalledAgentsSettings.agentsOnThisComputer')}</span>
+        <span className="agent-list-title">{t('InstalledAgentsSettings.agentsOnThisComputer', at)}</span>
         <button type="button" className="button ghost agent-list-refresh" onClick={() => void recheck()} disabled={checking} title={t('InstalledAgentsSettings.scanAgainAfterInstallingOrSigningIn')}>
           <RefreshIcon />
           {checking ? t('InstalledAgentsSettings.scanning') : t('InstalledAgentsSettings.scanAgain')}
@@ -768,7 +773,7 @@ export function InstalledAgentsSettings() {
         </div>
       </Group>
       <Group title={t('InstalledAgentsSettings.notSupportedYet')} count={other.length}>
-        <p className="settings-row-description agent-list-note">{t('InstalledAgentsSettings.foundOnThisComputerButCannotRunIn')}</p>
+        <p className="settings-row-description agent-list-note">{t('InstalledAgentsSettings.foundOnThisComputerButCannotRunIn', at)}</p>
         {other.map((agent) => <DetectedAgentRow key={agent.id} agent={agent} />)}
       </Group>
       {environment && (

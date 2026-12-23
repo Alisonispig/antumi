@@ -5,6 +5,7 @@ import { useAccountsSupported, useCore, usePerform } from '../core-store'
 import { setSettingsOpen } from '../window-store'
 import { getLanguage, t } from '../i18n'
 import { agentLabel } from '../labels'
+import { useHostPlace } from '../host-place'
 import { SettingsGroup, SettingsRow, Toggle } from './SettingsControls'
 import { BoltIcon } from './icons'
 
@@ -43,6 +44,7 @@ function PolicyForm({ account, policy, saved }: { account: AgentAccount; policy?
 }
 
 export function UsageAutomationSettings({ embedded = false }: { embedded?: boolean }) {
+  const at = useHostPlace()
   const perform = usePerform()
   const rpc = useCore((state) => state.rpc)
   const accounts = useCore((state) => state.accounts)
@@ -67,7 +69,7 @@ export function UsageAutomationSettings({ embedded = false }: { embedded?: boole
   return <SettingsGroup title={embedded ? undefined : t('UsageAnalytics.automation')} icon={<BoltIcon />}>
     {problem && <div className="settings-loading" role="status"><span>{t('SettingsPage.automationLoadFailed')}</span><button type="button" className="button" onClick={() => setReload((value) => value + 1)}>{t('ChatContextMenu.retry')}</button></div>}
     <SettingsRow label={t('UsageAnalytics.account')} control={(id) => <select className="input" aria-labelledby={id} value={account ? `${account.agent}/${account.id}` : ''} onChange={(event) => setSelected(event.target.value)}>
-      {eligible.map((entry) => <option key={`${entry.agent}/${entry.id}`} value={`${entry.agent}/${entry.id}`}>{agentLabel(entry.agent)} · {accountName(entry)}</option>)}
+      {eligible.map((entry) => <option key={`${entry.agent}/${entry.id}`} value={`${entry.agent}/${entry.id}`}>{agentLabel(entry.agent)} · {accountName(entry, at)}</option>)}
     </select>} />
     {account && <PolicyForm key={`${account.agent}/${account.id}`} account={account} policy={state.policies.find((policy) => policy.agent === account.agent && policy.account === account.id)} saved={setState} />}
     {state.recent.length > 0 && <details className="usage-automation-history"><summary>{t('UsageAnalytics.recentActions')}</summary>{state.recent.map((entry) => <p key={entry.id}>

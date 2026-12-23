@@ -3,6 +3,7 @@ import { accountsSupported, type AgentKind, type UsageHistory } from '@antumi/pr
 import type { HostKey } from '../../../shared/backend-location'
 import { useCore, useHostKey } from '../core-store'
 import { accountName } from '../agent-accounts'
+import { useHostPlace } from '../host-place'
 import { memoryProjectNames } from '../agent-memories'
 import { getLanguage, t } from '../i18n'
 import { agentLabel } from '../labels'
@@ -27,12 +28,13 @@ export function projectLabels(host: HostKey, projects: NonNullable<UsageHistory[
 
 // An agent without accounts has only the user's own; its identity snapshot is an opaque key, not a name.
 export function useAccountName() {
+  const at = useHostPlace()
   const accounts = useCore((state) => state.accounts)
   return (agent: AgentKind, id: string | null, identity?: string | null) => {
-    if (!accountsSupported(agent)) return t('AgentAccounts.own')
+    if (!accountsSupported(agent)) return t('AgentAccounts.own', at)
     if (id === null) return t('UsageAnalytics.unknownAccount')
     const account = accounts?.accounts.find((entry) => entry.agent === agent && entry.id === id)
-    return (identity?.includes('@') ? identity : null) || accountName(account ?? { id, label: null, email: null })
+    return (identity?.includes('@') ? identity : null) || accountName(account ?? { id, label: null, email: null }, at)
   }
 }
 

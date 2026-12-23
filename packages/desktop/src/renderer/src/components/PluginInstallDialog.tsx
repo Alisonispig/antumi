@@ -5,6 +5,7 @@ import { type Perform, useCore, useHostKey, usePerform } from '../core-store'
 import { showError } from '../window-store'
 import { canPickPlugin, pickPlugin } from '../desktop-bridge'
 import { t, tr } from '../i18n'
+import { useHostPlace } from '../host-place'
 import { CloseIcon } from './icons'
 import { installAfterReview } from './PluginAccessConfirm'
 
@@ -13,6 +14,7 @@ type Run = (action: Parameters<Perform>[0], message: string, done?: () => void) 
 // Installs from somewhere other than the market. Mounted only while open, so closing it clears the
 // form and whatever it said.
 export function PluginInstallDialog({ busy, installing, run, onClose }: { busy: boolean; installing: boolean; run: Run; onClose: () => void }) {
+  const at = useHostPlace()
   const host = useHostKey()
   const perform = usePerform()
   useOccludesBrowser()
@@ -104,7 +106,7 @@ export function PluginInstallDialog({ busy, installing, run, onClose }: { busy: 
           </select>
         </div>}
       </>}
-      <p className="settings-note">{t('PluginSettings.pluginsRunLocalCodeAndReceiveCredentialsFor')}</p>
+      <p className="settings-note">{t('PluginSettings.pluginsRunLocalCodeAndReceiveCredentialsFor', at)}</p>
       <label className="plugin-trust">{tr('PluginSettings.iTrustThisPluginAndItsSource', { value1: <input type="checkbox" checked={trusted} disabled={busy} onChange={(event) => setTrusted(event.target.checked)} /> })}</label>
       <footer className="modal-footer">
         <button className="button primary" type="submit" disabled={busy || looking || !location.trim() || !trusted || (packages?.repository === repository && packages.names.length > 1 && !packages.names.includes(asset))}>{installing || looking ? t('PluginSettings.processing') : t('PluginSettings.installPlugin')}</button>
