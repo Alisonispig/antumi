@@ -4,6 +4,7 @@ import { app, BrowserWindow, clipboard, Menu, net, screen, session, shell, WebCo
 import { chromium } from 'playwright-core'
 import { BROWSER_HOST_PROTOCOL_VERSION, writePrivateJson, type BrowserHostResult } from '@antumi/protocol/node'
 import { BROWSER_VIEWPORT, normalizeBrowserUrl, type BrowserNavigateTo, type BrowserStatus, type BrowserViewport } from '@antumi/protocol'
+import type { HostKey } from '../../shared/backend-location'
 import * as actions from './actions'
 import { withinDeadline } from './action-deadline'
 import { HostError } from './host-error'
@@ -90,7 +91,8 @@ function followSiteUserAgent(contents: WebContents, heldAtSize: () => boolean, k
 }
 
 export type BrowserHost = {
-  server: HostServer
+  // Where the one core it serves finds it.
+  server: { port: number; token: string }
   viewOf(tabId: string): WebContentsView | null
   viewportOf(tabId: string): BrowserViewport | null
   shutdown(): Promise<void>
@@ -124,9 +126,11 @@ export async function startBrowserHost(slot: WindowSlot, hostFile: string, confi
   const popupsOfTab = new Map<string, Set<Popup>>()
   let server: HostServer | null = null
   let closing = false
+  // The one machine served for now, whichever it is.
+  const served: HostKey = 'local'
 
-  const registry = new TabRegistry(() => server?.emit({ event: 'tabs', tabs: registry.list() }))
-  const downloads = new BrowserDownloads(path.join(app.getPath('downloads'), 'Antumi'), (downloads) => server?.emit({ event: 'downloads', downloads }), remote?.mirror ?? null)
+  const registry = new TabRegistry(served, () => server?.emit(served, { event: 'tabs', tabs: registry.list() }))
+  const downloads = new BrowserDownloads(path.join(app.getPath('downloads'), 'Antumi'), (downloads) => server?.emit(served, { event: 'downloads', downloads }), remote?.mirror ?? null)
   const tabOf = (webContentsId: number) => registry.all().find((tab) => views.get(tab.id)?.webContents.id === webContentsId) ?? null
   // A popup's download is the tab's that opened it.
   const downloadTabOf = (webContentsId: number) => tabOf(webContentsId) ?? popups.get(webContentsId)?.tab ?? null
@@ -139,8 +143,8 @@ export async function startBrowserHost(slot: WindowSlot, hostFile: string, confi
     const tab = tabOf(webContentsId)
     if (tab) return tab
     const popup = popups.get(webContentsId)
-    return popup ? { id: popup.tab.id, conversationId: popup.tab.conversationId, popup: true } : null
-  }, (check) => server?.emit({ event: 'hostCheck', ...check }))
+    return popup ? { id: popup.tab.id, host: popup.tab.host, conversationId: popup.tab.conversationId, popup: true } : null
+  }, (_host, check) => server?.emit(served, { event: 'hostCheck', ...check }))
   // Tabs an agent's action is at work in: its clicks and keys reach the page as the user's do,
   // and are not to be told to core as the user taking the tab.
   const agentActing = new Set<string>()
@@ -239,7 +243,7 @@ export async function startBrowserHost(slot: WindowSlot, hostFile: string, confi
     followSiteUserAgent(contents, () => deviceOf(tab.viewport) !== 'desktop', true)
     contents.setWindowOpenHandler((details) => opensFromPage(tab, contents, details))
     contents.on('input-event', (_event, input) => {
-      if (userInputs.note(tab.id, input.type, agentActing.has(tab.id), Date.now())) server?.emit({ event: 'userInput', tabId: tab.id })
+      if (userInputs.note(tab.id, input.type, agentActing.has(tab.id), Date.now())) server?.emit(served, { event: 'userInput', tabId: tab.id })
     })
     popup.once('ready-to-show', () => { if (!popup.isDestroyed()) popup.show() })
     const contentsId = contents.id
@@ -256,7 +260,7 @@ export async function startBrowserHost(slot: WindowSlot, hostFile: string, confi
     })
     // Core drops this while an agent's action is in flight: where an agent's popup goes is still
     // the site gate's to ask about.
-    server?.emit({ event: 'userInput', tabId: tab.id })
+    server?.emit(served, { event: 'userInput', tabId: tab.id })
     return popup
   }
 
@@ -417,7 +421,7 @@ export async function startBrowserHost(slot: WindowSlot, hostFile: string, confi
     // The user clicking or typing in the page takes the tab, as navigating it from the panel does:
     // where it goes then is theirs to say, and the agent waits. Scrolling to read does not.
     contents.on('input-event', (_event, input) => {
-      if (userInputs.note(tab.id, input.type, agentActing.has(tab.id), Date.now())) server?.emit({ event: 'userInput', tabId: tab.id })
+      if (userInputs.note(tab.id, input.type, agentActing.has(tab.id), Date.now())) server?.emit(served, { event: 'userInput', tabId: tab.id })
     })
     contents.on('will-prevent-unload', (event) => {
       if (confirmLeave()) event.preventDefault()
@@ -452,7 +456,7 @@ export async function startBrowserHost(slot: WindowSlot, hostFile: string, confi
     void open(opener.conversationId, null, opener.userOwned, pluginPartitions.get(opener.id) ?? PARTITION).then((opened) => {
       // Sent before anything else can emit tabs: core shows the new tab only when this input lands
       // on a tab its latest tabs event added (BrowserService's freshTabs).
-      if (byUser) server?.emit({ event: 'userInput', tabId: opened.id })
+      if (byUser) server?.emit(served, { event: 'userInput', tabId: opened.id })
       return goto(opened, { url })
     }).catch(() => {})
   }
@@ -596,8 +600,8 @@ export async function startBrowserHost(slot: WindowSlot, hostFile: string, confi
       const tab = registry.get(tabId)
       return { ...registry.console(tab, sinceNavigation ?? false), network: tab.network.list(), ...(requestId ? { request: await tab.network.detail(requestId) } : {}) }
     },
-    'host.resolve': ({ checkId, allow }) => {
-      gate.resolve(checkId, allow)
+    'host.resolve': ({ checkId, allow }, host) => {
+      gate.resolve(host, checkId, allow)
       return { ok: true }
     },
     shutdown: () => {
@@ -606,11 +610,12 @@ export async function startBrowserHost(slot: WindowSlot, hostFile: string, confi
     }
   })
 
+  const entry = { port: server.port, token: server.admit(served) }
   await mkdir(path.dirname(hostFile), { recursive: true, mode: 0o700 })
-  await writePrivateJson(hostFile, { port: server.port, token: server.token, pid: process.pid, protocolVersion: BROWSER_HOST_PROTOCOL_VERSION })
+  await writePrivateJson(hostFile, { ...entry, pid: process.pid, protocolVersion: BROWSER_HOST_PROTOCOL_VERSION })
 
   return {
-    server,
+    server: entry,
     viewOf: (tabId) => views.get(tabId) ?? null,
     viewportOf: (tabId) => {
       try {
