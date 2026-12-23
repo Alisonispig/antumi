@@ -8393,7 +8393,7 @@
     "sourceItemArrived": "quando uma fonte de tarefa tem um novo item",
     "sourceCommentArrived": "quando um item de origem tem um novo comentário",
     "quotaAlert": "quando um alerta de cota é acionado",
-    "quotas": "a cada 15 minutos, para ler cotas ({titles})",
+    "quotas": "em geral a cada 15 minutos, no máximo a cada 5, para ler cotas ({titles})",
     "checkins": "quando você clica em Fazer check-in, depois de ativá-lo ({titles})",
     "installed": "depois de instalado",
     "updated": "depois de atualizado",
