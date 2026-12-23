@@ -1,7 +1,9 @@
 import { localized, t } from './i18n'
+import { useEffect } from 'react'
 import { create } from 'zustand'
-import { checkDiscussionProfile, mergePosts, researchRound, reviewRound, type AgentKind, type AgentProfile, type Discussion, type DiscussionAction, type DiscussionAttachmentInput, type DiscussionCreate, type DiscussionFormat, type DiscussionMemberFields, type DiscussionMemberStatus, type DiscussionPost, type DiscussionPreset, type DiscussionPresetFields, type DiscussionState } from '@antumi/protocol'
-import { perform } from './core-store'
+import { checkDiscussionProfile, mergePosts, researchRound, reviewRound, type AgentKind, type AgentProfile, type Discussion, type DiscussionAction, type DiscussionAttachmentInput, type DiscussionCreate, type DiscussionFormat, type DiscussionMemberFields, type DiscussionMemberStatus, type DiscussionPost, type DiscussionPreset, type DiscussionPresetFields, type DiscussionState, type RpcConnection } from '@antumi/protocol'
+import { perform, useCore } from './core-store'
+import { useOutOfReach } from './host-links'
 import type { FormatChoice } from './discussion-formats'
 import { agentLabel } from './labels'
 import { coreOf, hostOf } from './hosts'
@@ -21,17 +23,37 @@ export function receiveDiscussionPosts(discussionId: string, posts: readonly Dis
 }
 
 export function forgetDiscussionPosts(discussionId: string): void {
+  readOver.delete(discussionId)
   useDiscussionPosts.setState((all) => {
     const { [discussionId]: _gone, ...rest } = all
     return rest
   }, true)
 }
 
+// The connection each one's posts were read over. What was posted while there was none is only in what
+// the next one answers.
+const readOver = new Map<string, RpcConnection>()
+
 export async function loadDiscussionPosts(discussionId: string): Promise<void> {
   const host = hostOf(discussionId)
-  const posts = await perform(host, (rpc) => rpc.call('discussions.posts', { id: discussionId }))
+  const posts = await perform(host, async (rpc) => {
+    const read = await rpc.call('discussions.posts', { id: discussionId })
+    readOver.set(discussionId, rpc)
+    return read
+  })
   // What arrived while asking is newer than the answer, or the same.
   if (posts) useDiscussionPosts.setState((all) => ({ ...all, [discussionId]: mergePosts(posts, all[discussionId] ?? []) }))
+}
+
+// An open group chat's posts, read anew on each connection; out of reach there is nothing to ask.
+export function useOpenDiscussionPosts(discussionId: string): DiscussionPost[] | undefined {
+  const posts = useDiscussionPosts((all) => all[discussionId])
+  const rpc = useCore((s) => s.rpc)
+  const outOfReach = useOutOfReach() !== null
+  useEffect(() => {
+    if (rpc ? !posts || readOver.get(discussionId) !== rpc : !posts && !outOfReach) void loadDiscussionPosts(discussionId)
+  }, [discussionId, posts, rpc, outOfReach])
+  return posts
 }
 
 export function createDiscussion(host: HostKey, fields: DiscussionCreate): Promise<Discussion | null> {
