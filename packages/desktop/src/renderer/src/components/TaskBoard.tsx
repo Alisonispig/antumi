@@ -17,7 +17,7 @@ import { mergedRecords } from '../merged-hosts'
 import { useHostMarks, type RowMark } from '../host-marks'
 import { useMergedProjects, type MergedProjects, type ProjectPlace } from '../merged-projects'
 import { placesName } from '../project-names'
-import { Mark } from './HostMark'
+import { Mark, SpokenMark } from './HostMark'
 import { HostFilterPicker } from './HostFilterPicker'
 import { ItemScope } from './HostScopes'
 import { OutOfReachMenu } from './OutOfReach'
@@ -397,6 +397,7 @@ function Card({ mark, view, task, tasks, now, fresh, renaming, menuOpen, draggab
         <button type="button" className="task-card-title" title={task.title}>
           {task.title}
           {dependencies.length > 0 && <span className="visually-hidden">{t('TaskBoard.dependencies', { titles: dependencies.map((dependency) => dependency.title).join(t('labels.listSeparator')) })}</span>}
+          <SpokenMark mark={mark} interrupted={outOfReach !== null} />
         </button>
       )}
       {(planning || task.source || pullRequests.length > 0 || waitingOn(task, tasks) > 0 || hasBadges) && (
@@ -435,7 +436,7 @@ function Card({ mark, view, task, tasks, now, fresh, renaming, menuOpen, draggab
       <tr {...attributes}>
         <td><div className="task-card-summary">{summary}</div></td>
         <td><span className="status-pill" data-status={task.status}><StatusIcon status={task.status} decorative />{STATUS_LABEL[task.status]}</span></td>
-        <td title={projects}>{projects}<Mark mark={mark} interrupted={outOfReach !== null} /></td>
+        <td title={projects}>{mark ? <span className="task-card-place"><span className="task-card-project">{projects}</span><Mark mark={mark} interrupted={outOfReach !== null} /></span> : projects}</td>
         <td>
           {task.squadId || profile || task.agent
             ? <span className="task-card-meta" title={assignee}>{assigneeIcon}<span className="task-card-assignee">{assignee}</span></span>

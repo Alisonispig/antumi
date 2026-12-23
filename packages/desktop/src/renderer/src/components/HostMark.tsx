@@ -63,6 +63,17 @@ export function ShortMark({ mark, interrupted }: { mark: RowMark; interrupted: b
   return <span className="host-mark-short" role="img" aria-label={title} title={title} data-project-color={hostColor(host)} data-interrupted={interrupted || undefined}><span className="host-mark-dot" aria-hidden="true" /></span>
 }
 
+// The mark in the name of a row's own button, where the mark itself is drawn outside of it.
+export const spokenMark = (host: HostKey, mark: RowMark, interrupted: boolean) =>
+  mark ? ` · ${mark === 'state' ? t('HostMark.interrupted') : markTitle(host, interrupted)}` : ''
+
+export function SpokenMark({ mark, interrupted }: { mark: RowMark; interrupted: boolean }) {
+  const host = useHostKey()
+  useHostLinks((links) => links)
+  useLocale((state) => state.language)
+  return mark && <span className="visually-hidden">{spokenMark(host, mark, interrupted)}</span>
+}
+
 function Drawn({ host, hosts = [], mark, interrupted = false }: { host?: HostKey; hosts?: readonly HostKey[]; mark: NonNullable<HeadingMark>; interrupted?: boolean }) {
   const shown = useHostKey(host)
   useHostLinks((links) => links)

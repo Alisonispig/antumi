@@ -33,7 +33,9 @@ let page: FakeElement
 let here: ReturnType<typeof fakeCore>
 let box: ReturnType<typeof fakeCore>
 const withClass = (name: string) => elements(page, (each) => (each.getAttribute('class') ?? '').split(' ').includes(name))
-const titles = () => withClass('schedule-title').map((each) => each.textContent)
+// What a title's button is called, and what it shows of that.
+const names = () => withClass('schedule-title').map((each) => each.textContent)
+const titles = () => names().map((name) => name.split(' · ')[0])
 const rowMarks = () => withClass('schedule-meta').map((each) => elements(each, (its) => its.getAttribute('class') === 'host-mark').map((its) => its.textContent).join())
 const button = (label: string, at = 0) => {
   const found = elements(page, (each) => each.nodeName === 'BUTTON' && (each.getAttribute('aria-label') === label || each.textContent === label))[at]
@@ -68,6 +70,7 @@ describe('the routines of two computers', () => {
     draw()
     expect(titles()).toEqual(['Here first', 'Box middle', 'Here last'])
     expect(rowMarks()).toEqual(['', 'box', ''])
+    expect(names()).toEqual(['Here first', 'Box middle · box', 'Here last'])
     press('Run once now: Box middle')
     await settled()
     expect(box.params('routines.runNow')).toEqual([{ id: uuid(3) }])

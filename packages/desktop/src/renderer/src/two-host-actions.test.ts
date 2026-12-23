@@ -156,6 +156,7 @@ describe('tasks and search over two computers', () => {
     const board = draw(createElement(TaskBoard))
     expect(texts(board, 'host-mark')).toEqual(['box'])
     expect(board.textContent).toContain('Fix here')
+    expect(texts(board, 'task-card-title').toSorted()).toEqual(['Fix here', 'Fix on the box · box'])
     expect(board.textContent).toContain('Fix on the box')
     act(() => removeHost(BOX))
     expect(board.textContent).not.toContain('Fix on the box')
