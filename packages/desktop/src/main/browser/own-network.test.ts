@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { inOwnNetwork, refusedFromElsewhere } from './own-network'
+import { inOwnNetwork, isPageAddress, refusedFromElsewhere } from './own-network'
 
 const nameIn = (url: string) => new URL(url).hostname
 
@@ -24,4 +24,14 @@ it('keeps files of this computer, too, from a tab of another machine', () => {
   expect(refusedFromElsewhere('http://localhost:3000/')).toBe(true)
   expect(refusedFromElsewhere('https://forum.example/login')).toBe(false)
   expect(refusedFromElsewhere('about:blank')).toBe(false)
+})
+
+describe('isPageAddress', () => {
+  it('is the web, and what a page makes for itself', () => {
+    for (const url of ['http://localhost:3000/', 'https://example.com/a', 'about:blank', 'about:blank#a', 'about:srcdoc', 'data:text/html,hi', 'blob:https://example.com/1']) expect(isPageAddress(url), url).toBe(true)
+  })
+
+  it('is nothing of this computer\'s, whichever scheme names it', () => {
+    for (const url of ['file:///etc/hosts', 'FILE:///etc/hosts', 'file://server/share', 'chrome://version', 'devtools://devtools/a', 'view-source:file:///etc/hosts', 'view-source:https://example.com/', 'javascript:alert(1)', 'about:gpu', 'filesystem:https://a/b', 'antumi-preview://local/etc/hosts', 'ftp://a/b', 'not a url']) expect(isPageAddress(url), url).toBe(false)
+  })
 })

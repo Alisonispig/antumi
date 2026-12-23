@@ -30,9 +30,9 @@ function fakeSession() {
       }
     }
   }
-  const navigate = (url: string, webContentsId = 7) => new Promise<CallbackResponse>((resolve) => {
+  const navigate = (url: string, webContentsId = 7, resourceType = 'mainFrame') => new Promise<CallbackResponse>((resolve) => {
     if (!listener) throw new Error('gate not installed')
-    listener({ url, resourceType: 'mainFrame', webContentsId }, resolve)
+    listener({ url, resourceType, webContentsId }, resolve)
   })
   return { session, navigate, installs: () => installs }
 }
@@ -88,6 +88,34 @@ describe('HostGate', () => {
     gate.resolve('local', asked[1] ?? '', false)
     expect(await denied).toEqual({ cancel: true })
     expect(gate.takeOutcome('t1')).toBe('denied')
+  })
+
+  it('stops a tab of another machine at anything but a page, in a frame and a popup too', async () => {
+    const gate = new HostGate((id) => (id === 7 || id === 8 ? { id: 't1', host: 'ssh:a', conversationId: null, popup: id === 8 } : null), vi.fn())
+    const fake = fakeSession()
+    gate.install(fake.session, 'elsewhere')
+    for (const url of ['file:///etc/hosts', 'chrome://version/', 'devtools://devtools/x', 'antumi-preview://local/etc/hosts']) {
+      expect(await fake.navigate(url), url).toEqual({ cancel: true })
+      expect(gate.takeOutcome('t1')).toBe('refused')
+    }
+    expect(await fake.navigate('file:///etc/hosts', 7, 'subFrame')).toEqual({ cancel: true })
+    expect(await fake.navigate('file:///etc/hosts', 8)).toEqual({ cancel: true })
+    expect(gate.takeOutcome('t1')).toBe('done')
+    for (const url of ['data:text/html,hi', 'about:blank', 'http://localhost:3000/']) expect(await fake.navigate(url), url).toEqual({})
+    // The tab's own developer tools, which are a page of its session.
+    expect(await fake.navigate('devtools://devtools/x', 99)).toEqual({})
+    expect(await fake.navigate('file:///etc/hosts', 99)).toEqual({ cancel: true })
+  })
+
+  it('holds a session to the reach of the machine that has it now', async () => {
+    const gate = new HostGate(() => null, vi.fn())
+    const fake = fakeSession()
+    gate.install(fake.session)
+    expect(await fake.navigate('file:///etc/hosts')).toEqual({})
+    gate.install(fake.session, 'elsewhere')
+    expect(await fake.navigate('file:///etc/hosts')).toEqual({ cancel: true })
+    gate.install(fake.session)
+    expect(await fake.navigate('file:///etc/hosts')).toEqual({})
   })
 
   it('lets through what is no tab\'s, or stays local, without asking', async () => {

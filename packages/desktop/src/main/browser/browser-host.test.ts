@@ -537,6 +537,43 @@ describe('a plugin\'s tab of another machine', () => {
   })
 })
 
+describe('this computer\'s files', () => {
+  const refused = { reason: 'browser-navigation-failed', message: expect.stringContaining('only web pages') }
+
+  it('are out of reach of another machine\'s tab, however it is sent there', async () => {
+    const a = await join(serverA())
+    const { tab } = await a.link.request('tabs.open', {})
+    for (const url of ['file:///etc/hosts', 'chrome://version', 'devtools://devtools/bundled/inspector.html', 'view-source:file:///etc/hosts', 'javascript:alert(1)', 'antumi-preview://local/etc/hosts']) {
+      await expect(a.link.request('navigate', { tabId: tab.id, to: { url } }), url).rejects.toMatchObject(refused)
+    }
+    await expect(a.link.request('tabs.open', { url: 'file:///etc/hosts' })).rejects.toMatchObject(refused)
+    // A redirect there, and a popup of the tab.
+    const { session } = contentsOf(tab.id)
+    const { gate } = session
+    session.gate = (details, callback) => gate?.({ ...details, url: 'file:///etc/hosts' }, callback)
+    await expect(a.link.request('navigate', { tabId: tab.id, to: { url: 'http://localhost:3000/' } })).rejects.toMatchObject(refused)
+    session.gate = gate
+    const contents = contentsOf(tab.id)
+    contents.emit('input-event', {}, { type: 'mouseDown' })
+    const popup = { disposition: 'new-window', features: 'width=400' }
+    expect(contents.openHandler?.({ ...popup, url: 'file:///etc/hosts' }).action).toBe('deny')
+    contents.openHandler?.({ ...popup, url: 'about:blank' }).createWindow?.({})
+    const webContentsId = fake.allContents.at(-1)?.id ?? 0
+    expect(webContentsId).not.toBe(contents.id)
+    expect(await new Promise((resolve) => gate?.({ url: 'file:///etc/hosts', resourceType: 'mainFrame', webContentsId }, resolve))).toEqual({ cancel: true })
+    // Pages go as ever.
+    for (const url of ['http://localhost:3000/', 'localhost:3000', 'about:blank', 'data:text/html,hi']) {
+      expect((await a.link.request('navigate', { tabId: tab.id, to: { url } })).outcome, url).toBe('done')
+    }
+  })
+
+  it('open in a tab of its own, as they always did', async () => {
+    const here = await join(machine('local'))
+    const opened = await here.link.request('tabs.open', { url: 'file:///etc/hosts' })
+    expect(opened).toMatchObject({ outcome: 'done', tab: { url: 'file:///etc/hosts' } })
+  })
+})
+
 describe('letting go of a machine', () => {
   it('closes its sockets and ends its token, and keeps its tabs for when it is back', async () => {
     const entry = await host.connect(serverA())
