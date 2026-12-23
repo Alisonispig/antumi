@@ -88,6 +88,7 @@ export class FakeDocument extends FakeNode {
 }
 
 class FakeIFrameElement extends FakeElement {}
+class FakeTextAreaElement extends FakeElement {}
 class Observer { observe() {} unobserve() {} disconnect() {} }
 
 export const testDocument = new FakeDocument()
@@ -102,7 +103,8 @@ const window = {
 testDocument.defaultView = window
 for (const [name, value] of Object.entries({
   IS_REACT_ACT_ENVIRONMENT: true, window, document: testDocument, navigator: { userAgent: 'Mac', platform: 'MacIntel', clipboard: {} },
-  HTMLElement: FakeElement, HTMLIFrameElement: FakeIFrameElement, Element: FakeElement, Node: FakeNode,
+  HTMLElement: FakeElement, HTMLIFrameElement: FakeIFrameElement, HTMLTextAreaElement: FakeTextAreaElement, Element: FakeElement, Node: FakeNode,
+  getComputedStyle: () => ({ colorScheme: 'light' }),
   ResizeObserver: Observer, IntersectionObserver: Observer, MutationObserver: Observer, requestAnimationFrame: frame, cancelAnimationFrame: clearTimeout
 })) vi.stubGlobal(name, value)
 

@@ -1,6 +1,7 @@
 import { localized, t, tr, useLocale } from '../i18n'
 import { useEffect, useId, useRef, useState } from 'react'
 import { openConversationDraft, setAwakeMode, toggleTerminalPanel, useAwakeSupported, useFilesScope, useBrowserSupported, useCore, useDashboardSupported, useSchedulesSupported, useWorktreesSupported, useProductHelpEnabled, useHostKey } from '../core-store'
+import { useHostKeys } from '../host-scope'
 import type { ConnectionState } from '../host-store'
 import { openGuide, openStats, setOverviewView, setSchedulesOpen, setSettingsOpen, setWorktreesOpen, toggleBrowserPanel, toggleFilesPanel, toggleGitPanel, togglePluginPanel, togglePortsPanel, useSchedulesOpen, useStatsOpen, useWindow } from '../window-store'
 import { ALL_TABS, useBrowserTabs } from '../browser-state'
@@ -27,6 +28,8 @@ import { useInstalledAgents } from '../installed-agents'
 import { openSetup } from '../setup-controller'
 import { startFeatureTour } from '../feature-tour-controller'
 import { ContextMenu, MenuItem, type MenuPoint } from './ContextMenu'
+import { Mark } from './HostMark'
+import { EachHost } from './HostScopes'
 import { useOccludesBrowser } from '../browser-occlusion'
 import wechatGroup from '../assets/wechat-group.png'
 import { useSupportIssueUrl } from './ContactAuthor'
@@ -51,13 +54,16 @@ function ConnectionStatus() {
   const connection = useCore((s) => s.connection)
   const failure = useCore((s) => s.connectionError)
   const ssh = useSshStartup(useHostKey())
+  // Also one that never answered, which has nothing else in the window to be told by.
+  const named = useHostKeys().length > 1
   const [connectedAttempt, setConnectedAttempt] = useState<number | null>(null)
   const attempt = ssh?.steps[0].at ?? null
   useEffect(() => {
     if (connection === 'connected') setConnectedAttempt(attempt)
   }, [attempt, connection])
   if (ssh && connection !== 'connected') {
-    return <SshConnectionStatus progress={ssh} reconnecting={attempt === connectedAttempt} rpcError={failure} />
+    const status = <SshConnectionStatus progress={ssh} reconnecting={attempt === connectedAttempt} rpcError={failure} />
+    return named ? <>{status}<Mark /></> : status
   }
   if (connection === 'connected') return null
   const hint = failure && connection === 'connecting' ? `${CONNECTION_HINT[connection]}\n${t('StatusBar.lastConnectionFailure', { value1: failure })}` : CONNECTION_HINT[connection]
@@ -71,6 +77,7 @@ function ConnectionStatus() {
     >
       <span className="connection-dot" aria-hidden="true" />
       <span>{CONNECTION_LABEL[connection]}</span>
+      {named && <Mark />}
     </span>
   )
 }
@@ -578,10 +585,10 @@ export function StatusBar({ panelsInTitleBar }: { panelsInTitleBar: boolean }) {
       <SettingsButton />
       <HelpButton />
       <StatsButton />
-      <ConnectionStatus />
+      <EachHost><ConnectionStatus /></EachHost>
       <UpdatesButton />
       <UsageBar />
-      <ProviderQuotaAlert />
+      <EachHost><ProviderQuotaAlert /></EachHost>
       <ScheduleButton />
       <WorktreeButton />
       {!panelsInTitleBar && <UtilityPanelButtons side="top-end" />}

@@ -18,6 +18,7 @@ import { TitleEditor } from './TitleEditor'
 import { ChevronDownIcon, GroupChatIcon, PlusIcon } from './icons'
 import { Mark } from './HostMark'
 import { ItemScope } from './HostScopes'
+import { OutOfReachMenu } from './OutOfReach'
 import './pinned-discussion-section.css'
 
 // Its fold is kept beside the groups', whatever they are grouped by.
@@ -68,7 +69,7 @@ export function PinnedDiscussionSection({ discussions, searching, current, now, 
           renaming={renaming === discussion.id} onRenamed={() => setRenaming(null)} menuOpen={menu?.discussion.id === discussion.id} onMenu={openMenu} />
       </HostScope>)}
     </ul>}
-    {menu && <ItemScope id={menu.discussion.id}><DiscussionContextMenu discussion={menu.discussion} at={menu.at} onClose={() => setMenu(null)} onRename={() => setRenaming(menu.discussion.id)} /></ItemScope>}
+    {menu && <ItemScope id={menu.discussion.id}>{interrupted(hostOf(menu.discussion.id) ?? front) ? <OutOfReachMenu at={menu.at} onClose={() => setMenu(null)} /> : <DiscussionContextMenu discussion={menu.discussion} at={menu.at} onClose={() => setMenu(null)} onRename={() => setRenaming(menu.discussion.id)} />}</ItemScope>}
   </section>
 }
 

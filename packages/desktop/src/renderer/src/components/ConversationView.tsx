@@ -23,6 +23,8 @@ import { ConversationStatus } from './ConversationStatus'
 import { beginHandoff, newConversationFrom, renameConversation, useReuseConversationSupported } from './ConversationActions'
 import { ConversationHandoffDialog } from './ConversationHandoffDialog'
 import { CloseIcon, CopyIcon, InspectorIcon, SplitIcon } from './icons'
+import { OutOfReachNotice } from './OutOfReach'
+import { useOutOfReach } from '../host-links'
 import { useShortcutLabel } from '../keyboard-shortcuts'
 import { DEFAULT_SIDE_PANEL_RATIO } from './side-panel-size'
 import { TitleEditor } from './TitleEditor'
@@ -70,6 +72,7 @@ export function useConversationPanel(conversation: Conversation | undefined) {
 // One conversation: the whole pane, or, in a split, one of its two columns (pane), whose header
 // says which and closes the column rather than the conversation. A split's inspector is its own.
 export function ConversationView({ id, pane }: { id: string; pane?: ConversationPane & { onClose: () => void } }) {
+  const outOfReach = useOutOfReach() !== null
   const host = useHostKey()
   const paneKey = useShortcutLabel(pane?.index === 1 ? 'focus-right' : 'focus-left')
   const conversation = useCore((state) => state.conversations[id])
@@ -150,7 +153,7 @@ export function ConversationView({ id, pane }: { id: string; pane?: Conversation
           <ConversationStatus conversation={conversation} />
           {renaming
             ? <TitleEditor title={conversation.title} label={t('ConversationList.conversationTitle')} onSave={rename} onDone={() => setRenaming(false)} />
-            : <button type="button" className="terminal-view-title conversation-title" title={t('ConversationView.clickToRename', { value1: conversation.title })} disabled={busy} onClick={() => setRenaming(true)}>{conversation.title}</button>}
+            : <button type="button" className="terminal-view-title conversation-title" title={t('ConversationView.clickToRename', { value1: conversation.title })} disabled={busy || outOfReach} onClick={() => setRenaming(true)}>{conversation.title}</button>}
         </div>
         <span className="muted">{agentLabel(conversation.agent)}</span>
         <RouteBadge conversation={conversation} />
@@ -180,7 +183,7 @@ export function ConversationView({ id, pane }: { id: string; pane?: Conversation
         {conversation.parentConversationId && (
           <button type="button" className="button ghost" onClick={() => selectConversation(conversation.parentConversationId ?? null)}>{t('AgentProfiles.parent')}</button>
         )}
-        {reuseSupported && canReuseConversation(conversation) && <button type="button" className="tool-button" aria-label={t('ConversationActions.newWithSameConfiguration')} data-tooltip={t('ConversationView.startABlankConversationWithTheCurrentConfiguration')} disabled={busy} onClick={() => void action(() => newConversationFrom(conversation))}><CopyIcon /></button>}
+        {reuseSupported && canReuseConversation(conversation) && <button type="button" className="tool-button" aria-label={t('ConversationActions.newWithSameConfiguration')} data-tooltip={t('ConversationView.startABlankConversationWithTheCurrentConfiguration')} disabled={busy || outOfReach} onClick={() => void action(() => newConversationFrom(conversation))}><CopyIcon /></button>}
         {hasPanel && (
           <button
             type="button"
@@ -201,6 +204,7 @@ export function ConversationView({ id, pane }: { id: string; pane?: Conversation
           : <button type="button" className="tool-button" aria-label={t('BackdropPicker.close')} data-tooltip={t('BackdropPicker.close')} onClick={openOverview}><CloseIcon /></button>}
       </div>
     </header>
+    <OutOfReachNotice />
     <div className="terminal-body">
       <ConversationChat conversation={conversation} onHandoff={conversation.discussionId || conversation.parentConversationId || conversation.profile || conversation.helperOf ? undefined : openHandoff} />
     </div>

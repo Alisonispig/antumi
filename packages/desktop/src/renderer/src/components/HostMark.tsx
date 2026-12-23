@@ -1,6 +1,6 @@
 import { PROJECT_COLORS, type ProjectColor } from '@antumi/protocol'
 import type { HostKey } from '../../../shared/backend-location'
-import { hostName, useHostLinks, useSeveralHosts } from '../host-links'
+import { hostName, useHostLinks, useInterruptedHosts, useSeveralHosts } from '../host-links'
 import { useHostKey } from '../host-scope'
 import { hostKeys } from '../hosts'
 import { t, useLocale } from '../i18n'
@@ -23,7 +23,9 @@ export function hostColor(host: HostKey): ProjectColor {
 // Which computer something is on, in the line of what else is said of it. Only where there are
 // several: with one there is nothing to tell apart.
 export function HostMark({ host }: { host?: HostKey }) {
-  return useSeveralHosts() ? <Mark host={host} /> : null
+  const shown = useHostKey(host)
+  const interrupted = useInterruptedHosts()(shown)
+  return useSeveralHosts() ? <Mark host={shown} interrupted={interrupted} /> : null
 }
 
 // As HostMark, for a list that asked once for all its rows whether there are several. `interrupted`:

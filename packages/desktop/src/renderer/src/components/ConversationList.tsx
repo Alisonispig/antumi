@@ -34,6 +34,7 @@ import { ConversationPeek, DiscussionPeek, useConversationPeek } from './Convers
 import { ContextMenu, MenuCheckboxItem, MenuItem, menuPoint, MenuRadioItem, MenuSubmenu, type MenuPoint } from './ContextMenu'
 import { hostColor, Mark } from './HostMark'
 import { ItemScope } from './HostScopes'
+import { OutOfReachMenu } from './OutOfReach'
 import { AgentIcon, ArchiveIcon, ChatIcon, ChevronDownIcon, CloseIcon, FolderIcon, GroupChatIcon, PencilIcon, PinIcon, PlusIcon, SlidersIcon, TrashIcon } from './icons'
 import { ProjectIcon } from './ProjectIcon'
 import { defaultProjectColor, PROJECT_COLORS, projectColorKey, setProjectColor } from '../project-colors'
@@ -131,7 +132,7 @@ export function ProjectContextMenu({ path, at, conversations, onRename, onClose 
         }} />
         <MenuItem label={t('ConversationActions.deleteAllInProject')} icon={<TrashIcon />} danger onSelect={() => {
           onClose()
-          void deleteConversations(host, conversations.map((each) => each.id))
+          void deleteConversations(conversations.map((each) => each.id))
         }} />
       </>}
     </ContextMenu>
@@ -787,7 +788,7 @@ export function ConversationList() {
           onClose={closeProjectMenu}
         />
       </HostScope>}
-      {menu && menuItem && menuHost && <HostScope host={menuHost}>
+      {menu && menuItem && menuHost && <HostScope host={menuHost}>{interruptedHost(menuHost) ? <OutOfReachMenu at={menu.at} onClose={closeMenu} /> : <>
         {menuItem.kind === 'conversation' && (
           <ConversationContextMenu
             conversation={menuItem.conversation}
@@ -805,7 +806,7 @@ export function ConversationList() {
         {menuItem.kind === 'task' && (
           <TaskContextMenu task={menuItem.task} chat={menuItem.conversation} at={menu.at} onClose={closeMenu} onRename={() => setRenamingId(menuItem.id)} onOpenSource={openMenuSource} />
         )}
-      </HostScope>}
+      </>}</HostScope>}
     </nav>
   )
 }

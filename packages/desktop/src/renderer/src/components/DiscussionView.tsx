@@ -15,6 +15,8 @@ import { DiscussionComposer, type DiscussionComposerHandle } from './DiscussionC
 import { DiscussionDot } from './DiscussionActions'
 import { DiscussionRequests, openMember } from './AgentRequests'
 import { CloseIcon, PlayIcon, StopIcon } from './icons'
+import { OutOfReachNotice } from './OutOfReach'
+import { useOutOfReach } from '../host-links'
 import { DiscussionMemberMark } from './DiscussionMemberMark'
 import { ProjectPicker, projectNames } from './ProjectPicker'
 import { Spinner } from './Spinner'
@@ -547,6 +549,7 @@ function DiscussionViewBody({ id }: { id: string }) {
   const projectsBlocked = discussion ? checkEditDiscussionProjects(discussion) !== null : true
   const presetsSupported = useDiscussionPresetsSupported()
   const composer = useRef<DiscussionComposerHandle>(null)
+  const outOfReach = useOutOfReach() !== null
   const list = useRef<HTMLDivElement>(null)
   const view = useRef<HTMLDivElement>(null)
   const pinned = useRef(true)
@@ -580,7 +583,7 @@ function DiscussionViewBody({ id }: { id: string }) {
         <div className="header-meta">
           {renaming
             ? <TitleEditor title={discussion.title} label={t('DiscussionView.groupChatTitle')} onSave={(title) => void renameDiscussion(id, title)} onDone={() => setRenaming(false)} />
-            : <button type="button" className="terminal-view-title conversation-title" title={t('ConversationView.clickToRename', { value1: discussion.title })} onClick={() => setRenaming(true)}>{discussion.title}</button>}
+            : <button type="button" className="terminal-view-title conversation-title" title={t('ConversationView.clickToRename', { value1: discussion.title })} disabled={outOfReach} onClick={() => setRenaming(true)}>{discussion.title}</button>}
           <span className="muted">{parenthesized(String(discussion.members.length))}</span>
           {(steps || free) && <span className="discussion-format">{free ? t('discussionFormats.free') : research ? t('discussionFormats.research') : t('discussionFormats.review')}</span>}
           <span className="muted">{discussionProgress(discussion)}</span>
@@ -590,22 +593,23 @@ function DiscussionViewBody({ id }: { id: string }) {
         </div>
         <div className="toolbar">
           {ACTIONS.filter(({ action }) => !archived && checkDiscussionAction(discussion, action) === null).map((each) => ({ ...each, ...(review ? REVIEW_ACTIONS[each.action] : research ? RESEARCH_ACTIONS[each.action] : free ? FREE_ACTIONS[each.action] : {}) })).map(({ action, label, hint }) => (
-            <button key={action} type="button" className="button discussion-action" data-tooltip={hint} disabled={busy} onClick={() => void act(action)}>
+            <button key={action} type="button" className="button discussion-action" data-tooltip={hint} disabled={busy || outOfReach} onClick={() => void act(action)}>
               {action === 'resume' && <PlayIcon />}
               {action === 'stop' && <StopIcon />}
               {label}
             </button>
           ))}
           {presetsSupported && (
-            <button type="button" className="button discussion-action" data-tooltip={t('DiscussionView.saveAsConfigHint')} onClick={() => openSaveDiscussionPreset(discussion)}>
+            <button type="button" className="button discussion-action" data-tooltip={t('DiscussionView.saveAsConfigHint')} disabled={outOfReach} onClick={() => openSaveDiscussionPreset(discussion)}>
               {t('DiscussionView.saveAsConfig')}
             </button>
           )}
-          <button type="button" className="button discussion-action" data-tooltip={t('DiscussionView.startAnotherGroupChatWithTheseMembersProjects')} onClick={() => openDiscussionDraft(host, discussion)}>{t('DiscussionView.newGroupWithSameMembers')}</button>
+          <button type="button" className="button discussion-action" data-tooltip={t('DiscussionView.startAnotherGroupChatWithTheseMembersProjects')} disabled={outOfReach} onClick={() => openDiscussionDraft(host, discussion)}>{t('DiscussionView.newGroupWithSameMembers')}</button>
           <span className="toolbar-separator" aria-hidden="true" />
           <button type="button" className="tool-button" aria-label={t('BackdropPicker.close')} data-tooltip={t('BackdropPicker.close')} onClick={openOverview}><CloseIcon /></button>
         </div>
       </header>
+      <OutOfReachNotice />
       <div className="terminal-body">
         <div ref={view} className="chat-view discussion-body" data-width={width} {...typeface}>
           <ChatFind key={id} state={find} scope={view} container={list} onOpen={findOpened} />
@@ -656,7 +660,7 @@ function DiscussionViewBody({ id }: { id: string }) {
             />
             {posts ? free ? <FreeChat discussion={discussion} posts={posts} /> : review ? <ReviewRounds discussion={discussion} posts={posts} /> : research ? <ResearchRounds discussion={discussion} posts={posts} /> : <Rounds discussion={discussion} posts={posts} /> : <p className="muted">{tr('DiscussionView.loadingPosts', { value1: <Spinner /> })}</p>}
           </div>
-          <div className="chat-dock">
+          <div className="chat-dock" inert={outOfReach || undefined}>
             {!archived && <DiscussionRequests discussion={discussion} />}
             {archived && <ArchivedBar kind="groupChat" onRestore={() => archiveDiscussion(id, false)} />}
             <DiscussionComposer ref={composer} id={id} discussion={discussion} archived={archived} busy={busy} onBeforeSend={onBeforeSend} />

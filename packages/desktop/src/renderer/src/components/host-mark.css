@@ -32,3 +32,16 @@
 
 /* What a host out of reach last said: it can be opened and read, but nothing of it is going on. */
 [data-interrupted] > :not(.task-row-meta, .host-mark-name, .host-mark-dot, .host-mark-state) { opacity: 0.55; }
+
+.out-of-reach-notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 6px 16px;
+  background: color-mix(in srgb, var(--warning) 10%, transparent);
+  color: var(--text-2);
+  font-size: 12px;
+}
+.out-of-reach-notice svg { flex: none; width: 14px; height: 14px; color: var(--warning); }
+:is(.chat-dock, .task-detail-layout, .task-steps)[inert] { opacity: 0.55; }

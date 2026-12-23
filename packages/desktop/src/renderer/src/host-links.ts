@@ -67,9 +67,9 @@ function subscribeInterrupted(listener: () => void): () => void {
 const interruptedKeys = (): string => severalHosts() ? hostKeys().filter((host) => hostInterrupted(coreOf(host).getState(), useHostLinks.getState()[host])).join('\n') : ''
 
 // The hosts out of reach whose rows still stand. With one host the window as a whole says it is.
-export function useInterruptedHosts(): (host: HostKey) => boolean {
+export function useInterruptedHosts(): (host: HostKey | null) => boolean {
   const keys = useSyncExternalStore(subscribeInterrupted, interruptedKeys, interruptedKeys)
-  return useCallback((host) => keys.split('\n').includes(host), [keys])
+  return useCallback((host) => host !== null && keys.split('\n').includes(host), [keys])
 }
 
 // Why nothing can be done on the host around a component now, for its actions to say; null while it

@@ -20,6 +20,7 @@ import { foldGroup, useGroupFolds } from '../conversation-group-folds'
 import { hostForNew } from '../front-host'
 import { HostScope, useHostKey } from '../host-scope'
 import { Mark } from './HostMark'
+import { OutOfReachMenu } from './OutOfReach'
 
 // home: the conversation kept for it, where it has one.
 export type HostAgentEntry = PinnedAgentEntry & { host: HostKey; home: Conversation | null }
@@ -66,7 +67,7 @@ export function PinnedAgentSection<Entry extends HostAgentEntry>({ agents, searc
           onMenu={(event) => { event.preventDefault(); setMenu({ entry, at: menuPoint(event) }) }}>{rows(entry)}</PinnedAgentRow>
       </HostScope>)}
     </ul>}
-    {menu && <HostScope host={menu.entry.host}><PinnedAgentMenu profile={menu.entry.profile} home={menu.entry.home} at={menu.at} onClose={() => setMenu(null)} /></HostScope>}
+    {menu && <HostScope host={menu.entry.host}>{interrupted(menu.entry.host) ? <OutOfReachMenu at={menu.at} onClose={() => setMenu(null)} /> : <PinnedAgentMenu profile={menu.entry.profile} home={menu.entry.home} at={menu.at} onClose={() => setMenu(null)} />}</HostScope>}
   </section>
 }
 

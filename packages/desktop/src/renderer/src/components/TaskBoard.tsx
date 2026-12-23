@@ -7,7 +7,7 @@ import { timeAgo } from '../conversation-state'
 import type { HostKey } from '../../../shared/backend-location'
 import { selectTask, useCore, useHostKey } from '../core-store'
 import { useHostForNew } from '../front-host'
-import { hostName, onHost, useOutOfReach, useSeveralHosts } from '../host-links'
+import { hostName, onHost, useInterruptedHosts, useOutOfReach, useSeveralHosts } from '../host-links'
 import { useHostPreferences } from '../host-preferences'
 import { HostScope, useHosts, useWorkedOut, type OfHost } from '../host-scope'
 import type { CoreState } from '../host-store'
@@ -15,6 +15,7 @@ import { hostOf } from '../hosts'
 import { mergedRecords } from '../merged-hosts'
 import { HostMark, hostColor } from './HostMark'
 import { ItemScope } from './HostScopes'
+import { OutOfReachMenu } from './OutOfReach'
 import { openNewTask } from '../window-store'
 import { agentLabel, STATUS_LABEL } from '../labels'
 import { setPreference, TASK_SORTS, usePreferences } from '../preferences'
@@ -66,6 +67,7 @@ const hostTasks = (s: CoreState) => s.tasks
 export function TaskBoard() {
   const newTaskKey = useShortcutLabel('new-task')
   const several = useSeveralHosts()
+  const interrupted = useInterruptedHosts()
   const each = useHosts(hostTasks)
   const tasks = useMemo(() => mergedRecords(each), [each])
   const drawnAt = useWorkedOut(each, [], () => Date.now())
@@ -274,7 +276,7 @@ export function TaskBoard() {
         </div>
       )}
       {menu && menuTask && (
-        <ItemScope id={menuTask.id}><TaskContextMenu task={menuTask} at={menu.at} onClose={closeMenu} onRename={() => setRenamingId(menuTask.id)} /></ItemScope>
+        <ItemScope id={menuTask.id}>{interrupted(hostOf(menuTask.id)) ? <OutOfReachMenu at={menu.at} onClose={closeMenu} /> : <TaskContextMenu task={menuTask} at={menu.at} onClose={closeMenu} onRename={() => setRenamingId(menuTask.id)} />}</ItemScope>
       )}
     </section>
   )

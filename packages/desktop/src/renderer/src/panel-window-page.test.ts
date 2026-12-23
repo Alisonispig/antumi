@@ -3,6 +3,8 @@ import { useWindow } from './window-store'
 import { panelContext } from './panel-window-context'
 import { dockGitWithNavigation, dockThisPanel, hideThisPanel, startPanelWindowPage } from './panel-window-page'
 import { TEST_HOST, testCore } from './test-host'
+import { removeHost } from './hosts'
+import { BOX, connected } from './test-two-hosts'
 
 let receive: (command: unknown) => void
 const dock = vi.fn()
@@ -47,4 +49,21 @@ it('hands a Git action back together with its checkout', () => {
   useWindow.setState({ gitLocation: { host: TEST_HOST, ...gitLocation } })
   dockGitWithNavigation(TEST_HOST, { type: 'terminal', id: 'terminal' })
   expect(dock).toHaveBeenCalledWith(expect.objectContaining({ docked: 'git', gitLocation, gitNavigation: { type: 'terminal', id: 'terminal' } }))
+})
+
+it('shows what it is told on the computer named, and hands it back as of that one', async () => {
+  connected(BOX, { terminals: [{ id: 't', sessionId: 's', cwd: '/repo', title: 'zsh', createdAt: 0 }] })
+  const location = { project: '/project', workspace: '/project' }
+  receive({ type: 'context', host: BOX, ...panelContext(useWindow.getState()) })
+  receive({ type: 'show-git', host: BOX, location })
+  await Promise.resolve()
+  expect(useWindow.getState()).toMatchObject({ lastHost: BOX, gitLocation: { host: BOX, ...location } })
+  dockThisPanel(BOX)
+  expect(dock).toHaveBeenCalledWith(expect.objectContaining({ host: BOX, gitLocation: location }))
+
+  // Main says no host with an id alone: whichever has it is the one.
+  receive({ type: 'show-git', location })
+  await Promise.resolve()
+  expect(useWindow.getState().gitLocation?.host).toBe(BOX)
+  removeHost(BOX)
 })
