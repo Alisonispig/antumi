@@ -192,6 +192,9 @@ describe('the details of a host', () => {
     const cases: [BackendProblem, string[]][] = [
       [{ kind: 'ssh-unavailable' }, ['这台电脑上找不到 ssh。', 'OpenSSH 客户端']],
       [{ kind: 'ssh-host-key', detail: 'Host key verification failed.' }, ['还没有确认过「dev@box」的主机密钥', '<code>ssh dev@box</code>', 'Host key verification failed.']],
+      [{ kind: 'ssh-host-key', detail: 'Host key verification failed.', changed: { name: 'box.example.com', file: null } }, ['「dev@box」的主机密钥变了。', '<code>ssh-keygen -R box.example.com</code>', '<code>ssh dev@box</code>', 'Host key verification failed.']],
+      [{ kind: 'ssh-host-key', detail: '', changed: { name: '[box]:2222', file: '/home/me/work hosts' } }, ['<code>ssh-keygen -R &quot;[box]:2222&quot; -f &quot;/home/me/work hosts&quot;</code>']],
+      [{ kind: 'ssh-host-key', detail: '', changed: { name: null, file: null } }, ['<code>ssh-keygen -R box</code>']],
       [{ kind: 'ssh-auth', detail: 'Permission denied (publickey).' }, ['登录「dev@box」要输入密码或口令。', 'ssh-add', 'Permission denied (publickey).']],
       [{ kind: 'ssh-unreachable', detail: 'Could not resolve hostname box' }, ['连不上「dev@box」。', 'Could not resolve hostname box']],
       [{ kind: 'ssh-shared-storage', filesystem: 'lustre' }, ['共享文件系统（lustre）', '接受共享存储并连接', '数据库仍在共享盘上']],

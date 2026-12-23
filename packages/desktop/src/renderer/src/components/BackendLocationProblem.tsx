@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { ptyNeedsNewerLibc, type BackendProblem, type ConnectedHost } from '../../../shared/backend-location'
+import { ptyNeedsNewerLibc, type BackendProblem, type ChangedHostKey, type ConnectedHost } from '../../../shared/backend-location'
 import { t, tr } from '../i18n'
 import { CopyableCommand } from './CopyableCommand'
 
@@ -33,6 +33,14 @@ function SshNodeFix() {
   )
 }
 
+// Quoted only where a shell needs it, brackets included; the same in every one of them.
+const word = (text: string) => /^[\w.:/-]+$/.test(text) ? text : `"${text}"`
+
+// `host` is what ssh was given, for when it did not say what it has the key under.
+function removeOldKey(host: string, { name, file }: ChangedHostKey): string {
+  return `ssh-keygen -R ${word(name ?? host.slice(host.lastIndexOf('@') + 1))}${file ? ` -f ${word(file)}` : ''}`
+}
+
 type ProblemContent = { title: string; body: ReactNode; retry: boolean; acceptSharedStorage?: boolean }
 
 // What went wrong on a server, as a title, and what to do about it; null for a problem only WSL has.
@@ -41,6 +49,13 @@ function sshProblemContent(problem: BackendProblem, host: string, label = host):
     case 'ssh-unavailable':
       return { title: t('BackendLocation.problemSshUnavailable'), body: <p>{t('BackendLocation.problemSshUnavailableFix')}</p>, retry: true }
     case 'ssh-host-key':
+      if (problem.changed) {
+        return {
+          title: t('BackendLocation.problemSshHostKeyChanged', { host: label }),
+          body: <><p>{t('BackendLocation.problemSshHostKeyChangedFix')}</p><CopyableCommand command={removeOldKey(host, problem.changed)} /><p>{t('BackendLocation.problemSshHostKeyFix')}</p><CopyableCommand command={`ssh ${host}`} /><Detail text={problem.detail} /></>,
+          retry: true
+        }
+      }
       return { title: t('BackendLocation.problemSshHostKey', { host: label }), body: <><p>{t('BackendLocation.problemSshHostKeyFix')}</p><CopyableCommand command={`ssh ${host}`} /><Detail text={problem.detail} /></>, retry: true }
     case 'ssh-auth':
       return { title: t('BackendLocation.problemSshAuth', { host: label }), body: <><p>{t('BackendLocation.problemSshAuthFix')}</p><Detail text={problem.detail} /></>, retry: true }

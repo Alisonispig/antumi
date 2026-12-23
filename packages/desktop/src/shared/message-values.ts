@@ -6842,6 +6842,8 @@ export interface MessageValues {
   "BackendLocation.problemSshUnavailable": NoValues
   "BackendLocation.problemSshUnavailableFix": NoValues
   "BackendLocation.problemSshHostKey": { host: unknown }
+  "BackendLocation.problemSshHostKeyChanged": { host: unknown }
+  "BackendLocation.problemSshHostKeyChangedFix": NoValues
   "BackendLocation.problemSshHostKeyFix": NoValues
   "BackendLocation.problemSshAuth": { host: unknown }
   "BackendLocation.problemSshAuthFix": NoValues

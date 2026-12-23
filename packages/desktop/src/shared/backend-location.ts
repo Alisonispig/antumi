@@ -97,12 +97,18 @@ export const WslBackendProblem = z.discriminatedUnion('kind', [
 ])
 export type WslBackendProblem = z.infer<typeof WslBackendProblem>
 
+// The old key of a server whose key changed, as ssh has it on record: under which name, null where ssh
+// did not say, and in which file, null for the usual one.
+export const ChangedHostKey = z.object({ name: z.string().nullable(), file: z.string().nullable() })
+export type ChangedHostKey = z.infer<typeof ChangedHostKey>
+
 // Why a backend on an SSH host did not start.
 export const SshBackendProblem = z.discriminatedUnion('kind', [
   // No ssh client on this machine.
   z.object({ kind: z.literal('ssh-unavailable') }),
-  // The host's key is unknown or changed: the user checks it in a terminal once.
-  z.object({ kind: z.literal('ssh-host-key'), detail: z.string() }),
+  // The host's key is unknown, which the user checks in a terminal once, or `changed`, which ssh accepts
+  // nowhere until the old one is removed.
+  z.object({ kind: z.literal('ssh-host-key'), detail: z.string(), changed: ChangedHostKey.optional() }),
   // No key ssh could log in with and no prompt to ask for one.
   z.object({ kind: z.literal('ssh-auth'), detail: z.string() }),
   z.object({ kind: z.literal('ssh-unreachable'), detail: z.string() }),

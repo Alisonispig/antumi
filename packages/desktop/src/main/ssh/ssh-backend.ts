@@ -15,6 +15,7 @@ import type { LinuxResult, LinuxTarget } from '../linux-backend/linux-target'
 import type { FetchNode } from '../linux-backend/managed-node'
 import { installPhoneHelper } from '../linux-backend/phone-helper'
 import { untilStopped } from '../linux-backend/stoppable-target'
+import { changedHostKey } from './changed-host-key'
 import { runOverSsh, spawnOverSsh, sshExecutable, type SshHost } from './ssh-command'
 
 // Daemon and core on a server reached over SSH (docs/REMOTE.md): what the connection and the server
@@ -109,7 +110,9 @@ export function sshTarget(host: SshHost, destination: string): LinuxTarget {
 export function connectionProblem(result: LinuxResult): SshBackendProblem {
   const detail = said(result)
   if (result.code === null && result.stderr.includes('ssh not found')) return { kind: 'ssh-unavailable' }
-  if (/Host key verification failed|REMOTE HOST IDENTIFICATION HAS CHANGED|No (?:\S+ )?host key is known/i.test(result.stderr)) return { kind: 'ssh-host-key', detail }
+  const changed = changedHostKey(result.stderr)
+  if (changed) return { kind: 'ssh-host-key', detail, changed }
+  if (/Host key verification failed|No (?:\S+ )?host key is known/i.test(result.stderr)) return { kind: 'ssh-host-key', detail }
   if (/Permission denied|Too many authentication failures|no matching host key type|Authentication failed/i.test(result.stderr)) return { kind: 'ssh-auth', detail }
   return { kind: 'ssh-unreachable', detail: result.timedOut ? `timed out\n${detail}` : detail }
 }
