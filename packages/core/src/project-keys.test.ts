@@ -90,6 +90,22 @@ describe('project keys', () => {
     expect(resolveSsh.mock.calls.map(([alias]) => alias).sort()).toEqual(['github-work', 'unknown'])
   })
 
+  it('asks ssh again about an alias it said nothing of, once the key expires', async () => {
+    const app = repository('app', 'github-work:owner/app.git')
+    const other = repository('other', 'github-work:owner/other.git')
+    expect(await keys(app)).toEqual(['github-work/owner/app'])
+    now += 5 * 60_000
+    // Another project in the meantime costs no second question.
+    expect(await keys(other)).toEqual(['github-work/owner/other'])
+    expect(resolveSsh).toHaveBeenCalledTimes(1)
+    resolveSsh.mockResolvedValue('github.com')
+    now += 5 * 60_000
+    expect(await keys(app)).toEqual(['github.com/owner/app'])
+    now += LONG
+    expect(await keys(app, other)).toEqual(['github.com/owner/app', 'github.com/owner/other'])
+    expect(resolveSsh).toHaveBeenCalledTimes(2)
+  })
+
   it('asks ssh about nothing but a bare ssh host', async () => {
     await keys(...['https://intranet/owner/app', '../sibling/app', 'sibling/app', 'C:/code/app', 'ext::ssh host app', 'git@git.example.com:owner/app']
       .map((url, index) => repository(`r${index}`, url)))
