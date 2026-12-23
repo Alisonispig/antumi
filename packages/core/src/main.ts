@@ -87,6 +87,7 @@ import { UsageLimitResumes } from './usage-limit-resume'
 import { ScheduleService } from './schedule-service'
 import { RoutineService, routineSummary } from './routine-service'
 import { UsageService } from './usage-service'
+import { ListPrices } from './list-prices'
 import { UsageAnalytics } from './usage-analytics'
 import type { ScanRoot } from './usage-scan'
 import { UsageAutomation } from './usage-automation'
@@ -740,6 +741,7 @@ Date.now,
 resetCreditUses,
 () => accounts.homes()
 )
+const listPrices = new ListPrices(path.join(paths.home, 'list-prices.json'), () => server?.broadcast('usage.analyticsChanged', {}))
 const analytics = new UsageAnalytics(paths.database, {
   roots: () => accounts.homes().flatMap((account): ScanRoot[] => {
     const source = adapterOf(account.agent).usageTranscripts
@@ -748,7 +750,8 @@ const analytics = new UsageAnalytics(paths.database, {
   opencode: () => [process.env.OPENCODE_DB || path.join(process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local', 'share'), 'opencode', 'opencode.db')],
   accounts: () => accounts.list(), stages: (session) => conversationsStore.usageStages(session),
   changed: () => server?.broadcast('usage.analyticsChanged', {}), cursor: cursorHistoryReader(),
-  projects: () => ({ sessionsDir: paths.sessions, sessions: conversationsStore.sessionProjects(), known: projects.recent() })
+  projects: () => ({ sessionsDir: paths.sessions, sessions: conversationsStore.sessionProjects(), known: projects.recent() }),
+  routed: () => conversationsStore.routedSessions(), prices: () => listPrices.prices()
 })
 usage.decorateWith((entry) => analytics.withRates(entry))
 // Each agent's quota as what runs on it next sees it: its active account's, or, every account
@@ -1747,6 +1750,7 @@ async function shutdown(): Promise<void> {
   await usage.stop()
   setActiveAgentProxy(null)
   await agentProxy.close()
+  await listPrices.close()
   await analytics.close()
   routines.stop()
   autoArchive.stop()

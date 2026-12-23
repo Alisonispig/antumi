@@ -118,3 +118,17 @@ it.each([['webhooks', 'Webhook'], ['danmaku', 'Danmaku'], ['storage', 'Storage']
   openHostSettings(HERE, section)
   expect(main(draw())).toMatch(new RegExp(`<h2[^>]*>${title}<`))
 })
+
+it('says on which computer an account\'s sign-in file cannot be read', () => {
+  useWindow.setState({ settingsSection: 'accounts' })
+  const page = (host: typeof HERE) => {
+    connected(host, {
+      rpc: fakeCore({}, ['agent-accounts']).rpc,
+      environment: { checks: [{ tool: 'codex', status: 'ok', path: '/bin/codex', version: null, signedIn: null }], searchPath: [], checkedAt: 0 },
+      accounts: { accounts: [{ id: 'work', agent: 'codex', label: null, email: null, plan: null, signedIn: false, signInUnreadable: true, createdAt: 0 }], active: {}, autoSwitch: false }
+    })
+    return main(draw(host))
+  }
+  expect(page(HERE)).toContain('File encryption software on this computer may be blocking it')
+  expect(page(BOX)).toContain('File encryption software on box may be blocking it')
+})
