@@ -20,21 +20,22 @@ beforeEach(() => {
   } })
   dock.mockClear()
   hide.mockClear()
-  startPanelWindowPage(TEST_HOST)
+  startPanelWindowPage(Promise.resolve(TEST_HOST))
 })
 
 afterEach(() => vi.unstubAllGlobals())
 
-it('opens an exact Git checkout and retains it across main-window context updates', () => {
+it('opens an exact Git checkout and retains it across main-window context updates', async () => {
   const location = { project: '/project', workspace: '/project/feature' }
   receive({ type: 'show-git', location })
   receive({ type: 'context', ...panelContext(useWindow.getState()), selectedConversationId: 'another' })
-  expect(useWindow.getState()).toMatchObject({ gitLocation: location, selectedConversationId: 'another' })
+  await Promise.resolve()
+  expect(useWindow.getState()).toMatchObject({ gitLocation: { host: TEST_HOST, ...location }, selectedConversationId: 'another' })
 })
 
 it('returns the selected checkout when docking or closing the Git window', () => {
   const gitLocation = { project: '/project', workspace: '/project/feature' }
-  useWindow.setState({ gitLocation })
+  useWindow.setState({ gitLocation: { host: TEST_HOST, ...gitLocation } })
   dockThisPanel(TEST_HOST)
   expect(dock).toHaveBeenCalledWith(expect.objectContaining({ docked: 'git', gitLocation, files: null }))
   hideThisPanel(TEST_HOST)
@@ -43,7 +44,7 @@ it('returns the selected checkout when docking or closing the Git window', () =>
 
 it('hands a Git action back together with its checkout', () => {
   const gitLocation = { project: '/project', workspace: '/project/feature' }
-  useWindow.setState({ gitLocation })
+  useWindow.setState({ gitLocation: { host: TEST_HOST, ...gitLocation } })
   dockGitWithNavigation(TEST_HOST, { type: 'terminal', id: 'terminal' })
   expect(dock).toHaveBeenCalledWith(expect.objectContaining({ docked: 'git', gitLocation, gitNavigation: { type: 'terminal', id: 'terminal' } }))
 })

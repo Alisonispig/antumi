@@ -2,7 +2,7 @@ import { localized, t, tr } from '../i18n'
 import { useEffect, useRef, useState } from 'react'
 import { tidyProjectConfig, type ProjectConfig } from '@antumi/protocol'
 import { useOccludesBrowser } from '../browser-occlusion'
-import { useCodingRulesSupported, useCore, usePerform } from '../core-store'
+import { useCodingRulesSupported, useCore, usePerform, useHostKey } from '../core-store'
 import { openProjectCodingRules } from '../window-store'
 import { CloseIcon, SparkIcon } from './icons'
 
@@ -52,6 +52,7 @@ export function configOf(draft: Draft): ProjectConfig {
 // command that readies it, and the one a task's work must pass before review. Saving writes the
 // file in the project, where it is meant to be committed.
 export function ProjectConfigDialog({ projectPath, onClose, onSaved }: { projectPath: string; onClose: () => void; onSaved?: (config: ProjectConfig | null) => void }) {
+  const host = useHostKey()
   const perform = usePerform()
   useOccludesBrowser()
   const dialog = useRef<HTMLDialogElement>(null)
@@ -137,7 +138,7 @@ export function ProjectConfigDialog({ projectPath, onClose, onSaved }: { project
       </label>
       <p className="project-trust-note">{t('ProjectConfigDialog.commandsRunInYourLoginShellAtThe')}</p>
       {codingRules && (
-        <button type="button" className="link-button" disabled={saving} onClick={() => { onClose(); openProjectCodingRules(projectPath) }}>
+        <button type="button" className="link-button" disabled={saving} onClick={() => { onClose(); openProjectCodingRules(host, projectPath) }}>
           {t('CodingRules.title')}
         </button>
       )}

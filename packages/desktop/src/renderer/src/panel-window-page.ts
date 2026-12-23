@@ -18,9 +18,10 @@ function filesSnapshot(host: HostKey): PanelHandoff['files'] {
 
 function handoff(host: HostKey): PanelHandoff {
   const kind = thisPanelKind()
+  const location = useWindow.getState().gitLocation
   return {
     context: panelContext(useWindow.getState()),
-    ...(kind === 'git' ? { gitLocation: useWindow.getState().gitLocation } : {}),
+    ...(kind === 'git' ? { gitLocation: location && { project: location.project, workspace: location.workspace } } : {}),
     files: kind === 'files' ? filesSnapshot(host) : null,
     terminalId: kind === 'terminal' ? useWindow.getState().activeTerminalId : null,
     browserTabId: kind === 'browser' ? useBrowserTabs.of(host).getState()[ALL_TABS]?.selectedId ?? null : null
@@ -68,7 +69,7 @@ function apply(host: HostKey, command: PanelCommand): void {
     return
   }
   if (command.type === 'show-git') {
-    useWindow.setState({ gitLocation: command.location })
+    useWindow.setState({ gitLocation: command.location && { ...command.location, host } })
     return
   }
   if (command.type === 'focus-address') {
@@ -101,18 +102,19 @@ function apply(host: HostKey, command: PanelCommand): void {
     return
   }
   importFileTabs(host, command.snapshot)
-  useWindow.setState({ filesFolders: command.snapshot.filesFolders })
+  useWindow.setState({ filesFolders: command.snapshot.filesFolders && { ...command.snapshot.filesFolders, host } })
 }
 
-// Commands from the main window. Registered before the first paint, so the opening snapshot is not missed.
-export function startPanelWindowPage(host: HostKey): void {
+// Commands from the main window. Registered before the first paint, so the opening snapshot is not
+// missed, and followed once it is known which host the panel is of.
+export function startPanelWindowPage(known: Promise<HostKey>): void {
   if (!thisPanelKind()) return
   document.documentElement.dataset.window = 'panel'
   onPanelCommand((raw) => {
     const parsed = PanelCommand.safeParse(raw)
-    if (parsed.success) apply(host, parsed.data)
+    if (parsed.success) void known.then((host) => apply(host, parsed.data))
   })
-  onPanelRequestClose(() => hideThisPanel(host))
+  onPanelRequestClose(() => void known.then(hideThisPanel))
 }
 
 export function quoteFromPanel(conversationId: string, text: string, note?: string): Promise<boolean> {

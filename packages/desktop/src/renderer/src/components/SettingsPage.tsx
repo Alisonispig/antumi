@@ -687,6 +687,7 @@ function ProjectIconStyleRow() {
 
 // What a project's config holds, in a few words; asked of core when the row shows and after a save.
 function ProjectRow({ projectPath, onForget }: { projectPath: string; onForget: () => void }) {
+  const host = useHostKey()
   const editable = useProjectConfigEditSupported()
   const codingRules = useCodingRulesSupported()
   const rpc = useCore((s) => s.rpc)
@@ -716,7 +717,7 @@ function ProjectRow({ projectPath, onForget }: { projectPath: string; onForget: 
       <ProjectColorPicker path={projectPath} />
       <span className="settings-project-actions">
         <button type="button" className="tool-button" aria-label={t('ConversationActions.rename')} data-tooltip={t('ConversationActions.rename')} onClick={() => setRenaming(true)}><PenLineIcon /></button>
-        {codingRules && !editable && <button type="button" className="tool-button" aria-label={t('CodingRules.title')} data-tooltip={t('CodingRules.title')} onClick={() => openProjectCodingRules(projectPath)}><RulesIcon /></button>}
+        {codingRules && !editable && <button type="button" className="tool-button" aria-label={t('CodingRules.title')} data-tooltip={t('CodingRules.title')} onClick={() => openProjectCodingRules(host, projectPath)}><RulesIcon /></button>}
         {editable && <button type="button" className="tool-button" aria-label={t('ProjectConfigDialog.projectConfiguration')} data-tooltip={t('ProjectConfigDialog.projectConfiguration')} onClick={() => setEditing(true)}><NutIcon /></button>}
         <button type="button" className="tool-button" aria-label={t('ChatQuoteCards.remove')} data-tooltip={t('ChatQuoteCards.remove')} data-tooltip-side="top-end" onClick={onForget}><CloseCircleIcon /></button>
       </span>
@@ -1088,7 +1089,8 @@ const CHAT_COMMANDS_PANEL: SettingsPanel = localized(() => ({
 }))
 
 function ProjectCodingRulesSettings() {
-  const projectPath = useWindow((state) => state.settingsCodingRulesProject)
+  const host = useHostKey()
+  const projectPath = useWindow((state) => state.settingsCodingRulesProject?.host === host ? state.settingsCodingRulesProject.path : null)
   return <CodingRulesSettings key={projectPath} initialProjectPath={projectPath} />
 }
 

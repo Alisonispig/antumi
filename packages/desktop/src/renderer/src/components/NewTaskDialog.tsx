@@ -5,7 +5,7 @@ import { t, tr } from '../i18n'
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { AgentKind, IMAGE_MIME_TYPES, type RpcParams, type TaskImage } from '@antumi/protocol'
 import { selectTask, useCore, useHostKey, usePerform } from '../core-store'
-import { dismissError, setNewTaskOpen, useWindow } from '../window-store'
+import { dismissError, closeNewTask, useWindow } from '../window-store'
 import { defaultAgent } from '../default-agent'
 import { useInstalledAgents } from '../installed-agents'
 import { isShortcut, useShortcutLabel } from '../keyboard-shortcuts'
@@ -108,7 +108,7 @@ export function NewTaskDialog() {
     return () => element?.close()
   }, [])
 
-  const close = () => setNewTaskOpen(false)
+  const close = () => closeNewTask()
 
   async function submit() {
     if (!canSubmit || submitting.current) {

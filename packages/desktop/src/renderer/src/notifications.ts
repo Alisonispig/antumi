@@ -38,10 +38,10 @@ export function startNotifications(host: HostKey): void {
     else if (target.kind === 'pullRequest') { selectTask(target.taskId); setInspectorOpen(true); setTaskInspectorTab('pullRequest') }
     else if (target.kind === 'conversation') openConversationTarget(target.id)
     else if (target.kind === 'providers') setSettingsOpen(true, 'model-providers')
-    else if (target.kind === 'usage') openUsageCard(target.agent)
+    else if (target.kind === 'usage') openUsageCard(host, target.agent)
     else if (target.kind === 'inbox') {
       setInboxOpen(true)
-      setInboxTab(target.key)
+      setInboxTab(host, target.key)
     } else setRoutinesOpen(true, 'routines')
   }
   // The switch already restarted the app; the target is waiting in main once core answers.

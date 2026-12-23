@@ -152,7 +152,7 @@ describe('DiscussionDraft preset selection and prefill', () => {
     openConversationDraft(TEST_HOST, ['/repo/leaked-project'])
     expect(useWindow.getState().conversationDraftProjects).toEqual({ paths: ['/repo/leaked-project'] })
 
-    openDiscussionDraftPreset(preset)
+    openDiscussionDraftPreset(TEST_HOST, preset)
     const launched = useWindow.getState().discussionDraftPreset?.preset ?? null
     const html = renderToStaticMarkup(createElement(DiscussionDraft, { from: null, preset: launched }))
     expect(html).toContain(preset.name)

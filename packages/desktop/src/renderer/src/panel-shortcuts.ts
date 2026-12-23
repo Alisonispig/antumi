@@ -5,7 +5,7 @@ import { ShortcutAction, SHORTCUTS, type ShortcutInput } from '../../shared/keyb
 import { closePanelWindow, focusPanelWindow, forwardPanelShortcut, onBrowserShortcut, sendPanelCommand, syncPanelShortcuts } from './desktop-bridge'
 import type { PanelKind } from '../../shared/panel-window'
 import { focusSplitPane, toggleSplit, toggleTerminalPanel, useHostKey } from './core-store'
-import { openSearch, setNewTaskOpen, setSettingsOpen, toggleBrowserPanel, toggleFilesPanel, toggleGitPanel, useWindow } from './window-store'
+import { openSearch, openNewTask, setSettingsOpen, toggleBrowserPanel, toggleFilesPanel, toggleGitPanel, useWindow } from './window-store'
 import { toggleSidebar } from './components/WindowBrand'
 import { toggleHelper } from './helper-conversations'
 import { usePreferences } from './preferences'
@@ -73,7 +73,7 @@ function runAppShortcut(host: HostKey, action: ShortcutAction, addressFocused?: 
     browserKey(addressFocused)
   }
   else if (action === 'toggle-git') { if (state.rpc?.features.includes('git-projects')) toggleGitPanel(); else return false }
-  else if (action === 'new-task') setNewTaskOpen(true)
+  else if (action === 'new-task') openNewTask(host)
   else if (action === 'search') openSearch()
   else if (action === 'focus-left' || action === 'focus-right') return focusSplitPane(action === 'focus-left' ? 0 : 1)
   else if (action === 'toggle-split' && view.section === 'conversations') toggleSplit()

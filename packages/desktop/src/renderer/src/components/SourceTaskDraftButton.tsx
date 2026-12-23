@@ -2,12 +2,13 @@ import { useEffect, useId, useState } from 'react'
 import { ChatPermissionMode, checkStartMode, defaultStartMode, sourceStartMode, squadModes, squadTeamModes, startModes, type SourceTaskDraft, type TaskSource } from '@antumi/protocol'
 import { agentDefaultModelChoice, resolveEffectiveModelChoice, resolveModel, useProviderCatalog } from '../agent-models'
 import { selectTask, useCore, usePerform } from '../core-store'
-import { setNewTaskOpen } from '../window-store'
+import { openNewTask } from '../window-store'
 import { t } from '../i18n'
 import { agentLabel } from '../labels'
 import { resolveSquadRoster, squadModeLabel } from '../squads'
 import { ChatMarkdown } from './ChatMarkdown'
 import { modeLabel, modeOptions, useAgentBackend, type RepairPermission } from './ChatOptionsBar'
+import { hostOf } from '../hosts'
 
 function useSourceTaskDraft(id: string | null) {
   const rpc = useCore((s) => s.rpc)
@@ -34,7 +35,7 @@ function useSourceTaskDraft(id: string | null) {
 
 function editDraft(id: string, source: TaskSource, draft: SourceTaskDraft) {
   const { task } = draft
-  setNewTaskOpen(true, {
+  openNewTask(hostOf(id), {
     title: task.title, repos: task.repos.map(({ path }) => path), agent: task.agent, squadId: draft.squadId,
     sourceDraft: { conversationId: id, source, draft }
   })

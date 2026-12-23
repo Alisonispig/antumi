@@ -597,7 +597,7 @@ export function DiscussionPresetsView({ editorBusy, onBusyChange }: { editorBusy
                         <button
                           type="button"
                           className="button"
-                          onClick={() => openDiscussionDraftPreset(preset)}
+                          onClick={() => openDiscussionDraftPreset(host, preset)}
                         >
                           {t('DiscussionPresets.start')}
                         </button>

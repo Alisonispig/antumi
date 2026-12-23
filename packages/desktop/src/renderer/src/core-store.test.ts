@@ -43,22 +43,22 @@ describe('Git panel', () => {
   it('keeps the current content visible and its checkout while navigating', () => {
     testCore.setState({ tasks: { [task.id]: task }, conversations: { chat } })
     useWindow.setState({ worktreesOpen: true })
-    openGit('/repo/worktree')
+    openGit(TEST_HOST, '/repo/worktree')
     expect(useWindow.getState()).toMatchObject({ gitPanelOpen: true, gitMaximized: false, worktreesOpen: true, utilityPanelOrder: ['git'], gitLocation: { project: '/repo/worktree', workspace: '/repo/worktree' } })
-    setGitLocation('/repo', '/repo/other')
+    setGitLocation(TEST_HOST, '/repo', '/repo/other')
     selectConversation(chat.id)
     expect(useWindow.getState()).toMatchObject({ gitPanelOpen: true, selectedConversationId: chat.id })
     expect(filesContext(useWindow.getState(), testCore.getState()).scope?.conversationId).toBe(chat.id)
     openOverview()
     expect(useWindow.getState()).toMatchObject({ gitPanelOpen: false, overviewOpen: true, utilityPanelOrder: [] })
-    openGit()
+    openGit(TEST_HOST)
     expect(useWindow.getState()).toMatchObject({ gitPanelOpen: true, gitLocation: { project: '/repo', workspace: '/repo/other' } })
   })
 
   it('shares the dock, stacking limit and maximize controls with other tools', () => {
     toggleFilesPanel()
     setFilesMaximized(true)
-    openGit()
+    openGit(TEST_HOST)
     expect(useWindow.getState()).toMatchObject({ utilityPanelOrder: ['files', 'git'], filesMaximized: false, gitMaximized: false })
     setGitMaximized(true)
     expect(useWindow.getState().gitMaximized).toBe(true)
@@ -75,7 +75,7 @@ describe('Git panel', () => {
     const close = vi.fn().mockResolvedValue(undefined)
     vi.stubGlobal('window', { antumi: { focusPanelWindow: focus, sendPanelCommand: send, closePanelWindow: close } })
     useWindow.setState({ panelWindows: ['git'] })
-    openGit('/repo/other')
+    openGit(TEST_HOST, '/repo/other')
     expect(focus).toHaveBeenCalledWith('git')
     expect(send).toHaveBeenCalledWith('git', { type: 'show-git', location: { project: '/repo/other', workspace: '/repo/other' } })
     expect(useWindow.getState().gitPanelOpen).toBe(false)
@@ -290,7 +290,7 @@ describe('overview navigation', () => {
     ['schedules', () => setSchedulesOpen(true), () => setSchedulesOpen(false)],
     ['worktrees', () => setWorktreesOpen(true), () => setWorktreesOpen(false)],
     ['conversation draft', () => openConversationDraft(TEST_HOST), closeConversationDraft],
-    ['group chat draft', () => openDiscussionDraft(), closeConversationDraft]
+    ['group chat draft', () => openDiscussionDraft(TEST_HOST), closeConversationDraft]
   ])('falls back to the overview when %s closes', (_label, open, close) => {
     selectConversation('chat')
     open()
@@ -299,7 +299,7 @@ describe('overview navigation', () => {
   })
 
   it('opens one new page for a conversation or a group chat, switching between them with what was written', () => {
-    openDiscussionDraft()
+    openDiscussionDraft(TEST_HOST)
     expect(useWindow.getState()).toMatchObject({ section: 'conversations', conversationDraft: true, conversationDraftMode: 'group', discussionDraftFrom: null })
     switchDraftMode('single', { text: '要讨论的', projects: ['/p'], agent: 'codex', model: null })
     expect(useWindow.getState()).toMatchObject({ conversationDraftMode: 'single', conversationDraftCarry: { text: '要讨论的', projects: ['/p'], agent: 'codex' } })
@@ -588,7 +588,7 @@ describe('plugin pages', () => {
     selectConversation(chat.id)
     toggleFilesPanel()
     useWindow.setState({ routinesOpen: true })
-    openPluginPage(forum.id, 'forum')
+    openPluginPage(TEST_HOST, forum.id, 'forum')
     expect(useWindow.getState()).toMatchObject({ section: 'plugin', pluginPage: { plugin: forum.id, page: 'forum' }, routinesOpen: false, overviewOpen: false, filesPanelOpen: false, selectedConversationId: chat.id })
     expect(filesContext(useWindow.getState(), testCore.getState())).toEqual({ key: 'page', scope: null })
     // Panel windows hear of it as the page it is.
@@ -599,37 +599,37 @@ describe('plugin pages', () => {
 
   it('is left by selecting a conversation, a task or the overview, and kept under settings', () => {
     testCore.setState({ conversations: { chat }, tasks: { [task.id]: task }, plugins: [forum] })
-    openPluginPage(forum.id, 'forum')
+    openPluginPage(TEST_HOST, forum.id, 'forum')
     setSettingsOpen(true)
     setSettingsOpen(false)
     expect(useWindow.getState().section).toBe('plugin')
     selectConversation(chat.id)
     expect(useWindow.getState().section).toBe('conversations')
-    openPluginPage(forum.id, 'forum')
+    openPluginPage(TEST_HOST, forum.id, 'forum')
     selectTask(task.id)
     expect(useWindow.getState().section).toBe('tasks')
-    openPluginPage(forum.id, 'forum')
+    openPluginPage(TEST_HOST, forum.id, 'forum')
     openOverview()
     expect(useWindow.getState()).toMatchObject({ section: 'tasks', overviewOpen: true })
-    openPluginPage(forum.id, 'forum')
+    openPluginPage(TEST_HOST, forum.id, 'forum')
     selectSquad(null)
     expect(useWindow.getState().section).toBe('squads')
   })
 
   it('closes the page when its plugin is disabled, uninstalled or no longer ships it', () => {
     testCore.setState({ plugins: [forum] })
-    openPluginPage(forum.id, 'forum')
+    openPluginPage(TEST_HOST, forum.id, 'forum')
     receivePlugins(TEST_HOST, [{ ...forum, version: '1.1.0' }])
     expect(testCore.getState()).toMatchObject({ plugins: [{ version: '1.1.0' }] })
     expect(useWindow.getState()).toMatchObject({ section: 'plugin' })
     receivePlugins(TEST_HOST, [{ ...forum, enabled: false }])
     expect(useWindow.getState()).toMatchObject({ section: 'conversations', pluginPage: null })
-    openPluginPage(forum.id, 'forum')
+    openPluginPage(TEST_HOST, forum.id, 'forum')
     receivePlugins(TEST_HOST, [])
     expect(testCore.getState()).toMatchObject({ plugins: [] })
     expect(useWindow.getState()).toMatchObject({ section: 'conversations', pluginPage: null })
     receivePlugins(TEST_HOST, [forum])
-    openPluginPage(forum.id, 'forum')
+    openPluginPage(TEST_HOST, forum.id, 'forum')
     receivePlugins(TEST_HOST, [{ ...forum, pages: [] }])
     expect(useWindow.getState()).toMatchObject({ section: 'conversations', pluginPage: null })
   })
@@ -645,7 +645,7 @@ describe('plugin pages', () => {
 
   it('forgets a page gone while elsewhere without moving the user', () => {
     testCore.setState({ conversations: { chat }, plugins: [forum] })
-    openPluginPage(forum.id, 'forum')
+    openPluginPage(TEST_HOST, forum.id, 'forum')
     selectConversation(chat.id)
     receivePlugins(TEST_HOST, [])
     expect(useWindow.getState()).toMatchObject({ section: 'conversations', selectedConversationId: chat.id, pluginPage: null })
@@ -685,12 +685,12 @@ describe('group chat presets', () => {
   })
 
   it('opens a fresh group chat draft per preset launch and clears preset state on ordinary/history/switch', () => {
-    openDiscussionDraftPreset(preset)
+    openDiscussionDraftPreset(TEST_HOST, preset)
     const firstKey = useWindow.getState().discussionDraftPreset?.key
     expect(useWindow.getState()).toMatchObject({ section: 'conversations', conversationDraft: true, conversationDraftMode: 'group', discussionDraftFrom: null, discussionDraftPreset: { key: firstKey, preset } })
     expect(firstKey).toBeTruthy()
 
-    openDiscussionDraftPreset(preset)
+    openDiscussionDraftPreset(TEST_HOST, preset)
     expect(useWindow.getState().discussionDraftPreset?.key).not.toBe(firstKey)
 
     // Opening from Agents -> Group chat configs is a fresh draft and must clear previous draft projects.
@@ -703,11 +703,11 @@ describe('group chat presets', () => {
       source: 'GitHub'
     })
     expect(useWindow.getState().conversationDraftProjects).toEqual({ paths: ['/code/previous'] })
-    openDiscussionDraftPreset(preset)
+    openDiscussionDraftPreset(TEST_HOST, preset)
     expect(useWindow.getState()).toMatchObject({ section: 'conversations', conversationDraft: true, conversationDraftMode: 'group', conversationDraftProjects: null, conversationDraftCarry: null, conversationDraftIssue: null, conversationDraftFrom: null, discussionDraftFrom: null, draftProfileId: null, discussionDraftPreset: { preset } })
 
     openConversationDraft(TEST_HOST, ['/code/previous'])
-    openDiscussionDraft()
+    openDiscussionDraft(TEST_HOST)
     expect(useWindow.getState()).toMatchObject({
       conversationDraftMode: 'group',
       conversationDraftProjects: null,
@@ -715,11 +715,11 @@ describe('group chat presets', () => {
       discussionDraftPreset: null
     })
 
-    openDiscussionDraftPreset(preset)
+    openDiscussionDraftPreset(TEST_HOST, preset)
     switchDraftMode('single', { text: 'Topic', projects: ['/p'], agent: 'claude', model: null })
     expect(useWindow.getState()).toMatchObject({ conversationDraftMode: 'single', discussionDraftPreset: null })
 
-    openDiscussionDraftPreset(preset)
+    openDiscussionDraftPreset(TEST_HOST, preset)
     openConversationDraft(TEST_HOST)
     expect(useWindow.getState()).toMatchObject({ conversationDraftMode: 'single', discussionDraftPreset: null })
   })

@@ -3,7 +3,7 @@ import { TaskCalls } from './TaskCalls'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { agentCallOpen, openQuestion, type AgentCall, type Conversation } from '@antumi/protocol'
 import { pathShortener } from '../chat-state'
-import { useCore, usePerform } from '../core-store'
+import { useCore, usePerform, useHostKey } from '../core-store'
 import { openGit, showError, useWindow } from '../window-store'
 import { callModelText, worktreeStatusText } from '../delegation-worktree'
 import { callModeText } from '../agent-call-mode'
@@ -119,6 +119,7 @@ export function AgentCalls({ conversation }: { conversation: Conversation }) {
 function AgentCallRecord({ call, conversation, shorten, expanded, deliveryPending, focused, onToggle }: {
   call: AgentCall; conversation: Conversation; shorten: (text: string) => string; expanded: boolean; deliveryPending: boolean; focused: boolean; onToggle: () => void
 }) {
+  const host = useHostKey()
   const perform = usePerform()
   const { id, profile, instruction } = call
   const pendingQuestion = useCallQuestions() && Boolean(openQuestion(call))
@@ -170,7 +171,7 @@ function AgentCallRecord({ call, conversation, shorten, expanded, deliveryPendin
         <footer className="delegation-record-actions">
           {call.state !== 'queued' && call.state !== 'starting' && <button type="button" className="link-button" onClick={() => void openAgentCall(call)}>{t('AgentProfiles.openConversation')}</button>}
           {branch && <button type="button" className="link-button" onClick={() => void copyBranch(branch)}>{copied ? t('AgentProfiles.branchCopied') : t('AgentProfiles.copyBranch')}</button>}
-          {call.worktree && gitProjects && <button type="button" className="link-button" onClick={() => openGit(call.worktree?.source)}>{t('GitPage.openInGit')}</button>}
+          {call.worktree && gitProjects && <button type="button" className="link-button" onClick={() => openGit(host, call.worktree?.source)}>{t('GitPage.openInGit')}</button>}
           {agentCallOpen(call) && <button type="button" className="link-button" disabled={cancelling} onClick={() => void cancel()}>{t('AgentProfiles.cancelCall')}</button>}
           <AgentCallMemoryCount call={call} />
           <AgentCallMemoryNote call={call} />

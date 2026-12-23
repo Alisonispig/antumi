@@ -4,7 +4,7 @@ import { t, tr } from '../i18n'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { AgentKind } from '@antumi/protocol'
 import { useCore, useHostKey, usePerform } from '../core-store'
-import { setNewTaskOpen } from '../window-store'
+import { openNewTask } from '../window-store'
 import { isShortcut, useShortcutLabel } from '../keyboard-shortcuts'
 import { defaultAgent } from '../default-agent'
 import { canPickFolder, pickFolder } from '../desktop-bridge'
@@ -107,7 +107,7 @@ export function TaskQuickAdd({ onCreated }: { onCreated: (id: string) => void })
           if (isShortcut('quick-add-expand', event.nativeEvent)) {
             event.preventDefault()
             useQuickAdd.of(host).setState({ open: false, title: '' })
-            setNewTaskOpen(true, draft)
+            openNewTask(host, draft)
           } else if (isShortcut('quick-add-submit', event.nativeEvent)) {
             event.preventDefault()
             void createTask()

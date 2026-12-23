@@ -25,7 +25,7 @@ export function GitPanel({ windowed = false }: { windowed?: boolean }) {
   const host = useHostKey()
   const opened = openedOf(host)
   const rpc = useCore((s) => s.rpc)
-  const location = useWindow((s) => s.gitLocation)
+  const location = useWindow((s) => s.gitLocation?.host === host ? s.gitLocation : null)
   const maximized = useWindow((s) => s.gitMaximized)
   const revision = useCore((s) => s.gitRevision)
   const tasks = useCore((s) => s.tasks)
@@ -59,7 +59,7 @@ export function GitPanel({ windowed = false }: { windowed?: boolean }) {
       opened.set(selected, project)
       setData({ path: selected, project })
       const latest = useWindow.getState().gitLocation
-      if ((!latest || latest.project === selected && latest.workspace === selected) && project.directory !== selected) setGitLocation(selected, project.directory)
+      if ((!latest || latest.host !== host || (latest.project === selected && latest.workspace === selected)) && project.directory !== selected) setGitLocation(host, selected, project.directory)
       setPreference('gitLastProject', selected)
     }, (failure: unknown) => {
       if (sequence !== request.current) return
@@ -67,8 +67,8 @@ export function GitPanel({ windowed = false }: { windowed?: boolean }) {
       else setError(failure instanceof Error ? failure.message : String(failure))
     })
     return () => { request.current++ }
-  }, [rpc, selected, revision, focus, retry, opened])
-  const choose = (project: string) => { setGitLocation(project, project) }
+  }, [rpc, selected, revision, focus, retry, opened, host])
+  const choose = (project: string) => { setGitLocation(host, project, project) }
   const browse = async () => {
     const folder = await pickFolder(selected || undefined)
     if (folder) choose(folder)
@@ -94,7 +94,7 @@ export function GitPanel({ windowed = false }: { windowed?: boolean }) {
         <span className="git-page-separator" aria-hidden="true">/</span>
         <ChatPicker label={t('GitPage.workspace')} value={active ?? ''} placeholder={t('GitPage.workspace')} placement="below"
           options={project.workspaces.map((entry) => ({ value: entry.path, label: `${entry.branch ?? t('GitInspector.detachedHead')}${entry.taskId ? ` · ${tasks[entry.taskId]?.title ?? t('GitInspector.task')}` : ''}`, description: `${entry.path}${entry.missing ? ` · ${t('GitPage.missing')}` : ''}${entry.planning ? ` · ${t('GitPage.readOnly')}` : ''}${entry.locked ? ` · ${t('GitPage.locked')}` : ''}`, disabled: entry.missing }))}
-          onChange={(path) => setGitLocation(selected, path)} />
+          onChange={(path) => setGitLocation(host, selected, path)} />
         {owner && <button className="button ghost" onClick={() => { selectTask(owner.id); if (windowed) dockThisPanel(host) }}>{t('SourceInboxView.openTask')}</button>}
         {!owner && chat && <button className="button ghost" onClick={() => { selectConversation(chat.id); if (windowed) dockThisPanel(host) }}>{t('WorktreeManager.openConversation')}</button>}
       </>}

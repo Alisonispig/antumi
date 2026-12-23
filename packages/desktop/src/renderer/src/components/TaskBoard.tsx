@@ -5,7 +5,7 @@ import { create } from 'zustand'
 import { AGENT_KINDS, type AgentKind, manualMoves, type Task, type TaskStatus } from '@antumi/protocol'
 import { timeAgo } from '../conversation-state'
 import { selectTask, useCore, useHostKey } from '../core-store'
-import { setNewTaskOpen } from '../window-store'
+import { openNewTask } from '../window-store'
 import { agentLabel, STATUS_LABEL } from '../labels'
 import { setPreference, TASK_SORTS, usePreferences } from '../preferences'
 import { isShortcut, recordingShortcut, useShortcutLabel } from '../keyboard-shortcuts'
@@ -221,7 +221,7 @@ export function TaskBoard() {
           onClick={() => setPreference('showAbandonedTasks', !abandoned)}
         >{t('ChatRequestCards.cancelled')}</button>
         <SortButton value={sort} />
-        <button type="button" className="button primary task-board-new" data-tour-target="new-task" onClick={() => setNewTaskOpen(true)}>{tr('TaskBoard.newTask', { value1: <span className="task-board-key">{newTaskKey}</span> })}</button>
+        <button type="button" className="button primary task-board-new" data-tour-target="new-task" onClick={() => openNewTask(host)}>{tr('TaskBoard.newTask', { value1: <span className="task-board-key">{newTaskKey}</span> })}</button>
       </header>
       {view === 'board' ? (
         <TaskDependencies columns={columns}>

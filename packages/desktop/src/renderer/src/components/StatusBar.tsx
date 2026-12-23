@@ -360,13 +360,16 @@ function PortsButton({ side }: { side?: TooltipSide }) {
 
 // One switch per panel a plugin's view declares, after the built-in ones.
 function PluginPanelButtons({ side }: { side?: TooltipSide }) {
+  const host = useHostKey()
   const supported = useCore((s) => s.rpc?.features.includes(PLUGIN_VIEWS_FEATURE) ?? false)
   const plugins = useCore((s) => s.plugins)
   const order = useWindow((s) => s.utilityPanelOrder)
+  const panelHosts = useWindow((s) => s.pluginPanelHosts)
   const language = useLocale((s) => s.language)
   if (!supported) return null
   return <>{pluginViewEntries(plugins, 'panel', language).map((entry) => {
-    const open = order.includes(pluginPanelKind(entry.plugin, entry.view.id))
+    const kind = pluginPanelKind(entry.plugin, entry.view.id)
+    const open = order.includes(kind) && panelHosts[kind] === host
     const owner = pluginOwnerName(plugins, entry.plugin)
     return <button
       key={`${entry.plugin}/${entry.view.id}`}
@@ -376,7 +379,7 @@ function PluginPanelButtons({ side }: { side?: TooltipSide }) {
       aria-pressed={open}
       data-tooltip={`${open ? t('PluginView.hidePanel', { title: entry.title }) : entry.title} · ${owner}`}
       data-tooltip-side={side}
-      onClick={() => togglePluginPanel(entry.plugin, entry.view.id)}
+      onClick={() => togglePluginPanel(host, entry.plugin, entry.view.id)}
     >
       <span className="statusbar-plugin-mark" aria-hidden="true">{viewMark(entry.title)}</span>
       <span className="statusbar-label">{entry.title}</span>

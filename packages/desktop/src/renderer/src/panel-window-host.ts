@@ -32,7 +32,7 @@ function filesSnapshot(host: HostKey): z.infer<typeof FilesSnapshot> {
 function commandsFor(host: HostKey, kind: PanelKind): PanelCommand[] {
   const state = useWindow.getState()
   const commands: PanelCommand[] = [selectionContext(state)]
-  if (kind === 'git') commands.push({ type: 'show-git', location: state.gitLocation })
+  if (kind === 'git') commands.push({ type: 'show-git', location: state.gitLocation && { project: state.gitLocation.project, workspace: state.gitLocation.workspace } })
   if (kind === 'files') commands.push({ type: 'files-state', snapshot: filesSnapshot(host) })
   if (kind === 'terminal') commands.push({ type: 'select-terminal', id: state.activeTerminalId })
   if (kind === 'browser') {
@@ -51,7 +51,8 @@ export async function detachPanel(host: HostKey, kind: PanelKind): Promise<void>
   const commands = commandsFor(host, kind)
   useWindow.setState((state) => ({
     ...hiddenUtilityPanel(state, kind),
-    panelWindows: state.panelWindows.includes(kind) ? state.panelWindows : [...state.panelWindows, kind]
+    panelWindows: state.panelWindows.includes(kind) ? state.panelWindows : [...state.panelWindows, kind],
+    panelWindowHosts: { ...state.panelWindowHosts, [kind]: host }
   }))
   try {
     if (await openPanelWindow(kind, commands)) return
@@ -72,17 +73,18 @@ function applyPanelWindows(message: PanelWindowsMessage): void {
   })
 }
 
-function applyDelivery(host: HostKey, action: PanelDelivery['action']): boolean {
+function applyDelivery(windowHost: HostKey, action: PanelDelivery['action']): boolean {
   if (action.type === 'quote') return addQuote(action.conversationId, null, action.text, action.note) !== null
-  if (action.type === 'browser-context') return insertBrowserContext(host, action.tab, action.text, action.images)
+  if (action.type === 'browser-context') return insertBrowserContext(useWindow.getState().panelWindowHosts.browser ?? windowHost, action.tab, action.text, action.images)
   const { handoff, kind, docked } = action
+  const host = useWindow.getState().panelWindowHosts[kind] ?? windowHost
   if (handoff.files) importFileTabs(host, handoff.files)
   useWindow.setState((state) => {
     const next = {
       ...state,
       ...(docked ? handoff.context : {}),
-      ...(kind === 'git' && handoff.gitLocation !== undefined ? { gitLocation: handoff.gitLocation } : {}),
-      ...(handoff.files ? { filesFolders: handoff.files.filesFolders } : {}),
+      ...(kind === 'git' && handoff.gitLocation !== undefined ? { gitLocation: handoff.gitLocation && { ...handoff.gitLocation, host } } : {}),
+      ...(handoff.files ? { filesFolders: handoff.files.filesFolders && { ...handoff.files.filesFolders, host } } : {}),
       ...(kind === 'terminal' ? { activeTerminalId: handoff.terminalId } : {})
     }
     return docked && !state.panelWindows.includes(kind) ? { ...next, ...shownUtilityPanel(next, kind) } : next
@@ -101,7 +103,9 @@ function applyDelivery(host: HostKey, action: PanelDelivery['action']): boolean 
 
 const Forwarded = z.object({ action: ShortcutAction, addressFocused: z.boolean() })
 
-// The main window's half: which panels are out, and the selection those windows follow.
+// The main window's half, for the host it starts with: a panel moved out of another says so in
+// panelWindowHosts, since main's messages name none yet. Which panels are out, and the selection
+// those windows follow.
 export function startPanelWindowHost(host: HostKey): () => void {
   if (panelKindFromHash(location.hash)) return () => {}
   const pending = new Map<number, PanelDelivery>()

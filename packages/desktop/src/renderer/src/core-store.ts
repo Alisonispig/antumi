@@ -72,6 +72,7 @@ import { PLUGIN_QUOTAS_FEATURE, receivePluginQuotas } from './plugin-quotas'
 import { emitPluginPageEvents } from './plugin-page-event-bus'
 import { emitPluginViewChanged } from './plugin-view-events'
 import { withoutGonePluginPanels } from './plugin-view-surfaces'
+import { isPluginPanel } from './utility-panel-order'
 import { forgetPluginPageFiles } from './plugin-page-files'
 import { followPluginPalette, syncPluginLooks } from './plugin-looks'
 import { receiveChatDelta, receiveChatItems } from './chat-state'
@@ -204,9 +205,9 @@ export function filesContext(w: WindowState, s: Pick<CoreState, 'tasks' | 'conve
 
 // The folders the files panel shows: the ones the user picked while they look at the same thing,
 // else those of what they look at.
-export function filesScope(w: WindowState, s: Pick<CoreState, 'tasks' | 'conversations' | 'discussions'>): FileScope | null {
+export function filesScope(w: WindowState, s: Pick<CoreState, 'tasks' | 'conversations' | 'discussions'>, host: HostKey): FileScope | null {
   const context = filesContext(w, s)
-  return w.filesFolders?.context === context.key ? w.filesFolders.scope : context.scope
+  return w.filesFolders?.host === host && w.filesFolders.context === context.key ? w.filesFolders.scope : context.scope
 }
 
 // A scope as two plain values, so components re-render only when it changes.
@@ -217,7 +218,8 @@ function useScope(select: (w: WindowState, s: CoreState) => FileScope | null): F
 }
 
 export function useFilesScope(): FileScope | null {
-  return useScope(filesScope)
+  const host = useHostKey()
+  return useScope((w, s) => filesScope(w, s, host))
 }
 
 export function useFilesContextScope(): FileScope | null {
@@ -937,7 +939,7 @@ export function showFilesPanel(host: HostKey, scope?: FileScope | null): void {
   useWindow.setState((w) => {
     const context = filesContext(w, s)
     const follows = scope === undefined ? {} : {
-      filesFolders: scope && (!context.scope || fileScopeKey(scope) !== fileScopeKey(context.scope)) ? { scope, context: context.key } : null
+      filesFolders: scope && (!context.scope || fileScopeKey(scope) !== fileScopeKey(context.scope)) ? { host, scope, context: context.key } : null
     }
     return { ...follows, ...shownUtilityPanel(w, 'files') }
   })
@@ -1268,7 +1270,7 @@ export async function refreshModelProviderQuota(host: HostKey, id: string): Prom
 // `issue`: the inbox issue the conversation is opened to look into.
 export function openConversationDraft(host: HostKey | null, projects?: readonly string[], issue: DraftIssue | null = null, from: WindowState['conversationDraftFrom'] = null, profileId: string | null = null, carry: DraftCarry | null = null): void {
   const profile = reusableAgentProfile(coreOf(host).getState().agentProfiles, profileId ?? from?.configuration.profileId, from?.configuration.agent)
-  useWindow.setState({ selectedConversationId: null, section: 'conversations', settingsOpen: false, worktreesOpen: false, routinesOpen: false, overviewOpen: false, inboxOpen: false, conversationDraft: true, conversationDraftMode: 'single', conversationDraftCarry: carry, conversationDraftProjects: projects ? { paths: [...projects] } : null, conversationDraftIssue: issue, conversationDraftFrom: from, discussionDraftFrom: null, discussionDraftPreset: null, draftProfileId: profile?.id ?? null })
+  useWindow.setState({ selectedConversationId: null, section: 'conversations', settingsOpen: false, worktreesOpen: false, routinesOpen: false, overviewOpen: false, inboxOpen: false, conversationDraft: true, conversationDraftHost: host, conversationDraftMode: 'single', conversationDraftCarry: carry, conversationDraftProjects: projects ? { paths: [...projects] } : null, conversationDraftIssue: issue, conversationDraftFrom: from, discussionDraftFrom: null, discussionDraftPreset: null, draftProfileId: profile?.id ?? null })
 }
 
 // The agents whose memory was asked for over each connection, with the latest asking of each.
@@ -1505,11 +1507,11 @@ export function setInboxOpen(open: boolean): void {
   if (!open) return openOverview()
   const failing = hostKeys().flatMap((host) => {
     const { sources, inboxes } = coreOf(host).getState()
-    return activeInboxes(sources, inboxes)
-  }).find((entry) => entry.inbox.problem)
+    return activeInboxes(sources, inboxes).flatMap(({ key, inbox }) => inbox.problem ? [{ host, key }] : [])
+  })[0]
   useWindow.setState((w) => ({
     inboxOpen: true,
-    inboxTab: failing?.key ?? w.inboxTab,
+    inboxTab: failing ?? w.inboxTab,
     section: 'tasks',
     selectedId: null,
     selectedConversationId: null,
@@ -1627,10 +1629,11 @@ export function receivePlugins(host: HostKey, plugins: PluginInfo[]): void {
   if (rpc) forgetPluginPageFiles(rpc)
   // A plugin's panel goes with its view: disabled, removed, or no longer declared. The window lets go
   // of it before the plugin leaves the list, so nothing is shown whose plugin is not there.
-  const { utilityPanelOrder, pluginPage } = useWindow.getState()
-  const order = withoutGonePluginPanels(utilityPanelOrder, plugins)
+  const { utilityPanelOrder, pluginPanelHosts, pluginPage } = useWindow.getState()
+  const left = new Set(withoutGonePluginPanels(utilityPanelOrder, plugins))
+  const order = utilityPanelOrder.filter((kind) => left.has(kind) || (isPluginPanel(kind) && pluginPanelHosts[kind] !== host))
   if (order.length !== utilityPanelOrder.length) useWindow.setState((w) => utilityPanels(w, order, true))
-  if (pluginPage && !findPluginPage(plugins, pluginPage)) leavePluginPage()
+  if (pluginPage?.host === host && !findPluginPage(plugins, pluginPage)) leavePluginPage()
   coreOf(host).setState({ plugins })
   // The themes and palettes they ship, which this window holds rather than core.
   void syncPluginLooks(host, plugins, coreOf(host).getState().rpc)

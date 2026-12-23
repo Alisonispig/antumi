@@ -111,7 +111,7 @@ it('moves the selected Git checkout into its window', async () => {
   const open = vi.fn().mockResolvedValue(true)
   vi.stubGlobal('window', { antumi: { openPanelWindow: open } })
   const gitLocation = { project: '/project', workspace: '/project/feature' }
-  useWindow.setState({ gitPanelOpen: true, gitMaximized: true, utilityPanelOrder: ['git'], gitLocation })
+  useWindow.setState({ gitPanelOpen: true, gitMaximized: true, utilityPanelOrder: ['git'], gitLocation: { host: TEST_HOST, ...gitLocation } })
   await detachPanel(TEST_HOST, 'git')
   expect(open).toHaveBeenCalledWith('git', [{ type: 'context', ...panelContext(useWindow.getState()) }, { type: 'show-git', location: gitLocation }])
   expect(useWindow.getState()).toMatchObject({ gitPanelOpen: false, gitMaximized: false, panelWindows: ['git'], utilityPanelOrder: [] })
@@ -139,7 +139,7 @@ it.each([true, false])('retains the Git checkout when its window returns with do
 it('restores Git and its checkout if the native window cannot open', async () => {
   vi.stubGlobal('window', { antumi: { openPanelWindow: vi.fn().mockRejectedValue(new Error('Window creation failed')) } })
   const gitLocation = { project: '/project', workspace: '/project/feature' }
-  useWindow.setState({ gitPanelOpen: true, utilityPanelOrder: ['git'], gitLocation })
+  useWindow.setState({ gitPanelOpen: true, utilityPanelOrder: ['git'], gitLocation: { host: TEST_HOST, ...gitLocation } })
   await detachPanel(TEST_HOST, 'git')
   expect(useWindow.getState()).toMatchObject({ gitPanelOpen: true, gitLocation, panelWindows: [], utilityPanelOrder: ['git'], error: 'Window creation failed' })
 })

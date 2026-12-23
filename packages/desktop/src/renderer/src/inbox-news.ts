@@ -78,9 +78,9 @@ export function startInboxSeen(host: HostKey): void {
     const { sources, inboxes } = coreOf(host).getState()
     const { inboxOpen, inboxTab } = useWindow.getState()
     const active = activeInboxes(sources, inboxes)
-    const looking = inboxOpen && !document.hidden && document.hasFocus()
+    const looking = inboxOpen && (inboxTab === null || inboxTab.host === host) && !document.hidden && document.hasFocus()
     const seen = useInboxSeen.getState().seen
-    const next = seenAfter(seen, active, new Set(looking ? shownInboxes(active, inboxTab) : []))
+    const next = seenAfter(seen, active, new Set(looking ? shownInboxes(active, inboxTab?.key ?? null) : []))
     if (next === seen) return
     useInboxSeen.setState({ seen: next })
     try {
