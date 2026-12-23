@@ -48,6 +48,7 @@ export interface BackendElsewhere {
 }
 
 // What the renderer is told: where the backend runs, and whether this machine reaches its files.
-export function backendAccess(elsewhere: BackendElsewhere | null): BackendAccess {
-  return { where: elsewhere?.where ?? null, filesHere: !elsewhere || elsewhere.files() === null }
+// A null `where`, as no session at all, is this machine.
+export function backendAccess(session: { readonly where: RemoteBackend | null; files(): BackendFiles | null } | null): BackendAccess {
+  return { where: session?.where ?? null, filesHere: !session || session.files() === null }
 }
