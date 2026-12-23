@@ -53,6 +53,17 @@ describe('which repository the shown projects are', () => {
     expect(here.methods()).toHaveLength(1)
   })
 
+  it('tells a worktree from its repository\'s checkout', async () => {
+    const box = fakeCore({
+      'projects.describe': () => [{ path: '/srv/app', worktree: false, source: null, branch: null, projectKey: KEY }, { path: '/wt/app', worktree: true, source: '/srv/app', branch: 'fix', projectKey: KEY }]
+    }, ['project-key'])
+    connected(HERE)
+    connected(BOX, { rpc: box.rpc, conversations: byId(chat(3, 'Box', { projectPaths: ['/srv/app'] }), chat(4, 'Fix', { projectPaths: ['/wt/app'] })) })
+    stop = startProjectKeys()
+    await settled()
+    expect(keysOf(BOX)).toEqual({ '/srv/app': KEY, '/wt/app': { worktreeOf: KEY } })
+  })
+
   it('asks in batches a core takes', async () => {
     const box = answering({})
     connected(HERE)

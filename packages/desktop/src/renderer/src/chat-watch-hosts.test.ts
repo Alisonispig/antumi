@@ -20,6 +20,29 @@ afterEach(() => {
   removeHost(BOX)
 })
 
+it('shows what the last connection said until the new one has answered', async () => {
+  const page = (text: string) => ({ items: [{ id: 'a', stageId: uuid(9), at: 1, revision: 1, kind: 'assistant', text, streaming: false }], before: null, pending: [], queued: [] })
+  const seen: string[] = []
+  function Chat() {
+    useHeldChat(BOX, id)
+    seen.push(useChat((s) => s[id]?.items.map((item) => item.kind === 'assistant' ? item.text : '').join() ?? 'nothing'))
+    return null
+  }
+  connected(HERE)
+  connected(BOX, { rpc: fakeCore({ 'conversations.watchChat': () => page('before') }).rpc })
+  const root = createRoot(container().element)
+  act(() => root.render(createElement(Chat)))
+  await settled()
+  act(() => outOfReach(BOX))
+  act(() => coreOf(BOX).setState({ rpc: fakeCore({ 'conversations.watchChat': () => page('after') }).rpc, connection: 'connected' }))
+  expect(useChat.getState()[id]).toBeDefined()
+  await settled()
+  expect([...new Set(seen)]).toEqual(['nothing', 'before', 'after'])
+  expect(seen.lastIndexOf('nothing')).toBeLessThan(seen.indexOf('before'))
+  act(() => root.unmount())
+  expect(useChat.getState()[id]).toBeUndefined()
+})
+
 it.each([[true, true], [false, false]])('keeps a chat of a computer out of reach beside another (%s): %s', async (beside, kept) => {
   const first = core()
   if (beside) connected(HERE)

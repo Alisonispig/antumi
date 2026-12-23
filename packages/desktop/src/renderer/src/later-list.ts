@@ -1,19 +1,16 @@
 import { useMemo } from 'react'
-import { create } from 'zustand'
 import type { Routine, ScheduledRun } from '@antumi/protocol'
 import type { HostKey } from '../../shared/backend-location'
 import { useHostForNew } from './front-host'
-import { useInterruptedHosts, useListedHosts, useSeveralHosts } from './host-links'
+import { useShownHosts } from './host-filter'
+import { useInterruptedHosts, useSeveralHosts } from './host-links'
 import { useHosts, type OfHost } from './host-scope'
+import { usePreferences } from './preferences'
 import { useWindow } from './window-store'
 import { openQueueRuns } from './schedules'
 
 // What runs later on every connected computer, the routines and the reservations, as one list each.
 // With one computer each is that computer's own, in its order.
-
-// The computer both are kept to, and whether they are listed by computer. Kept while the window is.
-type LaterView = { host: HostKey | null; byHost: boolean }
-export const useLaterView = create<LaterView>()(() => ({ host: null, byHost: false }))
 
 export type OnHost<T> = { host: HostKey; item: T }
 
@@ -41,20 +38,20 @@ export function listsOf<T>(rows: readonly OnHost<T>[], byHost: boolean): { host:
   return [...new Set(rows.map(({ host }) => host))].map((host) => ({ host, rows: rows.filter((row) => row.host === host) }))
 }
 
-// The computers shown and how, and where a new one is made: on the one the list is kept to, else the
-// one the page was opened from, else as any new thing; never on one that cannot take it now.
-export function useLaterHosts(): { several: boolean; hosts: readonly HostKey[]; shown: readonly HostKey[]; kept: HostKey | null; byHost: boolean; newHost: HostKey } {
-  const view = useLaterView((v) => v)
-  const listed = useListedHosts()
+// The computers shown and how, and where a new one is made: of those shown, the one the page was opened
+// from, else as any new thing; never on one that cannot take it now.
+export function useLaterHosts(): { several: boolean; shown: readonly HostKey[]; byHost: boolean; newHost: HostKey } {
+  const { hosts, shown } = useShownHosts('laterHiddenHosts')
+  const byHost = usePreferences((p) => p.laterByHost)
   const several = useSeveralHosts()
   const interrupted = useInterruptedHosts()
   const opened = useWindow((w) => w.routinesHost)
   const wanted = useHostForNew()
   const able = useHosts((s) => s.rpc?.features.includes('routines') ?? false)
   return useMemo(() => {
-    if (!several) return { several, hosts: listed, shown: listed.length > 0 ? listed : [wanted], kept: null, byHost: false, newHost: wanted }
-    const kept = view.host !== null && listed.includes(view.host) ? view.host : null
-    const takes = (host: HostKey | null): host is HostKey => host !== null && listed.includes(host) && !interrupted(host) && able.some((each) => each.host === host && each.value)
-    return { several, hosts: listed, shown: kept ? [kept] : listed, kept, byHost: view.byHost, newHost: [kept, opened, wanted, ...listed].find(takes) ?? wanted }
-  }, [view, listed, several, interrupted, opened, wanted, able])
+    if (!several) return { several, shown: shown.length > 0 ? shown : [wanted], byHost: false, newHost: wanted }
+    const takes = (host: HostKey | null): host is HostKey => host !== null && hosts.includes(host) && !interrupted(host) && able.some((each) => each.host === host && each.value)
+    const offered = [opened, wanted, ...hosts]
+    return { several, shown, byHost, newHost: offered.find((host) => takes(host) && shown.includes(host)) ?? offered.find(takes) ?? wanted }
+  }, [hosts, shown, byHost, several, interrupted, opened, wanted, able])
 }

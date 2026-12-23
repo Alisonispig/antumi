@@ -7,7 +7,8 @@ import { RoutinesView } from './components/RoutinesView'
 import { useHostKey } from './host-scope'
 import { coreOf, removeHost } from './hosts'
 import { setLocale } from './i18n'
-import { listsOf, mergedRoutines, mergedSchedules, useLaterView } from './later-list'
+import { setPreference, usePreferences } from './preferences'
+import { listsOf, mergedRoutines, mergedSchedules } from './later-list'
 import { BOX, connected, fakeCore, HERE, outOfReach, uuid } from './test-two-hosts'
 import { setRoutinesOpen, useWindow } from './window-store'
 
@@ -32,7 +33,9 @@ let page: FakeElement
 let here: ReturnType<typeof fakeCore>
 let box: ReturnType<typeof fakeCore>
 const withClass = (name: string) => elements(page, (each) => (each.getAttribute('class') ?? '').split(' ').includes(name))
-const titles = () => withClass('schedule-title').map((each) => each.textContent)
+// What a title's button is called, and what it shows of that.
+const names = () => withClass('schedule-title').map((each) => each.textContent)
+const titles = () => names().map((name) => name.split(' · ')[0])
 const rowMarks = () => withClass('schedule-meta').map((each) => elements(each, (its) => its.getAttribute('class') === 'host-mark').map((its) => its.textContent).join())
 const button = (label: string, at = 0) => {
   const found = elements(page, (each) => each.nodeName === 'BUTTON' && (each.getAttribute('aria-label') === label || each.textContent === label))[at]
@@ -50,7 +53,7 @@ beforeEach(() => {
   connected(HERE, { rpc: here.rpc, routines: [routine(1, 'Here first'), routine(5, 'Here last')], schedules: [run(11, 'Here run'), run(12, 'Here done', { status: 'started', settledAt: 40 })] })
   connected(BOX, { rpc: box.rpc, routines: [routine(3, 'Box middle')], schedules: [run(21, 'Box run'), run(22, 'Box next'), run(23, 'Box done', { status: 'started', settledAt: 50 })] })
   useWindow.setState(useWindow.getInitialState(), true)
-  useLaterView.setState(useLaterView.getInitialState(), true)
+  usePreferences.setState(usePreferences.getInitialState(), true)
   edited.length = 0
   const made = container()
   page = made.node
@@ -67,6 +70,7 @@ describe('the routines of two computers', () => {
     draw()
     expect(titles()).toEqual(['Here first', 'Box middle', 'Here last'])
     expect(rowMarks()).toEqual(['', 'box', ''])
+    expect(names()).toEqual(['Here first', 'Box middle · box', 'Here last'])
     press('Run once now: Box middle')
     await settled()
     expect(box.params('routines.runNow')).toEqual([{ id: uuid(3) }])
@@ -80,7 +84,7 @@ describe('the routines of two computers', () => {
     press('Group by computer')
     expect(withClass('later-host-heading').map((each) => each.textContent)).toEqual(['This computer2', 'box1'])
     expect(rowMarks()).toEqual(['', '', ''])
-    act(() => useLaterView.setState({ host: BOX, byHost: false }))
+    act(() => { setPreference('laterHiddenHosts', [HERE]); setPreference('laterByHost', false) })
     expect(titles()).toEqual(['Box middle'])
   })
 
@@ -89,7 +93,7 @@ describe('the routines of two computers', () => {
     draw()
     press('New routine')
     expect(edited.at(-1)).toEqual({ host: BOX, routine: null })
-    act(() => useLaterView.setState({ host: HERE }))
+    act(() => setPreference('laterHiddenHosts', [BOX]))
     press('New routine')
     expect(edited.at(-1)).toEqual({ host: HERE, routine: null })
   })

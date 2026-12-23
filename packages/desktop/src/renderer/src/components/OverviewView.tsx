@@ -43,7 +43,7 @@ import { useMerged } from '../merged-hosts'
 import { EachHost, FrontScope, ItemScope } from './HostScopes'
 import { useInterruptedHosts } from '../host-links'
 import { useHostMarks, type HostMarks } from '../host-marks'
-import { HostMark, Mark, RowHostMark } from './HostMark'
+import { HostMark, Mark, RowHostMark, spokenMark } from './HostMark'
 import { coreOf, hostOf } from '../hosts'
 import type { HostKey } from '../../../shared/backend-location'
 import { useHostPlace } from '../host-place'
@@ -365,7 +365,7 @@ function TodoLineView({ entry, line, batch, markOf = () => null, showSource = fa
             <button
               type="button"
               className="overview-todo-source"
-              aria-label={t('OverviewView.openSourceConversation', { value1: entry.title })}
+              aria-label={t('OverviewView.openSourceConversation', { value1: entry.title }) + spokenMark(host, markOf(host), interrupted(host))}
               title={t('OverviewView.openSourceConversation', { value1: entry.title })}
               onClick={() => openTodos(entry)}
             >

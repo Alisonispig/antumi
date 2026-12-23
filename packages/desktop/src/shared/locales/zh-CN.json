@@ -8732,6 +8732,9 @@
     "showAllComputers": "显示全部电脑",
     "outOfReach": "连接不上 {host}，现在显示的是断开前的内容，恢复后可继续操作。"
   },
+  "HostFilter": {
+    "some": "{total} 台电脑中的 {shown} 台"
+  },
   "LaterHosts": {
     "groupByComputer": "按电脑分组"
   },

@@ -16,7 +16,7 @@ import { Spinner } from './Spinner'
 import type { ReactNode } from 'react'
 import { AgentsPageHeader } from './AgentsPageHeader'
 import { ContextMenu, MenuItem, type MenuPoint } from './ContextMenu'
-import { Mark } from './HostMark'
+import { Mark, SpokenMark } from './HostMark'
 import { AwakeNotice, LaterHostHeading, LaterHostTools, LaterPermissions } from './LaterHosts'
 import { RoutineEditor } from './RoutineEditor'
 import { useSettingsLink } from './SchedulePicker'
@@ -125,7 +125,7 @@ function Row({ routine, mark, now, onEdit, onCopy }: { routine: Routine; mark: R
         </button>
         <span className="routine-main">
           <span className="routine-title-line">
-            <button type="button" className="schedule-title routine-title" onClick={() => setOpen(!open)}>{routine.title}</button>
+            <button type="button" className="schedule-title routine-title" onClick={() => setOpen(!open)}>{routine.title}<SpokenMark mark={mark} interrupted={away} /></button>
             <span className="routine-status" data-state={status}>{statusText}</span>
             {routine.unread > 0 && <span className="inbox-entry-count routine-unread" aria-label={t('RoutinesSection.unreadRuns', { value1: routine.unread })}>{routine.unread}</span>}
           </span>

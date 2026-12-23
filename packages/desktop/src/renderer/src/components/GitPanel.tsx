@@ -1,3 +1,4 @@
+import { RowHostMark } from './HostMark'
 import { SupportActions } from './ContactAuthor'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { RpcError, type GitProject } from '@antumi/protocol'
@@ -81,7 +82,7 @@ export function GitPanel({ windowed = false }: { windowed?: boolean }) {
   const chat = current?.conversationIds.map((id) => conversations[id]).find(Boolean)
   return <aside className="side-panel git-panel" aria-label="Git" data-maximized={maximized || undefined}>
     <header className="terminal-panel-header git-panel-header">
-      <span className="git-panel-title"><GitIcon /> Git</span>
+      <span className="git-panel-title"><GitIcon /> Git<RowHostMark /></span>
       <PanelWindowButton kind="git" windowed={windowed} />
       {!windowed && <button type="button" className="tool-button" aria-label={maximized ? t('BrowserSidePanel.restore') : t('BrowserSidePanel.maximize')} data-tooltip={maximized ? t('BrowserSidePanel.restore') : t('BrowserSidePanel.maximize')} onClick={() => setGitMaximized(!maximized)}>{maximized ? <RestoreIcon /> : <MaximizeIcon />}</button>}
       <button type="button" className="tool-button" aria-label={t('GitPage.close')} data-tooltip={t('GitPage.close')} onClick={windowed ? () => hideThisPanel(host) : toggleGitPanel}><CloseIcon /></button>

@@ -1,4 +1,4 @@
-import { conversationProject, type RpcConnection } from '@antumi/protocol'
+import { conversationProject, type ProjectChoice, type RpcConnection } from '@antumi/protocol'
 import type { HostKey } from '../../shared/backend-location'
 import { listCandidate } from './conversation-list-lineage'
 import { severalHosts } from './host-links'
@@ -7,11 +7,16 @@ import { coreOf, followCores, hostKeys, perHost } from './hosts'
 import { createPerHostStore } from './per-host-store'
 
 // Which repository each project a host's lists show is, as that host's core says: for a repository
-// checked out on several computers to be told as one (merged-projects.ts). Null: core knows of none.
-export type ProjectKeys = Readonly<Record<string, string | null>>
+// checked out on several computers to be told as one (merged-projects.ts). A worktree has its
+// repository's, and is no second copy of it. Null: core knows of none.
+export type ProjectKey = string | { worktreeOf: string } | null
+export type ProjectKeys = Readonly<Record<string, ProjectKey>>
 export const useProjectKeys = createPerHostStore<ProjectKeys>(() => ({}))
 
 const BATCH = 100
+
+const keyOf = ({ projectKey, worktree }: ProjectChoice): ProjectKey => projectKey === undefined ? null : worktree ? { worktreeOf: projectKey } : projectKey
+const sameKey = (a: ProjectKey | undefined, b: ProjectKey): boolean => a === b || (typeof a === 'object' && a !== null && typeof b === 'object' && b !== null && a.worktreeOf === b.worktreeOf)
 
 function shownProjects({ conversations, tasks, discussions }: CoreState): Set<string> {
   const paths = new Set<string>()
@@ -30,9 +35,9 @@ async function describe(host: HostKey, rpc: RpcConnection, asked: Asked, paths: 
   try {
     const choices = await rpc.call('projects.describe', { paths: [...paths] })
     if (coreOf(host).getState().rpc !== rpc) return
-    const found = new Map(choices.map((choice) => [choice.path, choice.projectKey ?? null]))
+    const found = new Map(choices.map((choice) => [choice.path, keyOf(choice)]))
     const now = useProjectKeys.of(host).getState()
-    const changed = paths.filter((path) => asked.paths.has(path) && now[path] !== (found.get(path) ?? null))
+    const changed = paths.filter((path) => asked.paths.has(path) && !sameKey(now[path], found.get(path) ?? null))
     if (changed.length) useProjectKeys.of(host).setState(Object.fromEntries(changed.map((path) => [path, found.get(path) ?? null])))
   } catch {
     // Its projects stay apart meanwhile; asked for again when the ones shown next change.

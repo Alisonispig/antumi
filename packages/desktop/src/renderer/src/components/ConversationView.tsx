@@ -23,7 +23,7 @@ import { ConversationStatus } from './ConversationStatus'
 import { beginHandoff, newConversationFrom, renameConversation, useReuseConversationSupported } from './ConversationActions'
 import { ConversationHandoffDialog } from './ConversationHandoffDialog'
 import { CloseIcon, CopyIcon, InspectorIcon, SplitIcon } from './icons'
-import { HostMark } from './HostMark'
+import { RowHostMark } from './HostMark'
 import { OutOfReachNotice } from './OutOfReach'
 import { useOutOfReach } from '../host-links'
 import { useShortcutLabel } from '../keyboard-shortcuts'
@@ -159,7 +159,7 @@ export function ConversationView({ id, pane }: { id: string; pane?: Conversation
         <span className="muted">{agentLabel(conversation.agent)}</span>
         <RouteBadge conversation={conversation} />
         <span className="muted" title={conversation.projectPaths.join('\n') || conversation.workspacePath}>{primaryProjectName(host, conversation.projectPaths)}</span>
-        <HostMark />
+        <RowHostMark />
         <BranchStatus target={{ kind: 'conversation', id }} updatedAt={conversation.updatedAt} />
         <ChatRulesChip conversation={conversation} onOpen={showConversationRules} />
         <span className={state.failed ? 'conversation-exit-failed' : 'muted'} title={state.detail ?? undefined}>{state.label}</span>
