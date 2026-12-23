@@ -4,6 +4,7 @@ import { type PanelDelivery, type PanelWindowsMessage } from '../../shared/panel
 import { takeComposerInsertions } from './composer-insertions'
 import { useBrowserTabs, USER_TABS } from './browser-state'
 import { useCore } from './core-store'
+import { useWindow } from './window-store'
 import { exportFileTabs, fileDraft, importFileTabs } from './file-tabs'
 import { panelContext } from './panel-window-context'
 import { addQuote, setQuotes } from './chat-quotes'
@@ -29,6 +30,7 @@ function emit(deliveries: PanelDelivery[], open: PanelWindowsMessage['open'] = [
 
 beforeEach(() => {
   useCore.setState(useCore.getInitialState(), true)
+  useWindow.setState(useWindow.getInitialState(), true)
   useBrowserTabs.setState({}, true)
   importFileTabs({ tabs: {}, drafts: [] })
   takeComposerInsertions(conversation.id)
@@ -101,7 +103,8 @@ it('restores the docked panel and its files when creating the native window fail
   useCore.setState({ filesPanelOpen: true, utilityPanelOrder: ['files'] })
   const before = exportFileTabs()
   await detachPanel('files')
-  expect(useCore.getState()).toMatchObject({ filesPanelOpen: true, panelWindows: [], error: 'Window creation failed' })
+  expect(useCore.getState()).toMatchObject({ filesPanelOpen: true, panelWindows: [] })
+  expect(useWindow.getState()).toMatchObject({ error: 'Window creation failed' })
   expect(exportFileTabs()).toEqual(before)
 })
 
@@ -139,7 +142,8 @@ it('restores Git and its checkout if the native window cannot open', async () =>
   const gitLocation = { project: '/project', workspace: '/project/feature' }
   useCore.setState({ gitPanelOpen: true, utilityPanelOrder: ['git'], gitLocation })
   await detachPanel('git')
-  expect(useCore.getState()).toMatchObject({ gitPanelOpen: true, gitLocation, panelWindows: [], utilityPanelOrder: ['git'], error: 'Window creation failed' })
+  expect(useCore.getState()).toMatchObject({ gitPanelOpen: true, gitLocation, panelWindows: [], utilityPanelOrder: ['git'] })
+  expect(useWindow.getState()).toMatchObject({ error: 'Window creation failed' })
 })
 
 it('opens a conflict investigation handed back by the Git window', () => {

@@ -1,6 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createRpcClient, type RpcConnection } from '@antumi/protocol'
 import { useCore } from './core-store'
+import { useWindow } from './window-store'
 import { saveTaskText, startUnsavedEditRetries, unsavedTaskText } from './unsaved-edits'
 
 type Sent = { id: number; method: string; params: { id: string; title?: string; details?: string } }
@@ -28,7 +29,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 describe('unsaved task edits', () => {
   beforeAll(() => startUnsavedEditRetries())
-  beforeEach(() => useCore.setState({ rpc: null, error: null }))
+  beforeEach(() => { useCore.setState({ rpc: null }); useWindow.setState({ error: null }) })
 
   it('keeps an edit made while core is away and sends it once core is back', async () => {
     saveTaskText('t1', 'details', 'offline draft')
@@ -74,12 +75,12 @@ describe('unsaved task edits', () => {
     core.refuse(core.sentFor('gone')[0]!, 'task-not-found')
     await settle()
     expect(unsavedTaskText('gone', 'details')).toBeUndefined()
-    expect(useCore.getState().error).toBeNull()
+    expect(useWindow.getState().error).toBeNull()
 
     saveTaskText('t4', 'title', 'y')
     core.refuse(core.sentFor('t4')[0]!, 'invalid-params')
     await settle()
     expect(unsavedTaskText('t4', 'title')).toBeUndefined()
-    expect(useCore.getState().error).toContain('没能保存')
+    expect(useWindow.getState().error).toContain('没能保存')
   })
 })

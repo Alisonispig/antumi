@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { Conversation, createRpcClient, type RpcConnection, type SourceInbox, type SourceIssue } from '@antumi/protocol'
 import { openConversationDraft, useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { setInboxTypeFilter } from '../source-inboxes'
 import { SourceInboxView } from './SourceInboxView'
 
@@ -37,7 +38,7 @@ function connect(features: string[]): void {
 
 const render = () => renderToStaticMarkup(createElement(SourceInboxView))
 const row = (html: string, key: string) => html.split('<li class="inbox-row"').find((part) => part.includes(`>${key}</a>`)) ?? ''
-beforeEach(() => useCore.setState(useCore.getInitialState(), true))
+beforeEach(() => { useCore.setState(useCore.getInitialState(), true); useWindow.setState(useWindow.getInitialState(), true) })
 
 describe('source inbox', () => {
   it('offers inline viewing only with a compatible core and preserves original links', () => {

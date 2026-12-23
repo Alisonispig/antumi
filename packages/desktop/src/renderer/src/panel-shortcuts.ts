@@ -4,7 +4,8 @@ import type { PanelShortcutAction } from '../../shared/panel-shortcuts'
 import { ShortcutAction, SHORTCUTS, type ShortcutInput } from '../../shared/keyboard-shortcuts'
 import { closePanelWindow, focusPanelWindow, forwardPanelShortcut, onBrowserShortcut, sendPanelCommand, syncPanelShortcuts } from './desktop-bridge'
 import type { PanelKind } from '../../shared/panel-window'
-import { focusSplitPane, openSearch, setNewTaskOpen, toggleSplit, toggleBrowserPanel, toggleFilesPanel, toggleGitPanel, toggleTerminalPanel, setSettingsOpen, useCore } from './core-store'
+import { focusSplitPane, toggleSplit, toggleBrowserPanel, toggleFilesPanel, toggleGitPanel, toggleTerminalPanel, setSettingsOpen, useCore } from './core-store'
+import { openSearch, setNewTaskOpen, useWindow } from './window-store'
 import { toggleSidebar } from './components/WindowBrand'
 import { toggleHelper } from './helper-conversations'
 import { usePreferences } from './preferences'
@@ -101,7 +102,8 @@ function isEditableField(target: Element): boolean {
 // Esc closes settings only when no modal, menu or focused text field inside it takes Esc first.
 export function closesSettings(event: Pick<KeyboardEvent, 'defaultPrevented' | 'target'>): boolean {
   const s = useCore.getState()
-  if (event.defaultPrevented || !s.settingsOpen || s.newTaskOpen) return false
+  const w = useWindow.getState()
+  if (event.defaultPrevented || !s.settingsOpen || w.newTaskOpen) return false
   const target = event.target
   const blocked = typeof Element !== 'undefined' && target instanceof Element
     && (isEditableField(target) || target.closest(MODAL_OVERLAY_SELECTOR) !== null)

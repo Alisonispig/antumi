@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { Conversation, Task, createRpcClient, type Routine, type RpcConnection, type ScheduledRun } from '@antumi/protocol'
 import { useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { useQuotes } from '../chat-quotes'
 import { receiveTodos, useAllTodos } from '../conversation-todos'
 import { OverviewEntry } from './OverviewEntry'
@@ -79,6 +80,7 @@ function connect() {
 }
 beforeEach(() => {
   useCore.setState(useCore.getInitialState(), true)
+  useWindow.setState(useWindow.getInitialState(), true)
   captured.values.clear()
   captured.cursor = 0
   vi.spyOn(Date, 'now').mockReturnValue(now)
@@ -168,20 +170,21 @@ describe('overview page', () => {
     for (const [label, range, section] of [['等我 1', 'mine', '需要我'], ['在跑 1', 'running', '进行中'], ['接下来 1', 'next', '接下来'], ['未读 1', 'unread', '未读']] as const) {
       render()
       click(label)
-      expect(useCore.getState().overviewFilter).toBe(range)
+      expect(useWindow.getState().overviewFilter).toBe(range)
       const filtered = render()
       expect(filtered).toContain(`aria-label="${section}"`)
       expect(filtered).not.toContain(`aria-label="${section === '未读' ? '需要我' : '未读'}"`)
       expect(filtered).toContain('aria-pressed="true"')
       click(label)
-      expect(useCore.getState().overviewFilter).toBeNull()
+      expect(useWindow.getState().overviewFilter).toBeNull()
     }
     render()
     const scroll = node('section', (props) => props['aria-label'] === '总览').onScroll
     if (typeof scroll !== 'function') throw new Error('missing scroll handler')
     scroll({ currentTarget: { scrollTop: 420 } })
     click('打开：提交修复')
-    expect(useCore.getState()).toMatchObject({ overviewOpen: false, overviewScroll: 420, selectedConversationId: id(1) })
+    expect(useCore.getState()).toMatchObject({ overviewOpen: false, selectedConversationId: id(1) })
+    expect(useWindow.getState()).toMatchObject({ overviewScroll: 420 })
   })
 
   it('says in the head what waits, who works and what comes next', () => {
@@ -254,7 +257,7 @@ describe('overview page', () => {
   })
 
   it('restores the saved scroll when the overview mounts again', () => {
-    useCore.setState({ overviewScroll: 420, overviewFilter: 'mine' })
+    useWindow.setState({ overviewScroll: 420, overviewFilter: 'mine' })
     render()
     const ref = node('section', (props) => props['aria-label'] === '总览').ref
     const element = { scrollTop: 0 }
@@ -265,7 +268,8 @@ describe('overview page', () => {
   })
 
   it('resets the page and saved scroll when switching ranges in either direction', () => {
-    useCore.setState({ overviewScroll: 420, tasks: { task: task({ status: 'review' }) } })
+    useCore.setState({ tasks: { task: task({ status: 'review' }) } })
+    useWindow.setState({ overviewScroll: 420 })
     for (const expectedFilter of ['mine', null] as const) {
       render()
       const ref = node('section', (props) => props['aria-label'] === '总览').ref
@@ -274,8 +278,8 @@ describe('overview page', () => {
       ref.current = element
       click('等我 1')
       expect(element.scrollTop).toBe(0)
-      expect(useCore.getState()).toMatchObject({ overviewFilter: expectedFilter, overviewScroll: 0 })
-      useCore.setState({ overviewScroll: 420 })
+      expect(useWindow.getState()).toMatchObject({ overviewFilter: expectedFilter, overviewScroll: 0 })
+      useWindow.setState({ overviewScroll: 420 })
     }
   })
 

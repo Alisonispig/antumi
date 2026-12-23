@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import type { SourceDescriptor, SourceInstanceInfo } from '@antumi/protocol'
 import { useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { setLocale } from '../i18n'
 import { SourceSettingsList, sourceRowStatus } from './SourceSettingsList'
 
@@ -37,6 +38,7 @@ const render = (selectedId: string) => renderToStaticMarkup(createElement(Source
 
 beforeEach(() => {
   useCore.setState({ ...useCore.getInitialState(), sources: [github, jira] }, true)
+  useWindow.setState(useWindow.getInitialState(), true)
   setLocale('zh-CN')
 })
 

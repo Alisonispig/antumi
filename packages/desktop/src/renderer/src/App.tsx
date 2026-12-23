@@ -2,6 +2,7 @@ import { AgentsView } from './components/AgentProfiles'
 import { t, useLocale } from './i18n'
 import { useEffect } from 'react'
 import { conversationDraftKey, maximizedUtilityPanel, selectTask, setSettingsOpen, useCore, useSplitPanes } from './core-store'
+import { useWindow } from './window-store'
 import { NewTaskDialog } from './components/NewTaskDialog'
 import { SettingsPage } from './components/SettingsPage'
 import { SourceInboxView } from './components/SourceInboxView'
@@ -63,8 +64,9 @@ import { closesSettings, modalOverlayOpen, recordingPanelShortcut, usePanelShort
 // meant for what has the focus: typing, a terminal, or a menu or dialog, which close first.
 function leavesTask(event: KeyboardEvent): boolean {
   const s = useCore.getState()
+  const w = useWindow.getState()
   if (event.defaultPrevented || s.section !== 'tasks' || s.selectedId === null || s.view === 'chat') return false
-  if (s.settingsOpen || s.newTaskOpen || s.taskLaunchId || s.worktreesOpen || s.routinesOpen || s.overviewOpen || s.inboxOpen) return false
+  if (s.settingsOpen || w.newTaskOpen || w.taskLaunchId || s.worktreesOpen || s.routinesOpen || s.overviewOpen || s.inboxOpen) return false
   const typing = event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable="true"], .xterm, [role="menu"], dialog')
   return !typing && !modalOverlayOpen()
 }
@@ -92,11 +94,11 @@ export function App() {
   const draftMode = useCore((s) => s.conversationDraftMode)
   const discussionDraftFrom = useCore((s) => s.discussionDraftFrom)
   const discussionDraftPreset = useCore((s) => s.discussionDraftPreset)
-  const saveDiscussionPresetTarget = useCore((s) => s.saveDiscussionPresetTarget)
+  const saveDiscussionPresetTarget = useWindow((s) => s.saveDiscussionPresetTarget)
   const view = useCore((s) => s.view)
-  const error = useCore((s) => s.error)
-  const newTaskOpen = useCore((s) => s.newTaskOpen)
-  const taskLaunchId = useCore((s) => s.taskLaunchId)
+  const error = useWindow((s) => s.error)
+  const newTaskOpen = useWindow((s) => s.newTaskOpen)
+  const taskLaunchId = useWindow((s) => s.taskLaunchId)
   const settingsOpen = useCore((s) => s.settingsOpen)
   const gitPanelOpen = useCore((s) => s.gitPanelOpen)
   const worktreesOpen = useCore((s) => s.worktreesOpen)
@@ -110,7 +112,7 @@ export function App() {
   const browserPanelOpen = useCore((s) => s.browserPanelOpen)
   const portsPanelOpen = useCore((s) => s.portsPanelOpen)
   const filesPanelOpen = useCore((s) => s.filesPanelOpen)
-  const search = useCore((s) => s.search)
+  const search = useWindow((s) => s.search)
   const utilityPanelOrder = useCore((s) => s.utilityPanelOrder)
   const menuCollapsed = usePreferences((s) => s.sidebarMenuCollapsed)
   const maximizedUtility = useCore(maximizedUtilityPanel)

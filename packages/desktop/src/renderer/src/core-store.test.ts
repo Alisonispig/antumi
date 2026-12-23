@@ -2,10 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AgentProfile, Discussion, DiscussionPreset, Squad, SquadRun, Task, createRpcClient, type Conversation, type RpcConnection } from '@antumi/protocol'
 import { actionableItems } from './attention'
 import {
-  conversationDraftKey, reusableAgentAccount, reusableAgentProfile, openAttentionItem, openConversationDraft, selectConversation, selectTask, openOverview, openStats, openGit, setGitLocation, setGitMaximized, toggleGitPanel, toggleFilesPanel, setFilesMaximized, toggleBrowserPanel, filesContext, setOverviewFilter, setOverviewScroll, setOverviewView, setRoutinesOpen,
+  conversationDraftKey, reusableAgentAccount, reusableAgentProfile, openAttentionItem, openConversationDraft, selectConversation, selectTask, openOverview, openStats, openGit, setGitLocation, setGitMaximized, toggleGitPanel, toggleFilesPanel, setFilesMaximized, toggleBrowserPanel, filesContext, setRoutinesOpen,
   openPluginPage, leavePluginPage, receivePlugins, receivePluginsState, refreshAttentionSummaries, setInboxOpen, setTaskStarting, openChatWhileStarting, setSchedulesOpen, setSettingsOpen, setWorktreesOpen, useCore,
-  clearInspectorFile, closeConversationDraft, closeSaveDiscussionPreset, installAgentCli, openConversationTarget, openDiscussionDraft, openDiscussionDraftPreset, openDiscussionPresets, openSaveDiscussionPreset, switchDraftMode, showConversationChanges, showInspectorFile, showTaskChanges, selectSquad, selectDiscussion
+  clearInspectorFile, closeConversationDraft, installAgentCli, openConversationTarget, openDiscussionDraft, openDiscussionDraftPreset, openDiscussionPresets, switchDraftMode, showConversationChanges, showInspectorFile, showTaskChanges, selectSquad, selectDiscussion
 } from './core-store'
+import { closeSaveDiscussionPreset, openSaveDiscussionPreset, setOverviewFilter, setOverviewScroll, setOverviewView, useWindow } from './window-store'
 import { conversationSurface } from './components/chat-surface'
 import { PluginInfo } from '@antumi/protocol'
 import { PanelContext } from '../../shared/panel-window'
@@ -18,7 +19,7 @@ const chat: Conversation = {
   taskId: task.id, chat: { turn: 'awaiting' }
 }
 
-beforeEach(() => useCore.setState(useCore.getInitialState(), true))
+beforeEach(() => { useCore.setState(useCore.getInitialState(), true); useWindow.setState(useWindow.getInitialState(), true) })
 
 it('opens an investigation link in its repair task once ownership changes', () => {
   const id = '00000000-0000-4000-8000-000000000001'
@@ -210,26 +211,28 @@ describe('overview navigation', () => {
     setOverviewScroll(240)
     selectConversation('chat')
     openOverview()
-    expect(useCore.getState()).toMatchObject({ overviewOpen: true, overviewFilter: 'mine', overviewScroll: 240 })
+    expect(useCore.getState()).toMatchObject({ overviewOpen: true })
+    expect(useWindow.getState()).toMatchObject({ overviewFilter: 'mine', overviewScroll: 240 })
     setOverviewFilter(null)
-    expect(useCore.getState().overviewScroll).toBe(0)
+    expect(useWindow.getState().overviewScroll).toBe(0)
   })
 
   it('keeps the stats pane it was left on, from the top', () => {
-    expect(useCore.getState().overviewView).toBe('now')
+    expect(useWindow.getState().overviewView).toBe('now')
     setOverviewScroll(240)
     setOverviewView('stats')
-    expect(useCore.getState()).toMatchObject({ overviewView: 'stats', overviewScroll: 0 })
+    expect(useWindow.getState()).toMatchObject({ overviewView: 'stats', overviewScroll: 0 })
     selectTask('task')
     openOverview()
-    expect(useCore.getState().overviewView).toBe('stats')
+    expect(useWindow.getState().overviewView).toBe('stats')
   })
 
   it('opens the stats in one step, from any page', () => {
     setOverviewView('now')
     selectConversation('chat')
     openStats()
-    expect(useCore.getState()).toMatchObject({ overviewOpen: true, overviewView: 'stats', overviewScroll: 0, selectedConversationId: null })
+    expect(useCore.getState()).toMatchObject({ overviewOpen: true, selectedConversationId: null })
+    expect(useWindow.getState()).toMatchObject({ overviewView: 'stats', overviewScroll: 0 })
   })
 
   it('opens reservations as a tab of the routines, and the page on the tab it was left on', () => {
@@ -745,8 +748,8 @@ describe('group chat presets', () => {
       updatedAt: 2
     })
     openSaveDiscussionPreset(group)
-    expect(useCore.getState().saveDiscussionPresetTarget).toEqual(group)
+    expect(useWindow.getState().saveDiscussionPresetTarget).toEqual(group)
     closeSaveDiscussionPreset()
-    expect(useCore.getState().saveDiscussionPresetTarget).toBeNull()
+    expect(useWindow.getState().saveDiscussionPresetTarget).toBeNull()
   })
 })

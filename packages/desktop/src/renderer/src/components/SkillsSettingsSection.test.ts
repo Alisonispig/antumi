@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import type { SkillRepo } from '@antumi/protocol'
 import { useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { activeSkillAddTab, skillAddTabs, SkillsSettingsSection } from './SkillsSettingsSection'
 
 vi.hoisted(() => {
@@ -25,6 +26,7 @@ const repo = (url: string): SkillRepo => ({ id: url.split('/').pop() ?? url, url
 
 beforeEach(() => {
   useCore.setState({ ...useCore.getInitialState(), connection: 'connected', skillRepos: [] }, true)
+  useWindow.setState(useWindow.getInitialState(), true)
 })
 
 describe('SkillsSettingsSection', () => {

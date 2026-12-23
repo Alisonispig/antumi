@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { ConfigTransferBundle, createRpcClient, RpcRequest, type ConfigTransferPreviewItem } from '@antumi/protocol'
 import { previewCounts } from './ConfigTransferSettings'
 import { previewConfigTransfer, useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { t } from '../i18n'
 
 const item = (overrides: Partial<ConfigTransferPreviewItem>): ConfigTransferPreviewItem => ({
@@ -47,7 +48,7 @@ describe('config transfer import gate', () => {
     return requests
   }
 
-  afterEach(() => useCore.setState({ rpc: null, error: null }))
+  afterEach(() => { useCore.setState({ rpc: null }); useWindow.setState({ error: null }) })
 
   it('keeps a mapped refresh from disconnecting an older core', async () => {
     const requests = connect()
@@ -62,7 +63,7 @@ describe('config transfer import gate', () => {
     await expect(previewConfigTransfer(content)).resolves.toMatchObject({ token: 'preview' })
     await expect(previewConfigTransfer(content, [{ from, to }])).resolves.toBeNull()
     expect(requests).toHaveLength(1)
-    expect(useCore.getState().error).toBe(t('ConfigTransfer.tooLarge'))
+    expect(useWindow.getState().error).toBe(t('ConfigTransfer.tooLarge'))
   })
 
   it('checks the announced ceiling using UTF-8 bytes', async () => {

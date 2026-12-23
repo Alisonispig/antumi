@@ -1,6 +1,7 @@
 import { cleanableOnceAway } from '@antumi/protocol'
 import { t } from './i18n'
-import { showError, useCore } from './core-store'
+import { useCore } from './core-store'
+import { showError } from './window-store'
 import { reasonText } from './labels'
 import { cleanWorktrees } from './worktree-store'
 import { joinSemicolons } from './text-punctuation'

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { createRpcClient, type Routine, type RpcConnection, type ScheduledRun } from '@antumi/protocol'
 import { useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { RoutinesSection, RoutineMenu } from './RoutinesSection'
 
 const captured = vi.hoisted(() => ({ nodes: [] as { type: unknown; props: Record<string, unknown> }[] }))
@@ -93,6 +94,7 @@ function connect() {
 
 beforeEach(() => {
   useCore.setState(useCore.getInitialState(), true)
+  useWindow.setState(useWindow.getInitialState(), true)
   captured.nodes = []
   vi.spyOn(Date, 'now').mockReturnValue(now)
 })

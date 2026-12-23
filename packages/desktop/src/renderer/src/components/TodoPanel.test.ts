@@ -5,6 +5,7 @@ import type { StateCreator } from 'zustand'
 import { Task, type TodoGroup } from '@antumi/protocol'
 import { receiveTodos } from '../conversation-todos'
 import { clearChatTodoReveal, revealChatTodo, selectConversation, useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { TodoPanel } from './TodoPanel'
 
 vi.hoisted(() => {
@@ -36,6 +37,7 @@ const groups: TodoGroup[] = [
 
 beforeEach(() => {
   useCore.setState({ ...useCore.getInitialState() }, true)
+  useWindow.setState(useWindow.getInitialState(), true)
   receiveTodos('conv-1', groups)
 })
 

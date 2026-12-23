@@ -4,6 +4,7 @@ import type { StateCreator } from 'zustand'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRpcClient, Task, type RpcConnection, type SourceWriteback } from '@antumi/protocol'
 import { useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { SourceWritebackPanel } from './SourceWritebackPanel'
 
 vi.hoisted(() => {
@@ -26,6 +27,7 @@ const target = { kind: 'task', id: 'task' } as const
 beforeEach(() => {
   const rpc: RpcConnection = { ...createRpcClient(() => {}), features: ['source-writeback'], close: () => {}, closed: new Promise(() => {}) }
   useCore.setState(useCore.getInitialState(), true)
+  useWindow.setState(useWindow.getInitialState(), true)
   useCore.setState({ rpc, tasks: { task } })
 })
 

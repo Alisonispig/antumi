@@ -2,11 +2,13 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { Task, type BrowserTab } from '@antumi/protocol'
 import { ALL_TABS, browserPanelScope, dockScope, dockTabs, fileUrl, firstBrowserCall, focusBrowserTab, receiveAllBrowserTabs, receiveBrowserTabs, selectAfter, selectBrowserTab, useBrowserDetour, useBrowserTabs, USER_TABS } from './browser-state'
 import { openConversationDraft, selectConversation, selectTask, setTerminalMaximized, useCore } from './core-store'
+import { useWindow } from './window-store'
 
 const tab = (id: string, active = false): BrowserTab => ({ id, conversationId: 'c', url: 'http://localhost/', title: '', loading: false, active, userDriving: false, agentActing: false, viewport: null, createdAt: 1 })
 
 beforeEach(() => {
   useCore.setState(useCore.getInitialState(), true)
+  useWindow.setState(useWindow.getInitialState(), true)
   useBrowserTabs.setState({}, true)
   useBrowserDetour.setState({ detour: null })
 })

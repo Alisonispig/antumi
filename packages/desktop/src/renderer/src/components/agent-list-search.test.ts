@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { AgentProfile, DiscussionPreset, Squad, createRpcClient, type RpcConnection } from '@antumi/protocol'
 import { useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { setLocale } from '../i18n'
 import { DEFAULT_PREFERENCES, usePreferences } from '../preferences'
 import { AgentsView } from './AgentProfiles'
@@ -62,6 +63,7 @@ const connection = (features: readonly string[]): RpcConnection => ({ ...createR
 beforeEach(() => {
   send.mockClear()
   useCore.setState({ ...useCore.getInitialState(), connection: 'connected', rpc: connection(['agent-profiles', 'squads']), agentProfilesTab: 'profiles' }, true)
+  useWindow.setState(useWindow.getInitialState(), true)
   usePreferences.setState(DEFAULT_PREFERENCES, true)
   setLocale('zh-CN')
 })

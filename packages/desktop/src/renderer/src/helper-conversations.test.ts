@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRpcClient, RpcRequest, type ChatCatalog, type Conversation, type RpcConnection } from '@antumi/protocol'
 import { ensureHelper, handToHelper, helperDraftKey, helperModel, helperWaiting, toggleHelper, withHelperTab } from './helper-conversations'
 import { useCore } from './core-store'
+import { useWindow } from './window-store'
 import { usePreferences } from './preferences'
 import type { StateCreator } from 'zustand'
 import { readQuotes, setQuotes } from './chat-quotes'
@@ -34,6 +35,7 @@ function connection(features = ['conversation-helper']) {
 
 beforeEach(() => {
   useCore.setState(useCore.getInitialState(), true)
+  useWindow.setState(useWindow.getInitialState(), true)
   setQuotes(helper.id, [])
   setQuotes(helperDraftKey(parent.id), [])
   usePreferences.setState({ quickModels: {} })

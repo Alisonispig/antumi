@@ -4,6 +4,7 @@ import type { StateCreator } from 'zustand'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRpcClient, Task, type Conversation, type RpcConnection, type SourceUpdateSummary } from '@antumi/protocol'
 import { showSourceUpdates, useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { useConfirmDialog } from '../confirm-dialog'
 import { AllowReplies, allowReplies, SourceCommentBadge, SourceUpdatesButton, SourceUpdatesPanel } from './SourceUpdatesPanel'
 import { ConversationInspector } from './ConversationInspector'
@@ -33,7 +34,7 @@ function connect(features = ['source-comments-v1']) {
   const rpc: RpcConnection = { ...client, features, close: () => {}, closed: new Promise(() => {}) }
   useCore.setState({ rpc, sourceUpdates: { 'conversation:one': initial } })
 }
-beforeEach(() => { useCore.setState(useCore.getInitialState(), true); connect() })
+beforeEach(() => { useCore.setState(useCore.getInitialState(), true); useWindow.setState(useWindow.getInitialState(), true); connect() })
 
 describe('issue update entry', () => {
   it('keeps the unread count separate from comments not sent to the agent', () => {

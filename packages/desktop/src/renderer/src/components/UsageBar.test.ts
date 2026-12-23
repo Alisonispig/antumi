@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import type { AgentKind, AgentUsage, ModelProvider, PluginInfo, ProviderPlanUsage } from '@antumi/protocol'
 import { useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { DEFAULT_PREFERENCES, usePreferences } from '../preferences'
 import { usePluginQuotas } from '../plugin-quotas'
 import { UsageBar } from './UsageBar'
@@ -41,6 +42,7 @@ const plugin: PluginInfo = {
 beforeEach(() => {
   usePluginQuotas.setState({ quotas: [] })
   useCore.setState({ ...useCore.getInitialState(), usage: { claude: reading('claude'), codex: reading('codex') } }, true)
+  useWindow.setState(useWindow.getInitialState(), true)
   usePreferences.setState({ ...DEFAULT_PREFERENCES, quotaAdvice: false }, true)
 })
 

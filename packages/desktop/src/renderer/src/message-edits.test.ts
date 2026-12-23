@@ -2,6 +2,7 @@ import { afterEach, expect, it } from 'vitest'
 import { createRpcClient, type RpcConnection } from '@antumi/protocol'
 import { useConfirmDialog } from './confirm-dialog'
 import { useCore } from './core-store'
+import { useWindow } from './window-store'
 import { t } from './i18n'
 import { editMessage, endMessageEdit, messageEditOf } from './message-edits'
 
@@ -10,7 +11,8 @@ const stageId = '8c17166a-1d32-4008-91d4-cbb3f4d09b91'
 
 afterEach(() => {
   useConfirmDialog.getState().asking?.answer(false)
-  useCore.setState({ rpc: null, error: null })
+  useCore.setState({ rpc: null })
+  useWindow.setState({ error: null })
 })
 
 // What the confirmation says when an edit forks instead, for what rewindCheck answered.

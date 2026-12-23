@@ -3,6 +3,7 @@ import { AgentProfile, Conversation, createRpcClient, RpcRequest, type RpcConnec
 import { agentHome, openAgentHome, resetAgentHome } from './agent-home'
 import { useConfirmDialog } from './confirm-dialog'
 import { useCore } from './core-store'
+import { useWindow } from './window-store'
 import { openPinnedAgent } from './pinned-agents'
 
 const id = (n: number) => `${String(n).padStart(8, '0')}-0000-4000-8000-000000000000`
@@ -28,6 +29,7 @@ function connect(answer: (method: string) => unknown): string[] {
 
 beforeEach(() => {
   useCore.setState(useCore.getInitialState(), true)
+  useWindow.setState(useWindow.getInitialState(), true)
   useCore.setState({ agentProfiles: { [agent.id]: agent } })
 })
 

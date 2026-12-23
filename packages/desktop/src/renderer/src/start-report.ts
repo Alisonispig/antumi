@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import type { RpcConnection } from '@antumi/protocol'
 import { DECLINED, perform, useCore } from './core-store'
+import { useWindow } from './window-store'
 import { appVersion } from './desktop-bridge'
 import { getLocale } from './i18n'
 import { supportReport } from './support-report'
@@ -34,9 +35,10 @@ export async function performStart<T>(conversationId: () => string | null | unde
 }
 
 async function offerStartReport(conversationId: string | null | undefined): Promise<void> {
-  const { rpc, error } = useCore.getState()
+  const { rpc } = useCore.getState()
+  const { error } = useWindow.getState()
   if (!conversationId || !error || !await hasStartReport(rpc, conversationId)) return
-  if (useCore.getState().error === error) useStartReportOffer.setState({ conversationId, error }, true)
+  if (useWindow.getState().error === error) useStartReportOffer.setState({ conversationId, error }, true)
 }
 
 // The version and system the app runs on with the error the user saw, then core's report when it

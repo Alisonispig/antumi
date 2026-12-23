@@ -3,6 +3,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import type { Environment } from '@antumi/protocol'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { endFeatureTour, startFeatureTour, useFeatureTour } from '../feature-tour-controller'
 import { DEFAULT_PREFERENCES, usePreferences } from '../preferences'
 import { useFirstRunSetup } from '../setup-controller'
@@ -239,6 +240,7 @@ const card = (): HTMLElement => {
 beforeEach(async () => {
   page.clear()
   useCore.setState({ ...useCore.getInitialState() }, true)
+  useWindow.setState(useWindow.getInitialState(), true)
   usePreferences.setState({ ...DEFAULT_PREFERENCES }, true)
   useFeatureTour.setState({ step: null, missing: 0 })
   await mount()

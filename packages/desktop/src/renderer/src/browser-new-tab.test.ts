@@ -2,9 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRpcClient, type RpcConnection } from '@antumi/protocol'
 import { openUserBrowserTab, receiveAllBrowserTabs, useBrowserTabs, USER_TABS } from './browser-state'
 import { useCore } from './core-store'
+import { useWindow } from './window-store'
 
 beforeEach(() => {
   useCore.setState(useCore.getInitialState(), true)
+  useWindow.setState(useWindow.getInitialState(), true)
   useBrowserTabs.setState({}, true)
 })
 afterEach(() => vi.unstubAllGlobals())
@@ -32,6 +34,6 @@ describe('a new browser tab started by the user', () => {
     await operation
     receiveAllBrowserTabs([tab])
     expect(useBrowserTabs.getState()[USER_TABS]?.selectedId).toBe(tab.id)
-    expect(useCore.getState().error).toBeNull()
+    expect(useWindow.getState().error).toBeNull()
   })
 })

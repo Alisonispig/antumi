@@ -5,9 +5,10 @@ import { RpcError, type ChatDecision } from '@antumi/protocol'
 import { quickApproval, type ActionableItem } from '../attention'
 import {
   openAttentionItem, perform, refreshAttentionSummaries, selectConversation, selectTask, setConversationInspectorOpen,
-  setConversationInspectorTab, setInspectorOpen, setOverviewFilter, setOverviewScroll, setOverviewView, setRoutinesOpen,
-  setSchedulesOpen, setSettingsOpen, setTaskInspectorTab, showView, useDashboardSupported, useOverview, useCore, type OverviewFilter
+  setConversationInspectorTab, setInspectorOpen, setRoutinesOpen,
+  setSchedulesOpen, setSettingsOpen, setTaskInspectorTab, showView, useDashboardSupported, useOverview, useCore
 } from '../core-store'
+import { type OverviewFilter, setOverviewFilter, setOverviewScroll, setOverviewView, useWindow } from '../window-store'
 import { DashboardPanel } from './DashboardPanel'
 import { Segmented } from './SettingsControls'
 import { addQuote } from '../chat-quotes'
@@ -476,10 +477,10 @@ const TODO_OWNERS = localized(() => ([
 export function OverviewView() {
   const data = useOverview()
   const [laterOpen, setLaterOpen] = useState(false)
-  const filter = useCore((s) => s.overviewFilter)
+  const filter = useWindow((s) => s.overviewFilter)
   // The stats are the overview's other side, where core keeps them.
   const statsSupported = useDashboardSupported()
-  const chosenPane = useCore((s) => s.overviewView)
+  const chosenPane = useWindow((s) => s.overviewView)
   const pane = statsSupported ? chosenPane : 'now'
   const connected = useCore((s) => s.connection === 'connected')
   const loading = useCore((s) => s.attentionSummaryLoading)
@@ -512,7 +513,7 @@ export function OverviewView() {
   }, [])
   const page = useRef<HTMLElement>(null)
   useLayoutEffect(() => {
-    if (page.current) page.current.scrollTop = useCore.getState().overviewScroll
+    if (page.current) page.current.scrollTop = useWindow.getState().overviewScroll
   }, [])
   const now = Date.now()
   // Everyone at work across the running rows, for the head.

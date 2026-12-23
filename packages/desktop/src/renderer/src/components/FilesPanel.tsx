@@ -1,6 +1,7 @@
 import { t } from '../i18n'
 import { useEffect, useMemo, useState } from 'react'
-import { openSearch, perform, setFilesMaximized, showFilesPanel, toggleFilesPanel, useCore, useFilesContextScope, useFilesScope } from '../core-store'
+import { perform, setFilesMaximized, showFilesPanel, toggleFilesPanel, useCore, useFilesContextScope, useFilesScope } from '../core-store'
+import { openSearch } from '../window-store'
 import { fileScopeKey, type FileScope } from '../file-tabs'
 import { usePanelShortcut } from '../panel-shortcuts'
 import { useProjectHeads } from './BranchStatus'

@@ -1,7 +1,8 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { Conversation } from '@antumi/protocol'
 import { useOccludesBrowser } from '../browser-occlusion'
-import { perform, useCore } from '../core-store'
+import { perform } from '../core-store'
+import { useWindow } from '../window-store'
 import { t } from '../i18n'
 import { agentLabel } from '../labels'
 import { ChannelOrigin } from './ChannelOrigin'
@@ -28,7 +29,7 @@ export function ChannelConversationDialog({ conversationId, onClose }: { convers
     void perform((rpc) => rpc.call('conversations.get', { id: conversationId })).then((loaded) => {
       if (!live) return
       if (loaded) setConversation(loaded)
-      else setError(useCore.getState().error ?? t('ChannelConversation.loadFailed'))
+      else setError(useWindow.getState().error ?? t('ChannelConversation.loadFailed'))
     })
     return () => { live = false }
   }, [conversationId])

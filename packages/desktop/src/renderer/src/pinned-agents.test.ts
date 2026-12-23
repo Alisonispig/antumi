@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { AgentProfile, Conversation } from '@antumi/protocol'
 import { useCore } from './core-store'
+import { useWindow } from './window-store'
 import { usePreferences } from './preferences'
 import { agentConversation, newAgentConversation, openPinnedAgent, pinAgent, pinnedAgents } from './pinned-agents'
 
@@ -13,6 +14,7 @@ const chat = (n: number, profile = agent) => Conversation.parse({
 
 beforeEach(() => {
   useCore.setState(useCore.getInitialState(), true)
+  useWindow.setState(useWindow.getInitialState(), true)
   useCore.setState({ agentProfiles: { [agent.id]: agent } })
   usePreferences.setState({ pinnedAgentIds: [] })
 })

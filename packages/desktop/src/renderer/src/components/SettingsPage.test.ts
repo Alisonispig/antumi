@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { createRpcClient, type RpcConnection, type SourceDescriptor } from '@antumi/protocol'
 import { useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { setLocale } from '../i18n'
 import { AntumiMobileSettings, PushRow } from './MobileSettings'
 import { SettingsPage } from './SettingsPage'
@@ -33,6 +34,7 @@ const render = () => renderToStaticMarkup(createElement(SettingsPage))
 
 beforeEach(() => {
   useCore.setState({ ...useCore.getInitialState(), connection: 'connected', rpc, sources: [source('github', 'GitHub'), source('jira', 'Jira')] }, true)
+  useWindow.setState(useWindow.getInitialState(), true)
   setLocale('zh-CN')
 })
 

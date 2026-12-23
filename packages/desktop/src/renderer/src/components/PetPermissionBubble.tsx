@@ -3,7 +3,8 @@ import type { ChatItem, Conversation, Task } from '@antumi/protocol'
 import type { ActionableTarget } from '../attention'
 import { pathShortener } from '../chat-state'
 import { useWatchedChat } from '../chat-watch'
-import { dismissError, perform, useCore } from '../core-store'
+import { perform, useCore } from '../core-store'
+import { dismissError, useWindow } from '../window-store'
 import { t, useLocale } from '../i18n'
 import { agentLabel } from '../labels'
 import { usePreferences } from '../preferences'
@@ -71,7 +72,7 @@ export function PetPermissionBubble({
   const conversations = useCore((s) => s.conversations)
   const agentProfiles = useCore((s) => s.agentProfiles)
   const tasks = useCore((s) => s.tasks)
-  const error = useCore((s) => s.error)
+  const error = useWindow((s) => s.error)
   const fontSize = usePreferences((s) => s.chatFontSize)
 
   const at = Math.max(0, queue.findIndex((each) => each.conversationId === pickedId))

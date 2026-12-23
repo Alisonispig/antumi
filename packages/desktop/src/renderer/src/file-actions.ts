@@ -1,6 +1,7 @@
 import { t } from './i18n'
 import type { ResolvedFile } from '@antumi/protocol'
-import { perform, showFilesPanel, showError, useCore } from './core-store'
+import { perform, showFilesPanel, useCore } from './core-store'
+import { showError } from './window-store'
 import { canRevealFile, focusPanelWindow, openFile, revealFile, sendPanelCommand } from './desktop-bridge'
 import { fileCandidates, type FileReference } from './file-links'
 import { fileScopeKey, fileScopeParams, openedFile, revealedFolder, updateFileTabs, type FileScope } from './file-tabs'

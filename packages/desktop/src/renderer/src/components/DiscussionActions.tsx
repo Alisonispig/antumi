@@ -1,6 +1,7 @@
 import { t } from '../i18n'
 import { checkArchiveDiscussion, type Discussion } from '@antumi/protocol'
-import { openDiscussionDraft, openSaveDiscussionPreset, useDiscussionArchiveSupported, useDiscussionPresetsSupported } from '../core-store'
+import { openDiscussionDraft, useDiscussionArchiveSupported, useDiscussionPresetsSupported } from '../core-store'
+import { openSaveDiscussionPreset } from '../window-store'
 import { archiveDiscussion, deleteDiscussion, discussionProgress, setDiscussionPinned } from '../discussions'
 import { agentLabel } from '../labels'
 import { askConfirm } from '../confirm-dialog'

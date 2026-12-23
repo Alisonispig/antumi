@@ -3,6 +3,7 @@ import { forgetQueuedEdit, queueEditsOf, rememberQueuedEdit } from './composer-d
 import { withoutAddedContext } from './added-context'
 import { canEditInComposer, editInComposer } from './composer-insertions'
 import { perform, useCore } from './core-store'
+import { useWindow } from './window-store'
 import { t } from './i18n'
 import { messageEditOf } from './message-edits'
 
@@ -11,7 +12,7 @@ const recovering = new Map<string, Promise<boolean>>()
 export function beginQueuedEdit(id: string, entry: ChatQueued): Promise<boolean> {
   if (messageEditOf(id) || !canEditInComposer(id, entry)) return Promise.resolve(false)
   if (!rememberQueuedEdit(id, entry)) {
-    useCore.setState({ error: t('ChatDelivery.editStorageUnavailable') })
+    useWindow.setState({ error: t('ChatDelivery.editStorageUnavailable') })
     return Promise.resolve(false)
   }
   return recoverQueuedEdit(id, entry.ref)

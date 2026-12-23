@@ -5,6 +5,7 @@ import type { StateCreator } from 'zustand'
 import { AgentCall, AgentMemory, CallerQuestion, ChatItem, createRpcClient, Task, type Conversation, type ConversationDoing, type RpcConnection } from '@antumi/protocol'
 import { isAgentCallResult, showAgentCalls, useAgentCalls } from '../agent-calls'
 import { useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { pathShortener, useChat } from '../chat-state'
 import { setOpened } from '../chat-disclosure'
 import { AgentDelegationResult } from './AgentDelegation'
@@ -51,6 +52,7 @@ const renderCard = (patch: Partial<AgentCall>) => renderToStaticMarkup(createEle
 
 beforeEach(() => {
   useCore.setState(useCore.getInitialState(), true)
+  useWindow.setState(useWindow.getInitialState(), true)
   useChat.setState({}, true)
   connect()
   vi.mocked(useAgentCalls).mockReturnValue({ calls: null, error: null })

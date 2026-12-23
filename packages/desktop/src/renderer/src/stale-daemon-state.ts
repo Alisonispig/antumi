@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { create } from 'zustand'
 import { DaemonBuildState, StaleDaemonStop, type DaemonBuildState as DaemonBuild, type StaleDaemonStop as StaleStop } from '../../shared/daemon-build'
-import { showError } from './core-store'
+import { showError } from './window-store'
 import { t } from './i18n'
 
 export const useStaleDaemon = create<{ state: DaemonBuild | null }>()(() => ({ state: null }))

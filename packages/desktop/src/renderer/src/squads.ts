@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { agentDescriptor, agentSupportsReadOnly, squadMemberMode, squadMemberOwnMode, squadReadOnlyIssues, startModes, type AgentKind, type ChatPermissionMode, type AgentProfile, type Squad, type SquadFields, type SquadMember, type SquadReadOnlyIssue, type SquadRun } from '@antumi/protocol'
 import { perform, selectSquad, useCore } from './core-store'
+import { useWindow } from './window-store'
 import { isPluginPanel } from './utility-panel-order'
 import { setPreference, usePreferences } from './preferences'
 import { replaySummaryChanges } from './attention-summaries'
@@ -107,7 +108,7 @@ export function useSquadRuns(taskId: string): SquadRun[] {
       if (!current) return
       useCore.setState((state) => ({ squadRuns: { ...state.squadRuns, ...replaySummaryChanges(list, changes) } }))
     }, (error: unknown) => {
-      if (current) useCore.setState({ error: error instanceof Error ? error.message : String(error) })
+      if (current) useWindow.setState({ error: error instanceof Error ? error.message : String(error) })
     }).finally(off)
     return () => { current = false; off() }
   }, [rpc, taskId])

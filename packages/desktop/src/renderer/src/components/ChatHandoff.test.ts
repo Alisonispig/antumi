@@ -4,6 +4,7 @@ import type { StateCreator } from 'zustand'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { AgentAccounts, AgentProfile, Conversation, ModelProvider, SquadRun, Task, RpcRequest, createRpcClient, type ChatImage, type RpcConnection } from '@antumi/protocol'
 import { useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { chooseHandoffAccount, chooseHandoffModel, chooseHandoffProvider, proposeHandoff, useHandoffs } from '../chat-handoff'
 import { handoffKept, handoffModelChoice, handoffTier, pickedTier, useComposerHandoff, type ComposerHandoff } from './ChatHandoff'
 
@@ -17,6 +18,7 @@ vi.mock('zustand', async (load) => {
 
 beforeEach(() => {
   useCore.setState(useCore.getInitialState(), true)
+  useWindow.setState(useWindow.getInitialState(), true)
   useHandoffs.setState({}, true)
 })
 

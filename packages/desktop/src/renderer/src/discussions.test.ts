@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { AgentProfile, createRpcClient, DiscussionPreset, type DiscussionPost, type RpcConnection } from '@antumi/protocol'
 import { useCore } from './core-store'
+import { useWindow } from './window-store'
 import {
   deleteDiscussionPreset,
   discussionPresetDraftSettings,
@@ -140,6 +141,7 @@ describe('group chat helpers', () => {
     const client = createRpcClient((frame) => sent.push(JSON.parse(frame)))
     const rpc: RpcConnection = { ...client, features: ['discussions', 'discussion-presets'], close: vi.fn(), closed: new Promise(() => {}) }
     useCore.setState({ ...useCore.getInitialState(), connection: 'connected', rpc }, true)
+    useWindow.setState(useWindow.getInitialState(), true)
 
     const saved = DiscussionPreset.parse({
       id: '00000000-0000-4000-8000-000000000301',

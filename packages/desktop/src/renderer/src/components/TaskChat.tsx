@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { checkChatResume, shortTaskId, type AgentKind, type Squad, type Task } from '@antumi/protocol'
 import { usePlans, type PlanItem } from '../chat-state'
 import { loadConversation, showBrowserPanel, showInspectorFile, showTaskChanges, showTaskPlan, showTaskRules, useChatOptionsSupported, useCodingRulesEnabled, useConversationRuleSnapshots, useCore, useWireLogShown } from '../core-store'
+import { useWindow } from '../window-store'
 import { performStart } from '../start-report'
 import { summarizeConversationRules } from '../coding-rules-presentation'
 import { ChatRulesChip } from './ChatRulesChip'
@@ -85,7 +86,7 @@ function taskSurface(task: Task, tasks: Record<string, Task>, planOnly: boolean,
       return resumed
     },
     sendBlocker: blocker && reasonText(blocker, blocker),
-    handoffPlan: !task.squadId && useCore.getState().rpc?.features.includes('squads') ? (item) => useCore.setState({ taskLaunchId: task.id, squadPlan: { stageId: item.stageId, requestId: item.requestId } }) : undefined,
+    handoffPlan: !task.squadId && useCore.getState().rpc?.features.includes('squads') ? (item) => useWindow.setState({ taskLaunchId: task.id, squadPlan: { stageId: item.stageId, requestId: item.requestId } }) : undefined,
     ...taskPlanActions(task, tasks, planOnly, squad, showSquadRun),
     planNote: (item) => planNote(task, item),
     handoff,

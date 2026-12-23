@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { t } from '../i18n'
-import { openOverview, openSearch, setNewTaskOpen, useOverview } from '../core-store'
+import { openOverview, useOverview } from '../core-store'
+import { openSearch, setNewTaskOpen } from '../window-store'
 import { useShortcutLabel } from '../keyboard-shortcuts'
 import { useCompactToolbar } from '../toolbar-layout'
 import { ContextMenu, MenuItem, type MenuPoint } from './ContextMenu'

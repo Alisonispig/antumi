@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRpcClient, RpcRequest, type RpcConnection } from '@antumi/protocol'
 import { useCore } from './core-store'
+import { useWindow } from './window-store'
 import { briefError, performStart, startReportText, useStartReportOffer } from './start-report'
 
 const id = '11111111-1111-4111-8111-111111111111'
@@ -12,13 +13,15 @@ function connect(features: RpcConnection['features'] = ['chat-start-report']) {
   const rpc: RpcConnection = { ...client, features, close() {}, closed: Promise.resolve() }
   const reply = (result: unknown) => rpc.receive(JSON.stringify({ jsonrpc: '2.0', id: requests.at(-1)?.id, result }))
   const refuse = (reason: string, message: string) => rpc.receive(JSON.stringify({ jsonrpc: '2.0', id: requests.at(-1)?.id, error: { code: -32000, message, data: { reason } } }))
-  useCore.setState({ rpc, error: null })
+  useCore.setState({ rpc })
+  useWindow.setState({ error: null })
   return { rpc, requests, reply, refuse }
 }
 
 beforeEach(() => {
   vi.stubGlobal('window', {})
   useCore.setState(useCore.getInitialState(), true)
+  useWindow.setState(useWindow.getInitialState(), true)
   useStartReportOffer.setState(null, true)
 })
 
@@ -37,7 +40,7 @@ describe('a failed start\'s report', () => {
     expect(requests.at(-1)).toMatchObject({ method: 'conversations.startReport', params: { id } })
     reply({ text: 'report' })
     await settle()
-    const error = useCore.getState().error ?? ''
+    const error = useWindow.getState().error ?? ''
     expect(useStartReportOffer.getState()).toEqual({ conversationId: id, error })
   })
 

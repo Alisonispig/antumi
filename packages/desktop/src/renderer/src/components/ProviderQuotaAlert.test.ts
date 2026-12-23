@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import type { ModelProvider, QuotaAlert } from '@antumi/protocol'
 import { clearProviderQuotaAlerts, dismissProviderQuotaAlert, providerAlertsStillRelevant, receiveQuotaAlert, useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { DEFAULT_PREFERENCES, usePreferences } from '../preferences'
 import { scheduleErrorToastDismiss } from './ErrorToast'
 import { ProviderQuotaAlert, QUOTA_RESTORED_DURATION_MS } from './ProviderQuotaAlert'
@@ -62,6 +63,7 @@ const render = () => renderToStaticMarkup(createElement(ProviderQuotaAlert))
 
 beforeEach(() => {
   useCore.setState({ ...useCore.getInitialState() }, true)
+  useWindow.setState(useWindow.getInitialState(), true)
   usePreferences.setState({ ...DEFAULT_PREFERENCES, quotaAdvice: true }, true)
 })
 

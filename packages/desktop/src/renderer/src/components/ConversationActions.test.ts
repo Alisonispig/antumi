@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { agentDescriptor, AgentProfile, createRpcClient, type AgentAccounts, type Conversation, type ConversationConfiguration, type RpcConnection } from '@antumi/protocol'
 import { conversationDraftKey, openConversationDraft, useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { composerDraft, EMPTY_DRAFT, saveComposerDraft } from '../composer-drafts'
 import { useInitialMessages } from '../initial-messages'
 import { resetDismissedPetFailures, useDismissedPetFailures } from '../pet-dismissed-failures'
@@ -62,6 +63,7 @@ function connect(features = ['conversation-configuration', 'chat-options']) {
 
 beforeEach(() => {
   useCore.setState(useCore.getInitialState(), true)
+  useWindow.setState(useWindow.getInitialState(), true)
   resetDismissedPetFailures()
 })
 afterEach(() => {
@@ -456,7 +458,7 @@ describe('archive a conversation', () => {
     rpc.receive(JSON.stringify({ jsonrpc: '2.0', id: sent[0]?.id, result: { delegates: ['member'], runningDelegates: 1, dispatched: 0, terminals: 1 } }))
     expect(await archiving).toBeNull()
     expect(useConfirmDialog.getState().asking).toBeNull()
-    expect(useCore.getState().error).toBe('还有委派在进行，等它结束或先取消再归档')
+    expect(useWindow.getState().error).toBe('还有委派在进行，等它结束或先取消再归档')
     expect(sent).toHaveLength(1)
   })
 })

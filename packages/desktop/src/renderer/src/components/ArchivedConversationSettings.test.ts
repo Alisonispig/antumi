@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { Conversation } from '@antumi/protocol'
 import { useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { archivedByProject } from '../archived-conversations'
 import { projectName } from './ProjectPicker'
 import { ArchivedConversationSettings } from './ArchivedConversationSettings'
@@ -43,6 +44,7 @@ describe('archivedByProject', () => {
 describe('archived conversations settings', () => {
   beforeEach(() => {
     useCore.setState(useCore.getInitialState(), true)
+    useWindow.setState(useWindow.getInitialState(), true)
     useCore.setState({ connection: 'connected', conversations: { [id(1)]: chat(1, '在用的会话', null), [id(2)]: chat(2, '归档的会话', 5, ['/p/app']) } })
   })
 

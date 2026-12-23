@@ -5,6 +5,7 @@ import type { StateCreator } from 'zustand'
 import { AGENT_KINDS, agentDescriptor, createRpcClient, Routine, rpcSchemas, AgentProfile, Squad, type ChatCatalog, type RpcConnection } from '@antumi/protocol'
 import { routineCopySeed } from '../configuration-copy'
 import { useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { usePreferences } from '../preferences'
 import { ROUTINE_TEMPLATES } from '../routine-templates'
 import { filterPickerOptions } from './ChatPicker'
@@ -126,6 +127,7 @@ const handoffRoutine = Routine.parse({
 
 beforeEach(() => {
   useCore.setState(useCore.getInitialState(), true)
+  useWindow.setState(useWindow.getInitialState(), true)
   usePreferences.setState({ defaultProviders: {} })
   catalogs.value = undefined
   captured.nodes = []

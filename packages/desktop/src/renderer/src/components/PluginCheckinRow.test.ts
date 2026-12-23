@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import type { PluginCheckin, PluginInfo } from '@antumi/protocol'
 import { useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { receivePluginCheckins } from '../plugin-checkins'
 import { shownPluginQuotas, usePluginQuotas } from '../plugin-quotas'
 import { DEFAULT_PREFERENCES, usePreferences } from '../preferences'
@@ -38,6 +39,7 @@ const row = (changes: Partial<PluginCheckin>, place: 'card' | 'settings', action
 
 beforeEach(() => {
   useCore.setState({ ...useCore.getInitialState(), connection: 'connected', plugins: [plugin] }, true)
+  useWindow.setState(useWindow.getInitialState(), true)
   usePreferences.setState({ ...DEFAULT_PREFERENCES }, true)
   usePluginQuotas.setState({ quotas: [reading] })
   receivePluginCheckins([])

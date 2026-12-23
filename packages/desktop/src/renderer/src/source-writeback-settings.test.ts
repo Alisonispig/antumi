@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { EMPTY_WRITEBACK, createRpcClient, type RpcConnection, type WritebackRuleHints } from '@antumi/protocol'
 import { useCore } from './core-store'
+import { useWindow } from './window-store'
 import { SourceWritebackSettings } from './components/SourceWritebackSettings'
 
 vi.mock('./core-store', async (importOriginal) => {
@@ -12,6 +13,7 @@ vi.mock('./core-store', async (importOriginal) => {
 
 beforeEach(() => {
   useCore.setState(useCore.getInitialState(), true)
+  useWindow.setState(useWindow.getInitialState(), true)
   const rpc: RpcConnection = { ...createRpcClient(() => {}), features: ['source-writeback-per-type'], close: () => {}, closed: new Promise(() => {}) }
   useCore.setState({ rpc })
 })

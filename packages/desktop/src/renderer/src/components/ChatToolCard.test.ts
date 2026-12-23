@@ -8,6 +8,7 @@ import { ChatFindExpansion } from '../chat-disclosure'
 import { StopBackground } from '../background-work'
 import { ChatMemoryOwner, acceptAgentMemory } from '../agent-memories'
 import { useCore } from '../core-store'
+import { useWindow } from '../window-store'
 
 const opened = vi.hoisted(() => {
   vi.stubGlobal('window', { antumi: undefined, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) })
@@ -27,7 +28,7 @@ vi.mock('../appearance', () => ({ isDarkTheme: () => false, onThemeChange: () =>
 vi.mock('../chat-disclosure', async (original) => ({ ...await original<typeof import('../chat-disclosure')>(), useDisclosure: (key: string) => [opened.has(key), () => {}] }))
 // A saved agent of the user's, by the name they gave it.
 const agent = (id: string, name: string) => AgentProfile.parse({ id, name, agent: 'claude', archivedAt: null, createdAt: 1, updatedAt: 1 })
-beforeEach(() => { opened.clear(); useCore.setState(useCore.getInitialState(), true) })
+beforeEach(() => { opened.clear(); useCore.setState(useCore.getInitialState(), true); useWindow.setState(useWindow.getInitialState(), true) })
 
 type ToolItem = Extract<ChatItem, { kind: 'tool' }>
 const tool = (id: string, changes: Partial<ToolItem> = {}): ToolItem => ({
@@ -208,7 +209,7 @@ describe('a memory write core held for the user', () => {
     expect(problem).toContain('满了')
     expect(problem).not.toContain('Agent')
     expect(listed()).toEqual([['held', 'pending']])
-    expect(useCore.getState().error).toBeNull()
+    expect(useWindow.getState().error).toBeNull()
     const gone = acceptAgentMemory(rpc, { profileId: OWNER, id: 'held' })
     refuse(1, 'memory-not-found', '这条记忆已经不在了')
     expect((await gone).problem).toContain('不在了')

@@ -4,6 +4,7 @@ import type { StateCreator } from 'zustand'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Discussion, createRpcClient, AgentProfile, Squad, Task, type ChatCatalog, type ModelProvider, type RpcConnection } from '@antumi/protocol'
 import { useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { setLocale } from '../i18n'
 import { DEFAULT_PREFERENCES, usePreferences } from '../preferences'
 import { AgentRoutePicker } from './AgentRoutePicker'
@@ -175,6 +176,7 @@ describe('TaskLaunchDialog and DelegationDialog default model alignment', () => 
     })
     const rpc: RpcConnection = { ...client, features: ['source-start-repair', 'source-repair-permission', 'source-task-drafts', 'source-squads', 'squad-member-modes'], close() {}, closed: new Promise(() => {}) }
     useCore.setState({ ...useCore.getInitialState(), rpc, squads: { [squad.id]: squad }, chatSettings: { promptSuggestions: true, unattendedMode: 'bypass' } }, true)
+    useWindow.setState(useWindow.getInitialState(), true)
     function render() {
       let repair!: ReturnType<typeof useSourceRepair>
       renderStateful(() => { repair = useSourceRepair(id(6), source, false, false, null); return createElement('div') })
@@ -213,6 +215,7 @@ describe('TaskLaunchDialog and DelegationDialog default model alignment', () => 
     const investigation = '22222222-2222-4222-8222-222222222222'
     const task = Task.parse({ id: 'repair-task', title: 'Repair', details: '', repos: [], dependsOn: [], status: 'pending', agent: 'claude', createdAt: 1, updatedAt: 1, sourceInvestigationConversationId: investigation })
     useCore.setState({ ...useCore.getInitialState(), rpc, tasks: {} }, true)
+    useWindow.setState(useWindow.getInitialState(), true)
     const renderRepair = () => renderStateful(() => { useSourceRepair(investigation, source, false, false, null); return createElement('div') })
     hookState.coreCalls = 0
     renderRepair()
@@ -247,6 +250,7 @@ describe('TaskLaunchDialog and DelegationDialog default model alignment', () => 
       environment: { checkedAt: 1, searchPath: [], checks: [{ tool: 'claude', status: 'ok', signedIn: true, version: '1.0.0', path: '/bin/claude' }], detectedAgents: [] },
       chatSettings: { promptSuggestions: true, agentDefaultModels: { claude: { model: 'sonnet', effort: 'high' } } }
     }, true)
+    useWindow.setState(useWindow.getInitialState(), true)
 
     const html = renderStateful(() => createElement(TaskLaunchDialog, { taskId: task.id }))
     expect(html).toContain('Claude Sonnet')
@@ -379,6 +383,7 @@ describe('TaskLaunchDialog and DelegationDialog default model alignment', () => 
       conversations: { [conversation.id]: conversation },
       chatSettings: { promptSuggestions: true, agentDefaultModels: { claude: { model: 'sonnet', effort: 'high' } } }
     }, true)
+    useWindow.setState(useWindow.getInitialState(), true)
 
     renderStateful(() => createElement(DelegationDialog, { conversation, onClose() {}, onHistory() {}, initial: { target: 'agent:claude', goal: 'Audit changes' } }))
     for (const effect of hookState.effects) effect()
@@ -502,6 +507,7 @@ describe('TaskLaunchDialog and DelegationDialog default model alignment', () => 
       environment: { checkedAt: 1, searchPath: [], checks: [{ tool: 'claude', status: 'ok', signedIn: true, version: '1.0.0', path: '/bin/claude' }], detectedAgents: [] },
       chatSettings: { promptSuggestions: true, agentDefaultModels: { claude: { model: 'opus', effort: 'high' } } }
     }, true)
+    useWindow.setState(useWindow.getInitialState(), true)
 
     // 1. TaskLaunchDialog: changing only effort keeps model null; changing model drops inherited effort.
     renderStateful(() => createElement(TaskLaunchDialog, { taskId: task.id }))
@@ -696,6 +702,7 @@ describe('TaskLaunchDialog and DelegationDialog default model alignment', () => 
       environment: { checkedAt: 1, searchPath: [], checks: [{ tool: 'claude', status: 'ok', signedIn: true, version: '1.0.0', path: '/bin/claude' }], detectedAgents: [] },
       chatSettings: { promptSuggestions: true, agentDefaultModels: { claude: { model: 'opus', effort: 'high' } } }
     }, true)
+    useWindow.setState(useWindow.getInitialState(), true)
 
     // ScheduleButton opens SchedulePicker showing Antumi default (Claude Opus · 高), not CLI default (Haiku).
     renderStateful(() => createElement(ScheduleButton, { task, dependencies: [], labelled: true }))

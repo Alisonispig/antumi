@@ -2,6 +2,7 @@ import { acknowledgeChatDeliveries, deliverChatMessage, reconcileChatSendAttempt
 import { acknowledgeInitialMessage, reconcileInitialSendAttempt, useInitialMessages } from './initial-messages'
 import { chatPageCursor, olderChatParams, prependChatPage, receiveChatItems, useChat, watchChatParams } from './chat-state'
 import { DECLINED, useCore, withProjectTrust } from './core-store'
+import { useWindow } from './window-store'
 import { t } from './i18n'
 
 export function sendChatDelivery(id: string, ref: string, prepareSend: (stopped: boolean) => Promise<boolean>): Promise<void> {
@@ -10,7 +11,7 @@ export function sendChatDelivery(id: string, ref: string, prepareSend: (stopped:
     if (!connected) throw new Error(t('coreStore.notConnectedToAntumiCore'))
     if (!connected.features.includes('deferred-conversation-start')) throw new Error(t('ChatDelivery.requiresNewerCore'))
     const stopped = !useCore.getState().conversations[id]?.sessionId
-    if (!await prepareSend(stopped)) throw new Error(useCore.getState().error ?? t('ChatDelivery.notSent'))
+    if (!await prepareSend(stopped)) throw new Error(useWindow.getState().error ?? t('ChatDelivery.notSent'))
     const { rpc, conversations } = useCore.getState()
     if (!rpc) throw new Error(t('coreStore.notConnectedToAntumiCore'))
     if (!rpc.features.includes('deferred-conversation-start')) throw new Error(t('ChatDelivery.requiresNewerCore'))

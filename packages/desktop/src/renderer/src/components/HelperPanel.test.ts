@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { createRpcClient, Task, ChatItem, type Conversation, type RpcConnection } from '@antumi/protocol'
 import { useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { useChat } from '../chat-state'
 import { usePreferences } from '../preferences'
 import { HandToHelperItem } from './ChatContextMenu'
@@ -41,6 +42,7 @@ const renderMenu = (selection: string, conversation: Conversation = parent) => r
 
 beforeEach(() => {
   useCore.setState(useCore.getInitialState(), true)
+  useWindow.setState(useWindow.getInitialState(), true)
   useChat.setState({}, true)
   connect()
 })

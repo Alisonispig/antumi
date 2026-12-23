@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { openOverview, selectConversation, useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import {
   endFeatureTour,
   featureTourTargetFound,
@@ -41,6 +42,7 @@ const page = () => ({ overview: state().overviewOpen, conversation: state().conv
 
 beforeEach(() => {
   useCore.setState({ ...useCore.getInitialState() }, true)
+  useWindow.setState(useWindow.getInitialState(), true)
   usePreferences.setState({ ...DEFAULT_PREFERENCES }, true)
   useFeatureTour.setState({ step: null, missing: 0 })
   setLocale('zh-CN')

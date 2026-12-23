@@ -83,6 +83,7 @@ vi.hoisted(() => {
 })
 
 import { useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { AccountCheckinRow, NativeAccountCheckinRow } from './AccountCheckin'
 
 // A core that answers the page's reading of today's check-in, and can push what it read or claimed meanwhile.
@@ -122,6 +123,7 @@ afterEach(() => {
   root = null
   container = null
   useCore.setState(useCore.getInitialState(), true)
+  useWindow.setState(useWindow.getInitialState(), true)
 })
 
 describe('today’s check-in row on an open account page', () => {

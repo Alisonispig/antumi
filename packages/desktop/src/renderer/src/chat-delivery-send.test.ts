@@ -3,6 +3,7 @@ import { createRpcClient, RpcRequest, type ChatItem, type Conversation, type Rpc
 import { keepChatDelivery, restoredChatDeliveries, useChatDeliveries } from './chat-deliveries'
 import { sendChatDelivery, synchronizeChatDelivery } from './chat-delivery-send'
 import { useCore } from './core-store'
+import { useWindow } from './window-store'
 
 const id = '11111111-1111-4111-8111-111111111111'
 const ref = '22222222-2222-4222-8222-222222222222'
@@ -14,13 +15,15 @@ function connect() {
   const client = createRpcClient((frame) => requests.push(RpcRequest.parse(JSON.parse(frame))))
   const rpc: RpcConnection = { ...client, features: ['deferred-conversation-start', 'chat-references', 'chat-options'], close() {}, closed: Promise.resolve() }
   const reply = () => rpc.receive(JSON.stringify({ jsonrpc: '2.0', id: requests.at(-1)?.id, result: { ok: true } }))
-  useCore.setState({ rpc, conversations: { [id]: conversation }, error: null })
+  useCore.setState({ rpc, conversations: { [id]: conversation } })
+  useWindow.setState({ error: null })
   return { rpc, requests, reply }
 }
 
 beforeEach(() => {
   useChatDeliveries.setState({}, true)
   useCore.setState(useCore.getInitialState(), true)
+  useWindow.setState(useWindow.getInitialState(), true)
   keepChatDelivery(id, { ref, text: '> 引用\n\n修复', images: [], references: [], stageId: 'pending', at: 1 })
 })
 
@@ -65,7 +68,7 @@ describe('sending a chat delivery', () => {
 
   it('keeps preparation failures on the bubble without issuing a send', async () => {
     const { requests } = connect()
-    useCore.setState({ error: '启动失败' })
+    useWindow.setState({ error: '启动失败' })
     await sendChatDelivery(id, ref, async () => false)
     expect(requests).toHaveLength(0)
     expect(useChatDeliveries.getState()[id]?.[0]).toMatchObject({ phase: 'failed', error: '启动失败', text: '> 引用\n\n修复' })

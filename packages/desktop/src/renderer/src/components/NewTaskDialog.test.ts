@@ -1,7 +1,7 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, expect, it, vi } from 'vitest'
-import { setNewTaskOpen } from '../core-store'
+import { setNewTaskOpen } from '../window-store'
 import { NewTaskDialog } from './NewTaskDialog'
 
 vi.mock('./MarkdownEditor', () => ({

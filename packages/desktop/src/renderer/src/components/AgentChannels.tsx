@@ -8,6 +8,7 @@ import { setChannels, useChannelFollowUpsSupported, useChannelOpenSupported, use
 import { askConfirm } from '../confirm-dialog'
 import { timeAgo } from '../conversation-state'
 import { perform, selectConversation, useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { t, useLocale } from '../i18n'
 import { agentLabel, channelBlockerText, channelProblemText } from '../labels'
 import { opensConnection } from '../agent-permission-fields'
@@ -294,10 +295,10 @@ function ChannelDialog({ profileId, platform, channel, agent, capability, hasPro
     // Opening it is said out loud once, before it takes effect: allowed people's words then drive the agent.
     if (opensConnection(channel, others) && !await askConfirm({ message: t('AgentChannels.confirmOpen', { platform: descriptor.label, how }), confirm: t('AgentChannels.openConfirm') })) return
     setBusy(true); setError(null)
-    if (connect && !await connect('both')) { setBusy(false); setError(useCore.getState().error); return }
+    if (connect && !await connect('both')) { setBusy(false); setError(useWindow.getState().error); return }
     const saved = await perform((rpc) => rpc.call('channels.save', parsed.data))
     if (!saved) {
-      const problem = useCore.getState().error
+      const problem = useWindow.getState().error
       // Not connected after all: the agent is the user's alone again.
       if (connect) await connect('user')
       setBusy(false); setError(problem); return

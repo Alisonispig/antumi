@@ -3,6 +3,7 @@ import { memo, useEffect, useState } from 'react'
 import type { Terminal } from '@antumi/protocol'
 import { addQuote } from '../chat-quotes'
 import { closeTerminal, openTerminal, selectTerminal, setTerminalMaximized, toggleTerminalPanel, useCore, useTerminalCommandsSupported, type CoreState } from '../core-store'
+import { useWindow } from '../window-store'
 import { hideThisPanel, quoteFromPanel, thisPanelKind } from '../panel-window-page'
 import { ProfileAvatar } from './AgentAvatar'
 import { AgentIcon, CloseIcon, MaximizeIcon, PlusIcon, QuoteIcon, RestoreIcon } from './icons'
@@ -45,10 +46,10 @@ function QuoteSelection({ terminal, dismiss }: { terminal: Terminal; dismiss: ()
       if (thisPanelKind()) {
         const accepted = await quoteFromPanel(target, text)
         setDone(accepted)
-        if (!accepted) useCore.setState({ error: t('PanelWindow.sendFailed') })
+        if (!accepted) useWindow.setState({ error: t('PanelWindow.sendFailed') })
       } else setDone(addQuote(target, null, text) !== null)
     } catch (error) {
-      useCore.setState({ error: error instanceof Error ? error.message : String(error) })
+      useWindow.setState({ error: error instanceof Error ? error.message : String(error) })
     }
   }
   if (done) return <span className="terminal-quote-done" role="status">{title ? t('TerminalPanel.quotedIn', { title: title }) : t('TerminalPanel.quotedInComposer')}</span>

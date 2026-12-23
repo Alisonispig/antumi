@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { AGENT_KINDS, agentDescriptor, agentReadiness, agentSetupIdentity, isAgentKind } from '@antumi/protocol'
 import { agentReadinessText } from '../agent-readiness-text'
 import { refreshEnvironment, setSettingsOpen, useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { getLocale, t, useLocale } from '../i18n'
 import { agentLabel, sourceProblemText } from '../labels'
 import { setPreference, usePreferences } from '../preferences'
@@ -34,8 +35,8 @@ export function SetupGuide() {
   const inboxes = useCore((state) => state.inboxes)
   const connected = useCore((state) => state.connection === 'connected')
   const loginOpen = useCore((state) => state.login !== null)
-  const taskLaunchId = useCore((state) => state.taskLaunchId)
-  const newTaskOpen = useCore((state) => state.newTaskOpen)
+  const taskLaunchId = useWindow((state) => state.taskLaunchId)
+  const newTaskOpen = useWindow((state) => state.newTaskOpen)
   const settingsOpen = useCore((state) => state.settingsOpen)
   const readingGuide = useCore((state) => state.guideOpen && state.overviewOpen && !state.settingsOpen)
   // The tour shows the interface around; the guide's card would talk over it.

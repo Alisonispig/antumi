@@ -1,6 +1,7 @@
 import { localized, t, tr, useLocale } from '../i18n'
 import { useEffect, useId, useRef, useState } from 'react'
-import { openConversationDraft, openGuide, openStats, setAwakeMode, setSchedulesOpen, setOverviewView, setSettingsOpen, setWorktreesOpen, toggleBrowserPanel, toggleGitPanel, toggleFilesPanel, togglePluginPanel, togglePortsPanel, toggleTerminalPanel, useAwakeSupported, useFilesScope, useBrowserSupported, useCore, useDashboardSupported, useSchedulesOpen, useSchedulesSupported, useStatsOpen, useWorktreesSupported, useProductHelpEnabled, type ConnectionState } from '../core-store'
+import { openConversationDraft, openGuide, openStats, setAwakeMode, setSchedulesOpen, setSettingsOpen, setWorktreesOpen, toggleBrowserPanel, toggleGitPanel, toggleFilesPanel, togglePluginPanel, togglePortsPanel, toggleTerminalPanel, useAwakeSupported, useFilesScope, useBrowserSupported, useCore, useDashboardSupported, useSchedulesOpen, useSchedulesSupported, useStatsOpen, useWorktreesSupported, useProductHelpEnabled, type ConnectionState } from '../core-store'
+import { setOverviewView } from '../window-store'
 import { ALL_TABS, useBrowserTabs } from '../browser-state'
 import { formatBytes, worktreeRows, worktreeSummary } from '../worktree-groups'
 import { useWorktrees } from '../worktree-store'

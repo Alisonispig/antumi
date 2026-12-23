@@ -2,6 +2,7 @@ import { MAX_CHAT_IMAGES, type BrowserPageContext, type BrowserTab, type ChatIma
 import { t } from './i18n'
 import { insertIntoComposer } from './composer-insertions'
 import { openConversationDraft, selectConversation, selectTask, useCore, type CoreState } from './core-store'
+import { useWindow } from './window-store'
 import { focusChatInput } from './helper-conversations'
 import { composerDraft } from './composer-drafts'
 import { sendPanelBrowserContext } from './desktop-bridge'
@@ -54,9 +55,9 @@ export async function sendBrowserContextToComposer(tab: BrowserTab, text: string
   if (typeof location === 'undefined' || !panelKindFromHash(location.hash)) return insertBrowserContext(tab, text, images)
   try {
     if (await sendPanelBrowserContext({ tab, text, images: [...images] })) return true
-    useCore.setState({ error: t('PanelWindow.sendFailed') })
+    useWindow.setState({ error: t('PanelWindow.sendFailed') })
   } catch (error) {
-    useCore.setState({ error: error instanceof Error ? error.message : String(error) })
+    useWindow.setState({ error: error instanceof Error ? error.message : String(error) })
   }
   return false
 }
@@ -69,7 +70,7 @@ export function insertBrowserContext(tab: BrowserTab, text: string, images: read
   const key = target ?? (state.conversationDraft ? state.conversationDraftFrom?.key ?? null : null)
   const draft = composerDraft(key)
   if (draft.images.length + images.filter((image) => !draft.images.some((known) => known.id === image.id)).length > MAX_CHAT_IMAGES) {
-    useCore.setState({ error: t('ChatImages.upToImagesPerMessage', { MAX_CHAT_IMAGES }) })
+    useWindow.setState({ error: t('ChatImages.upToImagesPerMessage', { MAX_CHAT_IMAGES }) })
     return false
   }
   insertIntoComposer(key, { text, images })

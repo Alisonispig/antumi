@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useCore } from './core-store'
+import { useWindow } from './window-store'
 import { usePreferences } from './preferences'
 import { closesSettings, MODAL_OVERLAY_SELECTOR, modalOverlayOpen, replyQuoteOwns, runShortcutChord, SHORTCUT_PLATFORM } from './panel-shortcuts'
 import { ownsShortcut } from './components/ChatFind'
@@ -43,6 +44,7 @@ function stubDocument(entries: Readonly<Record<string, readonly FakeElement[]>>)
 
 beforeEach(() => {
   useCore.setState(useCore.getInitialState(), true)
+  useWindow.setState(useWindow.getInitialState(), true)
   usePreferences.setState(usePreferences.getInitialState(), true)
 })
 
@@ -53,7 +55,7 @@ afterEach(() => {
 describe('a chord pressed outside the window', () => {
   it('runs the app shortcut it matches', () => {
     expect(runShortcutChord(primary('k', 'KeyK'))).toBe(true)
-    expect(useCore.getState().search).toBe('all')
+    expect(useWindow.getState().search).toBe('all')
     expect(runShortcutChord(primary(',', 'Comma'))).toBe(true)
     expect(useCore.getState().settingsOpen).toBe(true)
   })
@@ -81,11 +83,11 @@ describe('overlay shortcut guards and Esc in settings', () => {
     expect(modalOverlayOpen()).toBe(false)
     expect(runShortcutChord(primary('k', 'KeyK'))).toBe(true)
 
-    useCore.setState({ search: null })
+    useWindow.setState({ search: null })
     stubDocument({ [MODAL_OVERLAY_SELECTOR]: [new FakeElement()] })
     expect(modalOverlayOpen()).toBe(true)
     expect(runShortcutChord(primary('k', 'KeyK'))).toBe(false)
-    expect(useCore.getState().search).toBeNull()
+    expect(useWindow.getState().search).toBeNull()
   })
 
   it('yields Mod+L to a visible reply selection quote box without blocking other app shortcuts', () => {
@@ -93,7 +95,7 @@ describe('overlay shortcut guards and Esc in settings', () => {
     expect(replyQuoteOwns(primary('l', 'KeyL'))).toBe(true)
     expect(runShortcutChord(primary('l', 'KeyL'))).toBe(false)
     expect(runShortcutChord(primary('k', 'KeyK'))).toBe(true)
-    expect(useCore.getState().search).toBe('all')
+    expect(useWindow.getState().search).toBe('all')
   })
 
   it('allows chat find on selected prose with a non-modal selection box, but not inside the box input or under a modal', () => {

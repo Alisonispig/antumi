@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { AGENT_KINDS, Conversation, Task } from '@antumi/protocol'
 import { useCore } from './core-store'
+import { useWindow } from './window-store'
 import { defaultAgent } from './default-agent'
 import { usePreferences } from './preferences'
 
@@ -15,6 +16,7 @@ const task = (key: string, agent: 'claude' | 'codex' | 'cursor' | null, createdA
 
 beforeEach(() => {
   useCore.setState(useCore.getInitialState(), true)
+  useWindow.setState(useWindow.getInitialState(), true)
   usePreferences.setState({ disabledAgents: [] })
 })
 

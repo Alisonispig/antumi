@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { DASHBOARD_HISTORY_DAYS, type AgentKind, type DashboardStats, type UsageHistory, type UsageTotals } from '@antumi/protocol'
 import { useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { useDashboardReport, type DashboardSnapshot } from '../usage-report'
 import { DashboardPanel } from './DashboardPanel'
 
@@ -100,6 +101,7 @@ function totalTokensValue(markup: string): string | null {
 
 beforeEach(() => {
   useCore.setState(useCore.getInitialState(), true)
+  useWindow.setState(useWindow.getInitialState(), true)
   vi.mocked(useDashboardReport).mockReturnValue({
     usageSupported: true,
     snapshot: null,

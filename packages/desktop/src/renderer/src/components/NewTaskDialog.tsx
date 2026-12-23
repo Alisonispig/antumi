@@ -4,7 +4,8 @@ import { usePreferences } from '../preferences'
 import { t, tr } from '../i18n'
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { AgentKind, IMAGE_MIME_TYPES, type RpcParams, type TaskImage } from '@antumi/protocol'
-import { dismissError, perform, selectTask, setNewTaskOpen, useCore } from '../core-store'
+import { perform, selectTask, useCore } from '../core-store'
+import { dismissError, setNewTaskOpen, useWindow } from '../window-store'
 import { defaultAgent } from '../default-agent'
 import { useInstalledAgents } from '../installed-agents'
 import { isShortcut, useShortcutLabel } from '../keyboard-shortcuts'
@@ -36,13 +37,13 @@ export function NewTaskDialog() {
   useOccludesBrowser()
   const tasks = useCore((s) => s.tasks)
   const connected = useCore((s) => s.connection === 'connected')
-  const error = useCore((s) => s.error)
+  const error = useWindow((s) => s.error)
   const dialog = useRef<HTMLDialogElement>(null)
   const titleInput = useRef<HTMLInputElement>(null)
   const imageInput = useRef<HTMLInputElement>(null)
   const ids = useId()
   // Opened on a task already begun (the board's quick add), it goes on from there.
-  const [draft] = useState(() => useCore.getState().newTaskDraft)
+  const [draft] = useState(() => useWindow.getState().newTaskDraft)
   const sourceDraft = draft?.sourceDraft
   const proposal = sourceDraft?.draft.task
   const [title, setTitle] = useState(draft?.title ?? '')

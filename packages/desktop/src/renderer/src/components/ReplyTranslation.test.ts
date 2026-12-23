@@ -5,6 +5,7 @@ import type { StateCreator } from 'zustand'
 import { ChatItem, Conversation, createRpcClient, type RpcConnection } from '@antumi/protocol'
 import { useChat } from '../chat-state'
 import { useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { usePreferences } from '../preferences'
 import { translationKey, useTranslations } from '../translation'
 import { ConversationChat } from './ConversationChat'
@@ -42,6 +43,7 @@ beforeEach(() => {
   const client = createRpcClient(() => {})
   const rpc: RpcConnection = { ...client, features: ['translate'], close: () => {}, closed: new Promise(() => {}) }
   useCore.setState({ ...useCore.getInitialState(), connection: 'connected', rpc, conversations: { [id]: conversation } }, true)
+  useWindow.setState(useWindow.getInitialState(), true)
   useChat.setState({ [id]: { items, before: null } }, true)
   useTranslations.setState({ results: {}, original: {} })
   usePreferences.setState({ translateTo: 'zh-CN', autoTranslate: false, quickModels: {}, foldTurns: true })

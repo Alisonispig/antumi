@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { ATTACHMENT_CHUNK_BYTES, IMAGE_MIME_TYPES, MAX_ATTACHMENT_BYTES, MAX_IMAGE_NAME_LENGTH, type RpcConnection, type TaskImage } from '@antumi/protocol'
 import { base64ToBytes, bytesToBase64 } from './base64'
 import { perform, useCore } from './core-store'
+import { useWindow } from './window-store'
 import { ImageCache } from './image-cache'
 
 // Images come from core in chunks and are shown through object URLs; nothing loads from the web.
@@ -81,7 +82,7 @@ export async function uploadImageFiles(files: readonly File[]): Promise<TaskImag
   const uploaded: TaskImage[] = []
   for (const file of files) {
     if (file.size > MAX_ATTACHMENT_BYTES) {
-      useCore.setState({ error: t('attachmentImages.exceeds10mbAndWasNotAdded', { value1: file.name }) })
+      useWindow.setState({ error: t('attachmentImages.exceeds10mbAndWasNotAdded', { value1: file.name }) })
       continue
     }
     const bytes = new Uint8Array(await file.arrayBuffer())

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRpcClient, type ChatItem, type Conversation } from '@antumi/protocol'
 import { useAgentCatalog } from '../agent-models'
 import { useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { t } from '../i18n'
 import { ChatOptionsBar, effortOption, serviceTierOptions, switchesProvider } from './ChatOptionsBar'
 import type { ComposerHandoff } from './ChatHandoff'
@@ -42,6 +43,7 @@ const model = { id: 'zai/flash', label: 'GLM Flash', description: null, efforts:
 
 beforeEach(() => {
   useCore.setState(useCore.getInitialState(), true)
+  useWindow.setState(useWindow.getInitialState(), true)
   vi.mocked(useAgentCatalog).mockReset().mockReturnValue({ models: [model] })
 })
 

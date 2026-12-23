@@ -4,6 +4,7 @@ import { confirmQuota } from './components/AgentQuota'
 import { newConversationFrom, sendToNewConversation } from './components/ConversationActions'
 import { useConfirmDialog } from './confirm-dialog'
 import { closeTerminal, openTerminal, refreshAttentionSummaries, retryChatSettings, retryEnvironment, startCoreConnection, useCore } from './core-store'
+import { useWindow } from './window-store'
 
 import { resolveCoreEndpoint } from './core-endpoint'
 
@@ -78,6 +79,7 @@ describe('core connection startup', () => {
     vi.stubGlobal('window', {})
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     useCore.setState(useCore.getInitialState(), true)
+    useWindow.setState(useWindow.getInitialState(), true)
   })
   afterEach(() => {
     vi.clearAllTimers()

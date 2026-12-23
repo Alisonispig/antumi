@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { BrowserTab, Conversation, Task } from '@antumi/protocol'
 import { browserContextText, browserConversationChoices, browserConversationTarget, sendBrowserContextToComposer, shownChoices } from './browser-context'
 import { useCore } from './core-store'
+import { useWindow } from './window-store'
 import { takeComposerInsertions } from './composer-insertions'
 
 vi.mock('./helper-conversations', () => ({ focusChatInput: vi.fn() }))
@@ -9,7 +10,7 @@ vi.mock('./helper-conversations', () => ({ focusChatInput: vi.fn() }))
 const conversation = Conversation.parse({ id: '11111111-1111-4111-8111-111111111111', title: 'Web app', titleLocked: false, agent: 'claude', workspacePath: '/project', managedWorkspace: false, sessionId: null, projectPaths: [], createdAt: 1, updatedAt: 1 })
 const tab = BrowserTab.parse({ id: '55555555-5555-4555-8555-555555555555', conversationId: null, userOwned: true, url: 'http://localhost/', title: 'Example', loading: false, active: true, createdAt: 1 })
 
-beforeEach(() => { useCore.setState(useCore.getInitialState(), true); takeComposerInsertions(null); takeComposerInsertions(conversation.id) })
+beforeEach(() => { useCore.setState(useCore.getInitialState(), true); useWindow.setState(useWindow.getInitialState(), true); takeComposerInsertions(null); takeComposerInsertions(conversation.id) })
 afterEach(() => vi.unstubAllGlobals())
 
 describe('browser feedback in the chat composer', () => {
@@ -77,9 +78,9 @@ describe('browser feedback in the chat composer', () => {
     const send = vi.fn().mockResolvedValueOnce(false).mockRejectedValueOnce(new Error('Disconnected'))
     vi.stubGlobal('window', { antumi: { sendPanelBrowserContext: send } })
     expect(await sendBrowserContextToComposer(tab, 'Feedback')).toBe(false)
-    expect(useCore.getState().error).toBeTruthy()
+    expect(useWindow.getState().error).toBeTruthy()
     expect(await sendBrowserContextToComposer(tab, 'Feedback')).toBe(false)
-    expect(useCore.getState().error).toBe('Disconnected')
+    expect(useWindow.getState().error).toBe('Disconnected')
     expect(takeComposerInsertions(null)).toEqual([])
   })
 

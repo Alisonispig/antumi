@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { AgentProfile, createRpcClient, RpcRequest, type Routine, type RpcConnection } from '@antumi/protocol'
 import { PATROL_PROMPT, patrolBlocker, patrolBlockerText, patrolFields, patrolRoutine, setPatrol } from './agent-patrol'
 import { useCore } from './core-store'
+import { useWindow } from './window-store'
 
 const id = (n: number) => `${String(n).padStart(8, '0')}-0000-4000-8000-000000000000`
 const agent = AgentProfile.parse({ id: id(1), name: '值班', agent: 'claude', capability: 'develop', projectPaths: ['/code/api'], archivedAt: null, createdAt: 1, updatedAt: 1 })
@@ -29,6 +30,7 @@ function connect(answer: (method: string, params: unknown) => unknown): Array<{ 
 
 beforeEach(() => {
   useCore.setState(useCore.getInitialState(), true)
+  useWindow.setState(useWindow.getInitialState(), true)
 })
 
 describe('patrolRoutine', () => {

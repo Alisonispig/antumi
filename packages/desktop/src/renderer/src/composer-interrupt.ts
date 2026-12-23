@@ -1,6 +1,7 @@
 import { RpcError, type Conversation, type RpcConnection } from '@antumi/protocol'
 import { create } from 'zustand'
-import { perform, showError, useCore } from './core-store'
+import { perform, useCore } from './core-store'
+import { showError } from './window-store'
 import { reasonText } from './labels'
 import { t } from './i18n'
 

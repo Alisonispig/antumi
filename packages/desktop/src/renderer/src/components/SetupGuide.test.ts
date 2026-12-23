@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { agentSetupIdentity, ModelProvider, type Environment, type ExternalSession } from '@antumi/protocol'
 import { openGuide, openOverview, setSettingsOpen, useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { useExternalSessions } from '../external-sessions'
 import { setLocale } from '../i18n'
 import { DEFAULT_PREFERENCES, usePreferences } from '../preferences'
@@ -36,6 +37,7 @@ const render = () => renderToStaticMarkup(createElement(SetupGuide))
 
 beforeEach(() => {
   useCore.setState({ ...useCore.getInitialState(), connection: 'connected', environment: env(false), sources: [] }, true)
+  useWindow.setState(useWindow.getInitialState(), true)
   usePreferences.setState({ ...DEFAULT_PREFERENCES, petLevel: 'off', setup: SetupProgress.parse({ status: 'active' }) }, true)
   useProviderProbes.setState({ probes: {} })
   useExternalSessions.setState({ sessions: [], loading: false })
@@ -204,7 +206,7 @@ describe('SetupGuide', () => {
 
   it('renders English copy and yields its reserved area while another operation needs input', () => {
     setLocale('en')
-    useCore.setState({ newTaskOpen: true })
+    useWindow.setState({ newTaskOpen: true })
     expect(render()).toContain('Sign in to an account')
     expect(render()).toContain('data-blocked="true"')
   })

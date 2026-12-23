@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { Discussion, DiscussionPreset, MAX_DISCUSSION_TEXT, createRpcClient, type RpcConnection } from '@antumi/protocol'
 import { openConversationDraft, openDiscussionDraftPreset, useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { setLocale } from '../i18n'
 import { DEFAULT_PREFERENCES, usePreferences } from '../preferences'
 import { applyPresetChoiceToDraft, DiscussionDraft } from './DiscussionDraft'
@@ -56,6 +57,7 @@ beforeEach(() => {
     rpc: connection(['discussion-formats', 'discussion-requirements', 'discussion-model-providers', 'discussion-presets']),
     discussionPresets: [preset]
   }, true)
+  useWindow.setState(useWindow.getInitialState(), true)
   usePreferences.setState(DEFAULT_PREFERENCES, true)
   setLocale('zh-CN')
 })

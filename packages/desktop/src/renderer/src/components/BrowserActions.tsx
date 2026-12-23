@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { BrowserCaptureMode, BrowserTab } from '@antumi/protocol'
 import { browserContextText, browserConversationChoices, browserConversationTarget, sendBrowserContextToComposer, shownChoices } from '../browser-context'
 import { perform, useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { t } from '../i18n'
 import { setPreference, usePreferences } from '../preferences'
 import { CheckIcon, CodeIcon, QuoteIcon, RobotIcon } from './icons'
@@ -33,7 +34,7 @@ export function BrowserCaptureButton({ tab }: { tab: BrowserTab }) {
     const accent = getComputedStyle(swatch).color; swatch.remove()
     try {
       const context = await perform((rpc) => rpc.call('browser.capture', { tabId: tab.id, mode, accent }))
-      if (!context) { if (mode === 'selection') useCore.setState({ error: t('BrowserActions.noSelection') }); return }
+      if (!context) { if (mode === 'selection') useWindow.setState({ error: t('BrowserActions.noSelection') }); return }
       setDone(await sendBrowserContextToComposer(tab, browserContextText(context, tab.id, { includeStyles: usePreferences.getState().browserCaptureStyles }), context.image ? [context.image] : []))
     } finally { active.current = false; setBusy(null) }
   }

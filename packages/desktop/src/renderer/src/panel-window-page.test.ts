@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { useCore } from './core-store'
+import { useWindow } from './window-store'
 import { panelContext } from './panel-window-context'
 import { dockGitWithNavigation, dockThisPanel, hideThisPanel, startPanelWindowPage } from './panel-window-page'
 
@@ -9,6 +10,7 @@ const hide = vi.fn()
 
 beforeEach(() => {
   useCore.setState(useCore.getInitialState(), true)
+  useWindow.setState(useWindow.getInitialState(), true)
   vi.stubGlobal('location', { hash: '#panel-git' })
   vi.stubGlobal('document', { documentElement: { dataset: {} } })
   vi.stubGlobal('window', { antumi: {

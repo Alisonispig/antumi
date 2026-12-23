@@ -4,6 +4,7 @@ import type { StateCreator } from 'zustand'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AgentProfile, createRpcClient, type ChatCatalog, type ConversationConfiguration, type ModelProvider, type RpcConnection } from '@antumi/protocol'
 import { closeConversationDraft, useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { useConfirmDialog } from '../confirm-dialog'
 import { EMPTY_DRAFT, saveComposerDraft } from '../composer-drafts'
 import { providerChoiceKey } from '../draft-choices'
@@ -86,6 +87,7 @@ beforeEach(() => {
   const client = createRpcClient(() => {})
   const rpc: RpcConnection = { ...client, features: ['chat-images', 'source-investigate', 'source-investigate-images'], close() {}, closed: new Promise(() => {}) }
   useCore.setState({ ...useCore.getInitialState(), rpc, conversationDraft: true, conversationDraftIssue: { provider: 'demo', instance: 'default', source: 'Demo', key: 'D-1', title: 'Issue', url: 'https://example.test/issues/D-1' } }, true)
+  useWindow.setState(useWindow.getInitialState(), true)
   saveComposerDraft(null, { ...EMPTY_DRAFT, images: [{ id: `${'a'.repeat(64)}.png`, width: 8, height: 6 }] })
 })
 
@@ -343,7 +345,7 @@ describe('new conversation permission on the wire', () => {
     asking?.answer(true)
     await new Promise<void>((resolve) => setImmediate(resolve))
     expect(sent).toEqual([])
-    if (change === 'account') expect(useCore.getState().error).toBe(t('ConversationDraft.accountChanged'))
+    if (change === 'account') expect(useWindow.getState().error).toBe(t('ConversationDraft.accountChanged'))
   })
 
   it('loads and displays the catalog for the account chosen in the draft', async () => {

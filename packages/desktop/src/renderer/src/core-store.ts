@@ -118,9 +118,8 @@ import { actionableItems, type ActionableItem } from './attention'
 import { overview, type Overview } from './overview'
 import { attentionSummaryMode, fetchAttentionSummaries, replaySummaryChanges, type AttentionSummaryMode } from './attention-summaries'
 import { lastTurnKey, workFailureRecovered } from './pet-dismissed-failures'
+import { closeSaveDiscussionPreset, showError, useWindow } from './window-store'
 
-export type OverviewFilter = null | 'mine' | 'todos' | 'running' | 'next' | 'unread'
-export type OverviewPane = 'now' | 'stats'
 export type RoutinesTab = 'routines' | 'schedules'
 
 export type ConnectionState = 'waiting-for-core' | 'connecting' | 'connected'
@@ -190,8 +189,6 @@ export type CoreState = {
   squadRuns: Record<string, SquadRun>
   selectedSquadId: string | null
   squadDraft: boolean
-  squadLaunch: boolean
-  squadPlan: SquadPlanRef | null
   discussions: Record<string, Discussion>
   discussionPresets: DiscussionPreset[]
   selectedDiscussionId: string | null
@@ -205,8 +202,6 @@ export type CoreState = {
   discussionDraftFrom: { discussion: Discussion } | null
   // The saved preset a new group chat starts from, if any: a new object each time, so the page starts over.
   discussionDraftPreset: { key: string; preset: DiscussionPreset } | null
-  // The existing group chat currently open in the Save as Config modal; null when closed.
-  saveDiscussionPresetTarget: Discussion | null
   // The projects the new-conversation page was last asked to start with; a new object each time, so
   // asking again applies again.
   conversationDraftProjects: { paths: readonly string[] } | null
@@ -245,10 +240,6 @@ export type CoreState = {
   agentCli: Partial<Record<AgentKind, AgentCliStatus>>
   environment: Environment | null
   environmentLoadFailed: boolean
-  newTaskOpen: boolean
-  // What the new task dialog starts from when it opens on a task already begun, as the board's quick add hands over.
-  newTaskDraft: NewTaskDraft | null
-  taskLaunchId: string | null
   // Tasks whose start this window is waiting on: their chat shows that it is coming.
   startingTasks: readonly string[]
   settingsOpen: boolean
@@ -274,25 +265,17 @@ export type CoreState = {
   overviewOpen: boolean
   // The getting-started guide stands in the overview's place until anything else is opened.
   guideOpen: boolean
-  // What the overview shows: the work now, or the stats of the days before.
-  overviewView: OverviewPane
-  overviewFilter: OverviewFilter
-  overviewScroll: number
   attentionSummaryMode: AttentionSummaryMode | null
   attentionSummaryLoading: boolean
   attentionSummaryError: string | null
   // What is scheduled to start later, open ones first in the order they go; empty from a core without.
   schedules: ScheduledRun[]
-  error: string | null
   // null until core answers usage.list; an older core without it leaves it null. Each agent's
   // active account's reading; accountUsage holds every account's.
   usage: Partial<Record<AgentKind, AgentUsage>> | null
   accountUsage: AgentUsage[]
   // The agents' accounts (Settings → 账号), on a core that keeps them.
   accounts: AgentAccounts | null
-  // The agent whose usage card to open, asked from outside the status bar (a quota notification);
-  // the status bar clears it once open.
-  usageCardAgent: AgentKind | null
   // null until core answers sources.list.
   sources: SourceDescriptor[] | null
   sourceUpdates: Record<string, SourceUpdateSummary>
@@ -312,9 +295,6 @@ export type CoreState = {
   // Folders the user picked in the files panel over what they look at, while they still look at it
   // (the context it was picked in); null to follow it.
   filesFolders: { scope: FileScope; context: string } | null
-  // The go-to-file box over the files panel's folders (⌘P).
-  // The ⌘K search, open on this category; null while closed.
-  search: SearchCategory | null
   // The browser panel in the shared utility dock.
   browserPanelOpen: boolean
   browserMaximized: boolean
@@ -378,8 +358,6 @@ export const useCore = create<CoreState>()(() => ({
   squadRuns: {},
   selectedSquadId: null,
   squadDraft: false,
-  squadLaunch: false,
-  squadPlan: null,
   discussions: {},
   discussionPresets: [],
   selectedDiscussionId: null,
@@ -388,7 +366,6 @@ export const useCore = create<CoreState>()(() => ({
   pluginsState: null,
   discussionDraftFrom: null,
   discussionDraftPreset: null,
-  saveDiscussionPresetTarget: null,
   conversationDraftMode: 'single',
   conversationDraftCarry: null,
   taskMemberConversationId: null,
@@ -412,9 +389,6 @@ export const useCore = create<CoreState>()(() => ({
   agentCli: {},
   environment: null,
   environmentLoadFailed: false,
-  newTaskOpen: false,
-  newTaskDraft: null,
-  taskLaunchId: null,
   startingTasks: [],
   settingsOpen: false,
   settingsSection: null,
@@ -429,19 +403,14 @@ export const useCore = create<CoreState>()(() => ({
   routinesTab: 'routines',
   overviewOpen: true,
   guideOpen: false,
-  overviewView: 'now',
-  overviewFilter: null,
-  overviewScroll: 0,
   attentionSummaryMode: null,
   attentionSummaryLoading: true,
   attentionSummaryError: null,
   schedules: [],
   routines: [],
-  error: null,
   usage: null,
   accountUsage: [],
   accounts: null,
-  usageCardAgent: null,
   sources: null,
   sourceUpdates: {},
   sourceWriteback: {},
@@ -455,7 +424,6 @@ export const useCore = create<CoreState>()(() => ({
   filesPanelOpen: false,
   filesMaximized: false,
   filesFolders: null,
-  search: null,
   browserPanelOpen: false,
   browserMaximized: false,
   panelWindows: [],
@@ -967,14 +935,6 @@ export function useFilesContextScope(): FileScope | null {
   return useScope((s) => filesContext(s).scope)
 }
 
-export function openSearch(category: SearchCategory = 'all'): void {
-  useCore.setState({ search: category })
-}
-
-export function closeSearch(): void {
-  useCore.setState({ search: null })
-}
-
 // Opens the files panel, on `scope` when given (null: follow what the user looks at).
 export function showFilesPanel(scope?: FileScope | null): void {
   if (panelIsOut('files')) {
@@ -1255,14 +1215,6 @@ export function openDiscussionDraftPreset(preset: DiscussionPreset): void {
   useCore.setState({ selectedConversationId: null, selectedDiscussionId: null, section: 'conversations', conversationDraft: true, conversationDraftMode: 'group', conversationDraftCarry: null, conversationDraftProjects: null, conversationDraftIssue: null, conversationDraftFrom: null, discussionDraftFrom: null, discussionDraftPreset: { key: crypto.randomUUID(), preset }, draftProfileId: null, ...PAGES_CLOSED })
 }
 
-export function openSaveDiscussionPreset(discussion: Discussion): void {
-  useCore.setState({ saveDiscussionPresetTarget: discussion })
-}
-
-export function closeSaveDiscussionPreset(): void {
-  useCore.setState({ saveDiscussionPresetTarget: null })
-}
-
 // Whether core runs group chats (discussions.*).
 export function useDiscussionsSupported(): boolean {
   return useCore((s) => s.rpc?.features.includes('discussions') ?? false)
@@ -1467,12 +1419,6 @@ export async function openChatWhileStarting(taskId: string, start: () => Promise
   }
 }
 
-export type NewTaskDraft = { title: string; details?: string; repos: readonly string[]; agent: AgentKind | null; squadId?: string | null; profileId?: string | null; sourceDraft?: { conversationId: string; source: TaskSource; draft: SourceTaskDraft } }
-
-export function setNewTaskOpen(open: boolean, draft: NewTaskDraft | null = null): void {
-  useCore.setState({ newTaskOpen: open, newTaskDraft: open ? draft : null })
-}
-
 export function setSettingsOpen(open: boolean, section: string | null = null, codingRulesProject: string | null = null): void {
   useCore.setState({ settingsOpen: open, settingsSection: section, settingsCodingRulesProject: codingRulesProject, ...(open ? { overviewOpen: false } : {}) })
 }
@@ -1513,10 +1459,6 @@ export function setSchedulesOpen(open: boolean): void {
 }
 
 // Without a tab, the page opens on the one it was left on.
-export function openUsageCard(agent: AgentKind | null): void {
-  useCore.setState({ usageCardAgent: agent })
-}
-
 export function setRoutinesOpen(open: boolean, tab?: RoutinesTab): void {
   if (!open) return openOverview()
   useCore.setState({ routinesOpen: true, ...(tab ? { routinesTab: tab } : {}), worktreesOpen: false, overviewOpen: false, inboxOpen: false, settingsOpen: false })
@@ -1550,25 +1492,15 @@ export function useActionableItems(): ActionableItem[] {
   return useMemo(() => actionableItems({ tasks, conversations, schedules, squadRuns }, mode === 'complete'), [tasks, conversations, schedules, squadRuns, mode, getLanguage()])
 }
 
-export function setOverviewView(view: OverviewPane): void {
-  useCore.setState({ overviewView: view, overviewScroll: 0 })
-}
-
 // The statistics are a pane of the overview, reached in one step from the status bar.
 export function openStats(): void {
-  useCore.setState({ ...OVERVIEW, overviewView: 'stats', overviewScroll: 0 })
+  useWindow.setState({ overviewView: 'stats', overviewScroll: 0 })
+  useCore.setState(OVERVIEW)
 }
 
 export function useStatsOpen(): boolean {
-  return useCore((s) => s.overviewOpen && !s.guideOpen && s.overviewView === 'stats')
-}
-
-export function setOverviewFilter(filter: OverviewFilter): void {
-  useCore.setState({ overviewFilter: filter, overviewScroll: 0 })
-}
-
-export function setOverviewScroll(scroll: number): void {
-  useCore.setState({ overviewScroll: scroll })
+  const statsShown = useWindow((s) => s.overviewView === 'stats')
+  return useCore((s) => s.overviewOpen && !s.guideOpen) && statsShown
 }
 
 export function useOverview(): Overview {
@@ -2298,14 +2230,6 @@ export function useTaskStartSupported(): boolean {
   return useCore((s) => s.rpc?.features.includes('task-start') ?? false)
 }
 
-export function showError(message: string): void {
-  useCore.setState({ error: message })
-}
-
-export function dismissError(): void {
-  useCore.setState({ error: null })
-}
-
 export function dismissProviderQuotaAlert(id: string): void {
   useCore.setState((s) => ({ providerQuotaAlerts: s.providerQuotaAlerts.filter((alert) => alert.id !== id) }))
 }
@@ -2347,7 +2271,7 @@ export async function refreshModelProviderQuota(id: string): Promise<void> {
 }
 
 // Runs an RPC action and turns a rejection into a visible, localized message.
-export async function perform<T>(action: (rpc: RpcConnection) => Promise<T>, onError = (error: string) => useCore.setState({ error })): Promise<T | null> {
+export async function perform<T>(action: (rpc: RpcConnection) => Promise<T>, onError = showError): Promise<T | null> {
   const { rpc } = useCore.getState()
   if (!rpc) {
     onError(t('coreStore.notConnectedToAntumiCore'))
@@ -2859,13 +2783,10 @@ export function startCoreConnection(scope: 'app' | 'requests' | 'pet' = 'app'): 
           discussionChanges?.set(id, null)
           forgetDiscussionPosts(id)
           saveDiscussionComposerDraft(id, EMPTY_DISCUSSION_DRAFT)
+          if (useWindow.getState().saveDiscussionPresetTarget?.id === id) closeSaveDiscussionPreset()
           useCore.setState((s) => {
             const { [id]: _removed, ...discussions } = s.discussions
-            return {
-              discussions,
-              selectedDiscussionId: s.selectedDiscussionId === id ? null : s.selectedDiscussionId,
-              saveDiscussionPresetTarget: s.saveDiscussionPresetTarget?.id === id ? null : s.saveDiscussionPresetTarget
-            }
+            return { discussions, selectedDiscussionId: s.selectedDiscussionId === id ? null : s.selectedDiscussionId }
           })
         })
         if (full && rpc.features.includes('discussion-presets')) rpc.on('discussionPresets.changed', ({ presets }) => {

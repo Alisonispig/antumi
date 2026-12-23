@@ -4,6 +4,7 @@ import { ATTACHMENT_CHUNK_BYTES, IMAGE_MIME_TYPES, MAX_ATTACHMENT_BYTES, type Pa
 import { bytesToBase64 } from './base64'
 import { CLIPBOARD_TYPE, heldPastePath, isHeldPaste, pathTarget, placeTargets, type Mention, type MentionedText, type MentionTarget } from './chat-mentions'
 import { useCore } from './core-store'
+import { useWindow } from './window-store'
 import { canPathFiles, pathForFile, putDropped } from './desktop-bridge'
 import { t } from './i18n'
 
@@ -76,7 +77,7 @@ export async function keepHeldPastes(conversationId: string, value: MentionedTex
       text += pasted?.text ?? ''
     }
   }
-  if (failed) useCore.setState({ error: t('composerFiles.pasteKeptAsText') })
+  if (failed) useWindow.setState({ error: t('composerFiles.pasteKeptAsText') })
   return { text: text + value.text.slice(at), mentions }
 }
 
@@ -136,7 +137,7 @@ export function useComposerFiles({ conversationId, cwd, input, setValue, addImag
       if (path) targets.push(pathTarget(path, kind, cwd))
       else if (put) puts.push(put.then((answer) => {
         if ('path' in answer) return pathTarget(answer.path, kind, cwd)
-        if (input.current) useCore.setState({ error: answer.error })
+        if (input.current) useWindow.setState({ error: answer.error })
         return null
       }))
     }
@@ -173,7 +174,7 @@ export function useComposerFiles({ conversationId, cwd, input, setValue, addImag
       if (!view) return
       if (target) return place([target], null)
       // Nothing pasted is lost: it goes in as the text it was.
-      useCore.setState({ error: t('composerFiles.pasteKeptAsText') })
+      useWindow.setState({ error: t('composerFiles.pasteKeptAsText') })
       const { from, to } = view.state.selection.main
       view.dispatch({ changes: { from, to, insert: text }, selection: { anchor: from + text.length }, userEvent: 'input.paste' })
     })
