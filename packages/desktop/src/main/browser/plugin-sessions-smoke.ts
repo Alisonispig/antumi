@@ -59,16 +59,18 @@ async function run() {
   const endpoint = await readBrowserHostEndpoint(hostFile)
   if (!endpoint) throw new Error('No browser host endpoint')
   const link = await connectBrowserHost(endpoint)
+  const otherMachine = await host.connect({ host: 'ssh:other', hostId: async () => null, proxy: null, mirror: null })
+  const elsewhere = await connectBrowserHost({ ...endpoint, ...otherMachine })
   const site = { id: 'forum', origin, loginPath: '/login' }
   const key = createHash('sha256').update('plugin-one').digest('hex')
   const other = createHash('sha256').update('plugin-two').digest('hex')
-  const status = (key: string) => link.request('plugin.session', { key, site, request: { action: 'status', site: 'forum' } })
-  const login = async (key: string) => {
-    const result = await link.request('plugin.session', { key, site, request: { action: 'open', site: 'forum' } })
+  const status = (key: string, from = link) => from.request('plugin.session', { key, site, request: { action: 'status', site: 'forum' } })
+  const login = async (key: string, from = link) => {
+    const result = await from.request('plugin.session', { key, site, request: { action: 'open', site: 'forum' } })
     assert.ok(result.tabId)
     const until = Date.now() + 5000
-    while (!(await status(key)).connected && Date.now() < until) await new Promise((resolve) => setTimeout(resolve, 25))
-    assert.equal((await status(key)).connected, true)
+    while (!(await status(key, from)).connected && Date.now() < until) await new Promise((resolve) => setTimeout(resolve, 25))
+    assert.equal((await status(key, from)).connected, true)
   }
   try {
     assert.equal((await status(key)).connected, false)
@@ -88,12 +90,17 @@ async function run() {
     assert.equal(redirect.response?.status, 302)
     assert.equal(followed, 0)
     await login(other)
+    // The same plugin at the same path on another machine is signed in there on its own.
+    assert.equal((await status(key, elsewhere)).connected, false)
+    await login(key, elsewhere)
     await link.request('plugin.session', { key, site, request: { action: 'disconnect', site: 'forum' } })
     assert.equal((await status(key)).connected, false)
     assert.equal((await status(other)).connected, true)
+    assert.equal((await status(key, elsewhere)).connected, true)
     console.log('Plugin sessions: Chromium cookies, isolated logins, POST, redirect boundary and sign-out passed')
   } finally {
     link.close()
+    elsewhere.close()
     await host.shutdown()
     await new Promise<void>((resolve) => server.close(() => resolve()))
   }

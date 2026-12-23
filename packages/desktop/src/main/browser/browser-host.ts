@@ -19,7 +19,7 @@ import { bindBrowserShortcuts } from './browser-shortcuts'
 import { browserContextMenuTemplate, type BrowserContextMenuLabels } from './browser-context-menu'
 import { BrowserCapture } from './browser-capture'
 import { BrowserDownloads } from './browser-downloads'
-import type { BrowserEntry, BrowserMachine } from './browser-machine'
+import { pluginPartition, type BrowserEntry, type BrowserMachine } from './browser-machine'
 import type { BrowserPartitions } from './browser-partitions'
 import { UserInputs } from './user-input'
 import { pluginSessionRequest } from './plugin-session-request'
@@ -114,6 +114,7 @@ type MachineTabs = {
   downloads: BrowserDownloads
   // Decided before the first tab opens and kept, so it never changes under an open one.
   partition: string | null
+  deciding: Promise<string> | null
   ready: Promise<string> | null
   // The proxy its session has now.
   proxy: string | null
@@ -132,6 +133,7 @@ export async function startBrowserHost(slot: WindowSlot, hostFile: string, parti
   const captures = new Map<string, BrowserCapture>()
   // The session each tab is in: its machine's, or a plugin's.
   const partitionOfTab = new Map<string, string>()
+  // By the plugin's session, which is one machine's.
   const pluginRequests = new Map<string, Set<AbortController>>()
   type ViewportScaleState = { applied: number; desired: number; seq: number; syncing: boolean; changing: boolean }
   const viewportScales = new Map<string, ViewportScaleState>()
@@ -174,12 +176,17 @@ export async function startBrowserHost(slot: WindowSlot, hostFile: string, parti
     await session.fromPartition(partition).setProxy(proxy ? { proxyRules: proxy, proxyBypassRules: '<-loopback>' } : { mode: 'system' })
     machine.proxy = proxy
   }
+  // Asked by its tabs and its plugins' sign-ins, whichever comes first, and answered once.
+  const decide = (machine: MachineTabs): Promise<string> => {
+    const connected = (host: string) => [...machines.values()].some((other) => other.connected && other.at.host === host)
+    machine.deciding ??= partitions.resolve(machine.at.host, () => machine.at.hostId(), connected).then((partition) => machine.partition = partition).catch((error: unknown) => {
+      machine.deciding = null
+      throw error
+    })
+    return machine.deciding
+  }
   const prepare = async (machine: MachineTabs): Promise<string> => {
-    if (!machine.partition) {
-      const connected = (host: string) => [...machines.values()].some((other) => other.connected && other.at.host === host)
-      machine.partition = await partitions.resolve(machine.at.host, () => machine.at.hostId(), connected)
-    }
-    const { partition } = machine
+    const partition = await decide(machine)
     await applyProxy(machine, partition)
     const target = session.fromPartition(partition)
     siteUserAgents(target)
@@ -567,6 +574,7 @@ export async function startBrowserHost(slot: WindowSlot, hostFile: string, parti
       tabs: new TabRegistry(host, () => emit(host, { event: 'tabs', tabs: machineOf(host).tabs.list() })),
       downloads: new BrowserDownloads(path.join(app.getPath('downloads'), 'Antumi'), (downloads) => emit(host, { event: 'downloads', downloads }), at.mirror),
       partition: null,
+      deciding: null,
       ready: null,
       proxy: null
     }
@@ -620,14 +628,12 @@ export async function startBrowserHost(slot: WindowSlot, hostFile: string, parti
   server = await startHostServer({
     'plugin.session': async ({ key, site, request }, host) => {
       const machine = machineOf(host)
-      const partition = `persist:antumi-plugin-${key}`
+      const partition = pluginPartition(key, await decide(machine))
       const current = session.fromPartition(partition)
       siteUserAgents(current)
-      // A plugin's sign-in is this app's, not a machine's: signing out ends every request on it, but
-      // a tab another machine's core has there is that core's to close.
       const pluginTabs = () => machine.tabs.all().filter((tab) => partitionOfTab.get(tab.id) === partition)
       if (request.action === 'disconnect') {
-        for (const controller of pluginRequests.get(key) ?? []) controller.abort()
+        for (const controller of pluginRequests.get(partition) ?? []) controller.abort()
         await Promise.all(pluginTabs().map((tab) => tab.attachment.close()))
         await current.clearStorageData()
         await current.clearCache()
@@ -647,8 +653,8 @@ export async function startBrowserHost(slot: WindowSlot, hostFile: string, parti
       if (request.action === 'status') return { connected }
       if (!connected) throw new HostError('plugin-login-required', '请先在浏览器登录')
       const controller = new AbortController()
-      const requests = pluginRequests.get(key) ?? new Set<AbortController>()
-      pluginRequests.set(key, requests)
+      const requests = pluginRequests.get(partition) ?? new Set<AbortController>()
+      pluginRequests.set(partition, requests)
       requests.add(controller)
       try {
         const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(request.timeoutMs ?? 12_000)])
@@ -656,7 +662,7 @@ export async function startBrowserHost(slot: WindowSlot, hostFile: string, parti
         return { connected: true, response }
       } finally {
         requests.delete(controller)
-        if (!requests.size) pluginRequests.delete(key)
+        if (!requests.size) pluginRequests.delete(partition)
       }
     },
     status: () => READY,
