@@ -30,14 +30,26 @@ describe('projectKey', () => {
     expect(keyOf(url)).toBe('github.com/owner/repo')
   })
 
-  it('prefers upstream, then origin, whatever their order, and no other remote', () => {
+  it('prefers origin, then upstream, then the first by name, whatever their order', () => {
     const origin = { name: 'origin', url: 'git@github.com:me/repo.git' }
     const upstream = { name: 'upstream', url: 'https://github.com/owner/repo' }
     const other = { name: 'backup', url: 'https://gitlab.com/me/repo' }
-    expect(projectKey([other, origin, upstream])).toBe('github.com/owner/repo')
-    expect(projectKey([other, origin])).toBe('github.com/me/repo')
-    expect(projectKey([other])).toBeUndefined()
+    const work = { name: 'work', url: 'https://gitlab.com/work/repo' }
+    expect(projectKey([other, upstream, origin])).toBe('github.com/me/repo')
+    expect(projectKey([other, upstream])).toBe('github.com/owner/repo')
+    expect(projectKey([work, other])).toBe('gitlab.com/me/repo')
+    expect(projectKey([other, work])).toBe('gitlab.com/me/repo')
     expect(projectKey([])).toBeUndefined()
+  })
+
+  it('does not name another remote\'s repository when the preferred one is local', () => {
+    const upstream = { name: 'upstream', url: 'https://github.com/owner/repo' }
+    expect(projectKey([{ name: 'origin', url: '/srv/git/repo.git' }, upstream])).toBeUndefined()
+    expect(projectKey([{ name: 'a', url: '../repo.git' }, { name: 'b', url: upstream.url }])).toBeUndefined()
+  })
+
+  it('takes the first address of a remote with several', () => {
+    expect(projectKey([{ name: 'all', url: 'git@github.com:me/repo' }, { name: 'all', url: 'git@gitlab.com:me/repo' }])).toBe('github.com/me/repo')
   })
 
   it('keeps the case of the path', () => {
