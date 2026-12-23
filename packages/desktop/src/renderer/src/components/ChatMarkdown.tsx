@@ -74,7 +74,7 @@ export type LocalImage = { path: string; src: string }
 // An image file a reply names, read by main or the web gateway (previewUrl): one with an absolute path, or
 // a relative one under the conversation's primary folder, where the agent works.
 function localImage(host: HostKey, target: LinkTarget | null, roots: readonly string[]): LocalImage | null {
-  if (target?.kind !== 'file' || !isImagePath(target.path) || !canShowFileImages(host)) return null
+  if (target?.kind !== 'file' || !isImagePath(target.path) || !canShowFileImages()) return null
   const [path] = fileCandidates(target.path, roots)
   return path && isAbsolutePath(path) ? { path, src: previewUrl(host, path) } : null
 }

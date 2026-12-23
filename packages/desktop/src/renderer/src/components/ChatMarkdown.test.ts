@@ -9,6 +9,8 @@ import { usePreferences } from '../preferences'
 import { MARKDOWN_THEMES } from '../markdown-themes'
 import { MarkdownThemePack } from '../markdown-theme-packs'
 import { testCore, renderToStaticMarkup } from '../test-host'
+import { HostScope } from '../host-scope'
+import { previewOrigin } from '../../../shared/file-preview'
 
 vi.hoisted(() => {
   vi.stubGlobal('window', { antumi: undefined, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) })
@@ -32,6 +34,17 @@ afterEach(() => usePreferences.setState(originalPreferences))
 
 const render = (text: string) => renderToStaticMarkup(createElement(ChatMarkdown, { text, highlight: false }))
 const url = 'https://example.com/design'
+
+it('shows a picture on a server, which no file manager here can', () => {
+  const { antumi } = window
+  Object.assign(window, { antumi: {} })
+  try {
+    const html = renderToStaticMarkup(createElement(HostScope, { host: 'ssh:box' }, createElement(ChatRoots.Provider, { value: ['/code/app'] }, createElement(ChatMarkdown, { text: '![](shots/a.png)', highlight: false }))))
+    expect(html).toContain(`src="${previewOrigin('ssh:box')}/code/app/shots/a.png"`)
+  } finally {
+    Object.assign(window, { antumi })
+  }
+})
 
 describe('HTML and math in replies', () => {
   it('renders line breaks in table cells and basic HTML in prose', () => {

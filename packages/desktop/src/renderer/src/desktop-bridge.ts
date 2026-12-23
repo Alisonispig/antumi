@@ -355,9 +355,10 @@ export function canPickPlugin(host: HostKey): boolean {
   return window.antumi !== undefined && (window.antumi.pickPlugin !== undefined || !filesHere(host))
 }
 
-// Whether a picture on the backend's disk can be shown: read by main, or through the web gateway.
-export function canShowFileImages(host: HostKey): boolean {
-  return canRevealFile(host) || window.antumi?.web !== undefined
+// Whether a picture on the backend's disk can be shown: read by main, a server's over ssh, or
+// through the web gateway.
+export function canShowFileImages(): boolean {
+  return window.antumi !== undefined
 }
 
 // The pet lives with the desktop app.
