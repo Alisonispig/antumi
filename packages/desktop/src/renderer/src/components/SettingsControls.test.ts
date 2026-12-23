@@ -63,3 +63,14 @@ it('leaves ordinary and disabled controls alone and skips a drag back to the cur
   render().group.onPointerUp(pointer(10))
   expect(onChange).not.toHaveBeenCalled()
 })
+
+it('takes a click on the choice already shown, but not a drag away and back', () => {
+  render().radio(0).onPointerDown(pointer(10))
+  render().group.onPointerUp(pointer(12))
+  expect(onChange.mock.calls).toEqual([['low']])
+  render().radio(0).onPointerDown(pointer(10))
+  render().group.onPointerMove(pointer(65))
+  render().group.onPointerMove(pointer(10))
+  render().group.onPointerUp(pointer(10))
+  expect(onChange).toHaveBeenCalledOnce()
+})

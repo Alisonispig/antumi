@@ -1,4 +1,4 @@
-import { startTransition, useOptimistic, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { getLocale, localized, t } from '../i18n'
 import { accountsSupported, agentBypassMode, agentDescriptor, permissionModesForClient, agentModeText, hasReadOnlyFence, helperAllowsMode, isHelper, readOnlyManaged, squadTeamModes, startModes, ChatPermissionMode, type AgentKind, type ChatItem, type ChatModel, type ChatOption, type Conversation } from '@antumi/protocol'
 import { perform, setConversationAccount, setSettingsOpen, showError, useCore } from '../core-store'
@@ -182,7 +182,7 @@ export function ChatOptionsBar({ conversation, state, compact = false, repairPer
   const tiersSupported = useCore((s) => s.rpc?.features.includes('chat-service-tier') ?? false)
   const providerModelsCurrent = useCore((s) => s.rpc?.features.includes('provider-models-current') ?? false)
   const [switchingProvider, setSwitchingProvider] = useState(false)
-  const [pendingEffort, showEffort] = useOptimistic<{ id: string; model: string | null; value: string } | null>(null)
+  const [pendingEffort, setPendingEffort] = useState<{ id: string; model: string | null; value: string } | null>(null)
   const providers = useCore((s) => s.modelProviders)
   const agentDefaultModels = useCore((s) => s.chatSettings?.agentDefaultModels)
   const accountsOn = useCore((s) => s.rpc?.features.includes('conversation-accounts') ?? false)
@@ -306,11 +306,14 @@ export function ChatOptionsBar({ conversation, state, compact = false, repairPer
     effort: pendingEffort?.id === id && pendingEffort.model === modelId ? pendingEffort.value : effort,
     tier: serviceTier ?? (activeProvider ? 'inherit' : null),
     onModel: (value: string) => set('model', value),
-    // Keep the released mark in place until core confirms the choice or rejects it.
-    onEffort: (value: string) => startTransition(async () => {
-      showEffort({ id, model: modelId, value })
-      await set('effort', value)
-    }),
+    // The released mark stays in place until the agent reports the level: Claude Code does so a moment
+    // after core has answered. Refused, it goes back at once; never reported, a second later.
+    onEffort: (value: string) => {
+      const choice = { id, model: modelId, value }
+      const settle = () => setPendingEffort((latest) => latest === choice ? null : latest)
+      setPendingEffort(choice)
+      void Promise.resolve(set('effort', value)).then((saved) => { if (saved) setTimeout(settle, 1000); else settle() })
+    },
     onTier: (value: string) => set('serviceTier', value),
     onRefresh: !routeLocked && optionsSupported ? refreshCatalog : undefined,
     refreshing: refreshingCatalog,

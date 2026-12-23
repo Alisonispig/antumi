@@ -53,7 +53,7 @@ export function Segmented<T extends string>({
   // A sliding mark that can also be dragged across the choices.
   slide?: boolean
 }) {
-  const [drag, setDrag] = useState<{ pointer: number; value: T } | null>(null)
+  const [drag, setDrag] = useState<{ pointer: number; value: T; moved: boolean } | null>(null)
   const shown = drag?.value ?? value
   const selected = options.findIndex((option) => option.value === shown)
   const group = useRef<HTMLDivElement>(null)
@@ -129,7 +129,7 @@ export function Segmented<T extends string>({
       onPointerMove={(event) => {
         if (drag?.pointer !== event.pointerId || disabled) return
         const { option } = nearest(event)
-        if (option && option.value !== drag.value) setDrag({ ...drag, value: option.value })
+        if (option && option.value !== drag.value) setDrag({ ...drag, value: option.value, moved: true })
       }}
       onPointerUp={(event) => {
         if (drag?.pointer !== event.pointerId) return
@@ -137,7 +137,10 @@ export function Segmented<T extends string>({
         if (disabled) return
         const { button, option } = nearest(event)
         button?.focus({ preventScroll: true })
-        if (option && option.value !== value) onChange(option.value)
+        // A press that stayed on its choice is a click, which also picks the one already shown: it may
+        // only be followed from a default. Dragging away and back picks nothing.
+        const clicked = !drag.moved && option?.value === drag.value
+        if (option && (clicked || option.value !== value)) onChange(option.value)
       }}
       onLostPointerCapture={(event) => { if (drag?.pointer === event.pointerId) setDrag(null) }}
       onPointerCancel={(event) => { if (drag?.pointer === event.pointerId) setDrag(null) }}
@@ -153,7 +156,7 @@ export function Segmented<T extends string>({
             if (!slide || disabled || drag || !event.isPrimary || event.button !== 0 || options.length < 2) return
             // Capture on the group so the click following pointerup cannot also activate a button.
             group.current?.setPointerCapture(event.pointerId)
-            setDrag({ pointer: event.pointerId, value: option.value })
+            setDrag({ pointer: event.pointerId, value: option.value, moved: false })
           }}
           tabIndex={index === Math.max(0, selected) ? 0 : -1}
           disabled={disabled}
