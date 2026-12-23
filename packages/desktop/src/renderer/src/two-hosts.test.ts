@@ -10,8 +10,11 @@ vi.mock('./core-endpoint', async (original) => ({
   resolveCoreEndpoint: vi.fn(async () => ({ port: 1, token: 'test', pid: 1, protocolVersion: 20 }))
 }))
 
+import { authorizePreview } from './agent-preview'
+import { openFileInBrowser } from './browser-state'
 import { renameConversation } from './components/ConversationActions'
 import { moveTask } from './components/TaskActions'
+import { useConfirmDialog } from './confirm-dialog'
 import { closeTerminal, perform, receivePlugins, setChatSettings, startHostConnection } from './core-store'
 import { renameDiscussion } from './discussions'
 import { exportFileTabs, hasUnsavedFiles, markedDirty, openedFile, updateFileTabs } from './file-tabs'
@@ -20,6 +23,7 @@ import { coreOf, hostInFront, hostKeys, hostOf, perHost, registerHost, removeHos
 import { createPerHostStore } from './per-host-store'
 import { usePluginLooks } from './plugin-looks'
 import { usePreferences } from './preferences'
+import { translate, useTranslations } from './translation'
 import { saveTaskText, startUnsavedEditRetries } from './unsaved-edits'
 import { openNewTask, openPluginPage, renameWindowHost, setGitLocation, togglePluginPanel, useWindow } from './window-store'
 
@@ -121,6 +125,33 @@ describe('which host an id is on', () => {
     expect(hostInFront(useWindow.getState())).toBeNull()
     openPluginPage(SERVER, 'a.one', 'page')
     expect(hostInFront(useWindow.getState())).toBe(SERVER)
+  })
+})
+
+// A chat platform's conversation is kept out of the list, and read in a dialog of its own.
+describe('a conversation no host lists', () => {
+  it('is translated, and its previews allowed and opened, on the host it is read on', async () => {
+    const here = fakeCore()
+    const server = fakeCore({
+      'conversations.translate': { text: 'hello', model: null },
+      'previews.grant': { ok: true },
+      'browser.watchAll': [],
+      'browser.newTab': { id: uuid(7), conversationId: uuid(6), url: 'file:///repo/a.html', title: '', loading: false, active: true, userDriving: false, agentActing: false, viewport: null, createdAt: 1 }
+    })
+    coreOf(HERE).setState({ rpc: here.rpc })
+    coreOf(SERVER).setState({ rpc: server.rpc })
+    expect(hostOf(uuid(6))).toBeNull()
+
+    await translate(SERVER, uuid(6), 'key', 'text', 'en', '')
+    expect(useTranslations.getState().results.key).toMatchObject({ state: 'done', text: 'hello' })
+    const allowed = authorizePreview(SERVER, { conversationId: uuid(6), path: '/out/a.html' })
+    useConfirmDialog.getState().asking?.answer(true)
+    await allowed
+    await openFileInBrowser(SERVER, '/repo/a.html', uuid(6))
+
+    expect(server.asked.map(({ method }) => method)).toEqual(['conversations.translate', 'previews.grant', 'browser.watchAll', 'browser.newTab'])
+    expect(here.asked).toEqual([])
+    expect(useWindow.getState().error).toBeNull()
   })
 })
 

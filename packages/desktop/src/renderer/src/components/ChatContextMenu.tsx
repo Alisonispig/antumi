@@ -96,19 +96,20 @@ export function useChatContextMenu(list: RefObject<HTMLDivElement | null>, scope
 // A passage the user selected, put into their language by the conversation's agent's small model,
 // where the menu was: kept by its text, so the same words are not asked for twice.
 export function SelectionTranslation({ conversationId, text, onClose }: { conversationId: string; text: string; onClose: () => void }) {
+  const host = useHostKey()
   const to = usePreferences((preferences) => preferences.translateTo)
   const agent = useCore((state) => state.conversations[conversationId]?.agent)
   const model = usePreferences((preferences) => (agent ? preferences.quickModels[agent] : undefined)) ?? ''
   const key = translationKey(conversationId, `selection:${text}`, to, model)
   const result = useTranslations((state) => state.results[key])
-  useEffect(() => { void translate(conversationId, key, text, to, model) }, [conversationId, key, text, to, model])
+  useEffect(() => { void translate(host, conversationId, key, text, to, model) }, [host, conversationId, key, text, to, model])
   return <>
     <div className="menu-label">{tr('ChatContextMenu.translateTo', { value1: LANGUAGE_NAMES[to], value2: result?.state === 'done' && result.model ? t('ChatContextMenu.translatedBy', { value1: result.model }) : '' })}</div>
     <div className="selection-translation" role="status" data-failed={result?.state === 'failed' || undefined}>
       {result?.state === 'done' ? result.text : result?.state === 'failed' ? result.error : <>{tr('ChatContextMenu.translating', { value1: <Spinner /> })}</>}
     </div>
     {result?.state === 'done' && <MenuItem label={t('ChatContextMenu.copyTranslation')} icon={<CopyIcon />} onSelect={() => { onClose(); void copyFileText(result.text) }} />}
-    {result?.state === 'failed' && <MenuItem label={t('ChatContextMenu.retry')} icon={<RefreshIcon />} onSelect={() => void translate(conversationId, key, text, to, model)} />}
+    {result?.state === 'failed' && <MenuItem label={t('ChatContextMenu.retry')} icon={<RefreshIcon />} onSelect={() => void translate(host, conversationId, key, text, to, model)} />}
   </>
 }
 

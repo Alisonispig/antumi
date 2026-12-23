@@ -6,7 +6,7 @@ import { urlPath } from './file-links'
 import { usePreferences } from './preferences'
 import { browserHomepage } from './desktop-bridge'
 import { t } from './i18n'
-import { coreOf, hostOf, perHost } from './hosts'
+import { coreOf, perHost } from './hosts'
 import type { HostKey } from '../../shared/backend-location'
 import { createPerHostStore } from './per-host-store'
 
@@ -273,9 +273,9 @@ export function fileUrl(path: string): string {
 // runs as a page of its own, full size, and the agent's browser tools see it too. A tab already
 // showing it is reloaded instead, so a page opened again is the file as it stands now. Core lets a
 // connection open tabs only while it watches them, which the panel does once it is up; asking here
-// as well spares waiting for it, and answers with the tabs there are.
-export async function openFileInBrowser(path: string, conversationId: string): Promise<void> {
-  const host = hostOf(conversationId)
+// as well spares waiting for it, and answers with the tabs there are. The host comes from the caller,
+// as a conversation read in a chat platform's record is in no host's list.
+export async function openFileInBrowser(host: HostKey, path: string, conversationId: string): Promise<void> {
   showBrowserPanel(null)
   const url = fileUrl(path)
   const tab = await perform(host, async (rpc) => {

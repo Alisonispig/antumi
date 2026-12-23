@@ -3,7 +3,7 @@ import { useContext, useRef, useState, type KeyboardEvent, type PointerEvent, ty
 import { isPreviewPage, previewLayout, previewRefused, type ChatImage, type ChatToolStatus, type PreviewFile, type PreviewLayout } from '@antumi/protocol'
 import { useImageUrl } from '../attachment-images'
 import { openFileInBrowser } from '../browser-state'
-import { useBrowserSupported } from '../core-store'
+import { useBrowserSupported, useHostKey } from '../core-store'
 import { canRevealFile, revealFile } from '../desktop-bridge'
 import { authorizePreview, useAgentPreviews, type PreviewAccess } from '../agent-preview'
 import { LocalImageViewer } from './ChatMarkdown'
@@ -23,7 +23,8 @@ export function StoredPicture({ image, path }: { image: ChatImage | null | undef
 }
 
 export function PreviewPermission({ conversationId, path, refresh }: { conversationId: string; path: string; refresh: () => void }) {
-  return <p className="chat-preview-note muted">{t('ChatPreview.outside')}{' '}<button type="button" className="link-button" onClick={() => void authorizePreview({ conversationId, path }).then((allowed) => { if (allowed) refresh() })}>{t('ChatPreview.allowFile')}</button></p>
+  const host = useHostKey()
+  return <p className="chat-preview-note muted">{t('ChatPreview.outside')}{' '}<button type="button" className="link-button" onClick={() => void authorizePreview(host, { conversationId, path }).then((allowed) => { if (allowed) refresh() })}>{t('ChatPreview.allowFile')}</button></p>
 }
 
 const refused = (file: PreviewSetFile) => previewRefused(file)
@@ -122,6 +123,7 @@ export function ChatPreviewSet({ conversationId, name, status, title, files, lay
   layout: PreviewLayout | null
 }) {
   const shorten = useContext(ChatPaths)
+  const host = useHostKey()
   const browserSupported = useBrowserSupported()
   const placed = previewLayout(files.map((file) => file.path), layout)
   const pictures = files.every((file) => !isPreviewPage(file.path))
@@ -220,7 +222,7 @@ export function ChatPreviewSet({ conversationId, name, status, title, files, lay
           {switches}
           <button type="button" className="tool-button" aria-label={t('ChatPreviewCard.reload')} data-tooltip={t('ChatPreviewCard.reload')} data-tooltip-side="top-end" onClick={refresh}><RefreshIcon /></button>
           {page && !refused(page) && page.status !== 'running' && pageAccess?.status === 'ready' && !pageAccess.external && browserSupported && (
-            <button type="button" className="link-button" data-tooltip={t('ChatPreviewCard.openAtFullSizeInTheBuiltIn')} data-tooltip-side="top-end" onClick={() => void openFileInBrowser(page.path, conversationId)}>{t('ChatPreviewCard.openInBrowser')}</button>
+            <button type="button" className="link-button" data-tooltip={t('ChatPreviewCard.openAtFullSizeInTheBuiltIn')} data-tooltip-side="top-end" onClick={() => void openFileInBrowser(host, page.path, conversationId)}>{t('ChatPreviewCard.openInBrowser')}</button>
           )}
           {canRevealFile() && (
             <button type="button" className="link-button" onClick={() => void revealFile(view === 'tabs' && current ? [current.path] : files.map((file) => file.path))}>{t('ChatPreviewCard.showFile')}</button>
