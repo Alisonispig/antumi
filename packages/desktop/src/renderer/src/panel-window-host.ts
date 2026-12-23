@@ -11,7 +11,8 @@ import { hiddenUtilityPanel, showError, showTerminal, shownUtilityPanel, useWind
 import { panelContext } from './panel-window-context'
 import { insertBrowserContext } from './browser-context'
 import { t } from './i18n'
-import { coreOf } from './hosts'
+import { frontHost } from './front-host'
+import { coreOf, followCores, hostInFront, hostKeys, hostOf } from './hosts'
 import type { HostKey } from '../../shared/backend-location'
 
 function isOpen(state: WindowState, kind: PanelKind): boolean {
@@ -73,11 +74,12 @@ function applyPanelWindows(message: PanelWindowsMessage): void {
   })
 }
 
-function applyDelivery(windowHost: HostKey, action: PanelDelivery['action']): boolean {
+function applyDelivery(action: PanelDelivery['action']): boolean {
   if (action.type === 'quote') return addQuote(action.conversationId, null, action.text, action.note) !== null
-  if (action.type === 'browser-context') return insertBrowserContext(useWindow.getState().panelWindowHosts.browser ?? windowHost, action.tab, action.text, action.images)
+  if (action.type === 'browser-context') return insertBrowserContext(frontHost(), action.tab, action.text, action.images)
   const { handoff, kind, docked } = action
-  const host = useWindow.getState().panelWindowHosts[kind] ?? windowHost
+  // A panel's window follows what is in front here, as the dock does: what it held is of that host.
+  const host = hostOf(handoff.terminalId) ?? hostInFront({ ...useWindow.getState(), ...handoff.context }) ?? frontHost()
   if (handoff.files) importFileTabs(host, handoff.files)
   useWindow.setState((state) => {
     const next = {
@@ -101,12 +103,18 @@ function applyDelivery(windowHost: HostKey, action: PanelDelivery['action']): bo
   return true
 }
 
+// What is for a conversation waits until its host is there. One no host lists yet may be on a host still
+// to connect; once none is on its way it is refused.
+function reached(action: Exclude<PanelDelivery['action'], { type: 'handoff' }>): boolean {
+  const host = action.type === 'quote' ? hostOf(action.conversationId) : frontHost()
+  if (host) return coreOf(host).getState().connection === 'connected'
+  return hostKeys().every((key) => coreOf(key).getState().attentionSummaryMode !== null)
+}
+
 const Forwarded = z.object({ action: ShortcutAction, addressFocused: z.boolean() })
 
-// The main window's half, for the host it starts with: a panel moved out of another says so in
-// panelWindowHosts, since main's messages name none yet. Which panels are out, and the selection
-// those windows follow.
-export function startPanelWindowHost(host: HostKey): () => void {
+// The main window's half: which panels are out, and the selection those windows follow.
+export function startPanelWindowHost(): () => void {
   if (panelKindFromHash(location.hash)) return () => {}
   const pending = new Map<number, PanelDelivery>()
   const received = new Map<number, boolean>()
@@ -116,10 +124,10 @@ export function startPanelWindowHost(host: HostKey): () => void {
     draining = true
     try {
       for (const [id, delivery] of pending) {
-        if (delivery.action.type !== 'handoff' && coreOf(host).getState().connection !== 'connected') break
+        if (delivery.action.type !== 'handoff' && !reached(delivery.action)) continue
         pending.delete(id)
         let accepted = false
-        try { accepted = applyDelivery(host, delivery.action) } catch (error) { showError(error instanceof Error ? error.message : String(error)) }
+        try { accepted = applyDelivery(delivery.action) } catch (error) { showError(error instanceof Error ? error.message : String(error)) }
         received.set(id, accepted)
         panelReceipt(id, accepted)
       }
@@ -138,11 +146,11 @@ export function startPanelWindowHost(host: HostKey): () => void {
   })
   const offShortcuts = onPanelShortcut((raw) => {
     const parsed = Forwarded.safeParse(raw)
-    if (parsed.success) runForwardedShortcut(host, parsed.data.action, parsed.data.addressFocused)
+    if (parsed.success) runForwardedShortcut(frontHost(), parsed.data.action, parsed.data.addressFocused)
   })
   let last = ''
   // What arrived before core was there waits for it.
-  const offCore = coreOf(host).subscribe(drain)
+  const offCore = followCores(drain, drain)
   const offWindow = useWindow.subscribe((state) => {
     const watching = state.panelWindows
     if (watching.length === 0) return

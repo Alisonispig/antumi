@@ -7,6 +7,7 @@ import { setPreference, usePreferences } from '../preferences'
 import { ConversationInspector } from './ConversationInspector'
 import { ConversationPaneContext, type ConversationPane } from './conversation-pane'
 import { ConversationView, useConversationPanel } from './ConversationView'
+import { ItemScope } from './HostScopes'
 import { PanelSeparator } from './PanelSeparator'
 import { DEFAULT_SIDE_PANEL_RATIO } from './side-panel-size'
 
@@ -53,20 +54,20 @@ export function ConversationSplit({ panes, active }: { panes: SplitPanes; active
               hidden={narrow && !column.active}
               style={column.index === 1 && !narrow ? { flex: `0 0 calc((100% - var(--side-panel-separator-size)) * ${ratio})` } : undefined}
             >
-              <ConversationView id={column.id} pane={column} />
+              <ItemScope id={column.id}><ConversationView id={column.id} pane={column} /></ItemScope>
             </div>
           </ConversationPaneContext.Provider>
         ))}
       </div>
       {front && hasPanel && inspectorOpen && (
-        <ConversationInspector
+        <ItemScope id={front.id}><ConversationInspector
           key={front.id}
           conversation={front}
           widthRatio={inspectorRatio}
           onWidthRatioChange={setInspectorRatio}
           wire={wire}
           owner={<><span className="pane-chip" data-active="true">{frontIndex + 1}</span><span className="inspector-owner-title">{front.title}</span></>}
-        />
+        /></ItemScope>
       )}
     </div>
   )

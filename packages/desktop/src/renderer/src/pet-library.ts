@@ -24,6 +24,8 @@ import typingBase from './assets/pets/clay-typing-base.webp'
 import { base64ToBytes } from './base64'
 import { useCore, useHostKey } from './core-store'
 import { PetResourceCache, type AntumiPetResource, type PetResource } from './pet-resource-cache'
+import { useEachHost, useHostKeyIfAny, useHosts } from './host-scope'
+import type { CoreState } from './host-store'
 import { coreOf } from './hosts'
 import type { HostKey } from '../../shared/backend-location'
 import { createPerHostStore } from './per-host-store'
@@ -150,8 +152,25 @@ function resources(rpc: RpcConnection): PetResourceCache {
   return cache
 }
 
+// Whose copy of a pet is drawn: that of the host around it, and for the window's own pet the first host
+// that has it.
+function usePetHost(id: string): HostKey | null {
+  const scoped = useHostKeyIfAny()
+  const libraries = useEachHost(usePetLibraryStore.of, petState)
+  const connections = useHosts(connectionTo)
+  useEffect(() => {
+    const stops = connections.filter(({ host, value }) => (scoped === null || host === scoped) && value?.features.includes('pets')).flatMap(({ host, value }) => value ? [follow(host, value)] : [])
+    return () => stops.forEach((stop) => stop())
+  }, [connections, scoped])
+  return scoped ?? libraries.find(({ value }) => value.installed.some((pet) => pet.id === id))?.host ?? libraries[0]?.host ?? null
+}
+const petState = (s: { state: PetLibraryState }) => s.state
+const connectionTo = (s: CoreState) => s.rpc
+
 export function usePetResource(id: string, disabled = false): PetResource {
-  const { state } = usePetLibrary(), rpc = useCore((s) => s.rpc)
+  const host = usePetHost(id)
+  const useLibrary = usePetLibraryStore.of(host), useHostStore = coreOf(host)
+  const state = useLibrary(petState), rpc = useHostStore(connectionTo)
   const installed = state.installed.find((p) => p.id === id)
   const hasInstalled = Boolean(installed)
   const versionKey = installed ? `${installed.version}:${installed.installedAt ?? 0}` : ''

@@ -4,10 +4,10 @@ import { setSettingsOpen, useWindow } from './window-store'
 import { setPreference, usePreferences } from './preferences'
 import { unseenConversations } from './attention'
 import type { PetWindowConfig } from '../../shared/desktop-pet'
-import { coreOf } from './hosts'
-import type { HostKey } from '../../shared/backend-location'
+import { hostForNew, hostWithProject } from './front-host'
+import { coreOf, followCores, hostKeys } from './hosts'
 
-export function startDesktopPetHost(host: HostKey): () => void {
+export function startDesktopPetHost(): () => void {
   if (!canShowDesktopPet()) return () => {}
   let stopped = false
   let sent = ''
@@ -24,7 +24,7 @@ export function startDesktopPetHost(host: HostKey): () => void {
   }
   const attention = () => {
     if (usePreferences.getState().petMode !== 'desktop') { attentionKey = null; return }
-    const unseen = unseenConversations(coreOf(host).getState())
+    const unseen = hostKeys().flatMap((host) => unseenConversations(coreOf(host).getState()))
     const key = unseen.join('\n')
     if (key === attentionKey) return
     attentionKey = key
@@ -33,7 +33,7 @@ export function startDesktopPetHost(host: HostKey): () => void {
   const viewing = () => {
     if (usePreferences.getState().petMode !== 'desktop') { viewingKey = null; return }
     const focused = typeof document !== 'undefined' && typeof document.hasFocus === 'function' ? document.hasFocus() : false
-    const ids = focused ? [...visibleConversationIds(useWindow.getState(), coreOf(host).getState())] : []
+    const ids = focused ? [...new Set(hostKeys().flatMap((host) => [...visibleConversationIds(useWindow.getState(), coreOf(host).getState())]))] : []
     const key = ids.join('\n')
     if (key === viewingKey) return
     viewingKey = key
@@ -59,10 +59,10 @@ export function startDesktopPetHost(host: HostKey): () => void {
       if (next.petMode !== prev.petMode) { attention(); viewing() }
       else if (next.splitPanes !== prev.splitPanes) viewing()
     }),
-    coreOf(host).subscribe((next, prev) => {
+    followCores((_host, next, prev) => {
       if (next.conversations !== prev.conversations || next.tasks !== prev.tasks || next.unseen !== prev.unseen || next.squadRuns !== prev.squadRuns) attention()
       if (next.tasks !== prev.tasks || next.conversations !== prev.conversations) viewing()
-    }),
+    }, () => { attention(); viewing() }),
     useWindow.subscribe((next, prev) => {
       if (
         next.section !== prev.section ||
@@ -86,8 +86,9 @@ export function startDesktopPetHost(host: HostKey): () => void {
       if (action.kind === 'open-target') {
         if (action.target.kind === 'task') selectTask(action.target.id)
         else openConversationTarget(action.target.id)
-      } else if (action.kind === 'new-conversation') openConversationDraft(host, action.projectPath ? [action.projectPath] : undefined)
+      } else if (action.kind === 'new-conversation') openConversationDraft(action.projectPath ? hostWithProject(action.projectPath) : hostForNew(), action.projectPath ? [action.projectPath] : undefined)
       else if (action.kind === 'pick-project-new-conversation') {
+        const host = hostForNew()
         void pickFolder(host).then((picked) => { if (!stopped && picked) openConversationDraft(host, [picked]) }).catch(() => {})
       } else if (action.kind === 'open-settings') setSettingsOpen(true, action.section)
     })

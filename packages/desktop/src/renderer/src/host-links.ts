@@ -1,0 +1,60 @@
+import { useSyncExternalStore } from 'react'
+import { create } from 'zustand'
+import type { HostKey } from '../../shared/backend-location'
+import type { CoreState } from './host-store'
+import { watchHosts } from './desktop-bridge'
+import { coreOf, hostKeys } from './hosts'
+import { subscribeCores } from './host-scope'
+import { t } from './i18n'
+
+// How main stands with a host, as it last told: `interrupted` was up and is being reached for again,
+// `failed` did not start, `off` is one the user does not want connected.
+export type HostLink = { key: HostKey; name: string | null; state: 'off' | 'starting' | 'up' | 'interrupted' | 'failed' }
+
+export const useHostLinks = create<Partial<Record<HostKey, HostLink>>>()(() => ({}))
+
+export function tellHostLinks(links: readonly HostLink[]): void {
+  useHostLinks.setState(Object.fromEntries(links.map((link) => [link.key, link])), true)
+}
+
+// Main's word on them, for as long as the window is there.
+export const startHostLinks = (): (() => void) => watchHosts(tellHostLinks)
+
+// Where it is reached, in full.
+function hostAddress(host: HostKey): string {
+  return host === 'local' ? t('HostMark.thisComputer') : host.slice(host.indexOf(':') + 1)
+}
+
+// `dev@box.example.com` is known as box; an address of numbers says nothing cut short.
+function machine(host: HostKey): string {
+  if (!host.startsWith('ssh:')) return hostAddress(host)
+  const destination = hostAddress(host)
+  const name = destination.slice(destination.lastIndexOf('@') + 1)
+  return /^[\d.:[\]]+$/.test(name) ? name : name.split('.')[0] ?? name
+}
+
+// What a host goes by where there is little room: the user's name for it, else its machine's, unless
+// another host here goes by that too.
+export function hostName(host: HostKey): string {
+  const named = useHostLinks.getState()[host]?.name
+  if (named) return named
+  const short = machine(host)
+  return hostKeys().some((other) => other !== host && machine(other) === short) ? hostAddress(host) : short
+}
+
+// What went wrong, on which machine where there are several.
+export const onHost = (host: HostKey | null, text: string): string => host !== null && severalHosts() ? t('HostMark.of', { text, host: hostName(host) }) : text
+
+// A host that said what it has and is out of reach now. Until it answers again its rows and pages are
+// what it last said.
+export function hostInterrupted(state: CoreState, link: HostLink | undefined): boolean {
+  return state.attentionSummaryMode !== null && (state.rpc === null || link?.state === 'interrupted')
+}
+
+// Whether there is more than one host to tell apart: those that have said what they have. One the user
+// switched on and that never answered has no rows to be marked.
+export function severalHosts(): boolean {
+  return hostKeys().filter((host) => coreOf(host).getState().attentionSummaryMode !== null).length > 1
+}
+
+export const useSeveralHosts = (): boolean => useSyncExternalStore(subscribeCores, severalHosts, severalHosts)

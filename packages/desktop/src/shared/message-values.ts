@@ -8043,4 +8043,6 @@ export interface MessageValues {
   "WebPage.scanExpired": NoValues
   "WebPage.scanAgain": NoValues
   "WebPage.orLink": NoValues
+  "HostMark.thisComputer": NoValues
+  "HostMark.of": { text: unknown; host: unknown }
 }

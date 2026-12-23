@@ -4,8 +4,11 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { create } from 'zustand'
 import type { AgentKind, ChatItem, Conversation, Squad, Task } from '@antumi/protocol'
 import { pathShortener } from '../chat-state'
-import { useWatchedChat } from '../chat-watch'
-import { useCore, useHostKey } from '../core-store'
+import { useWatchedChatOf } from '../chat-watch'
+import { useHostOf } from '../front-host'
+import { HostScope } from '../host-scope'
+import { hostOf } from '../hosts'
+import { useMerged } from '../merged-hosts'
 import type { HostKey } from '../../../shared/backend-location'
 import { dismissError, useWindow } from '../window-store'
 import { layoutRequestPopup, onRequestPopupAttention, onRequestPopupGeometry, onRequestPopupWanted, openFromRequestPopup, setRequestPopupComposing, setRequestPopupInteractive, type PopupGeometry } from '../desktop-bridge'
@@ -88,7 +91,6 @@ export function popupSurface(host: HostKey, entry: PopupEntry, conversation: Con
 // one side and what waits on the other, and opens under the pointer: on the card when something
 // waits, else on the agents at work.
 export function RequestPopup() {
-  const host = useHostKey()
   useLocale((state) => state.language)
   const wanted = useWanted()
   const island = useGeometry((s) => s.island)
@@ -99,10 +101,10 @@ export function RequestPopup() {
   const [focused, setFocused] = useState(false)
   const [closed, setClosed] = useState(NONE_CLOSED)
   const [picked, setPicked] = useState<string | null>(null)
-  const tasks = useCore((s) => s.tasks)
-  const conversations = useCore((s) => s.conversations)
-  const squads = useCore((s) => s.squads)
-  const squadRuns = useCore((s) => s.squadRuns)
+  const tasks = useMerged((s) => s.tasks)
+  const conversations = useMerged((s) => s.conversations)
+  const squads = useMerged((s) => s.squads)
+  const squadRuns = useMerged((s) => s.squadRuns)
   const error = useWindow((s) => s.error)
   const fontSize = usePreferences((s) => s.chatFontSize)
   const queue = useMemo(() => popupQueue({ tasks, conversations, squadRuns }, closed), [tasks, conversations, squadRuns, closed, getLanguage()])
@@ -112,7 +114,9 @@ export function RequestPopup() {
   // Keep the selected request mounted when folded so its unfinished answer survives Escape.
   const entry = queue[at]
   const conversation = entry ? conversations[entry.conversationId] : undefined
-  const items = useWatchedChat(entry?.conversationId ?? null)
+  // The queue is of every host; the request on show is answered on its own.
+  const host = useHostOf(entry?.conversationId ?? null)
+  const items = useWatchedChatOf(host, entry?.conversationId ?? null)
   const pending = useMemo(
     () => items.filter((item): item is RequestItem => (item.kind === 'approval' || item.kind === 'question') && item.resolution === null),
     [items, getLanguage()]
@@ -249,13 +253,14 @@ export function RequestPopup() {
   }
   const open = (target: ActionableTarget) => {
     collapse()
-    openFromRequestPopup(host, target)
+    openFromRequestPopup(hostOf(target.id) ?? host, target)
   }
   const step = (by: number) => setPicked(queue[(at + by + queue.length) % queue.length]?.conversationId ?? null)
   return (
     <div ref={frame} className="request-popup-frame" data-expanded={expanded}>
       <div ref={card} className="island">
         {entry && conversation && surface && (
+          <HostScope host={host}>
           <section key={entry.conversationId} className="chat-view request-popup" hidden={!active} data-font-size={fontSize} aria-label={t('ChatDock.requestsAwaitingYourResponse')}>
             <header className="request-popup-header">
               <span className="request-popup-label" role="img" aria-label={popupLabel(entry.request)} title={popupLabel(entry.request)}>{KIND_ICON[popupKind(entry.request)]}</span>
@@ -283,10 +288,11 @@ export function RequestPopup() {
               </ChatPaths.Provider>
             </ChatSurfaceContext.Provider>
           </section>
+          </HostScope>
         )}
         {present && !active && (expanded
           ? <Activity entries={activity} onOpen={open} />
-          : <Compact waiting={queue.length} activity={activity} agents={marks} />)}
+          : <Compact host={host} waiting={queue.length} activity={activity} agents={marks} />)}
       </div>
     </div>
   )
@@ -295,8 +301,7 @@ export function RequestPopup() {
 // The island folded: the agents' marks on one side of the notch, and on the other what waits on
 // the user, else the replies not looked at, else how many are at work. With nothing to say it
 // is the notch's size, and shows as nothing until pointed at.
-function Compact({ waiting, activity, agents }: { waiting: number; activity: readonly ActivityEntry[]; agents: readonly AgentKind[] }) {
-  const host = useHostKey()
+function Compact({ host, waiting, activity, agents }: { host: HostKey; waiting: number; activity: readonly ActivityEntry[]; agents: readonly AgentKind[] }) {
   const notch = useGeometry((s) => s.notch)
   const replied = activity.filter((entry) => entry.state === 'replied').length
   const running = activity.length - replied

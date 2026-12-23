@@ -6,6 +6,8 @@ import { showFilesPanel } from './core-store'
 import { useWindow } from './window-store'
 import { FilesSnapshot, PanelCommand, panelKindFromHash, type PanelHandoff, type PanelKind } from '../../shared/panel-window'
 import { panelContext } from './panel-window-context'
+import { frontHost } from './front-host'
+import { hostOf } from './hosts'
 import type { HostKey } from '../../shared/backend-location'
 
 export function thisPanelKind(): PanelKind | null {
@@ -51,6 +53,13 @@ function focusAddress(): void {
     else if (tries > 0) setTimeout(() => focus(tries - 1), 50)
   }
   focus(20)
+}
+
+// Whose files, tabs or repository main's window speaks of: the conversation's it names, else the host in
+// front there, which this window knows by the same selection.
+function hostTold(command: PanelCommand): HostKey {
+  const conversation = 'scope' in command ? command.scope?.conversationId : command.type === 'focus-conversation' ? command.conversationId : command.type === 'select-terminal' ? command.id : null
+  return hostOf(conversation) ?? frontHost()
 }
 
 function apply(host: HostKey, command: PanelCommand): void {
@@ -107,14 +116,14 @@ function apply(host: HostKey, command: PanelCommand): void {
 
 // Commands from the main window. Registered before the first paint, so the opening snapshot is not
 // missed, and followed once it is known which host the panel is of.
-export function startPanelWindowPage(known: Promise<HostKey>): void {
+export function startPanelWindowPage(known: Promise<unknown>): void {
   if (!thisPanelKind()) return
   document.documentElement.dataset.window = 'panel'
   onPanelCommand((raw) => {
     const parsed = PanelCommand.safeParse(raw)
-    if (parsed.success) void known.then((host) => apply(host, parsed.data))
+    if (parsed.success) void known.then(() => apply(hostTold(parsed.data), parsed.data))
   })
-  onPanelRequestClose(() => void known.then(hideThisPanel))
+  onPanelRequestClose(() => void known.then(() => hideThisPanel(frontHost())))
 }
 
 export function quoteFromPanel(conversationId: string, text: string, note?: string): Promise<boolean> {

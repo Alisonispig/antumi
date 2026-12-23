@@ -138,6 +138,10 @@ export type WindowState = {
   saveDiscussionPresetTarget: Discussion | null
   // The last failure to tell the user of, from whatever core: the window has one place to say it.
   error: string | null
+  // The host last in front, which the bars go on speaking of while nothing is (front-host.ts).
+  lastHost: HostKey | null
+  // The host whose agents, routines, worktrees and settings the pages of those show.
+  configurationHost: HostKey | null
 }
 
 export const useWindow = create<WindowState>()(() => ({
@@ -211,7 +215,9 @@ export const useWindow = create<WindowState>()(() => ({
   search: null,
   usageCardAgent: null,
   saveDiscussionPresetTarget: null,
-  error: null
+  error: null,
+  lastHost: null,
+  configurationHost: null
 }))
 
 // --- Pages, and what is selected on them ---
@@ -676,6 +682,8 @@ export function renameWindowHost(from: HostKey, to: HostKey): void {
     panelWindowHosts: values(s.panelWindowHosts),
     pluginPanelHosts: values(s.pluginPanelHosts),
     conversationDraftHost: s.conversationDraftHost === from ? to : s.conversationDraftHost,
-    newTaskHost: s.newTaskHost === from ? to : s.newTaskHost
+    newTaskHost: s.newTaskHost === from ? to : s.newTaskHost,
+    lastHost: s.lastHost === from ? to : s.lastHost,
+    configurationHost: s.configurationHost === from ? to : s.configurationHost
   }))
 }

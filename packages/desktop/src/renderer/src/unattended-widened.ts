@@ -7,9 +7,9 @@ import type { HostKey } from '../../shared/backend-location'
 // A home that kept runs nobody watches careful is told, once, that core allows them everything now
 // (ChatSettings.unattendedWidened). Put off, or pushed aside by another question, it is told again
 // the next time the app starts.
-export function startUnattendedWidenedNotice(host: HostKey): void {
+export function startUnattendedWidenedNotice(host: HostKey): () => void {
   let asked = false
-  coreOf(host).subscribe((state) => {
+  return coreOf(host).subscribe((state) => {
     if (asked || state.chatSettings?.unattendedWidened !== true) return
     asked = true
     void askConfirm({

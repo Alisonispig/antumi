@@ -4,13 +4,14 @@ import type { PanelShortcutAction } from '../../shared/panel-shortcuts'
 import { ShortcutAction, SHORTCUTS, type ShortcutInput } from '../../shared/keyboard-shortcuts'
 import { closePanelWindow, focusPanelWindow, forwardPanelShortcut, onBrowserShortcut, sendPanelCommand, syncPanelShortcuts } from './desktop-bridge'
 import type { PanelKind } from '../../shared/panel-window'
-import { focusSplitPane, toggleSplit, toggleTerminalPanel, useHostKey } from './core-store'
+import { focusSplitPane, toggleSplit, toggleTerminalPanel } from './core-store'
 import { openSearch, openNewTask, setSettingsOpen, toggleBrowserPanel, toggleFilesPanel, toggleGitPanel, useWindow } from './window-store'
 import { toggleSidebar } from './components/WindowBrand'
 import { toggleHelper } from './helper-conversations'
 import { usePreferences } from './preferences'
 import { canUseVoiceBridge } from './voice/voice-bridge'
 import { isShortcut, recordingShortcut, SHORTCUT_PLATFORM, useShortcutLabel } from './keyboard-shortcuts'
+import { frontHost, hostForNew } from './front-host'
 import { coreOf } from './hosts'
 import type { HostKey } from '../../shared/backend-location'
 
@@ -73,7 +74,7 @@ function runAppShortcut(host: HostKey, action: ShortcutAction, addressFocused?: 
     browserKey(addressFocused)
   }
   else if (action === 'toggle-git') { if (state.rpc?.features.includes('git-projects')) toggleGitPanel(); else return false }
-  else if (action === 'new-task') openNewTask(host)
+  else if (action === 'new-task') openNewTask(hostForNew())
   else if (action === 'search') openSearch()
   else if (action === 'focus-left' || action === 'focus-right') return focusSplitPane(action === 'focus-left' ? 0 : 1)
   else if (action === 'toggle-split' && view.section === 'conversations') toggleSplit()
@@ -154,7 +155,6 @@ export function usePanelWindowShortcuts(kind: PanelKind): void {
 }
 
 export function usePanelShortcuts(): void {
-  const host = useHostKey()
   const settings = usePreferences((state) => state.panelShortcuts)
   useEffect(() => { syncPanelShortcuts(settings) }, [settings])
   useEffect(() => {
@@ -165,14 +165,14 @@ export function usePanelShortcuts(): void {
       if (!action) return
       const terminal = event.target instanceof Element && event.target.closest('.xterm') !== null
       if (terminal && event.ctrlKey && !event.metaKey && !event.shiftKey && /^[a-z]$/i.test(event.key)) return
-      if (!event.repeat && !runAppShortcut(host, action)) return
+      if (!event.repeat && !runAppShortcut(frontHost(), action)) return
       event.preventDefault()
       event.stopPropagation()
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [host])
+  }, [])
   useEffect(() => onBrowserShortcut((kind) => {
-    if (!recordingShortcut()) runAppShortcut(host, kind === 'settings' ? 'open-settings' : kind)
-  }), [host])
+    if (!recordingShortcut()) runAppShortcut(frontHost(), kind === 'settings' ? 'open-settings' : kind)
+  }), [])
 }

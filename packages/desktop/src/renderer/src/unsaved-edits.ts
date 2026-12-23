@@ -123,14 +123,15 @@ export function useTaskSaveState(taskId: string): SaveState | null {
 
 // Resends what is waiting for a host once its core is back, and every few seconds while it keeps
 // failing. An edit for a host this window does not show waits for one that does.
-export function startUnsavedEditRetries(host: HostKey): void {
+export function startUnsavedEditRetries(host: HostKey): () => void {
   useUnsavedEdits.setState(({ edits }) => Object.values(edits).some((edit) => !edit.host)
     ? { edits: Object.fromEntries(Object.entries(edits).map(([key, edit]) => [key, edit.host ? edit : { ...edit, host }])) } : {})
   const retry = (which: (key: string) => boolean = () => true) => Object.entries(useUnsavedEdits.getState().edits)
     .forEach(([key, edit]) => { if (edit.host === host && which(key)) void send(key) })
-  coreOf(host).subscribe((next, previous) => {
+  const offCore = coreOf(host).subscribe((next, previous) => {
     if (next.rpc && next.rpc !== previous.rpc) retry()
   })
-  setInterval(() => retry((key) => useUnsavedEdits.getState().states[key] !== 'saving'), RETRY_MS)
+  const timer = setInterval(() => retry((key) => useUnsavedEdits.getState().states[key] !== 'saving'), RETRY_MS)
   retry()
+  return () => { offCore(); clearInterval(timer) }
 }

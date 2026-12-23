@@ -20,54 +20,90 @@ import { scheduleNoticesBetween } from './schedules'
 import { activeInboxes } from './source-inboxes'
 import { REWORK_TOLD_MAX, untoldReworkNotices } from './source-automation'
 import { expiredQuestion, noticeTarget, runNotice, runStopNotice } from './source-run-stop'
-import { coreOf } from './hosts'
+import { rememberConfigurationHost } from './front-host'
+import { onHost } from './host-links'
+import { coreOf, followCores, hostKeys } from './hosts'
 import type { HostKey } from '../../shared/backend-location'
 
-// Tells the user what happened while they were away: a system notification when the window is
-// not in front, and the count of what waits on them on the dock icon; an agent held up on them,
-// on the card at the top of the screen (request-popup.ts) when that is on. Reads the store from
-// outside React, so a change is told of once however many views show it.
-export function startNotifications(host: HostKey): void {
-  startRequestPopup(host)
-  // Where a notification click leads. A notification from a backend this window was not on hands
-  // its target over when the window gets there, so the same opening serves both.
-  const openTarget = (target: Notice['target']): void => {
-    if (target.kind === 'none') return
-    // A task from a backend the window was not on may have gone by the time it gets there.
-    if (target.kind === 'task' && !coreOf(host).getState().tasks[target.id]) return
-    if (target.kind === 'task') selectTask(target.id)
-    else if (target.kind === 'pullRequest') { selectTask(target.taskId); setInspectorOpen(true); setTaskInspectorTab('pullRequest') }
-    else if (target.kind === 'conversation') openConversationTarget(target.id)
-    else if (target.kind === 'providers') setSettingsOpen(true, 'model-providers')
-    else if (target.kind === 'usage') openUsageCard(host, target.agent)
-    else if (target.kind === 'inbox') {
-      setInboxOpen(true)
-      setInboxTab(host, target.key)
-    } else setRoutinesOpen(true, 'routines')
+// Where a notification click leads.
+function openTarget(host: HostKey, target: Notice['target']): void {
+  if (target.kind === 'none') return
+  // A task from a backend the window was not on may have gone by the time it gets there.
+  if (target.kind === 'task' && !coreOf(host).getState().tasks[target.id]) return
+  if (target.kind === 'task') selectTask(target.id)
+  else if (target.kind === 'pullRequest') { selectTask(target.taskId); setInspectorOpen(true); setTaskInspectorTab('pullRequest') }
+  else if (target.kind === 'conversation') openConversationTarget(target.id)
+  else if (target.kind === 'providers') {
+    setSettingsOpen(true, 'model-providers')
+    rememberConfigurationHost(host)
+  } else if (target.kind === 'usage') openUsageCard(host, target.agent)
+  else if (target.kind === 'inbox') {
+    setInboxOpen(true)
+    setInboxTab(host, target.key)
+  } else {
+    setRoutinesOpen(true, 'routines')
+    rememberConfigurationHost(host)
   }
-  // The switch already restarted the app; the target is waiting in main once core answers.
+}
+
+// What the window does once for all its hosts: the count on the dock, the card of requests, and where
+// a click on a notification leads.
+export function startWindowNotifications(): void {
+  startRequestPopup()
+  // The app was brought up for something, waiting in main until core answers.
   let pendingTaken = false
-  coreOf(host).subscribe((next) => {
+  followCores((host, next) => {
     if (pendingTaken || next.connection !== 'connected') return
     pendingTaken = true
-    void takePendingOpen().then((target) => { if (target) openTarget(target) })
+    void takePendingOpen().then((target) => { if (target) openTarget(host, target) })
   })
   if (!canNotify()) return
-  const tell = (notice: Notice) => notify(host, notice)
+  startBadge()
+  onNotificationClick(openTarget)
+  // A notification from the backend left behind: bring the window there only once the user agrees,
+  // as a switch from the picker does. The target rides the restart that follows.
+  onWatchedNotificationClick(({ location, target }) => {
+    void (async () => {
+      if (!await confirmSwitch(location, useBackendLocation.getState().state ?? undefined)) return
+      await setBackendLocation(location, target)
+    })()
+  })
+}
+
+// What waits on every host together. Each host's own count is kept, so a change on one goes over no
+// other's conversations.
+export function startBadge(): () => void {
+  const counts = new Map<HostKey, number>()
+  let shown = -1
+  const show = () => {
+    const sum = hostKeys().reduce((total, host) => total + (counts.get(host) ?? 0), 0)
+    if (sum === shown) return
+    shown = sum
+    setBadge(sum)
+  }
+  return followCores((host, next, prev) => {
+    if (next.conversations === prev.conversations && next.tasks === prev.tasks && next.unseen === prev.unseen && next.routines === prev.routines && next.squadRuns === prev.squadRuns) return
+    counts.set(host, attentionCount(next))
+    show()
+  }, () => {
+    for (const host of [...counts.keys()]) if (!hostKeys().includes(host)) counts.delete(host)
+    if (shown !== -1) show()
+  })
+}
+
+// Tells the user what happened on a host while they were away: a system notification when the window
+// is not in front; an agent held up on them, on the card at the top of the screen (request-popup.ts)
+// when that is on. Reads the store from outside React, so a change is told of once however many views
+// show it.
+export function startNotifications(host: HostKey): () => void {
+  if (!canNotify()) return () => {}
+  const tell = (notice: Notice) => tellOf(host, notice)
   const toldTurns = new Set<string>()
   const toldFailures = new Set<string>()
   const toldStops = new Set<string>()
   let prev = coreOf(host).getState()
   if (prev.connection === 'connected') startReworkTold(host)
-  let badge = -1
-  coreOf(host).subscribe((next) => {
-    if (next.conversations !== prev.conversations || next.tasks !== prev.tasks || next.unseen !== prev.unseen || next.routines !== prev.routines || next.squadRuns !== prev.squadRuns) {
-      const count = attentionCount(next)
-      if (count !== badge) {
-        badge = count
-        setBadge(count)
-      }
-    }
+  return coreOf(host).subscribe((next) => {
     const away = usePreferences.getState().notifications && !document.hasFocus()
     if (away && next.quotaAlert && next.quotaAlert !== prev.quotaAlert && usePreferences.getState().quotaAdvice) {
       const alert = next.quotaAlert
@@ -130,15 +166,11 @@ export function startNotifications(host: HostKey): void {
     }
     prev = next
   })
-  onNotificationClick((clicked, target) => { if (clicked === host) openTarget(target) })
-  // A notification from the backend left behind: bring the window there only once the user agrees,
-  // as a switch from the picker does. The target rides the restart that follows.
-  onWatchedNotificationClick(({ location, target }) => {
-    void (async () => {
-      if (!await confirmSwitch(location, useBackendLocation.getState().state ?? undefined)) return
-      await setBackendLocation(location, target)
-    })()
-  })
+}
+
+// Which machine it happened on is news only where there are several.
+function tellOf(host: HostKey, notice: Notice): void {
+  notify(host, { ...notice, title: onHost(host, notice.title) })
 }
 
 // The quota advice already told of, kept across restarts so a relaunch does not tell it again.
@@ -161,7 +193,7 @@ function tellRework(host: HostKey, runs: readonly AutoInvestigationRun[]): void 
   if (untold.length === 0) return
   for (const notice of untold) {
     const run = runs.find((each) => notice.key.startsWith(`${each.id}:`))
-    if (run) notify(host, { title: notice.title, body: notice.body, target: noticeTarget(run) })
+    if (run) tellOf(host, { title: notice.title, body: notice.body, target: noticeTarget(run) })
   }
   setHostPreference(host, 'reworkTold', { since: told.since, keys: [...told.keys, ...untold.map((notice) => notice.key)].slice(-REWORK_TOLD_MAX) })
 }
@@ -189,26 +221,36 @@ export function desktopPetHandlesPermissions(): boolean {
 // setting is turned off; main puts it away when the window is back in front. Kept always, main
 // holds the island up by itself and the card only expands it; the island hears from here which
 // replies the user has not looked at, since only this window knows what it showed them.
-function startRequestPopup(host: HostKey): void {
+function startRequestPopup(): void {
   if (!canShowRequestPopup()) return
   const tell = (island: Preferences['island']) => setRequestPopupMode(island === 'always' ? 'always' : 'requests')
   tell(usePreferences.getState().island)
   let told = ''
-  const tellUnseen = (s: Parameters<typeof unseenConversations>[0]) => {
-    const unseen = unseenConversations(s)
+  const unseenOf = new Map<HostKey, string[]>()
+  const tellUnseen = () => {
+    const unseen = hostKeys().flatMap((host) => unseenOf.get(host) ?? [])
     const key = unseen.join('\n')
     if (key === told) return
     told = key
     tellRequestPopupAttention(unseen)
   }
-  tellUnseen(coreOf(host).getState())
-  coreOf(host).subscribe((next, prev) => {
+  const readUnseen = (host: HostKey, s: CoreState) => { unseenOf.set(host, unseenConversations(s)) }
+  const readAll = () => {
+    unseenOf.clear()
+    for (const host of hostKeys()) readUnseen(host, coreOf(host).getState())
+    tellUnseen()
+  }
+  readAll()
+  followCores((host, next, prev) => {
     if ((next.conversations !== prev.conversations || next.squadRuns !== prev.squadRuns) && popupOn() && !document.hasFocus()
       && (newlyWaiting(prev.conversations, next.conversations) || newSquadQuestions(prev, next).length > 0)) {
       if (!desktopPetHandlesPermissions()) wantRequestPopup(true)
     }
-    if (next.conversations !== prev.conversations || next.unseen !== prev.unseen || next.tasks !== prev.tasks || next.squadRuns !== prev.squadRuns) tellUnseen(next)
-  })
+    if (next.conversations !== prev.conversations || next.unseen !== prev.unseen || next.tasks !== prev.tasks || next.squadRuns !== prev.squadRuns) {
+      readUnseen(host, next)
+      tellUnseen()
+    }
+  }, readAll)
   usePreferences.subscribe((next, prev) => {
     if (next.island === prev.island) return
     tell(next.island)

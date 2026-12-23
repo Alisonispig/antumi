@@ -2,6 +2,8 @@ import { AgentsView } from './components/AgentProfiles'
 import { t, useLocale } from './i18n'
 import { useEffect } from 'react'
 import { selectTask, useCore, useSplitPanes } from './core-store'
+import { BesideScope, ConfigurationScope, EachHost, FrontScope, ItemScope, OpenedScope } from './components/HostScopes'
+import { useEachHost } from './host-scope'
 import { conversationDraftKey, maximizedUtilityPanel, setSettingsOpen, useWindow } from './window-store'
 import { NewTaskDialog } from './components/NewTaskDialog'
 import { SettingsPage } from './components/SettingsPage'
@@ -49,7 +51,7 @@ import { ErrorToast } from './components/ErrorToast'
 import { FeatureTour } from './components/FeatureTour'
 import { PluginCommandNotice } from './components/PluginCommandNotice'
 import { TaskLaunchDialog } from './components/TaskLaunchDialog'
-import { useHostPreferences } from './host-preferences'
+import { useHostPreferences, type HostPreferences } from './host-preferences'
 import { usePreferences } from './preferences'
 import { usePortPolling } from './port-state'
 import { useUpdateFeed } from './update-state'
@@ -72,14 +74,31 @@ function leavesTask(event: KeyboardEvent): boolean {
   return !typing && !modalOverlayOpen()
 }
 
+const projectNames = (state: HostPreferences) => state.projectNames
+
+// What is asked of every host for as long as it is here.
+function HostUpkeep() {
+  useMaintenancePolling()
+  return null
+}
+
+// What is asked of the host the bars speak of.
+function FrontUpkeep() {
+  usePortPolling()
+  useFirstRunSetup()
+  return null
+}
+
+function SignIn() {
+  return useCore((s) => s.login !== null) ? <SourceLoginDialog /> : null
+}
+
 export function App() {
   usePanelShortcuts()
   useLocale((state) => state.language)
   // projectName reads them outside React, as t reads the language.
-  useHostPreferences((state) => state.projectNames)
-  usePortPolling()
+  useEachHost(useHostPreferences.of, projectNames)
   useUpdateFeed()
-  useMaintenancePolling()
   useBackendLocationFeed()
   useStaleDaemonFeed()
   const selectedId = useWindow((s) => s.selectedId)
@@ -98,6 +117,8 @@ export function App() {
   const saveDiscussionPresetTarget = useWindow((s) => s.saveDiscussionPresetTarget)
   const view = useWindow((s) => s.view)
   const error = useWindow((s) => s.error)
+  const newTaskHost = useWindow((s) => s.newTaskHost)
+  const draftHost = useWindow((s) => s.conversationDraftHost)
   const newTaskOpen = useWindow((s) => s.newTaskOpen)
   const taskLaunchId = useWindow((s) => s.taskLaunchId)
   const settingsOpen = useWindow((s) => s.settingsOpen)
@@ -106,9 +127,7 @@ export function App() {
   const routinesOpen = useWindow((s) => s.routinesOpen)
   const overviewOpen = useWindow((s) => s.overviewOpen)
   const guideOpen = useWindow((s) => s.guideOpen)
-  useFirstRunSetup()
   const inboxOpen = useWindow((s) => s.inboxOpen)
-  const loginOpen = useCore((s) => s.login !== null)
   const terminalPanelOpen = useWindow((s) => s.terminalPanelOpen)
   const browserPanelOpen = useWindow((s) => s.browserPanelOpen)
   const portsPanelOpen = useWindow((s) => s.portsPanelOpen)
@@ -155,7 +174,7 @@ export function App() {
     <div className="app" data-framed={framed || undefined} style={{ '--sidebar-navigation-width': `${menuCollapsed ? COLLAPSED_NAVIGATION_WIDTH : 0}px` }}>
       <main className="workspace" data-utility-maximized={maximizedUtility}>
         {settingsOpen ? (
-          <SettingsPage />
+          <ConfigurationScope><SettingsPage /></ConfigurationScope>
         ) : (
           <>
             <Sidebar>
@@ -167,76 +186,76 @@ export function App() {
                 <PluginPageEntries />
                 <SquadsEntry />
               </>}
-              <EnvironmentNotice />
+              <EachHost><EnvironmentNotice /></EachHost>
               <BackendLocationNotice />
-              <StaleDaemonNotice />
+              <FrontScope><StaleDaemonNotice /></FrontScope>
               {!menuCollapsed && <SidebarTasks />}
-              <ConversationList />
+              <FrontScope><ConversationList /></FrontScope>
             </Sidebar>
             {overviewOpen ? (
-              guideOpen ? <GuideView /> : <OverviewView />
+              guideOpen ? <FrontScope><GuideView /></FrontScope> : <OverviewView />
             ) : inboxOpen ? (
-              <SourceInboxView />
+              <FrontScope><SourceInboxView /></FrontScope>
             ) : worktreesOpen ? (
-              <WorktreeManager />
+              <ConfigurationScope><WorktreeManager /></ConfigurationScope>
             ) : routinesOpen ? (
-              <RoutinesView />
+              <ConfigurationScope><RoutinesView /></ConfigurationScope>
             ) : section === 'squads' ? (
-              <AgentsView />
+              <ConfigurationScope><AgentsView /></ConfigurationScope>
             ) : section === 'plugin' ? (
               // Drawn by PluginPageStack below, which keeps it loaded across these switches.
               pluginPage ? null :
                 <section className="detail-empty"><div className="detail-empty-body">{t('App.chooseOrCreateAConversation')}</div></section>
             ) : section === 'discussions' ? (
-              selectedDiscussionId ? <DiscussionView key={selectedDiscussionId} id={selectedDiscussionId} /> :
+              selectedDiscussionId ? <ItemScope id={selectedDiscussionId}><DiscussionView key={selectedDiscussionId} id={selectedDiscussionId} /></ItemScope> :
                 <section className="detail-empty"><div className="detail-empty-body">{t('App.chooseOrCreateAGroupChat')}</div></section>
             ) : section === 'conversations' ? (
-              splitPanes && selectedConversationId ? <ConversationSplit panes={splitPanes} active={selectedConversationId} /> :
-              selectedConversationId ? <ConversationView key={selectedConversationId} id={selectedConversationId} /> :
+              splitPanes && selectedConversationId ? <BesideScope id={selectedConversationId}><ConversationSplit panes={splitPanes} active={selectedConversationId} /></BesideScope> :
+              selectedConversationId ? <ItemScope id={selectedConversationId}><ConversationView key={selectedConversationId} id={selectedConversationId} /></ItemScope> :
                 conversationDraft && draftMode === 'group' ? (
-                  <DiscussionDraft
+                  <OpenedScope host={draftHost}><DiscussionDraft
                     key={discussionDraftFrom ? `from:${discussionDraftFrom.discussion.id}` : discussionDraftPreset ? `preset:${discussionDraftPreset.key}` : 'blank'}
                     from={discussionDraftFrom?.discussion ?? null}
                     preset={discussionDraftPreset?.preset ?? null}
-                  />
+                  /></OpenedScope>
                 ) :
-                conversationDraft ? <ConversationDraft key={productHelpDraft ? 'antumi-help' : conversationDraftKey(draftProfileId, conversationDraftFrom)} /> :
+                conversationDraft ? <OpenedScope host={draftHost}><ConversationDraft key={productHelpDraft ? 'antumi-help' : conversationDraftKey(draftProfileId, conversationDraftFrom)} /></OpenedScope> :
                 <section className="detail-empty"><div className="detail-empty-body">{t('App.chooseOrCreateAConversation')}</div></section>
             ) : selectedId && view === 'chat' ? (
-              <TaskChat key={selectedId} taskId={selectedId} />
+              <ItemScope id={selectedId}><TaskChat key={selectedId} taskId={selectedId} /></ItemScope>
             ) : selectedId ? (
-              <TaskDetail key={selectedId} taskId={selectedId} />
+              <ItemScope id={selectedId}><TaskDetail key={selectedId} taskId={selectedId} /></ItemScope>
             ) : (
-              <TaskBoard />
+              <FrontScope><TaskBoard /></FrontScope>
             )}
           </>
         )}
         <PluginPageStack open={!settingsOpen && !overviewOpen && !inboxOpen && !worktreesOpen && !routinesOpen && section === 'plugin' ? pluginPage : null} />
         {(portsPanelOpen || browserPanelOpen || terminalPanelOpen || filesPanelOpen || gitPanelOpen || utilityPanelOrder.some(isPluginPanel)) && (
-          <UtilityPanelDock
+          <FrontScope><UtilityPanelDock
             open={{ browser: browserPanelOpen, terminal: terminalPanelOpen, ports: portsPanelOpen, files: filesPanelOpen, git: gitPanelOpen }}
             maximized={maximizedUtility}
             order={utilityPanelOrder}
-          />
+          /></FrontScope>
         )}
       </main>
-      <SetupGuide />
-      <ReleaseNotesDialog />
+      <EachHost><HostUpkeep /></EachHost>
+      <FrontScope><FrontUpkeep /><SetupGuide /></FrontScope>
+      <FrontScope><ReleaseNotesDialog /></FrontScope>
       {/* After the workspace: where drag regions overlap, the later one wins, and the sidebar and
           pane headers under it are drag regions. */}
-      {framed && <TitleBar />}
+      {framed && <FrontScope><TitleBar /></FrontScope>}
       {!settingsOpen && !maximizedUtility && <WindowBrand />}
-      <StatusBar panelsInTitleBar={framed} />
-      {search && <SearchPalette initial={search} />}
-      {newTaskOpen && <NewTaskDialog />}
-      {taskLaunchId && <TaskLaunchDialog key={taskLaunchId} taskId={taskLaunchId} />}
-      {saveDiscussionPresetTarget && <SaveDiscussionPresetDialog key={saveDiscussionPresetTarget.id} discussion={saveDiscussionPresetTarget} />}
-      {loginOpen && <SourceLoginDialog />}
-      <ProjectTrustDialog />
+      <FrontScope><StatusBar panelsInTitleBar={framed} /></FrontScope>
+      {search && <FrontScope><SearchPalette initial={search} /></FrontScope>}
+      {newTaskOpen && <OpenedScope host={newTaskHost}><NewTaskDialog /></OpenedScope>}
+      {taskLaunchId && <ItemScope id={taskLaunchId}><TaskLaunchDialog key={taskLaunchId} taskId={taskLaunchId} /></ItemScope>}
+      {saveDiscussionPresetTarget && <ItemScope id={saveDiscussionPresetTarget.id}><SaveDiscussionPresetDialog key={saveDiscussionPresetTarget.id} discussion={saveDiscussionPresetTarget} /></ItemScope>}
+      <EachHost><SignIn /><ProjectTrustDialog /></EachHost>
       {error && !newTaskOpen && !taskLaunchId && !saveDiscussionPresetTarget && <ErrorToast message={error} />}
       <PluginCommandNotice />
       <BackendLocationOverlay />
-      <FeatureTour />
+      <FrontScope><FeatureTour /></FrontScope>
       {canShowPet() && <AppPet />}
       <AppDanmaku />
     </div>

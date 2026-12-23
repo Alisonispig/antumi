@@ -43,8 +43,8 @@ function follow(host: HostKey, rpc: RpcConnection, status: WebAccessStatus): voi
   void sendWebFiles(host, rpc)
 }
 
-export function startWebFiles(host: HostKey): void {
-  if (!window.antumi?.putWebFiles) return
+export function startWebFiles(host: HostKey): () => void {
+  if (!window.antumi?.putWebFiles) return () => {}
   let followed: RpcConnection | null = null
   const watch = (rpc: RpcConnection | null) => {
     if (rpc === followed) return
@@ -54,5 +54,5 @@ export function startWebFiles(host: HostKey): void {
     void rpc.call('web.status', {}).then((status) => follow(host, rpc, status), () => {})
   }
   watch(coreOf(host).getState().rpc)
-  coreOf(host).subscribe((next) => watch(next.rpc))
+  return coreOf(host).subscribe((next) => watch(next.rpc))
 }

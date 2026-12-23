@@ -2,6 +2,8 @@ import { useEffect } from 'react'
 import { create } from 'zustand'
 import { openTodoCount, type TodoGroup } from '@antumi/protocol'
 import { useCore, usePerform } from './core-store'
+import { useHosts } from './host-scope'
+import type { CoreState } from './host-store'
 
 // Each conversation's to-dos as core last told: read once a conversation's panel wants them, then
 // kept current by todos.changed.
@@ -11,6 +13,11 @@ const NONE: readonly TodoGroup[] = []
 
 export function receiveTodos(conversationId: string, groups: readonly TodoGroup[]): void {
   useTodoStore.setState({ [conversationId]: groups })
+}
+
+// Those of a host that leaves the window.
+export function forgetTodos(gone: (conversationId: string) => boolean): void {
+  useTodoStore.setState((s) => Object.fromEntries(Object.entries(s).filter(([id]) => !gone(id))), true)
 }
 
 export function getAllTodos(): Readonly<Record<string, readonly TodoGroup[]>> {
@@ -28,8 +35,11 @@ export function useAllTodos(): Readonly<Record<string, readonly TodoGroup[]>> {
   return useTodoStore((s) => s)
 }
 
+const overviewShown = (s: CoreState): boolean => (s.rpc?.features.includes('todo-overview') ?? false) && s.chatSettings?.userTodos !== false
+
+// On any host: each one's to-dos are read at connect only where it keeps them so.
 export function useTodoOverviewShown(): boolean {
-  return useCore((s) => (s.rpc?.features.includes('todo-overview') ?? false) && s.chatSettings?.userTodos !== false)
+  return useHosts(overviewShown).some(({ value }) => value)
 }
 
 // How many of a conversation's to-dos are not done, for a badge where the panel is closed.

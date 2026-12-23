@@ -8746,5 +8746,9 @@
     "scanExpired": "二维码已失效。",
     "scanAgain": "换一个二维码",
     "orLink": "或使用登录链接"
+  },
+  "HostMark": {
+    "thisComputer": "本机",
+    "of": "{text} · {host}"
   }
 }

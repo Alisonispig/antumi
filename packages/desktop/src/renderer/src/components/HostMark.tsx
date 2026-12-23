@@ -1,0 +1,36 @@
+import { PROJECT_COLORS, type ProjectColor } from '@antumi/protocol'
+import type { HostKey } from '../../../shared/backend-location'
+import { hostName, useHostLinks, useSeveralHosts } from '../host-links'
+import { useHostKey } from '../host-scope'
+import { hostKeys } from '../hosts'
+import { useLocale } from '../i18n'
+import { defaultProjectColor } from '../project-colors'
+import './host-mark.css'
+
+// A host keeps its colour as others come and go, unless one before it has the same.
+export function hostColor(host: HostKey): ProjectColor {
+  const taken = new Set<ProjectColor>()
+  for (const key of hostKeys()) {
+    const first = PROJECT_COLORS.indexOf(defaultProjectColor(key))
+    const free = PROJECT_COLORS.findIndex((_, step) => !taken.has(PROJECT_COLORS[(first + step) % PROJECT_COLORS.length] ?? 'blue'))
+    const color = PROJECT_COLORS[(first + Math.max(0, free)) % PROJECT_COLORS.length] ?? 'blue'
+    if (key === host) return color
+    taken.add(color)
+  }
+  return defaultProjectColor(host)
+}
+
+// Which computer something is on, in the line of what else is said of it. Only where there are
+// several: with one there is nothing to tell apart.
+export function HostMark({ host }: { host?: HostKey }) {
+  return useSeveralHosts() ? <Mark host={host} /> : null
+}
+
+function Mark({ host }: { host?: HostKey }) {
+  const scoped = useHostKey()
+  const shown = host ?? scoped
+  useHostLinks((links) => links[shown]?.name)
+  useLocale((state) => state.language)
+  const name = hostName(shown)
+  return <span className="host-mark" data-project-color={hostColor(shown)} title={name}><span className="host-mark-dot" aria-hidden="true" />{name}</span>
+}

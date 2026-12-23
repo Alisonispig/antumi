@@ -12,6 +12,7 @@ import { projectName } from '../project-names'
 import { popupKind, popupLabel, type PopupEntry, type PopupKind } from '../request-popup'
 import { ChatSurfaceContext, type ChatSurface } from './chat-surface'
 import { hasUnfinishedDependencies } from './task-plan-actions'
+import { ItemScope } from './HostScopes'
 import { PendingRequests } from './ChatDock'
 import { ChatRoots } from './ChatMarkdown'
 import type { RequestItem } from './ChatRequestCards'
@@ -56,19 +57,29 @@ function buildSurface(host: HostKey, entry: PopupEntry, conversation: Conversati
   }
 }
 
-export function PetPermissionBubble({
-  queue,
-  pickedId,
-  onPick,
-  onOpenTarget,
-  onDismiss
-}: {
+type BubbleProps = {
   queue: readonly PopupEntry[]
   pickedId: string | null
   onPick(conversationId: string): void
   onOpenTarget(target: ActionableTarget): void
   onDismiss(entry: PopupEntry): void
-}) {
+}
+
+const entryAt = (queue: readonly PopupEntry[], pickedId: string | null) => Math.max(0, queue.findIndex((each) => each.conversationId === pickedId))
+
+// The queue is of every host; the request on show is answered on its own.
+export function PetPermissionBubble(props: BubbleProps) {
+  const entry = props.queue[entryAt(props.queue, props.pickedId)]
+  return entry ? <ItemScope id={entry.conversationId}><PermissionCard {...props} /></ItemScope> : null
+}
+
+function PermissionCard({
+  queue,
+  pickedId,
+  onPick,
+  onOpenTarget,
+  onDismiss
+}: BubbleProps) {
   const host = useHostKey()
   const language = useLocale((s) => s.language)
   const conversations = useCore((s) => s.conversations)
@@ -77,7 +88,7 @@ export function PetPermissionBubble({
   const error = useWindow((s) => s.error)
   const fontSize = usePreferences((s) => s.chatFontSize)
 
-  const at = Math.max(0, queue.findIndex((each) => each.conversationId === pickedId))
+  const at = entryAt(queue, pickedId)
   const entry = queue[at]
   const conversation = entry ? conversations[entry.conversationId] : undefined
   const items = useWatchedChat(entry?.conversationId ?? null)

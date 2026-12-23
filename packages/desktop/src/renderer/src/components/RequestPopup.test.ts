@@ -41,7 +41,7 @@ vi.mock('../desktop-bridge', () => ({
 }))
 
 vi.mock('../chat-watch', () => ({
-  useWatchedChat: () => []
+  useWatchedChatOf: () => []
 }))
 
 const uuid = (n: number) => `${String(n).padStart(8, '0')}-0000-4000-8000-000000000000`

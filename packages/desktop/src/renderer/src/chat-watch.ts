@@ -2,7 +2,9 @@ import { useEffect } from 'react'
 import { create } from 'zustand'
 import type { ChatItem, RpcConnection } from '@antumi/protocol'
 import { dropChat, setChatPage, useChat, watchChatParams } from './chat-state'
-import { useCore } from './core-store'
+import type { HostKey } from '../../shared/backend-location'
+import { useHostKey } from './core-store'
+import { coreOf } from './hosts'
 
 const NO_ITEMS: readonly ChatItem[] = []
 
@@ -48,7 +50,13 @@ export function holdChat(rpc: Pick<RpcConnection, 'call' | 'features'>, id: stri
 // A chat's items while something shows a part of it (the island's card, a request panel), kept
 // current as the chat view keeps its own.
 export function useWatchedChat(conversationId: string | null): readonly ChatItem[] {
-  const rpc = useCore((s) => s.rpc)
+  return useWatchedChatOf(useHostKey(), conversationId)
+}
+
+// The same for what is drawn outside any host's scope, as the card that shows every host's requests.
+export function useWatchedChatOf(host: HostKey, conversationId: string | null): readonly ChatItem[] {
+  const useHostStore = coreOf(host)
+  const rpc = useHostStore((s) => s.rpc)
   useEffect(() => {
     if (!rpc || !conversationId) return
     return holdChat(rpc, conversationId)

@@ -8746,5 +8746,9 @@
     "scanExpired": "This code has expired.",
     "scanAgain": "Get a new code",
     "orLink": "or use a sign-in link"
+  },
+  "HostMark": {
+    "thisComputer": "This computer",
+    "of": "{text} · {host}"
   }
 }

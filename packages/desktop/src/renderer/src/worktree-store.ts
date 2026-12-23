@@ -1,7 +1,7 @@
 import type { ManagedWorktree, WorktreeCleanResult } from '@antumi/protocol'
 import { perform } from './core-store'
 import { useWindow } from './window-store'
-import { coreOf, perHost } from './hosts'
+import { coreOf, hostKeys, perHost } from './hosts'
 import type { HostKey } from '../../shared/backend-location'
 import { createPerHostStore } from './per-host-store'
 
@@ -15,7 +15,7 @@ const SETTLE_MS = 1500
 const REFRESH_MS = 5 * 60 * 1000
 
 // cleaning: cleans under way, each of which reads the list once at its end rather than after every worktree.
-const readsOf = perHost((): { pending: ReturnType<typeof setTimeout> | null; cleaning: number } => ({ pending: null, cleaning: 0 }))
+const readsOf = perHost((): { pending: ReturnType<typeof setTimeout> | null; cleaning: number } => ({ pending: null, cleaning: 0 }), ({ pending }) => { if (pending) clearTimeout(pending) })
 
 async function load(host: HostKey | null): Promise<void> {
   if (host === null || readsOf(host).cleaning > 0) return
@@ -31,7 +31,7 @@ async function load(host: HostKey | null): Promise<void> {
 }
 
 export function refreshWorktrees(host: HostKey | null, delay = SETTLE_MS): void {
-  if (host === null) return
+  if (host === null || !hostKeys().includes(host)) return
   const reads = readsOf(host)
   if (reads.pending) clearTimeout(reads.pending)
   reads.pending = setTimeout(() => {
@@ -42,8 +42,8 @@ export function refreshWorktrees(host: HostKey | null, delay = SETTLE_MS): void 
 
 // Reads the list on each connection and when core says it changed, when tasks change, when the
 // window comes back, and every few minutes.
-export function startWorktreeUpdates(host: HostKey): void {
-  coreOf(host).subscribe((state, previous) => {
+export function startWorktreeUpdates(host: HostKey): () => void {
+  const offCore = coreOf(host).subscribe((state, previous) => {
     if (state.rpc && state.rpc !== previous.rpc) {
       state.rpc.on('worktrees.changed', () => refreshWorktrees(host, 0))
       refreshWorktrees(host, 0)
@@ -51,8 +51,14 @@ export function startWorktreeUpdates(host: HostKey): void {
       refreshWorktrees(host)
     }
   })
-  window.addEventListener('focus', () => refreshWorktrees(host, 0))
-  setInterval(() => refreshWorktrees(host, 0), REFRESH_MS)
+  const refresh = () => refreshWorktrees(host, 0)
+  window.addEventListener('focus', refresh)
+  const timer = setInterval(refresh, REFRESH_MS)
+  return () => {
+    offCore()
+    window.removeEventListener('focus', refresh)
+    clearInterval(timer)
+  }
 }
 
 // Holds the list as it is while `run` cleans one worktree after another, then reads it.

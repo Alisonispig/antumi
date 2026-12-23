@@ -43,6 +43,12 @@ export class ImageCache {
     }
   }
 
+  // Lets go of all of them, shown or not: where they came from is gone.
+  clear(): void {
+    for (const { url } of this.entries.values()) void url.then((made) => made && this.revoke(made))
+    this.entries.clear()
+  }
+
   // How many URLs are held right now, for tests.
   get size(): number {
     return this.entries.size

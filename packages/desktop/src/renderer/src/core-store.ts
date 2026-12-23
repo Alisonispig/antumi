@@ -2,9 +2,12 @@ import type { AgentProfile, AutoInvestigationInfo, WorkbuddyPlugin } from '@antu
 import { mergeCliStatuses } from './agent-cli-state'
 import { getLanguage, t } from './i18n'
 import { accountsSupported, activeAccount, agentDescriptor, forChannels, isHelper, sourceRunStop, usageAccount, type AccountCheckin, type AccountCheckinClaim, type AccountCredits, type AccountKey, type AgentAccount, type AgentAccounts } from '@antumi/protocol'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import type { HostKey } from '../../shared/backend-location'
-import { useCore, useHostKey, useWindowAndCore } from './host-scope'
+import { shallow } from 'zustand/shallow'
+import { onHost } from './host-links'
+import { inOrder } from './merged-hosts'
+import { subscribeCores, useCore, useHostKey, useHosts, useWindowAndCore, useWorkedOut } from './host-scope'
 import { coreOf, hostKeys, hostOf } from './hosts'
 import type { AgentMemoryList, CoreState, LoginState } from './host-store'
 import {
@@ -96,8 +99,8 @@ import { accountName } from './agent-accounts'
 import { askProjectTrust } from './project-trust'
 import { receiveTodos } from './conversation-todos'
 import { asOffered, closePanelWindow, focusPanelWindow, sendPanelCommand } from './desktop-bridge'
-import { actionableItems, type ActionableItem } from './attention'
-import { overview, type Overview } from './overview'
+import { byUrgency, actionableItems, type ActionableItem } from './attention'
+import { mergeOverviews, overview, type HostRow, type Overview } from './overview'
 import { attentionSummaryMode, fetchAttentionSummaries, replaySummaryChanges } from './attention-summaries'
 import { lastTurnKey, workFailureRecovered } from './pet-dismissed-failures'
 import {
@@ -117,7 +120,7 @@ function without<T>(record: Record<string, T>, key: string): Record<string, T> {
 
 // Runs an RPC action on a host and turns a rejection into a visible, localized message. No host (an
 // id none has: hostOf) is one that is not connected.
-export async function perform<T>(host: HostKey | null, action: (rpc: RpcConnection) => Promise<T>, onError = showError): Promise<T | null> {
+export async function perform<T>(host: HostKey | null, action: (rpc: RpcConnection) => Promise<T>, onError = (message: string) => showError(onHost(host, message))): Promise<T | null> {
   const { rpc } = coreOf(host).getState()
   if (!rpc) {
     onError(t('coreStore.notConnectedToAntumiCore'))
@@ -240,7 +243,8 @@ function setSplitPanes(panes: SplitPanes | null): void {
 export function useSplitPanes(): SplitPanes | null {
   const saved = usePreferences((p) => p.splitPanes)
   const current = useWindow((w) => (w.section === 'conversations' ? w.selectedConversationId : null))
-  const exists = useCore((s) => saved.every((id) => s.conversations[id]))
+  const listed = useCallback(() => saved.every((id) => coreOf(hostOf(id)).getState().conversations[id]), [saved])
+  const exists = useSyncExternalStore(subscribeCores, listed, listed)
   const panes = useMemo(() => splitPanesOf(saved), [saved, getLanguage()])
   return exists ? shownPanes(panes, current) : null
 }
@@ -416,30 +420,26 @@ export function useDiscussionTopicsSupported(): boolean {
   return useCore((s) => s.rpc?.features.includes('discussion-topics') ?? false)
 }
 
-export function useActionableItems(): ActionableItem[] {
-  const tasks = useCore((s) => s.tasks)
-  const conversations = useCore((s) => s.conversations)
-  const mode = useCore((s) => s.attentionSummaryMode)
-  const schedules = useCore((s) => s.schedules)
-  const squadRuns = useCore((state) => state.squadRuns)
-  return useMemo(() => actionableItems({ tasks, conversations, schedules, squadRuns }, mode === 'complete'), [tasks, conversations, schedules, squadRuns, mode, getLanguage()])
+// What a host's part of these is worked out from.
+const attentionInput = ({ tasks, conversations, unseen, routines, schedules, squadRuns, attentionSummaryMode }: CoreState) =>
+  ({ tasks, conversations, unseen, routines, schedules, squadRuns, includeTaskSummaries: attentionSummaryMode === 'complete' })
+
+// What waits on the user on every host, each gone over only when something of its own changed.
+export function useActionableItems(): readonly ActionableItem[] {
+  const inputs = useHosts(attentionInput, shallow)
+  const each = useWorkedOut(inputs, [getLanguage()], (input) => actionableItems(input, input.includeTaskSummaries))
+  return useMemo(() => inOrder(each.map(({ value }) => value), byUrgency), [each])
 }
 
-export function useOverview(): Overview {
-  const tasks = useCore((s) => s.tasks)
-  const conversations = useCore((s) => s.conversations)
-  const unseen = useCore((s) => s.unseen)
-  const routines = useCore((s) => s.routines)
-  const schedules = useCore((s) => s.schedules)
-  const squadRuns = useCore((s) => s.squadRuns)
-  const mode = useCore((s) => s.attentionSummaryMode)
+export function useOverview(): Overview<HostRow> {
+  const inputs = useHosts(attentionInput, shallow)
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 30_000)
     return () => clearInterval(timer)
   }, [])
-  return useMemo(() => overview({ tasks, conversations, unseen, routines, schedules, squadRuns, now,
-    includeTaskSummaries: mode === 'complete' }), [tasks, conversations, unseen, routines, schedules, squadRuns, now, mode, getLanguage()])
+  const each = useWorkedOut(inputs, [now, getLanguage()], (input) => overview({ ...input, now }))
+  return useMemo(() => mergeOverviews(each), [each])
 }
 
 // Whether core says the address an account's sign-in printed (accounts.signInLink).
@@ -652,8 +652,10 @@ export function useUsageLimitSupported(): boolean {
   return useCore((s) => s.rpc?.features.includes('usage-limit') ?? false)
 }
 
+export const keepsStats = (s: CoreState): boolean => s.rpc?.features.includes('dashboard') ?? false
+
 export function useDashboardSupported(): boolean {
-  return useCore((s) => s.rpc?.features.includes('dashboard') ?? false)
+  return useCore(keepsStats)
 }
 
 export function useProductHelpEnabled(): boolean {

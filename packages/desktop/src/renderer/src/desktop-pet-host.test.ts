@@ -37,12 +37,12 @@ afterEach(() => { stop?.(); stop = undefined; vi.unstubAllGlobals() })
 describe('desktop pet host', () => {
   it('does nothing without the desktop bridge', () => {
     vi.mocked(bridge.canShowDesktopPet).mockReturnValue(false)
-    stop = startDesktopPetHost(TEST_HOST)
+    stop = startDesktopPetHost()
     usePreferences.setState({ petMode: 'desktop' })
     expect(bridge.syncDesktopPet).not.toHaveBeenCalled()
   })
   it('syncs only config changes and relays attention only in desktop mode', () => {
-    stop = startDesktopPetHost(TEST_HOST)
+    stop = startDesktopPetHost()
     expect(bridge.syncDesktopPet).toHaveBeenCalledExactlyOnceWith({ mode: 'in-app', size: 80, rememberPosition: true, savedPosition: null, edgeSnap: true, miniEdge: null })
     expect(bridge.tellDesktopPetAttention).not.toHaveBeenCalled()
     usePreferences.setState({ petDnd: true, petOpacity: 70 })
@@ -58,7 +58,7 @@ describe('desktop pet host', () => {
   })
   it('deduplicates unchanged attention and resends after leaving desktop mode', () => {
     usePreferences.setState({ petMode: 'desktop' })
-    stop = startDesktopPetHost(TEST_HOST)
+    stop = startDesktopPetHost()
     expect(bridge.tellDesktopPetAttention).toHaveBeenCalledExactlyOnceWith([])
     const conversation = { id: 'a', title: 'a', titleLocked: false, agent: 'claude' as const, sessionId: 's', workspacePath: '/w', projectPaths: [], managedWorkspace: true, createdAt: 1, updatedAt: 1 }
     testCore.setState({ conversations: { a: conversation } })
@@ -80,7 +80,7 @@ describe('desktop pet host', () => {
     expect(bridge.tellDesktopPetAttention).toHaveBeenLastCalledWith([])
   })
   it('persists mini and remembered positions without needless config echoes', () => {
-    stop = startDesktopPetHost(TEST_HOST)
+    stop = startDesktopPetHost()
     const position = { x: 100, y: 200, displayId: 1, relX: 0.1, relY: 0.2 }
     handlers.position(position); handlers.mini('left')
     expect(usePreferences.getState()).toMatchObject({ petSavedPosition: position, petMiniEdge: 'left' })
@@ -92,7 +92,7 @@ describe('desktop pet host', () => {
     expect(usePreferences.getState().petSavedPosition).toEqual(position)
   })
   it('routes every main-window action to its existing command', async () => {
-    stop = startDesktopPetHost(TEST_HOST)
+    stop = startDesktopPetHost()
     handlers.action({ kind: 'open-target', target: { kind: 'task', id: 't' } })
     handlers.action({ kind: 'open-target', target: { kind: 'conversation', id: 'c' } })
     handlers.action({ kind: 'new-conversation', projectPath: '/project' })
@@ -109,7 +109,7 @@ describe('desktop pet host', () => {
     expect(setSettingsOpen).toHaveBeenCalledWith(true, 'pet')
   })
   it('unsubscribes all listeners and ignores a folder picker finishing after cleanup', async () => {
-    stop = startDesktopPetHost(TEST_HOST)
+    stop = startDesktopPetHost()
     handlers.action({ kind: 'pick-project-new-conversation' })
     stop(); stop = undefined
     await Promise.resolve()

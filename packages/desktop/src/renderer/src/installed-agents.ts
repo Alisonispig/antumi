@@ -55,7 +55,7 @@ export function otherInstalledAgent(agent: AgentKind, installed: readonly AgentK
 // Core delegates to no agent turned off here, so it keeps the list too (ChatSettings.disabledAgents):
 // sent on connecting and on each change, where it differs. A send that fails is not retried until
 // the list or the connection changes.
-export function startDisabledAgentsMirror(host: HostKey): void {
+export function startDisabledAgentsMirror(host: HostKey): () => void {
   let sent: { rpc: unknown; key: string } | null = null
   let met: unknown = null
   const mirror = () => {
@@ -70,8 +70,9 @@ export function startDisabledAgentsMirror(host: HostKey): void {
     sent = { rpc, key }
     rpc.call('system.setChatSettings', { disabledAgents: wanted }).then((settings) => coreOf(host).setState({ chatSettings: settings }), () => {})
   }
-  coreOf(host).subscribe(mirror)
-  useHostPreferences.of(host).subscribe(mirror)
+  const offCore = coreOf(host).subscribe(mirror)
+  const offPreferences = useHostPreferences.of(host).subscribe(mirror)
+  return () => { offCore(); offPreferences() }
 }
 
 export function useInstalledAgents(): readonly AgentKind[] {
