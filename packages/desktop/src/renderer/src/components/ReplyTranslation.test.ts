@@ -7,7 +7,8 @@ import { useWindow } from '../window-store'
 import { usePreferences } from '../preferences'
 import { translationKey, useTranslations } from '../translation'
 import { ConversationChat } from './ConversationChat'
-import { testCore, renderToStaticMarkup } from '../test-host'
+import { testCore, renderToStaticMarkup, TEST_HOST } from '../test-host'
+import { useHostPreferences } from '../host-preferences'
 
 vi.hoisted(() => {
   vi.stubGlobal('window', { antumi: undefined, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }), addEventListener() {}, removeEventListener() {} })
@@ -45,7 +46,8 @@ beforeEach(() => {
   useWindow.setState(useWindow.getInitialState(), true)
   useChat.setState({ [id]: { items, before: null } }, true)
   useTranslations.setState({ results: {}, original: {} })
-  usePreferences.setState({ translateTo: 'zh-CN', autoTranslate: false, quickModels: {}, foldTurns: true })
+  usePreferences.setState({ translateTo: 'zh-CN', autoTranslate: false, foldTurns: true })
+  useHostPreferences.of(TEST_HOST).setState({ quickModels: {} })
 })
 
 describe('translating a reply whose turn changed files', () => {

@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { AGENT_KINDS, Conversation, Task } from '@antumi/protocol'
 import { useWindow } from './window-store'
 import { defaultAgent } from './default-agent'
-import { usePreferences } from './preferences'
 import { TEST_HOST, testCore } from './test-host'
+import { useHostPreferences } from './host-preferences'
 
 const id = (n: number) => `${String(n).padStart(8, '0')}-0000-4000-8000-000000000000`
 const chat = (n: number, agent: 'claude' | 'codex' | 'cursor', createdAt: number, patch: object = {}) => Conversation.parse({
@@ -17,7 +17,7 @@ const task = (key: string, agent: 'claude' | 'codex' | 'cursor' | null, createdA
 beforeEach(() => {
   testCore.setState(testCore.getInitialState(), true)
   useWindow.setState(useWindow.getInitialState(), true)
-  usePreferences.setState({ disabledAgents: [] })
+  useHostPreferences.of(TEST_HOST).setState({ disabledAgents: [] })
 })
 
 describe('defaultAgent', () => {
@@ -36,9 +36,9 @@ describe('defaultAgent', () => {
   })
 
   it('never picks an agent turned off here, and leaves the choice open when more than one is on', () => {
-    usePreferences.setState({ disabledAgents: ['codex'] })
+    useHostPreferences.of(TEST_HOST).setState({ disabledAgents: ['codex'] })
     expect(defaultAgent(TEST_HOST, {}, { [id(1)]: chat(1, 'codex', 1) })).toBeNull()
-    usePreferences.setState({ disabledAgents: AGENT_KINDS.filter((kind) => kind !== 'claude') })
+    useHostPreferences.of(TEST_HOST).setState({ disabledAgents: AGENT_KINDS.filter((kind) => kind !== 'claude') })
     expect(defaultAgent(TEST_HOST, {}, { [id(1)]: chat(1, 'codex', 1) })).toBe('claude')
   })
 })

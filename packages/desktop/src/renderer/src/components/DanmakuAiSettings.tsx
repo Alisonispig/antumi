@@ -9,12 +9,13 @@ import {
 } from '@antumi/protocol'
 import { useProviderCatalog } from '../agent-models'
 import { loadDanmakuStatus, useCore, useDanmakuSupported, useWindowAndCore, useHostKey } from '../core-store'
-import type { DanmakuPreferences, DanmakuSource } from '../danmaku-preferences'
+import type { DanmakuSource } from '../danmaku-preferences'
+import { danmakuSettings, type DanmakuSettings } from '../danmaku-settings'
 import { t, useLocale } from '../i18n'
 import { detectedAgents } from '../installed-agents'
 import { agentLabel } from '../labels'
 import { dollars } from '../model-cost-format'
-import { usePreferences } from '../preferences'
+import { useHostPreferences } from '../host-preferences'
 import { tokens } from '../stat-format'
 import { ChatPicker, type PickerOption } from './ChatPicker'
 import type { DanmakuPatch } from './DanmakuSettings'
@@ -36,13 +37,13 @@ function usageText(usage: DanmakuStatus['usage'] | null): string {
 }
 
 // Whether a model writes lines, which one, how often it may, and what it has cost.
-export function DanmakuAiSettings({ prefs, patch }: { prefs: DanmakuPreferences; patch: DanmakuPatch }) {
+export function DanmakuAiSettings({ prefs, patch }: { prefs: DanmakuSettings; patch: DanmakuPatch }) {
   const host = useHostKey()
   const language = useLocale((s) => s.language)
   const aiSupported = useDanmakuSupported()
   const modelProviders = useCore((s) => s.modelProviders)
   const environment = useCore((s) => s.environment)
-  const disabledAgents = usePreferences((s) => s.disabledAgents)
+  const disabledAgents = useHostPreferences((s) => s.disabledAgents)
   const activeConversationId = useWindowAndCore((w, s) =>
     w.selectedConversationId ?? (w.selectedId ? s.tasks[w.selectedId]?.conversationId ?? null : null)
   )
@@ -53,7 +54,7 @@ export function DanmakuAiSettings({ prefs, patch }: { prefs: DanmakuPreferences;
   const refreshStatus = useCallback(async () => {
     if (!aiSupported) return
     setStatusBusy(true)
-    const current = usePreferences.getState().danmaku
+    const current = danmakuSettings(host)
     const info = await loadDanmakuStatus(host, {
       ...(current.providerId ? { providerId: current.providerId } : {}),
       ...(current.agent ? { agent: current.agent } : {}),

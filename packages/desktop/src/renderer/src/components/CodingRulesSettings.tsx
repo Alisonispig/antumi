@@ -350,7 +350,7 @@ function RuleForm({ draft, projects, onDone }: { draft: RuleDraft; projects: rea
               }}
             >
               {projects.map((folder) => (
-                <option key={folder} value={folder}>{projectName(folder)} — {folder}</option>
+                <option key={folder} value={folder}>{projectName(host, folder)} — {folder}</option>
               ))}
               <option value={CUSTOM_PROJECT}>{t('CodingRules.fieldProjectCustom')}</option>
             </select>
@@ -497,7 +497,7 @@ function RuleRow({
           <div className="coding-rules-row-title">
             <strong id={toggleId}>{rule.name}</strong>
             <span className="coding-rules-tag" title={rule.projectPath ?? undefined}>
-              {rule.scope === 'project' && rule.projectPath ? projectName(rule.projectPath) : scopeLabel(rule.scope)}
+              {rule.scope === 'project' && rule.projectPath ? projectName(host, rule.projectPath) : scopeLabel(rule.scope)}
             </span>
             <span className="coding-rules-tag" data-tone={rule.precedence === 'override' ? 'override' : undefined}>
               {precedenceLabel(rule.precedence)}
@@ -682,7 +682,7 @@ function RulePreviewSection({
             <select className="input" value={projectPath} onChange={(event) => setProjectPath(event.target.value)}>
               <option value="">{t('CodingRules.previewNoProject')}</option>
               {projectOptions.map((folder) => (
-                <option key={folder} value={folder}>{projectName(folder)} — {folder}</option>
+                <option key={folder} value={folder}>{projectName(host, folder)} — {folder}</option>
               ))}
             </select>
           </label>

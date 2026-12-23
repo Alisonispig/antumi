@@ -4,7 +4,7 @@ import { useCore } from '../core-store'
 import { setSettingsOpen } from '../window-store'
 import { problemText } from '../environment-text'
 import { PulseIcon } from './icons'
-import { usePreferences } from '../preferences'
+import { useHostPreferences } from '../host-preferences'
 
 // Shown over the lists while nothing can run: a missing git or agent is found out at the first
 // start otherwise, as an agent that fails. Clicking goes to where it is fixed, which says what to
@@ -12,7 +12,7 @@ import { usePreferences } from '../preferences'
 export function EnvironmentNotice() {
   const environment = useCore((s) => s.environment)
   const providers = useCore((s) => s.modelProviders)
-  const disabled = usePreferences((s) => s.disabledAgents)
+  const disabled = useHostPreferences((s) => s.disabledAgents)
   if (!environment) return null
   const blocking = environmentProblems(environment, { providers, disabled }).filter(blocksEverything)
   if (blocking.length === 0) return null

@@ -8,7 +8,7 @@ import { usePinnedAgentSummary } from '../pinned-agent-status'
 import type { PinnedAgentEntry } from '../pinned-agent-items'
 import { resetAgentHome, useAgentHomeSupported } from '../agent-home'
 import { newAgentConversation, openPinnedAgent, pinAgent } from '../pinned-agents'
-import { setPreference, usePreferences } from '../preferences'
+import { setHostPreference, useHostPreferences } from '../host-preferences'
 import { AgentAvatar } from './AgentAvatar'
 import { createAgentProfile, openAgentProfile } from './AgentProfiles'
 import { ContextMenu, MenuItem, menuPoint, type MenuPoint } from './ContextMenu'
@@ -32,15 +32,15 @@ export function PinnedAgentSection({ agents, homes, searching, current, now, row
   rows: (entry: PinnedAgentEntry) => ReactNode
 }) {
   const host = useHostKey()
-  const groups = usePreferences((p) => p.foldedConversationGroups)
-  const foldedAgents = usePreferences((p) => p.foldedPinnedAgents)
+  const groups = useHostPreferences((p) => p.foldedConversationGroups)
+  const foldedAgents = useHostPreferences((p) => p.foldedPinnedAgents)
   const draft = useWindow((s) => s.section === 'conversations' && s.conversationDraft ? s.draftProfileId : null)
   const [menu, setMenu] = useState<{ profile: AgentProfile; at: MenuPoint } | null>(null)
   if (agents.length === 0) return null
   // A search opens everything, so nothing it found is folded away.
   const folded = !searching && groups.includes(SECTION_FOLD)
-  const toggle = () => setPreference('foldedConversationGroups', folded ? groups.filter((key) => key !== SECTION_FOLD) : [...groups, SECTION_FOLD])
-  const toggleAgent = (id: string) => setPreference('foldedPinnedAgents', foldedAgents.includes(id) ? foldedAgents.filter((each) => each !== id) : [...foldedAgents, id])
+  const toggle = () => setHostPreference(host, 'foldedConversationGroups', folded ? groups.filter((key) => key !== SECTION_FOLD) : [...groups, SECTION_FOLD])
+  const toggleAgent = (id: string) => setHostPreference(host, 'foldedPinnedAgents', foldedAgents.includes(id) ? foldedAgents.filter((each) => each !== id) : [...foldedAgents, id])
   const everything = [...agents.flatMap((entry) => entry.items), ...agents.flatMap(({ profile }) => {
     const home = homes.get(profile.id)
     return home ? [conversationItem(home)] : []
@@ -119,6 +119,6 @@ function PinnedAgentMenu({ profile, home, at, onClose }: { profile: AgentProfile
     {homes && home && <MenuItem label={t('AgentHome.reset')} icon={<RefreshIcon />} onSelect={pick(() => void resetAgentHome(host, profile.id))} />}
     <MenuItem label={t('AgentProfiles.editAgent')} icon={<PencilIcon />} onSelect={pick(() => openAgentProfile(host, profile.id))} />
     <div className="menu-separator" role="separator" />
-    <MenuItem label={t('AgentProfiles.unpinFromSidebar')} icon={<PinIcon />} onSelect={pick(() => pinAgent(profile.id, false))} />
+    <MenuItem label={t('AgentProfiles.unpinFromSidebar')} icon={<PinIcon />} onSelect={pick(() => pinAgent(host, profile.id, false))} />
   </ContextMenu>
 }

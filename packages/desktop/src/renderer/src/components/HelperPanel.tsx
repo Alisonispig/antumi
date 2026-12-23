@@ -8,6 +8,7 @@ import { keepInitialMessage, sendInitialMessage } from '../initial-messages'
 import { useChat } from '../chat-state'
 import { composeMessage, readQuotes, removeQuote, replaceQuotes, setQuoteNote, setQuotes, useQuotes } from '../chat-quotes'
 import { QuoteCards } from './ChatQuoteCards'
+import { useHostPreferences } from '../host-preferences'
 import { usePreferences } from '../preferences'
 import { useChatTypeface } from '../chat-typeface'
 import { confirmQuota } from './AgentQuota'
@@ -45,7 +46,7 @@ function HelperDraft({ parent }: { parent: Conversation }) {
   const rpc = useCore((state) => state.rpc)
   const catalog = useHelperCatalog(parent.agent, helperProvider(parent))
   // The small model picked for the agent's own jobs means nothing on a provider.
-  const preference = usePreferences((state) => state.quickModels[parent.agent])
+  const preference = useHostPreferences((state) => state.quickModels[parent.agent])
   const fallbackModel = (helperProvider(parent) ? null : preference) || helperModel(parent, catalog ?? null)
   const model = choice?.model ?? fallbackModel
   const effort = choice?.effort ?? null

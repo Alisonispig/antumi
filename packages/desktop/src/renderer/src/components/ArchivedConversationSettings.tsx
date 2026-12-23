@@ -17,7 +17,7 @@ export function ArchivedConversationSettings() {
   const host = useHostKey()
   const connected = useCore((s) => s.connection === 'connected')
   const conversations = useCore((s) => s.conversations)
-  const groups = useMemo(() => archivedByProject(Object.values(conversations), projectName), [conversations])
+  const groups = useMemo(() => archivedByProject(Object.values(conversations), (path) => projectName(host, path)), [conversations, host])
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set())
   const [query, setQuery] = useState('')
   const [expanded, setExpanded] = useState<ReadonlyMap<string, boolean>>(new Map())
@@ -26,7 +26,7 @@ export function ArchivedConversationSettings() {
   const needle = query.trim().toLowerCase()
   const visible = needle
     ? groups.flatMap((group) => {
-      const found = group.project && projectName(group.project).toLowerCase().includes(needle)
+      const found = group.project && projectName(host, group.project).toLowerCase().includes(needle)
         ? group.conversations
         : group.conversations.filter((conversation) => conversation.title.toLowerCase().includes(needle))
       return found.length ? [{ ...group, conversations: found }] : []
@@ -100,11 +100,12 @@ function ArchivedGroupRows({ group, chosen, busy, expanded, toggle, onExpand }: 
   toggle: (ids: readonly string[], on: boolean) => void
   onExpand: () => void
 }) {
+  const host = useHostKey()
   const listId = useId()
   const ids = group.conversations.map((conversation) => conversation.id)
   const selected = ids.filter((id) => chosen.has(id)).length
   const all = selected === ids.length
-  const name = group.project ? projectName(group.project) : t('ArchivedConversationSettings.noProject')
+  const name = group.project ? projectName(host, group.project) : t('ArchivedConversationSettings.noProject')
   return (
     <section className="session-import-group">
       <div className="session-import-folder">

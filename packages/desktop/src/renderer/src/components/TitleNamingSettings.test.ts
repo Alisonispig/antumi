@@ -3,9 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { createRpcClient, type RpcConnection, type TitleNaming } from '@antumi/protocol'
 import { useWindow } from '../window-store'
-import { usePreferences } from '../preferences'
 import { TitleNamingSettings } from './TitleNamingSettings'
-import { testCore, renderToStaticMarkup } from '../test-host'
+import { testCore, renderToStaticMarkup, TEST_HOST } from '../test-host'
+import { useHostPreferences } from '../host-preferences'
 
 const controls = vi.hoisted(() => ({ select: (_mode: TitleNaming) => {} }))
 vi.mock('./SettingsControls', async (original) => {
@@ -23,7 +23,7 @@ vi.mock('zustand', async (original) => {
   } }
 })
 const render = () => renderToStaticMarkup(createElement(TitleNamingSettings))
-beforeEach(() => { testCore.setState(testCore.getInitialState(), true); useWindow.setState(useWindow.getInitialState(), true); usePreferences.setState({ quickModels: {} }) })
+beforeEach(() => { testCore.setState(testCore.getInitialState(), true); useWindow.setState(useWindow.getInitialState(), true); useHostPreferences.of(TEST_HOST).setState({ quickModels: {} }) })
 
 describe('title naming settings', () => {
   it('is hidden for older cores', () => {
@@ -46,7 +46,7 @@ describe('title naming settings', () => {
     const client = createRpcClient((frame) => sent.push(JSON.parse(frame)))
     const rpc: RpcConnection = { ...client, features: [], close: () => {}, closed: new Promise(() => {}) }
     testCore.setState({ rpc, chatSettings: { promptSuggestions: true, titleNaming: 'off' } })
-    usePreferences.setState({ quickModels: { claude: 'haiku', codex: 'gpt-6-luna' } })
+    useHostPreferences.of(TEST_HOST).setState({ quickModels: { claude: 'haiku', codex: 'gpt-6-luna' } })
     render()
     controls.select('latest')
     expect(sent[0]).toMatchObject({ method: 'system.setChatSettings', params: { titleNaming: 'latest', titleModels: { claude: 'haiku', codex: 'gpt-6-luna' } } })

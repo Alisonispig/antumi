@@ -11,13 +11,14 @@ import { useBackendLocation } from './backend-location-state'
 import { confirmSwitch } from './components/BackendLocationSettings'
 import { inboxNoticesBetween } from './inbox-news'
 import { currentInstalledAgents } from './installed-agents'
+import { setHostPreference, useHostPreferences } from './host-preferences'
 import { usePreferences, type Preferences } from './preferences'
 import { quotaNoticesBetween } from './quota-notices'
 import { newlyWaiting } from './request-popup'
 import { routineNoticesBetween } from './routines'
 import { scheduleNoticesBetween } from './schedules'
 import { activeInboxes } from './source-inboxes'
-import { REWORK_TOLD_MAX, untoldReworkNotices, type ReworkTold } from './source-automation'
+import { REWORK_TOLD_MAX, untoldReworkNotices } from './source-automation'
 import { expiredQuestion, noticeTarget, runNotice, runStopNotice } from './source-run-stop'
 import { coreOf } from './hosts'
 import type { HostKey } from '../../shared/backend-location'
@@ -56,6 +57,7 @@ export function startNotifications(host: HostKey): void {
   const toldFailures = new Set<string>()
   const toldStops = new Set<string>()
   let prev = coreOf(host).getState()
+  if (prev.connection === 'connected') startReworkTold(host)
   let badge = -1
   coreOf(host).subscribe((next) => {
     if (next.conversations !== prev.conversations || next.tasks !== prev.tasks || next.unseen !== prev.unseen || next.routines !== prev.routines || next.squadRuns !== prev.squadRuns) {
@@ -91,9 +93,10 @@ export function startNotifications(host: HostKey): void {
       toldStops.add(stopped.key)
       if (toldStops.size > 500) toldStops.delete(toldStops.values().next().value!)
       if (away) notify(stopped.notice)
-    } else if (changed && !stopped) tellRework([changed])
+    } else if (changed && !stopped) tellRework(host, [changed])
+    if (next.connection === 'connected' && prev.connection !== 'connected') startReworkTold(host)
     // Back in touch with core: what it did on its own meanwhile, or while the app was closed.
-    if (next.connection === 'connected' && prev.connection !== 'connected' && next.rpc?.features.includes('source-rework')) void catchUpRework(next)
+    if (next.connection === 'connected' && prev.connection !== 'connected' && next.rpc?.features.includes('source-rework')) void catchUpRework(host, next)
     if ((next.conversations !== prev.conversations || next.tasks !== prev.tasks || next.squadRuns !== prev.squadRuns) && away) {
       for (const notice of noticesBetween(prev, next, !popupOn(), !islandUp())) {
         if (notice.turnKey) {
@@ -118,8 +121,10 @@ export function startNotifications(host: HostKey): void {
     }
     // Advice seen while the window is in front counts as told: the usage bar shows it there.
     if (next.usage !== prev.usage && usePreferences.getState().quotaAdvice) {
-      const notices = quotaNoticesBetween(next.rpc?.features.includes('quota-alerts') ? null : prev.usage, next.usage, Date.now(), sentAdvice, currentInstalledAgents(host))
-      saveSentAdvice()
+      const told = useHostPreferences.of(host).getState().quotaAdviceSent
+      const sent = new Set(told)
+      const notices = quotaNoticesBetween(next.rpc?.features.includes('quota-alerts') ? null : prev.usage, next.usage, Date.now(), sent, currentInstalledAgents(host))
+      if (sent.size > told.length) setHostPreference(host, 'quotaAdviceSent', [...sent].slice(-SENT_ADVICE_MAX))
       if (away) notices.forEach(notify)
     }
     prev = next
@@ -137,75 +142,37 @@ export function startNotifications(host: HostKey): void {
 
 // The quota advice already told of, kept across restarts so a relaunch does not tell it again.
 // Only a convenience: without storage it is told again once per launch.
-const SENT_ADVICE_KEY = 'antumi.quotaAdviceSent'
 const SENT_ADVICE_MAX = 200
-const sentAdvice = loadSentAdvice()
-
-function loadSentAdvice(): Set<string> {
-  try {
-    const saved: unknown = JSON.parse(localStorage.getItem(SENT_ADVICE_KEY) ?? '[]')
-    return new Set(Array.isArray(saved) ? saved.filter((key) => typeof key === 'string') : [])
-  } catch {
-    return new Set()
-  }
-}
-
-function saveSentAdvice(): void {
-  try {
-    localStorage.setItem(SENT_ADVICE_KEY, JSON.stringify([...sentAdvice].slice(-SENT_ADVICE_MAX)))
-  } catch {
-    // Storage is blocked or full; the set in memory still holds for this launch.
-  }
-}
 
 // What core did on its own after a handover (accepting, reworking, handing back, giving up), told
 // once each whether or not the window is in front: nothing else on screen calls it out. Kept
-// across launches, so what came while the app was closed is told once it is back.
-const REWORK_TOLD_KEY = 'antumi.reworkNoticesTold'
-const reworkTold = loadReworkTold()
-
-function loadReworkTold(): ReworkTold {
-  try {
-    const saved: unknown = JSON.parse(localStorage.getItem(REWORK_TOLD_KEY) ?? 'null')
-    if (saved && typeof saved === 'object' && 'since' in saved && typeof saved.since === 'number' && 'keys' in saved && Array.isArray(saved.keys)) {
-      return { since: saved.since, keys: saved.keys.filter((key): key is string => typeof key === 'string') }
-    }
-  } catch {
-    // Unreadable: start from now, as on a first launch.
-  }
-  const fresh = { since: Date.now(), keys: [] }
-  saveReworkTold(fresh)
-  return fresh
+// across launches, so what came while the app was closed is told once it is back; on a host met for
+// the first time, from now on.
+function startReworkTold(host: HostKey): void {
+  if (useHostPreferences.of(host).getState().reworkTold === null) setHostPreference(host, 'reworkTold', { since: Date.now(), keys: [] })
 }
 
-function saveReworkTold(told: ReworkTold): void {
-  try {
-    localStorage.setItem(REWORK_TOLD_KEY, JSON.stringify(told))
-  } catch {
-    // Storage is blocked or full; what is in memory still holds for this launch.
-  }
-}
-
-function tellRework(runs: readonly AutoInvestigationRun[]): void {
+function tellRework(host: HostKey, runs: readonly AutoInvestigationRun[]): void {
   if (!usePreferences.getState().notifications) return
-  const untold = untoldReworkNotices(runs, reworkTold)
+  const told = useHostPreferences.of(host).getState().reworkTold
+  if (told === null) return
+  const untold = untoldReworkNotices(runs, told)
   if (untold.length === 0) return
   for (const notice of untold) {
     const run = runs.find((each) => notice.key.startsWith(`${each.id}:`))
     if (run) notify({ title: notice.title, body: notice.body, target: noticeTarget(run) })
   }
-  reworkTold.keys = [...reworkTold.keys, ...untold.map((notice) => notice.key)].slice(-REWORK_TOLD_MAX)
-  saveReworkTold(reworkTold)
+  setHostPreference(host, 'reworkTold', { since: told.since, keys: [...told.keys, ...untold.map((notice) => notice.key)].slice(-REWORK_TOLD_MAX) })
 }
 
 // The latest runs of every source with automation on, read again after a reconnect; a source that
 // cannot be read is left for the next time.
-async function catchUpRework(state: CoreState): Promise<void> {
+async function catchUpRework(host: HostKey, state: CoreState): Promise<void> {
   const rpc = state.rpc
   if (!rpc) return
   const instances = (state.sources ?? []).flatMap((source) => source.instances.filter((entry) => entry.autoInvestigation?.config.enabled).map((entry) => ({ provider: source.provider, instance: entry.instance })))
   const pages = await Promise.all(instances.map((ref) => rpc.call('sources.autoInvestigations', { ...ref, limit: 100 }).catch(() => null)))
-  tellRework(pages.flatMap((page) => page?.items ?? []))
+  tellRework(host, pages.flatMap((page) => page?.items ?? []))
 }
 
 const popupOn = () => canShowRequestPopup() && usePreferences.getState().island !== 'off'

@@ -1,5 +1,5 @@
 import { ProviderPicker } from './ProviderPicker'
-import { usePreferences } from '../preferences'
+import { useHostPreferences } from '../host-preferences'
 import { t, tr } from '../i18n'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { AgentKind } from '@antumi/protocol'
@@ -43,7 +43,7 @@ export function TaskQuickAdd({ onCreated }: { onCreated: (id: string) => void })
   const expandKey = useShortcutLabel('quick-add-expand')
   const { open, title, repos, agent, squadId, profileId } = useQuickAdd()
   const providersSupported = useCore((state) => state.rpc?.features.includes('provider-selection-v2') ?? false)
-  const defaults = usePreferences((state) => state.defaultProviders)
+  const defaults = useHostPreferences((state) => state.defaultProviders)
   const providerId = agent ? defaults[agent] ?? null : null
   const connected = useCore((s) => s.connection === 'connected')
   const editor = useRef<HTMLDivElement>(null)
@@ -154,8 +154,8 @@ function ProjectPick({ repos }: { repos: readonly string[] }) {
       placeholder={t('TaskQuickAdd.chooseProject')}
       placement="below"
       options={[
-        ...(repos.length > 1 ? [{ value: current, label: projectNames(repos), description: repos.join(t('labels.listSeparator')), icon: folder }] : []),
-        ...singles.map((each) => ({ value: each, label: projectName(each), description: each, icon: folder })),
+        ...(repos.length > 1 ? [{ value: current, label: projectNames(host, repos), description: repos.join(t('labels.listSeparator')), icon: folder }] : []),
+        ...singles.map((each) => ({ value: each, label: projectName(host, each), description: each, icon: folder })),
         { value: '', label: t('TaskQuickAdd.noProjectChooseLater'), icon: folder }
       ]}
       onChange={(value) => useQuickAdd.of(host).setState({ repos: value ? value.split('\n') : [] })}

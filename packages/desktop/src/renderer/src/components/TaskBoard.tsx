@@ -175,7 +175,7 @@ export function TaskBoard() {
           {boardLanes(rows).map(([project, lane]) => (
             <tr key={project ?? ''}>
               <th scope="row" title={project ?? undefined}>
-                {project ? <><ProjectIcon path={project} />{projectName(project)}</> : t('ProjectPicker.noProject')}
+                {project ? <><ProjectIcon path={project} />{projectName(host, project)}</> : t('ProjectPicker.noProject')}
               </th>
               {columns.map(({ status }) => (
                 <td key={status} data-status={status} {...dropZone(status, project)}>{lane[status]?.map(renderTask)}</td>
@@ -288,7 +288,7 @@ function TaskCard({ view, task, tasks, now, fresh, renaming, menuOpen, draggable
   const hasBadges = useHasBadges('task', task.id)
   const assignee = task.squadId ? squadName ?? t('NewTaskDialog.developmentSquad')
     : profile?.name ?? (task.agent ? agentLabel(task.agent) : t('TaskExecutorPicker.chooseLater'))
-  const projects = projectNames(task.repos.map((repo) => repo.path))
+  const projects = projectNames(host, task.repos.map((repo) => repo.path))
   const attributes = {
     className: 'task-card',
     'data-task-id': task.id,
@@ -386,6 +386,7 @@ function TaskCard({ view, task, tasks, now, fresh, renaming, menuOpen, draggable
 
 // The board's filters and sort are the app's pickers, as wide as what they say and opening below.
 function ProjectFilter({ tasks, value }: { tasks: readonly Task[]; value: string | null }) {
+  const host = useHostKey()
   const projects = useMemo(() => boardProjects(tasks), [tasks, getLanguage()])
   if (projects.length < 2 && value === null) return null
   return (
@@ -393,7 +394,7 @@ function ProjectFilter({ tasks, value }: { tasks: readonly Task[]; value: string
       label={t('TaskBoard.filterByProject')}
       value={value ?? ''}
       placeholder={t('TaskBoard.allProjects')}
-      options={[{ value: '', label: t('TaskBoard.allProjects') }, ...projects.map((project) => ({ value: project, label: projectName(project), description: project }))]}
+      options={[{ value: '', label: t('TaskBoard.allProjects') }, ...projects.map((project) => ({ value: project, label: projectName(host, project), description: project }))]}
       size="large"
       placement="below"
       onChange={(project) => useBoardFilter.setState({ project: project || null })}

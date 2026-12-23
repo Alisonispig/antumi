@@ -2,10 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRpcClient, RpcRequest, type ChatCatalog, type Conversation, type RpcConnection } from '@antumi/protocol'
 import { ensureHelper, handToHelper, helperDraftKey, helperModel, helperWaiting, toggleHelper, withHelperTab } from './helper-conversations'
 import { useWindow } from './window-store'
-import { usePreferences } from './preferences'
 import type { StateCreator } from 'zustand'
 import { readQuotes, setQuotes } from './chat-quotes'
-import { testCore } from './test-host'
+import { testCore, TEST_HOST } from './test-host'
+import { useHostPreferences } from './host-preferences'
 
 vi.mock('zustand', async (importOriginal) => {
   const zustand = await importOriginal<typeof import('zustand')>()
@@ -38,7 +38,7 @@ beforeEach(() => {
   useWindow.setState(useWindow.getInitialState(), true)
   setQuotes(helper.id, [])
   setQuotes(helperDraftKey(parent.id), [])
-  usePreferences.setState({ quickModels: {} })
+  useHostPreferences.of(TEST_HOST).setState({ quickModels: {} })
   vi.stubGlobal('requestAnimationFrame', vi.fn())
 })
 afterEach(() => vi.unstubAllGlobals())
@@ -57,7 +57,7 @@ describe('helper conversations', () => {
   })
 
   it.each(['haiku', 'sonnet'])('creates a deferred ask conversation with the quick model %s', async (model) => {
-    usePreferences.setState({ quickModels: model === 'sonnet' ? { claude: 'sonnet' } : {} })
+    useHostPreferences.of(TEST_HOST).setState({ quickModels: model === 'sonnet' ? { claude: 'sonnet' } : {} })
     const { sent, reply } = connection()
     const creating = ensureHelper(parent)
     expect(sent[0]).toMatchObject({ method: 'conversations.helper', params: { id: parent.id } })

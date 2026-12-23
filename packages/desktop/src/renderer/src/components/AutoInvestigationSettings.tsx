@@ -1,3 +1,4 @@
+import { useHostKey } from '../host-scope'
 import { SupportActions } from './ContactAuthor'
 import { useEffect, useId, useRef, useState } from 'react'
 import { AgentKind, AutoInvestigationConfig, ChatPermissionMode, DEFAULT_INVESTIGATION_PROMPT, SOURCE_RUN_AWAITING_REPLY, SOURCE_RUN_STOPPED, agentDescriptor, agentSupportsReadOnly, checkHubProfile, checkHubSquad, hubLeader, isFilterSet, type AutoInvestigationFilter, type Squad, type AgentProfile, type AutoInvestigationInfo, type AutoInvestigationRun } from '@antumi/protocol'
@@ -12,7 +13,7 @@ import { AgentRoutePicker } from './AgentRoutePicker'
 import { effortLabel, modeLabel, modeOptions, modeTone, startModes, useAgentBackend } from './ChatOptionsBar'
 import { ChatPicker } from './ChatPicker'
 import { ProjectPicker } from './ProjectPicker'
-import { setPreference, usePreferences } from '../preferences'
+import { setHostPreference, useHostPreferences } from '../host-preferences'
 import { SettingsRow, Toggle } from './SettingsControls'
 import { AnalysisStop, SourceFixStatus } from './SourceFixStatus'
 import { AnalysisQuestion } from './SourceQuestion'
@@ -153,6 +154,7 @@ function CoordinatorDialog({ choice, installed, profiles, squads, catalog, restr
   onClose: () => void
   onApply: () => void
 }) {
+  const host = useHostKey()
   const titleId = useId()
   const dialog = useRef<HTMLDialogElement>(null)
   const providerChanged = useRef(false)
@@ -179,7 +181,7 @@ function CoordinatorDialog({ choice, installed, profiles, squads, catalog, restr
     <form className="modal-body" onSubmit={(event) => {
       event.preventDefault()
       if (!agent || unavailable) return
-      if (providerChanged.current) setPreference('defaultProviders', { ...usePreferences.getState().defaultProviders, [agent]: choice.modelProvider ?? null })
+      if (providerChanged.current) setHostPreference(host, 'defaultProviders', { ...useHostPreferences.of(host).getState().defaultProviders, [agent]: choice.modelProvider ?? null })
       dialog.current?.close()
       onApply()
     }}>
@@ -216,7 +218,7 @@ function CoordinatorDialog({ choice, installed, profiles, squads, catalog, restr
             const next = AgentKind.safeParse(value)
             if (!next.success || (next.data === agent && bare)) return
             providerChanged.current = false
-            onChange({ agent: next.data, modelProvider: usePreferences.getState().defaultProviders[next.data] ?? undefined, ...(profiles ? { profileId: null } : {}), ...(squads ? { squadId: null } : {}) })
+            onChange({ agent: next.data, modelProvider: useHostPreferences.of(host).getState().defaultProviders[next.data] ?? undefined, ...(profiles ? { profileId: null } : {}), ...(squads ? { squadId: null } : {}) })
           }} />
         </div>
         {bare && agent && <div className="modal-field">

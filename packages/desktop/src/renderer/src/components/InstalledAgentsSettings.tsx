@@ -1,4 +1,5 @@
 import { SupportActions } from './ContactAuthor'
+import type { HostKey } from '../../../shared/backend-location'
 import { getLocale, t, tr } from '../i18n'
 import { useEffect, useId, useRef, useState, type DragEvent, type ReactNode } from 'react'
 import { AGENT_KINDS, type ChatSettings, AUTO_BACKEND, agentDescriptor, agentReadiness, backendChoice, backendChoices, type AgentCliInstallation, type AgentKind, type AgentReadiness, type DetectedAgent, type EnvironmentCheck } from '@antumi/protocol'
@@ -9,7 +10,7 @@ import { cliStatusText, cliErrorText, cliBackendOutdated, cliChannelText, cliCom
 import { checkStatusText } from '../environment-text'
 import { agentLabel, reasonText } from '../labels'
 import { ProblemDetail } from './ProblemDetail'
-import { setPreference, usePreferences } from '../preferences'
+import { setHostPreference, useHostPreferences } from '../host-preferences'
 import { CopyButton } from './CopyButton'
 import { AgentIcon, ChevronDownIcon, CloseIcon, GearIcon, GripIcon, RefreshIcon } from './icons'
 import { useOccludesBrowser } from '../browser-occlusion'
@@ -69,9 +70,9 @@ export function RunSettingsDialog({ kind, model, backend, extra, timeout = false
 }
 
 // Turning one off takes it out of every choice of agent for new work; the last one on stays on.
-function setEnabled(kind: AgentKind, enabled: boolean): void {
-  const { disabledAgents } = usePreferences.getState()
-  setPreference('disabledAgents', enabled ? disabledAgents.filter((each) => each !== kind) : [...new Set([...disabledAgents, kind])])
+function setEnabled(host: HostKey, kind: AgentKind, enabled: boolean): void {
+  const { disabledAgents } = useHostPreferences.of(host).getState()
+  setHostPreference(host, 'disabledAgents', enabled ? disabledAgents.filter((each) => each !== kind) : [...new Set([...disabledAgents, kind])])
 }
 
 // What to type to put it right, copyable: an install for one that is not there, a sign-in for one
@@ -137,14 +138,14 @@ function BackendControl({ kind, runtime }: { kind: AgentKind; runtime?: Environm
 // Changing or clearing an installed agent's default model drops any remembered new-chat model/effort
 // for that agent (keeping its remembered permission mode), so old draftChoices neither override the
 // new default nor resurface after resetting back to the external default.
-export function clearDraftModelChoice(kind: AgentKind): void {
-  const { draftChoices } = usePreferences.getState()
+export function clearDraftModelChoice(host: HostKey, kind: AgentKind): void {
+  const { draftChoices } = useHostPreferences.of(host).getState()
   const current = draftChoices[kind]
   if (!current || (current.model === undefined && current.effort === undefined)) return
   const next = { ...draftChoices }
   if (current.mode !== undefined) next[kind] = { mode: current.mode }
   else delete next[kind]
-  setPreference('draftChoices', next)
+  setHostPreference(host, 'draftChoices', next)
 }
 
 // Default model Antumi starts an external agent on when no conversation, profile or delegation
@@ -171,7 +172,7 @@ function DefaultModelControl({ kind, fetchCatalog }: { kind: AgentKind; fetchCat
         <AgentRoutePicker agent={kind} catalog={fetchCatalog ? catalog : catalog ?? null} choice={{ model: saved?.model, effort: saved?.effort }}
           onChange={(next) => {
             const model = next.model ?? resolved
-            clearDraftModelChoice(kind)
+            clearDraftModelChoice(host, kind)
             if (!next.model && !next.effort) void setChatSettings(host, { agentDefaultModels: { [kind]: null } })
             else if (model) void setChatSettings(host, { agentDefaultModels: { [kind]: { model, ...(next.effort ? { effort: next.effort } : {}) } } })
           }} />
@@ -379,7 +380,7 @@ function AgentRow({ kind, check, enabled, last, drag }: { kind: AgentKind; check
   const environment = useCore((s) => s.environment)
   const rpc = useCore((s) => s.rpc)
   const providers = useCore((s) => s.modelProviders)
-  const disabled = usePreferences((s) => s.disabledAgents)
+  const disabled = useHostPreferences((s) => s.disabledAgents)
   const probes = useProviderProbes((s) => s.probes)
   const readiness = agentReadiness(kind, environment, disabled, providers, probes)
   const cli = useCliMaintenance(kind, check)
@@ -499,7 +500,7 @@ function AgentRow({ kind, check, enabled, last, drag }: { kind: AgentKind; check
             checked={enabled}
             disabled={enabled && last}
             title={enabled && last ? t('InstalledAgentsSettings.keepAtLeastOneAgentEnabled') : undefined}
-            onChange={(next) => setEnabled(kind, next)}
+            onChange={(next) => setEnabled(host, kind, next)}
           />
           <button
             type="button"
@@ -663,8 +664,8 @@ export function InstalledAgentsSettings() {
   const maintenanceSupported = useCore((s) => s.rpc?.features.includes('agent-cli-maintenance') ?? false)
   const cliStatuses = useCore((s) => s.agentCli)
   useEffect(() => { if (maintenanceSupported) void refreshAgentCli(host) }, [maintenanceSupported, host])
-  const disabled = usePreferences((s) => s.disabledAgents)
-  const savedOrder = usePreferences((s) => s.agentOrder)
+  const disabled = useHostPreferences((s) => s.disabledAgents)
+  const savedOrder = useHostPreferences((s) => s.agentOrder)
   const [checking, setChecking] = useState(false)
   const [drag, setDrag] = useState<{ from: AgentKind; over: AgentKind | null } | null>(null)
   const checkOf = (kind: AgentKind) => environment?.checks.find((each) => each.tool === kind)
@@ -683,7 +684,7 @@ export function InstalledAgentsSettings() {
     const [moved] = next.splice(from, 1)
     if (moved === undefined) return
     next.splice(to, 0, moved)
-    reorderAgents(next)
+    reorderAgents(host, next)
   }
   const startDrag = (kind: AgentKind, event: DragEvent<HTMLElement>) => {
     event.dataTransfer.effectAllowed = 'move'

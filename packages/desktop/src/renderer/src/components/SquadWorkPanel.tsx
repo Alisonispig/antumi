@@ -3,7 +3,7 @@ import { holdsSquadResult } from '../attention'
 import { askConfirm } from '../confirm-dialog'
 import { useState } from 'react'
 import { ChatPermissionMode, restorePermissionMode, squadModes, squadReaderMode, type SquadRun, type SquadWork } from '@antumi/protocol'
-import { perform, useCore, usePerform } from '../core-store'
+import { perform, useCore, usePerform, useHostKey } from '../core-store'
 import { agentDefaultModelChoice, resolveEffectiveModelChoice, useProviderCatalogState, type ModelChoice } from '../agent-models'
 import { rememberSquadMode, squadModeLabel } from '../squads'
 import { clockText, memberProgress, membersOffMode, orderedWorks, workHeadline, type MemberProgress, type MemberState } from '../squad-progress'
@@ -153,11 +153,12 @@ function WorkRow({ run, work, live, now, held, onConversation }: { run: SquadRun
 // The team's development permissions, switched while it runs: for its develop work under way and
 // to come, and remembered as the team's for its next start.
 function RunMode({ run }: { run: SquadRun }) {
+  const host = useHostKey()
   const perform = usePerform()
   const modes = squadModes(run.squad, run.allowBypass)
   const switchTo = async (mode: ChatPermissionMode) => {
     if (!await perform((rpc) => rpc.call('squads.setPermissionMode', { id: run.id, permissionMode: mode }))) return
-    rememberSquadMode(run.squad.id, mode)
+    rememberSquadMode(host, run.squad.id, mode)
   }
   return <ChatPicker label={t('SquadLaunchDialog.developmentPermissions')} value={run.permissionMode} placeholder={squadModeLabel(run.permissionMode)} tone={modeTone(run.permissionMode)} align="end" placement="below"
     options={modes.map((mode) => ({ value: mode, label: squadModeLabel(mode) }))}

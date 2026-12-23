@@ -124,7 +124,7 @@ function CommandForm({
       {projectChoice && (
         <div className="segmented terminal-command-scope" role="radiogroup" aria-label={t('TerminalCommandsMenu.showInTerminals')}>
           <button type="button" role="radio" aria-checked={projectPath === null} onClick={() => setProjectPath(null)}>{t('TerminalCommandsMenu.allTerminals')}</button>
-          <button type="button" role="radio" aria-checked={projectPath !== null} title={projectChoice} onClick={() => setProjectPath(projectChoice)}>{tr('TerminalCommandsMenu.only', { value1: projectName(projectChoice) })}</button>
+          <button type="button" role="radio" aria-checked={projectPath !== null} title={projectChoice} onClick={() => setProjectPath(projectChoice)}>{tr('TerminalCommandsMenu.only', { value1: projectName(host, projectChoice) })}</button>
         </div>
       )}
       <div className="terminal-command-actions">
@@ -136,6 +136,7 @@ function CommandForm({
 }
 
 function TerminalCommandsMenu({ terminal, onClose }: { terminal: Terminal; onClose: () => void }) {
+  const host = useHostKey()
   const commands = useCore((s) => s.terminalCommands)
   const tasks = useCore((s) => s.tasks)
   const conversations = useCore((s) => s.conversations)
@@ -155,7 +156,7 @@ function TerminalCommandsMenu({ terminal, onClose }: { terminal: Terminal; onClo
   const all = [...offered.project, ...offered.global]
   const projectPaths = new Set(offered.project.map((command) => command.projectPath))
   const [onlyProject] = projectPaths
-  const projectLabel = projectPaths.size === 1 && onlyProject ? projectName(onlyProject) : t('TerminalCommandsMenu.currentProject')
+  const projectLabel = projectPaths.size === 1 && onlyProject ? projectName(host, onlyProject) : t('TerminalCommandsMenu.currentProject')
 
   const send = (command: TerminalCommand) => {
     onClose()

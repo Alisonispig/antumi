@@ -30,6 +30,7 @@ import { AgentIcon, BoardIcon, ChatIcon, ClockIcon, FolderIcon, RefreshIcon, Squ
 import { ResumableSessionList, resumableSummary } from './ResumableSessions'
 import { canResume, resumableSessions } from '../resumable-sessions'
 import { useExternalSessionsWhen } from '../external-sessions'
+import { useHostPreferences } from '../host-preferences'
 import { usePreferences } from '../preferences'
 import { useProviderProbes } from '../provider-probes'
 import { labelValue } from '../text-punctuation'
@@ -175,10 +176,11 @@ function useRunNow(row: OverviewRow) {
 }
 
 function Meta({ row, reason = false }: { row: OverviewRow; reason?: boolean }) {
+  const host = useHostKey()
   return (
     <div className="overview-meta">
       <span>{KIND_LABEL[row.kind]}</span>
-      {row.projectPaths.length > 0 && <span className="overview-project" title={row.projectPaths.join('\n')}>{primaryProjectName(row.projectPaths)}</span>}
+      {row.projectPaths.length > 0 && <span className="overview-project" title={row.projectPaths.join('\n')}>{primaryProjectName(host, row.projectPaths)}</span>}
       {reason && row.reason && <span>{row.reason}</span>}
       {row.detail && <span>{row.detail}</span>}
     </div>
@@ -413,7 +415,8 @@ function TodoEntryView({ entry, now, batch, expanded, onToggleExpand }: { entry:
 }
 
 function TodoProjectGroupView({ group, now, batch, expanded, onToggleExpand }: { group: TodoProjectGroup; now: number; batch: TodoBatchControl; expanded: boolean; onToggleExpand: () => void }) {
-  const label = group.projectPath ? projectName(group.projectPath) : t('ProjectPicker.noProject')
+  const host = useHostKey()
+  const label = group.projectPath ? projectName(host, group.projectPath) : t('ProjectPicker.noProject')
   const openCount = group.mine + group.agents
   const openKeys = group.items.filter((item) => !item.line.item.done).map((item) => item.key)
   const shown = expanded ? group.items : group.items.slice(0, SHOWN_PROJECT_TODOS)
@@ -451,7 +454,7 @@ function ResumablePanel() {
   const blank = useCore((s) => Object.keys(s.tasks).length === 0 && Object.keys(s.conversations).length === 0)
   const environment = useCore((s) => s.environment)
   const providers = useCore((s) => s.modelProviders)
-  const disabled = usePreferences((s) => s.disabledAgents)
+  const disabled = useHostPreferences((s) => s.disabledAgents)
   const guiding = usePreferences((s) => s.setup.status === 'active' && s.setup.sessionChoice === 'pending')
   const probes = useProviderProbes((s) => s.probes)
   const sessions = useExternalSessionsWhen(blank)

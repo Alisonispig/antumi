@@ -8,6 +8,7 @@ import { composerDraft } from '../composer-drafts'
 import { createDiscussion, defaultMemberName, discussionPresetDraftSettings, loadDiscussionPosts, memberAsJoining, memberProfileUnavailable, type DiscussionDraftSettings, type DiscussionMemberDraft } from '../discussions'
 import { useInstalledAgents } from '../installed-agents'
 import { agentLabel } from '../labels'
+import { useHostPreferences } from '../host-preferences'
 import { usePreferences } from '../preferences'
 import { useChatTypeface } from '../chat-typeface'
 import { useShortcutLabel } from '../keyboard-shortcuts'
@@ -164,7 +165,7 @@ export function DiscussionDraft({ from, preset = null }: { from: Discussion | nu
   const available = availableFormats({ formats: formatsSupported, free: freeSupported })
   // Auto follows what is written: the rule's guess at once, then a member agent's small model's
   // judgement once typing pauses. The format a start runs is what the page shows throughout.
-  const quickModels = usePreferences((p) => p.quickModels)
+  const quickModels = useHostPreferences((p) => p.quickModels)
   const suggestion = useFormatSuggestion(trimmedTopic, members.map((member) => ({ agent: member.agent, ...(quickModels[member.agent] ? { model: quickModels[member.agent] } : {}) })), formatsSupported && choice === 'auto' && !topicTooLong)
   const judged = suggestion.format && available.includes(suggestion.format) ? suggestion.format : null
   const recommended = judged ? { format: judged, reason: REASON_OF[judged] } : recommendFormat(topic, available)

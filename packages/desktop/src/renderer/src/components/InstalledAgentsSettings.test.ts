@@ -7,7 +7,8 @@ import { useWindow } from '../window-store'
 import { setLocale } from '../i18n'
 import { DEFAULT_PREFERENCES, usePreferences } from '../preferences'
 import { clearDraftModelChoice, InstalledAgentsSettings, RunSettingsDialog } from './InstalledAgentsSettings'
-import { testCore, renderToStaticMarkup } from '../test-host'
+import { testCore, renderToStaticMarkup, TEST_HOST } from '../test-host'
+import { DEFAULT_HOST_PREFERENCES, useHostPreferences } from '../host-preferences'
 
 vi.hoisted(() => {
   const matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} })
@@ -35,6 +36,7 @@ beforeEach(() => {
   testCore.setState({ ...testCore.getInitialState(), connection: 'connected', environment: check('dsh'), rpc }, true)
   useWindow.setState(useWindow.getInitialState(), true)
   usePreferences.setState(DEFAULT_PREFERENCES, true)
+  useHostPreferences.of(TEST_HOST).setState(DEFAULT_HOST_PREFERENCES, true)
   setLocale('zh-CN')
 })
 
@@ -63,7 +65,7 @@ describe('InstalledAgentsSettings', () => {
   })
 
   it('does not offer the catalog check for a disabled agent', () => {
-    usePreferences.setState({ disabledAgents: ['dsh'] })
+    useHostPreferences.of(TEST_HOST).setState({ disabledAgents: ['dsh'] })
     expect(render()).not.toContain('验证本机模型')
   })
 
@@ -261,20 +263,18 @@ describe('InstalledAgentsSettings', () => {
   })
 
   it('clears stale draftChoices model/effort while preserving remembered permission mode and other agents', () => {
-    usePreferences.setState({
-      ...DEFAULT_PREFERENCES,
-      draftChoices: {
+    usePreferences.setState({ ...DEFAULT_PREFERENCES })
+    useHostPreferences.of(TEST_HOST).setState({ draftChoices: {
         codex: { mode: 'plan', model: 'gpt-6.3-astra', effort: 'high' },
         claude: { model: 'opus', effort: 'low' }
-      }
-    })
-    clearDraftModelChoice('codex')
-    expect(usePreferences.getState().draftChoices).toEqual({
+      } })
+    clearDraftModelChoice(TEST_HOST, 'codex')
+    expect(useHostPreferences.of(TEST_HOST).getState().draftChoices).toEqual({
       codex: { mode: 'plan' },
       claude: { model: 'opus', effort: 'low' }
     })
-    clearDraftModelChoice('claude')
-    expect(usePreferences.getState().draftChoices).toEqual({
+    clearDraftModelChoice(TEST_HOST, 'claude')
+    expect(useHostPreferences.of(TEST_HOST).getState().draftChoices).toEqual({
       codex: { mode: 'plan' }
     })
   })

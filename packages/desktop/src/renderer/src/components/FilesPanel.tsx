@@ -41,8 +41,8 @@ export function FilesPanel({ windowed = false }: { windowed?: boolean }) {
 
   const following = !scope || !contextScope || fileScopeKey(scope) === fileScopeKey(contextScope)
   const options = useMemo<PickerOption[]>(() => [
-    ...(contextScope?.roots.length ? [{ value: FOLLOW, label: projectNames(contextScope.roots), description: t('FilesPanel.followsWhatYouLookAt'), icon: <FolderIcon /> }] : []),
-    ...projects.filter((path) => !contextScope?.roots.includes(path)).map((path) => ({ value: path, label: projectName(path), description: path, icon: <FolderIcon /> }))
+    ...(contextScope?.roots.length ? [{ value: FOLLOW, label: projectNames(host, contextScope.roots), description: t('FilesPanel.followsWhatYouLookAt'), icon: <FolderIcon /> }] : []),
+    ...projects.filter((path) => !contextScope?.roots.includes(path)).map((path) => ({ value: path, label: projectName(host, path), description: path, icon: <FolderIcon /> }))
   ], [contextScope, projects])
   const value = following && contextScope?.roots.length ? FOLLOW : scope?.roots.length === 1 && !scope.conversationId ? scope.roots[0] ?? null : null
   // A scope without a conversation reads through its folders, which an older core cannot.
@@ -53,9 +53,9 @@ export function FilesPanel({ windowed = false }: { windowed?: boolean }) {
       <header className="terminal-panel-header files-panel-header">
         <div className="files-panel-where">
           {options.length > 0
-            ? <ChatPicker label={t('FilesPanel.whichFolders')} placement="below" value={value} placeholder={scope ? projectNames(scope.roots) : t('FilesPanel.pickAProject')} options={options}
+            ? <ChatPicker label={t('FilesPanel.whichFolders')} placement="below" value={value} placeholder={scope ? projectNames(host, scope.roots) : t('FilesPanel.pickAProject')} options={options}
                 onChange={(picked) => showFilesPanel(host, picked === FOLLOW ? null : { conversationId: null, roots: [picked] })} />
-            : <span className="files-panel-name">{scope?.roots.length ? projectNames(scope.roots) : t('FilesPanel.files')}</span>}
+            : <span className="files-panel-name">{scope?.roots.length ? projectNames(host, scope.roots) : t('FilesPanel.files')}</span>}
           {branch && following && <span className="files-panel-branch mono" title={branch}>{branch}</span>}
         </div>
         {readable && scope.roots.length > 0 && <button type="button" className="tool-button" aria-label={t('FilesPanel.goToFile')} data-tooltip={t('FilesPanel.goToFile')} onClick={() => openSearch('files')}><SearchIcon /></button>}

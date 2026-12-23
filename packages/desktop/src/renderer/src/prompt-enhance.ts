@@ -7,6 +7,7 @@ import type { ChatQuote } from './chat-quotes'
 import { useCore, useHostKey } from './core-store'
 import { t } from './i18n'
 import { useInstalledAgents } from './installed-agents'
+import { useHostPreferences } from './host-preferences'
 import { usePreferences } from './preferences'
 import { coreOf } from './hosts'
 
@@ -89,7 +90,7 @@ export function usePromptEnhance({ value, setValue, input, agent, modelProvider,
   const shown = usePreferences((state) => state.promptEnhance)
   const visible = usePromptEnhanceSupported() && shown && agent !== null
   const installed = useInstalledAgents()
-  const quickModels = usePreferences((state) => state.quickModels)
+  const quickModels = useHostPreferences((state) => state.quickModels)
   const [asked, setAsked] = useState<string | null>(null)
   const [replaced, setReplaced] = useState<{ before: MentionedText; after: string } | null>(null)
   const [notice, setNotice] = useState<Notice | null>(null)

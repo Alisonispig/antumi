@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { AgentProfile, Conversation } from '@antumi/protocol'
 import { useWindow } from './window-store'
-import { usePreferences } from './preferences'
 import { agentConversation, newAgentConversation, openPinnedAgent, pinAgent, pinnedAgents } from './pinned-agents'
 import { TEST_HOST, testCore } from './test-host'
+import { useHostPreferences } from './host-preferences'
 
 const id = (n: number) => `${String(n).padStart(8, '0')}-0000-4000-8000-000000000000`
 const agent = AgentProfile.parse({ id: id(1), name: '代码审查', agent: 'claude', archivedAt: null, createdAt: 1, updatedAt: 1 })
@@ -16,7 +16,7 @@ beforeEach(() => {
   testCore.setState(testCore.getInitialState(), true)
   useWindow.setState(useWindow.getInitialState(), true)
   testCore.setState({ agentProfiles: { [agent.id]: agent } })
-  usePreferences.setState({ pinnedAgentIds: [] })
+  useHostPreferences.of(TEST_HOST).setState({ pinnedAgentIds: [] })
 })
 
 describe('pinned agents', () => {
@@ -30,11 +30,11 @@ describe('pinned agents', () => {
   it('pins an agent once and unpins it without changing its conversations', () => {
     const conversation = chat(10)
     testCore.setState({ conversations: { [conversation.id]: conversation } })
-    pinAgent(agent.id, true)
-    pinAgent(agent.id, true)
-    expect(usePreferences.getState().pinnedAgentIds).toEqual([agent.id])
-    pinAgent(agent.id, false)
-    expect(usePreferences.getState().pinnedAgentIds).toEqual([])
+    pinAgent(TEST_HOST, agent.id, true)
+    pinAgent(TEST_HOST, agent.id, true)
+    expect(useHostPreferences.of(TEST_HOST).getState().pinnedAgentIds).toEqual([agent.id])
+    pinAgent(TEST_HOST, agent.id, false)
+    expect(useHostPreferences.of(TEST_HOST).getState().pinnedAgentIds).toEqual([])
     expect(testCore.getState().conversations[conversation.id]).toEqual(conversation)
   })
 

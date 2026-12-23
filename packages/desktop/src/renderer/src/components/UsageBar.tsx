@@ -33,6 +33,7 @@ import { usageCardOpened, setSettingsOpen, useWindow } from '../window-store'
 import { accountName, accountsOf } from '../agent-accounts'
 import { useInstalledAgents } from '../installed-agents'
 import { agentLabel } from '../labels'
+import { useHostPreferences } from '../host-preferences'
 import { usePreferences, type Preferences } from '../preferences'
 import { adviceText, alternativeAgent, lighterWorkStep, paceText, spacedText } from '../quota-advice-text'
 import { clearsText, elapsedPercent, formatClock, formatDuration, globalResetText, percentText, resetText, shownPercent, SPEND_OUTCOME_TEXT, spendNote, subscriptionText, useNow, walletText, windowLabel } from '../usage-format'
@@ -719,12 +720,12 @@ export function UsageBar() {
   const usage = useCore((s) => s.usage)
   const providers = useCore((s) => s.modelProviders)
   const visible = usePreferences((s) => s.showUsage)
-  const hidden = usePreferences((s) => s.hiddenUsageAgents)
-  const disabled = usePreferences((s) => s.disabledAgents)
-  const hiddenProviders = usePreferences((s) => s.hiddenUsageProviders)
+  const hidden = useHostPreferences((s) => s.hiddenUsageAgents)
+  const disabled = useHostPreferences((s) => s.disabledAgents)
+  const hiddenProviders = useHostPreferences((s) => s.hiddenUsageProviders)
   const readings = usePluginQuotas((s) => s.quotas)
   const plugins = useCore((s) => s.plugins)
-  const hiddenQuotas = usePreferences((s) => s.hiddenUsagePluginQuotas)
+  const hiddenQuotas = useHostPreferences((s) => s.hiddenUsagePluginQuotas)
   const now = useNow(60_000)
 
   if (!visible) {

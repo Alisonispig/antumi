@@ -85,7 +85,7 @@ function CommandForm({ draft, projects, onDone }: { draft: Draft; projects: read
         <select className="input" value={projectPath ?? ''} onChange={(event) => setProjectPath(event.target.value || null)}>
           <option value="">{t('ChatCommandSettings.allConversations')}</option>
           {choices.map((project) => (
-            <option key={project} value={project}>{tr('ChatCommandSettings.only', { value1: projectName(project), project: project })}</option>
+            <option key={project} value={project}>{tr('ChatCommandSettings.only', { value1: projectName(host, project), project: project })}</option>
           ))}
         </select>
       </label>
@@ -111,7 +111,7 @@ function CommandRow({ command, onEdit, pins }: { command: SavedChatCommand; onEd
           <div className="settings-entry-title">
             <strong className="mono">/{command.name}</strong>
             <span className="settings-state-pill" title={command.projectPath ?? undefined}>
-              {command.projectPath ? projectName(command.projectPath) : t('ChatCommandSettings.allConversations')}
+              {command.projectPath ? projectName(host, command.projectPath) : t('ChatCommandSettings.allConversations')}
             </span>
             {command.pluginId && <PluginOriginPill pluginId={command.pluginId} />}
           </div>

@@ -1,18 +1,18 @@
 import { PROJECT_COLORS, normalizeProjectColors, projectColorKey, sameProjectColors, type ProjectColor } from '@antumi/protocol'
-import { setPreference, usePreferences } from './preferences'
+import { setHostPreference, useHostPreferences } from './host-preferences'
 import { coreOf } from './hosts'
 import type { HostKey } from '../../shared/backend-location'
 
 export { PROJECT_COLORS, defaultProjectColor, normalizeProjectColors, projectColor, projectColorKey, sameProjectColors, type ProjectColor } from '@antumi/protocol'
 
-export function setProjectColor(path: string, value: ProjectColor | 'default' | string): void {
+export function setProjectColor(host: HostKey, path: string, value: ProjectColor | 'default' | string): void {
   const key = projectColorKey(path)
   if (!key) return
-  const next = { ...usePreferences.getState().projectColors }
+  const next = { ...useHostPreferences.of(host).getState().projectColors }
   const color = PROJECT_COLORS.find((entry) => entry === value)
   if (color) next[key] = color
   else delete next[key]
-  setPreference('projectColors', normalizeProjectColors(next))
+  setHostPreference(host, 'projectColors', normalizeProjectColors(next))
 }
 
 // Mirrors project colours between desktop preferences and core so phones and other windows show the
@@ -29,7 +29,7 @@ export function startProjectColorsMirror(host: HostKey): () => void {
     const { rpc, chatSettings } = coreOf(host).getState()
     if (!rpc || !rpc.features.includes('project-colors') || !chatSettings?.projectColors) return
     if (syncedRpc !== rpc || inFlightRpc === rpc) return
-    const local = normalizeProjectColors(usePreferences.getState().projectColors)
+    const local = normalizeProjectColors(useHostPreferences.of(host).getState().projectColors)
     const remote = lastRemote ?? normalizeProjectColors(chatSettings.projectColors)
     if (sameProjectColors(local, remote)) {
       dirtyLocal = false
@@ -54,7 +54,7 @@ export function startProjectColorsMirror(host: HostKey): () => void {
       if (inFlightRpc === rpc) inFlightRpc = null
       const current = coreOf(host).getState()
       if (current.rpc !== rpc) return
-      const nowLocal = normalizeProjectColors(usePreferences.getState().projectColors)
+      const nowLocal = normalizeProjectColors(useHostPreferences.of(host).getState().projectColors)
       const nowRemote = lastRemote ?? normalizeProjectColors(current.chatSettings?.projectColors ?? {})
       if (sameProjectColors(nowLocal, nowRemote)) {
         dirtyLocal = false
@@ -74,7 +74,7 @@ export function startProjectColorsMirror(host: HostKey): () => void {
       return
     }
     const remote = normalizeProjectColors(chatSettings.projectColors)
-    const local = normalizeProjectColors(usePreferences.getState().projectColors)
+    const local = normalizeProjectColors(useHostPreferences.of(host).getState().projectColors)
     if (syncedRpc !== rpc) {
       const hadSyncedBefore = syncedRpc !== null
       syncedRpc = rpc
@@ -91,7 +91,7 @@ export function startProjectColorsMirror(host: HostKey): () => void {
         return
       }
       const merged = normalizeProjectColors({ ...remote, ...local })
-      if (!sameProjectColors(local, merged)) setPreference('projectColors', merged)
+      if (!sameProjectColors(local, merged)) setHostPreference(host, 'projectColors', merged)
       if (!sameProjectColors(remote, merged)) flush()
       return
     }
@@ -99,7 +99,7 @@ export function startProjectColorsMirror(host: HostKey): () => void {
       lastRemote = remote
       if (!sameProjectColors(local, remote)) {
         dirtyLocal = false
-        setPreference('projectColors', remote)
+        setHostPreference(host, 'projectColors', remote)
       }
       return
     }
@@ -110,7 +110,7 @@ export function startProjectColorsMirror(host: HostKey): () => void {
     if (state.rpc === prev.rpc && state.chatSettings?.projectColors === prev.chatSettings?.projectColors) return
     handleCore()
   })
-  const offPreferences = usePreferences.subscribe((state, prev) => {
+  const offPreferences = useHostPreferences.of(host).subscribe((state, prev) => {
     if (state.projectColors === prev.projectColors) return
     failed = null
     const { rpc, chatSettings } = coreOf(host).getState()

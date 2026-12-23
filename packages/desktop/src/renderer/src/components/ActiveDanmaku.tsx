@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { danmakuPersonaKey, MAX_DANMAKU_CORPUS_LINES } from '@antumi/protocol'
+import { useDanmakuSettings } from '../danmaku-settings'
 import { useBackgroundRest } from '../background-rest'
 import {
   generateDanmaku,
@@ -54,7 +55,7 @@ const movedOn = (next: WindowState, prev: WindowState): boolean =>
 // Loaded only once danmaku is on, so none of it weighs on the app's first load.
 export function ActiveDanmaku({ settingsOpen }: { settingsOpen: boolean }) {
   const host = useHostKey()
-  const prefs = usePreferences((s) => s.danmaku)
+  const prefs = useDanmakuSettings()
   const locale = useLocale((s) => s.locale)
   const aiSupported = useDanmakuSupported()
   const reduced = useReducedMotion()

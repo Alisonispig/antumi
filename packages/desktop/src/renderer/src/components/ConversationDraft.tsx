@@ -17,7 +17,8 @@ import { agentEntries, antumiEntries, commandQuery, productHelpPrompt, supportsP
 import { useAgentCommands } from '../agent-command-catalog'
 import { confirmQuota, modelText, quotaLevel, quotaTag, quotaText, useRecommendation } from './AgentQuota'
 import { DraftAgentCards, type DraftAgentCard } from './DraftAgentCards'
-import { setPreference, usePreferences } from '../preferences'
+import { setHostPreference, useHostPreferences } from '../host-preferences'
+import { usePreferences } from '../preferences'
 import { useChatTypeface } from '../chat-typeface'
 import { openWithFirstMessage, startOptions } from './ConversationActions'
 import { sendsMessage } from './ChatComposer'
@@ -220,14 +221,14 @@ export function ConversationDraft() {
     return initial && mode.success ? { [initial.agent]: mode.data } : {}
   })
   // The model provider picked, for whichever agent it serves; null is the agent's own account.
-  const [pickedProviderId, setProviderId] = useState<string | null>(() => profile ? profile.modelProvider ?? null : initial ? initial.modelProvider ?? null : carry?.modelProvider ?? (agent ? usePreferences.getState().defaultProviders[agent] : null) ?? null)
+  const [pickedProviderId, setProviderId] = useState<string | null>(() => profile ? profile.modelProvider ?? null : initial ? initial.modelProvider ?? null : carry?.modelProvider ?? (agent ? useHostPreferences.of(host).getState().defaultProviders[agent] : null) ?? null)
   const providerId = profile ? profile.modelProvider ?? null : pickedProviderId
   // With nothing to go on, the recommended or first installed agent, as the picker hides the list.
   const fallbackAgent = recommendation?.agent ?? installed[0] ?? null
   useEffect(() => {
     if (agent || !fallbackAgent) return
     setAgent(fallbackAgent)
-    setProviderId(usePreferences.getState().defaultProviders[fallbackAgent] ?? null)
+    setProviderId(useHostPreferences.of(host).getState().defaultProviders[fallbackAgent] ?? null)
   }, [agent, fallbackAgent])
   const pickKey = agent ? `${agent}|${providerId ?? ''}` : null
   // A model or effort left unpicked is the agent's own default, which the start does not pass.
@@ -331,8 +332,8 @@ export function ConversationDraft() {
       })
   }
   // A page starts where the agent (and its picked provider, if any) was last started from it.
-  const draftChoices = usePreferences((s) => s.draftChoices)
-  const providerDraftChoices = usePreferences((s) => s.providerDraftChoices)
+  const draftChoices = useHostPreferences((s) => s.draftChoices)
+  const providerDraftChoices = useHostPreferences((s) => s.providerDraftChoices)
   const rememberedProvider = onProvider ? providerId : null
   const remembered = agent && !profile && (!providerId || rememberedProvider)
     ? draftChoiceFor(agent, rememberedProvider, draftChoices, providerDraftChoices)
@@ -347,7 +348,7 @@ export function ConversationDraft() {
   const nativeModes = rpc?.features.includes('codebuddy-native-permission-modes')
   const offeredModes = agent ? permissionModesForClient(agent, startModes(agent, model, activeBackend, onProvider), rpc?.features.includes('dsh-native-permission-presets') ?? false)
     .filter((mode) => nativeModes || (mode !== 'dontAsk' && mode !== 'fullAccess')) : []
-  const investigationModes = usePreferences((s) => s.investigationModes)
+  const investigationModes = useHostPreferences((s) => s.investigationModes)
   const reading = agent && issue ? investigationMode(agent, offeredModes, investigationModes[agent]) : null
   const globalDefaultPermission = useCore((s) => s.chatSettings?.defaultPermissionMode)
   const chatSettingsStatus = useCore((s) => s.chatSettingsStatus)
@@ -440,13 +441,13 @@ export function ConversationDraft() {
     if (!agent || profile) return
     if (rememberedProvider) {
       const route = providerChoiceKey(agent, rememberedProvider)
-      setPreference('providerDraftChoices', { ...providerDraftChoices, [route]: { ...providerDraftChoices[route], ...choice } })
+      setHostPreference(host, 'providerDraftChoices', { ...providerDraftChoices, [route]: { ...providerDraftChoices[route], ...choice } })
     } else if (!providerId) {
       // While an installed-agent default model is configured, keep one-off draft model/effort picks
       // scoped to this draft instead of stashing them in draftChoices.
       const next = agentDefault ? (choice.mode !== undefined ? { mode: choice.mode } : null) : choice
       if (!next) return
-      setPreference('draftChoices', { ...draftChoices, [agent]: { ...draftChoices[agent], ...next } })
+      setHostPreference(host, 'draftChoices', { ...draftChoices, [agent]: { ...draftChoices[agent], ...next } })
     }
   }
   const choose = (next: { model?: string; effort?: string; serviceTier?: string }) => {
@@ -514,7 +515,7 @@ export function ConversationDraft() {
       provider: issue.provider, instance: issue.instance, key: issue.key, agent, ...where, ...(note ? { note } : {}), ...(imagesSupported && attached.images.length > 0 ? { images: attached.images.map((image) => image.id) } : {}), ...(rpc.features.includes('chat-references') ? { references: messageReferences(writtenMessage, note) } : {}), ...startOptions(host), ...chosen
     }) : null)
     if (!opened) return
-    rememberInvestigationProjects(inboxKey(issue), projectPaths)
+    rememberInvestigationProjects(host, inboxKey(issue), projectPaths)
     saveComposerDraft(composerId, imagesSupported ? EMPTY_DRAFT : { ...EMPTY_DRAFT, images: attached.images })
     coreOf(host).setState((state) => ({ conversations: { ...state.conversations, [opened.id]: opened } }))
     useWindow.setState({ conversationDraftIssue: null })
@@ -555,7 +556,7 @@ export function ConversationDraft() {
   const pickAgent = (kind: AgentKind) => {
     setAgentPicked(true)
     setAgent(kind)
-    setProviderId(usePreferences.getState().defaultProviders[kind] ?? null)
+    setProviderId(useHostPreferences.of(host).getState().defaultProviders[kind] ?? null)
     setPicks({})
   }
   const agentNote = (kind: AgentKind) => providerOf(kind)?.name ?? ([
@@ -607,7 +608,7 @@ export function ConversationDraft() {
         if (!agent || profile) return
         // Models and remembered modes differ between accounts and providers.
         const next = value || null
-        setPreference('defaultProviders', { ...usePreferences.getState().defaultProviders, [agent]: next })
+        setHostPreference(host, 'defaultProviders', { ...useHostPreferences.of(host).getState().defaultProviders, [agent]: next })
         setProviderId(next)
         setPicks({})
         setModes((current) => {
@@ -785,7 +786,7 @@ export function ConversationDraft() {
                       const picked = ChatPermissionMode.safeParse(value)
                       if (!picked.success) return
                       setModes({ ...modes, [agent]: picked.data })
-                      if (issue) setPreference('investigationModes', { ...investigationModes, [agent]: picked.data })
+                      if (issue) setHostPreference(host, 'investigationModes', { ...investigationModes, [agent]: picked.data })
                       else remember({ mode: picked.data })
                     }}
                   />

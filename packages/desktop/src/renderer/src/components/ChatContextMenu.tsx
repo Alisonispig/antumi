@@ -4,6 +4,7 @@ import { canHaveHelper, LANGUAGE_NAMES, type Conversation, type ResolvedFile } f
 import { handToHelper, openHelper } from '../helper-conversations'
 import { useShortcutLabel } from '../keyboard-shortcuts'
 import { useCore, useTranslateSupported, useHostKey } from '../core-store'
+import { useHostPreferences } from '../host-preferences'
 import { usePreferences } from '../preferences'
 import { translate, translationKey, useTranslations } from '../translation'
 import { canRevealFile } from '../desktop-bridge'
@@ -98,7 +99,7 @@ export function useChatContextMenu(list: RefObject<HTMLDivElement | null>, scope
 export function SelectionTranslation({ conversationId, text, onClose }: { conversationId: string; text: string; onClose: () => void }) {
   const to = usePreferences((preferences) => preferences.translateTo)
   const agent = useCore((state) => state.conversations[conversationId]?.agent)
-  const model = usePreferences((preferences) => (agent ? preferences.quickModels[agent] : undefined)) ?? ''
+  const model = useHostPreferences((preferences) => (agent ? preferences.quickModels[agent] : undefined)) ?? ''
   const key = translationKey(conversationId, `selection:${text}`, to, model)
   const result = useTranslations((state) => state.results[key])
   useEffect(() => { void translate(conversationId, key, text, to, model) }, [conversationId, key, text, to, model])

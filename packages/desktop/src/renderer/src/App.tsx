@@ -49,6 +49,7 @@ import { ErrorToast } from './components/ErrorToast'
 import { FeatureTour } from './components/FeatureTour'
 import { PluginCommandNotice } from './components/PluginCommandNotice'
 import { TaskLaunchDialog } from './components/TaskLaunchDialog'
+import { useHostPreferences } from './host-preferences'
 import { usePreferences } from './preferences'
 import { usePortPolling } from './port-state'
 import { useUpdateFeed } from './update-state'
@@ -75,7 +76,7 @@ export function App() {
   usePanelShortcuts()
   useLocale((state) => state.language)
   // projectName reads them outside React, as t reads the language.
-  usePreferences((state) => state.projectNames)
+  useHostPreferences((state) => state.projectNames)
   usePortPolling()
   useUpdateFeed()
   useMaintenancePolling()

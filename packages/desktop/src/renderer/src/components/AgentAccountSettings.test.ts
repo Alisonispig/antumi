@@ -3,11 +3,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import type { AgentAccount, AgentKind, AgentUsage, Environment, EnvironmentCheck } from '@antumi/protocol'
 import { useWindow } from '../window-store'
-import { usePreferences } from '../preferences'
 import { UsageSettings } from './UsageSettings'
 import { accountPickerOptions } from './AccountPicker'
 import { AgentAccountSettings } from './AgentAccountSettings'
-import { testCore, renderToStaticMarkup } from '../test-host'
+import { testCore, renderToStaticMarkup, TEST_HOST } from '../test-host'
+import { useHostPreferences } from '../host-preferences'
 
 vi.mock('zustand', async (original) => {
   const actual = await original<typeof import('zustand')>()
@@ -81,18 +81,18 @@ describe('account settings availability', () => {
     expect(render()).not.toContain('登录积分')
     testCore.setState({ environment: installed })
     expect(render()).toContain('自动领取每日登录积分')
-    usePreferences.setState({ disabledAgents: ['raccoon'] })
+    useHostPreferences.of(TEST_HOST).setState({ disabledAgents: ['raccoon'] })
     try {
       expect(render()).not.toContain('登录积分')
     } finally {
-      usePreferences.setState({ disabledAgents: [] })
+      useHostPreferences.of(TEST_HOST).setState({ disabledAgents: [] })
     }
   })
 
   it('hides the accounts of agents turned off, saying so, and shows them again once on', () => {
     const cursor = { ...check('cursor', 'ok'), nativeAccountLogin: true as const }
     testCore.setState({ environment: { ...environment, checks: [...environment.checks, cursor] } })
-    usePreferences.setState({ disabledAgents: ['codex', 'cursor'] })
+    useHostPreferences.of(TEST_HOST).setState({ disabledAgents: ['codex', 'cursor'] })
     try {
       const html = render()
       expect(html).toContain('aria-label="Claude Code"')
@@ -100,7 +100,7 @@ describe('account settings availability', () => {
       expect(html).not.toContain('aria-label="Cursor"')
       expect(html).toContain('Codex和Cursor 已停用')
     } finally {
-      usePreferences.setState({ disabledAgents: [] })
+      useHostPreferences.of(TEST_HOST).setState({ disabledAgents: [] })
     }
     expect(render()).toContain('aria-label="Codex"')
     expect(render()).not.toContain('已停用')

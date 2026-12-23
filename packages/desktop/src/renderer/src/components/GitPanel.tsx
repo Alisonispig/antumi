@@ -6,7 +6,7 @@ import { selectConversation, selectTask, useCore, useHostKey } from '../core-sto
 import { perHost } from '../hosts'
 import { setGitLocation, setGitMaximized, toggleGitPanel, useWindow } from '../window-store'
 import { canPickFolder, pickFolder } from '../desktop-bridge'
-import { setPreference, usePreferences } from '../preferences'
+import { setHostPreference, useHostPreferences } from '../host-preferences'
 import { ChatPicker } from './ChatPicker'
 import { GitRepository } from './GitRepository'
 import { useFocusCount } from './Inspector'
@@ -30,7 +30,7 @@ export function GitPanel({ windowed = false }: { windowed?: boolean }) {
   const revision = useCore((s) => s.gitRevision)
   const tasks = useCore((s) => s.tasks)
   const conversations = useCore((s) => s.conversations)
-  const lastProject = usePreferences((s) => s.gitLastProject)
+  const lastProject = useHostPreferences((s) => s.gitLastProject)
   const focus = useFocusCount()
   const [recent, setRecent] = useState<string[]>([])
   const [data, setData] = useState<{ path: string; project: GitProject } | null>(null)
@@ -60,7 +60,7 @@ export function GitPanel({ windowed = false }: { windowed?: boolean }) {
       setData({ path: selected, project })
       const latest = useWindow.getState().gitLocation
       if ((!latest || latest.host !== host || (latest.project === selected && latest.workspace === selected)) && project.directory !== selected) setGitLocation(host, selected, project.directory)
-      setPreference('gitLastProject', selected)
+      setHostPreference(host, 'gitLastProject', selected)
     }, (failure: unknown) => {
       if (sequence !== request.current) return
       if (failure instanceof RpcError && failure.reason === 'repo-not-git') setNotGit(true)
@@ -89,7 +89,7 @@ export function GitPanel({ windowed = false }: { windowed?: boolean }) {
     {/* Project and workspace on one line, read as a path: antumi / dev. */}
     <div className="git-project-bar git-page-projects">
       {entries.length > 0 && <ChatPicker label={t('GitPage.project')} value={selected} placeholder={t('GitPage.project')} placement="below"
-        options={entries.map((path) => ({ value: path, label: projectName(path), description: path, icon: <ProjectIcon path={path} /> }))} onChange={choose} />}
+        options={entries.map((path) => ({ value: path, label: projectName(host, path), description: path, icon: <ProjectIcon path={path} /> }))} onChange={choose} />}
       {project && <>
         <span className="git-page-separator" aria-hidden="true">/</span>
         <ChatPicker label={t('GitPage.workspace')} value={active ?? ''} placeholder={t('GitPage.workspace')} placement="below"

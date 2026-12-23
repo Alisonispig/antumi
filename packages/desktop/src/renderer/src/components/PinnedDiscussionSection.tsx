@@ -5,7 +5,7 @@ import { getLanguage, t } from '../i18n'
 import { shortTimeAgo } from '../conversation-state'
 import { discussionItem } from '../conversation-list-items'
 import { discussionProgress, renameDiscussion } from '../discussions'
-import { setPreference, usePreferences } from '../preferences'
+import { setHostPreference, useHostPreferences } from '../host-preferences'
 import { menuPoint, type MenuPoint } from './ContextMenu'
 import { ConversationGroupActivity } from './ConversationGroupActivity'
 import { DiscussionAvatar } from './DiscussionAvatar'
@@ -30,13 +30,13 @@ export function PinnedDiscussionSection({ discussions, searching, current, now }
   now: number
 }) {
   const host = useHostKey()
-  const groups = usePreferences((p) => p.foldedConversationGroups)
+  const groups = useHostPreferences((p) => p.foldedConversationGroups)
   const [menu, setMenu] = useState<{ discussion: Discussion; at: MenuPoint } | null>(null)
   const [renaming, setRenaming] = useState<string | null>(null)
   if (discussions.length === 0) return null
   // A search opens everything, so nothing it found is folded away.
   const folded = !searching && groups.includes(SECTION_FOLD)
-  const toggle = () => setPreference('foldedConversationGroups', folded ? groups.filter((key) => key !== SECTION_FOLD) : [...groups, SECTION_FOLD])
+  const toggle = () => setHostPreference(host, 'foldedConversationGroups', folded ? groups.filter((key) => key !== SECTION_FOLD) : [...groups, SECTION_FOLD])
   const openMenu = (discussion: Discussion, event: MouseEvent<HTMLElement>) => {
     event.preventDefault()
     setMenu({ discussion, at: menuPoint(event) })

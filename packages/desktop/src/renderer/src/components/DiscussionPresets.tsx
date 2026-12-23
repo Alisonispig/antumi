@@ -37,7 +37,7 @@ import { t, tr } from '../i18n'
 import { useInstalledAgents } from '../installed-agents'
 import { reasonText } from '../labels'
 import { matchesListSearch, searchNeedle } from '../list-search'
-import { usePreferences } from '../preferences'
+import { useHostPreferences } from '../host-preferences'
 import { AgentsPageHeader } from './AgentsPageHeader'
 import { effortLabel } from './ChatOptionsBar'
 import { ChatPicker } from './ChatPicker'
@@ -138,7 +138,7 @@ export function PresetEditor({
     : null
 
   const defaultProvider = (agent: AgentKind) => {
-    const picked = usePreferences.getState().defaultProviders[agent]
+    const picked = useHostPreferences.of(host).getState().defaultProviders[agent]
     return providersSupported && picked ? picked : undefined
   }
 

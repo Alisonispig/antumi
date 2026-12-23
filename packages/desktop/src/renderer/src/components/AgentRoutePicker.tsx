@@ -1,10 +1,11 @@
 import { agentDescriptor, type AgentKind, type ChatCatalog } from '@antumi/protocol'
+import { useHostKey } from '../host-scope'
 import { t } from '../i18n'
 import { resolveModel, type ModelChoice } from '../agent-models'
 import { useCore } from '../core-store'
 import { setSettingsOpen } from '../window-store'
 import { servingProviders } from '../model-provider-choice'
-import { setPreference, usePreferences } from '../preferences'
+import { setHostPreference, useHostPreferences } from '../host-preferences'
 import { effortLabel } from './ChatOptionsBar'
 import { modelMeta } from './ChatPicker'
 import { ModelRoutePicker, type RouteModel } from './ModelRoutePicker'
@@ -53,6 +54,7 @@ export function AgentRoutePicker({ agent, agents, onAgent, agentBlocker, catalog
   refreshing?: boolean
   refreshFailed?: boolean
 }) {
+  const host = useHostKey()
   const providers = servingProviders(useCore((s) => s.modelProviders), agent)
   // With only the agent's own account to pick, the column would list one entry: left out, as the composer does.
   const takesProviders = Boolean(onProvider) && agentDescriptor(agent).capabilities.modelProviders.length > 0 && (providers.length > 0 || Boolean(modelProvider))
@@ -95,7 +97,7 @@ export function AgentRoutePicker({ agent, agents, onAgent, agentBlocker, catalog
       provider={modelProvider ?? ''}
       onProvider={(next) => {
         const provider = next || null
-        if (remember) setPreference('defaultProviders', { ...usePreferences.getState().defaultProviders, [agent]: provider })
+        if (remember) setHostPreference(host, 'defaultProviders', { ...useHostPreferences.of(host).getState().defaultProviders, [agent]: provider })
         onProvider?.(provider)
       }}
       onManage={takesProviders ? () => setSettingsOpen(true, 'model-providers') : undefined}

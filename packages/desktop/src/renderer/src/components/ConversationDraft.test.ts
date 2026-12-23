@@ -7,11 +7,11 @@ import { useConfirmDialog } from '../confirm-dialog'
 import { EMPTY_DRAFT, saveComposerDraft } from '../composer-drafts'
 import { providerChoiceKey } from '../draft-choices'
 import { setLocale, t } from '../i18n'
-import { usePreferences } from '../preferences'
 import { ChatPicker } from './ChatPicker'
 import { ModelRoutePicker } from './ModelRoutePicker'
 import { ConversationDraft, initialDraftPicks, resolveDraftModel, resolveDraftPermissionMode } from './ConversationDraft'
-import { testCore, renderToStaticMarkup } from '../test-host'
+import { testCore, renderToStaticMarkup, TEST_HOST } from '../test-host'
+import { useHostPreferences } from '../host-preferences'
 
 const captured = vi.hoisted(() => ({ elements: [] as unknown[], chooseMode: null as string | null, chooseAccount: null as string | null }))
 const mountedDraft = vi.hoisted(() => ({
@@ -107,7 +107,7 @@ describe('new conversation permission on the wire', () => {
     })
     testCore.setState({ rpc: { ...client, features, close() {}, closed: new Promise(() => {}) } })
     useWindow.setState({ conversationDraftIssue: null, conversationDraftCarry: { text: 'Hello', projects: [], agent: 'codex', model: null } })
-    usePreferences.setState({ draftChoices: { codex: { mode: 'acceptEdits' } } })
+    useHostPreferences.of(TEST_HOST).setState({ draftChoices: { codex: { mode: 'acceptEdits' } } })
     return sent
   }
 
@@ -600,7 +600,7 @@ describe('installed agent default models in ConversationDraft', () => {
     })
     testCore.setState({ rpc: { ...client, features: ['chat-options', 'prompt-suggestions'], close() {}, closed: new Promise(() => {}) }, chatSettingsStatus: 'ready', chatSettings: { promptSuggestions: true, agentDefaultModels: { claude: { model: 'sonnet', effort: 'high' } } } })
     useWindow.setState({ conversationDraft: true, conversationDraftIssue: null, conversationDraftCarry: { text: 'Hello', projects: [], agent: 'claude', model: null } })
-    usePreferences.setState({ ...usePreferences.getState(), draftChoices: { claude: { mode: 'acceptEdits', model: 'opus', effort: 'low' } } })
+    useHostPreferences.of(TEST_HOST).setState({ draftChoices: { claude: { mode: 'acceptEdits', model: 'opus', effort: 'low' } } })
 
     const renderMounted = () => {
       captured.elements.length = 0
@@ -641,7 +641,7 @@ describe('installed agent default models in ConversationDraft', () => {
     const overriddenHtml = renderMounted()
     expect(overriddenHtml).toContain('Claude Haiku')
     expect(overriddenHtml).not.toContain('高')
-    expect(usePreferences.getState().draftChoices.claude).toEqual({ mode: 'acceptEdits', model: 'opus', effort: 'low' })
+    expect(useHostPreferences.of(TEST_HOST).getState().draftChoices.claude).toEqual({ mode: 'acceptEdits', model: 'opus', effort: 'low' })
   })
 })
 
@@ -674,29 +674,19 @@ it('restores remembered permission mode and uses the agy-cli backend modes for A
       detectedAgents: []
     } })
   useWindow.setState({ conversationDraftIssue: null, conversationDraftCarry: { text: '', projects: [], agent: 'antigravity', modelProvider: provider.id, model: null } })
-  usePreferences.setState({
-    ...usePreferences.getState(),
-    draftChoices: { antigravity: { mode: 'ask' } },
-    providerDraftChoices: { [providerChoiceKey('antigravity', provider.id)]: { mode: 'plan', model: 'gemini-4-neon', effort: 'xhigh' } }
-  })
+  useHostPreferences.of(TEST_HOST).setState({ draftChoices: { antigravity: { mode: 'ask' } }, providerDraftChoices: { [providerChoiceKey('antigravity', provider.id)]: { mode: 'plan', model: 'gemini-4-neon', effort: 'xhigh' } } })
   const html = renderToStaticMarkup(createElement(ConversationDraft))
   // Even though runtime.active is managed-acp (which has no plan mode), providerModes keeps plan offered and restored.
   expect(html).toContain('My Gemini')
   expect(html).toContain('aria-label="权限模式：规划"')
 
-  usePreferences.setState({
-    ...usePreferences.getState(),
-    providerDraftChoices: { [providerChoiceKey('antigravity', provider.id)]: { mode: 'auto', model: 'gemini-4-neon', effort: 'xhigh' } }
-  })
+  useHostPreferences.of(TEST_HOST).setState({ providerDraftChoices: { [providerChoiceKey('antigravity', provider.id)]: { mode: 'auto', model: 'gemini-4-neon', effort: 'xhigh' } } })
   const autoFallbackHtml = renderToStaticMarkup(createElement(ConversationDraft))
   // agy ACP under gemini-api-key does not offer auto mode, so a remembered auto falls back to ask.
   expect(autoFallbackHtml).not.toContain('自动判断')
   expect(autoFallbackHtml).toContain('逐项确认')
 
-  usePreferences.setState({
-    ...usePreferences.getState(),
-    providerDraftChoices: { [providerChoiceKey('antigravity', provider.id)]: { mode: 'bypass', model: 'gemini-4-neon', effort: 'xhigh' } }
-  })
+  useHostPreferences.of(TEST_HOST).setState({ providerDraftChoices: { [providerChoiceKey('antigravity', provider.id)]: { mode: 'bypass', model: 'gemini-4-neon', effort: 'xhigh' } } })
   const bypassHtml = renderToStaticMarkup(createElement(ConversationDraft))
   expect(bypassHtml).toContain('全部放行')
 })
@@ -750,7 +740,7 @@ describe('default permission mode in ConversationDraft', () => {
     if (!rpc) throw new Error('missing test connection')
     testCore.setState({ rpc: { ...rpc, features: [...rpc.features, 'chat-options'] }, chatSettingsStatus: 'ready', chatSettings: { promptSuggestions: true, defaultPermissionMode: 'plan' } })
     useWindow.setState({ conversationDraftIssue: null, conversationDraftCarry: { text: '', projects: [], agent: 'codex', model: null } })
-    usePreferences.setState({ ...usePreferences.getState(), draftChoices: { codex: { mode: 'bypass' } } })
+    useHostPreferences.of(TEST_HOST).setState({ draftChoices: { codex: { mode: 'bypass' } } })
 
     // Supported global default ('plan') overrides remembered 'bypass'.
     const planHtml = renderToStaticMarkup(createElement(ConversationDraft))

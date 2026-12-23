@@ -3,6 +3,7 @@ import { AGENT_KINDS, type AgentKind, type ModelProvider, type ProviderPlanUsage
 import { t } from '../i18n'
 import { refreshUsage, setChatSettings, useAccountsSupported, useCore, useHostKey } from '../core-store'
 import { setSettingsOpen } from '../window-store'
+import { setHostPreference, useHostPreferences } from '../host-preferences'
 import { setPreference, usePreferences } from '../preferences'
 import { agentLabel } from '../labels'
 import { shownPluginQuotas, usePluginQuotas, type ShownPluginQuota } from '../plugin-quotas'
@@ -16,16 +17,17 @@ import { PluginIconMark } from './PluginIconMark'
 import { ProviderMark } from './ProviderMark'
 
 function QuotaAgentRow({ agent, disabled }: { agent: AgentKind; disabled: boolean }) {
+  const host = useHostKey()
   const labelId = useId()
   const usage = useCore((s) => s.usage?.[agent])
-  const hidden = usePreferences((s) => s.hiddenUsageAgents)
+  const hidden = useHostPreferences((s) => s.hiddenUsageAgents)
   return (
     <div className="quota-agent-row">
       <div className="quota-agent-identity"><AgentIcon agent={agent} /><div><span id={labelId}>{agentLabel(agent)}</span>{usage?.plan && <span className="settings-quota-note">{usage.plan}</span>}</div></div>
       <SettingsQuotaReadout usage={usage} />
       <Toggle labelId={labelId} checked={!hidden.includes(agent)} disabled={disabled} onChange={(next) => {
-        const current = usePreferences.getState().hiddenUsageAgents
-        setPreference('hiddenUsageAgents', next ? current.filter((entry) => entry !== agent) : [...current.filter((entry) => entry !== agent), agent])
+        const current = useHostPreferences.of(host).getState().hiddenUsageAgents
+        setHostPreference(host, 'hiddenUsageAgents', next ? current.filter((entry) => entry !== agent) : [...current.filter((entry) => entry !== agent), agent])
       }} />
     </div>
   )
@@ -33,15 +35,16 @@ function QuotaAgentRow({ agent, disabled }: { agent: AgentKind; disabled: boolea
 
 // A provider's coding plan, read with the key saved under 模型服务商.
 function QuotaProviderRow({ provider, usage, disabled }: { provider: ModelProvider; usage: ProviderPlanUsage; disabled: boolean }) {
+  const host = useHostKey()
   const labelId = useId()
-  const hidden = usePreferences((s) => s.hiddenUsageProviders)
+  const hidden = useHostPreferences((s) => s.hiddenUsageProviders)
   return (
     <div className="quota-agent-row">
       <div className="quota-agent-identity"><ProviderMark preset={provider.preset} /><div><span id={labelId}>{provider.name}</span>{usage.plan && <span className="settings-quota-note">{usage.plan}</span>}</div></div>
       <SettingsQuotaReadout usage={usage} authExpired={t('SettingsPage.quotaKeyRejected')} />
       <Toggle labelId={labelId} checked={!hidden.includes(provider.id)} disabled={disabled} onChange={(next) => {
-        const current = usePreferences.getState().hiddenUsageProviders
-        setPreference('hiddenUsageProviders', next ? current.filter((entry) => entry !== provider.id) : [...current.filter((entry) => entry !== provider.id), provider.id])
+        const current = useHostPreferences.of(host).getState().hiddenUsageProviders
+        setHostPreference(host, 'hiddenUsageProviders', next ? current.filter((entry) => entry !== provider.id) : [...current.filter((entry) => entry !== provider.id), provider.id])
       }} />
     </div>
   )
@@ -49,17 +52,18 @@ function QuotaProviderRow({ provider, usage, disabled }: { provider: ModelProvid
 
 // A quota a plugin reads, with the plugin it comes from.
 function QuotaPluginRow({ quota, disabled }: { quota: ShownPluginQuota; disabled: boolean }) {
+  const host = useHostKey()
   const { key, name, icon, pluginName, usage } = quota
   const checkin = useQuotaCheckin(quota)
   const labelId = useId()
-  const hidden = usePreferences((s) => s.hiddenUsagePluginQuotas)
+  const hidden = useHostPreferences((s) => s.hiddenUsagePluginQuotas)
   return (
     <div className="quota-agent-row">
       <div className="quota-agent-identity"><span className="provider-mark"><PluginIconMark icon={icon} /></span><div><span id={labelId}>{name}</span>{usage.plan && <span className="settings-quota-note">{usage.plan}</span>}<span className="settings-quota-note">{t('PluginOriginPill.fromPlugin', { name: pluginName })}</span></div></div>
       <SettingsQuotaReadout usage={usage} />
       <Toggle labelId={labelId} checked={!hidden.includes(key)} disabled={disabled} onChange={(next) => {
-        const others = usePreferences.getState().hiddenUsagePluginQuotas.filter((entry) => entry !== key)
-        setPreference('hiddenUsagePluginQuotas', next ? others : [...others, key])
+        const others = useHostPreferences.of(host).getState().hiddenUsagePluginQuotas.filter((entry) => entry !== key)
+        setHostPreference(host, 'hiddenUsagePluginQuotas', next ? others : [...others, key])
       }} />
       {/* What it shows in the status bar has no say in whether it can be used here. */}
       {checkin && <PluginCheckinRow quota={quota} checkin={checkin} place="settings" />}
@@ -76,7 +80,7 @@ export function UsageSettings() {
   const automation = useCore((s) => s.rpc?.features.includes('usage-analytics') ?? false)
   const [refreshing, setRefreshing] = useState(false)
   const refresh = async () => { setRefreshing(true); try { await refreshUsage(host) } finally { setRefreshing(false) } }
-  const disabled = usePreferences((s) => s.disabledAgents)
+  const disabled = useHostPreferences((s) => s.disabledAgents)
   const agents = AGENT_KINDS.filter((agent) => usage?.[agent] !== undefined && !disabled.includes(agent))
   const providers = useCore((s) => s.modelProviders)
   const plans = providers.flatMap((provider) => (provider.planUsage ? [{ provider, plan: provider.planUsage }] : []))

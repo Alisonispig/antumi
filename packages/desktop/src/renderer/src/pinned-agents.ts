@@ -3,7 +3,7 @@ import type { AgentProfile, Conversation } from '@antumi/protocol'
 import { openAgentHome } from './agent-home'
 import { openConversationDraft, selectConversation } from './core-store'
 import { useWindow } from './window-store'
-import { setPreference, usePreferences } from './preferences'
+import { setHostPreference, useHostPreferences } from './host-preferences'
 import { isListedConversation } from './search-palette'
 import { coreOf } from './hosts'
 import type { HostKey } from '../../shared/backend-location'
@@ -24,9 +24,9 @@ export function agentConversation(id: string, conversations: readonly Conversati
     ?? null
 }
 
-export function pinAgent(id: string, pinned: boolean): void {
-  const ids = usePreferences.getState().pinnedAgentIds
-  setPreference('pinnedAgentIds', pinned ? [...new Set([...ids, id])] : ids.filter((each) => each !== id))
+export function pinAgent(host: HostKey, id: string, pinned: boolean): void {
+  const ids = useHostPreferences.of(host).getState().pinnedAgentIds
+  setHostPreference(host, 'pinnedAgentIds', pinned ? [...new Set([...ids, id])] : ids.filter((each) => each !== id))
 }
 
 export function newAgentConversation(host: HostKey, id: string): void {

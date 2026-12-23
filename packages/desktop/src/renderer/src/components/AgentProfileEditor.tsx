@@ -14,7 +14,7 @@ import { coordinatesNow, newlyCoordinating } from '../agent-coordinator-fields'
 import { useInstalledAgents } from '../installed-agents'
 import { agentLabel, channelBlockerText } from '../labels'
 import { t } from '../i18n'
-import { usePreferences } from '../preferences'
+import { useHostPreferences } from '../host-preferences'
 import { useAgentProfileDraft } from '../agent-profile-drafts'
 import { downloadAgentProfileMarkdown, type AgentProfileMarkdownWarning } from '../agent-profile-markdown'
 import { askConfirm } from '../confirm-dialog'
@@ -167,7 +167,7 @@ export function AgentProfileEditor({ profile, seed, template, copyFrom, imported
   const readsByInstruction = useReadsByInstruction()
   const readOnlyUnsupported = !readsByInstruction && !forChannels(fields) && fields.capability !== 'develop' && !agentSupportsReadOnly(fields.agent)
   const { catalog, refreshing, refreshFailed, refresh } = useAgentCatalogState(readOnlyUnsupported ? null : fields.agent, true, provider, fields.modelProvider)
-  const quickPreference = usePreferences((state) => state.quickModels[fields.agent])
+  const quickPreference = useHostPreferences((state) => state.quickModels[fields.agent])
   const [modelPending, setModelPending] = useState(Boolean(template))
   // Only check imported model/effort while still targeting the imported engine/provider; if a
   // restored draft already switched engines, checking baseline against the new catalog would
@@ -405,7 +405,7 @@ export function AgentProfileEditor({ profile, seed, template, copyFrom, imported
   // Drafting again from the same words: asked of the agent and provider the form is on now first.
   const rpc = useCore((state) => state.rpc)
   const draftSupported = useCore((state) => state.rpc?.features.includes('agent-profile-draft') ?? false)
-  const quickModels = usePreferences((state) => state.quickModels)
+  const quickModels = useHostPreferences((state) => state.quickModels)
   const lastDraft = useRef(drafted && seed ? draftedText(seed) : null)
   const [redrafting, setRedrafting] = useState<{ asking: boolean; failure: DraftFailure | null }>({ asking: false, failure: null })
   const mounted = useRef(true)

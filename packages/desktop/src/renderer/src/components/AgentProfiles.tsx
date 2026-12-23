@@ -27,7 +27,7 @@ import { runLimited } from '../agent-markdown-batch'
 import { channelStateText } from './AgentChannels'
 import { useChannels } from '../channels'
 import { agentMode, channelPlatform, coordinates, forChannels, allowsChannels } from '@antumi/protocol'
-import { usePreferences } from '../preferences'
+import { useHostPreferences } from '../host-preferences'
 import { newAgentConversation, pinAgent } from '../pinned-agents'
 import { openAgentHome, useAgentHomeSupported } from '../agent-home'
 import { AgentProfileEditor, type ProfileEditorSection } from './AgentProfileEditor'
@@ -114,7 +114,7 @@ function ProfilesView() {
   const installed = useInstalledAgents()
   const profiles = useCore((state) => state.agentProfiles)
   const squads = useCore((state) => state.squads)
-  const pinned = usePreferences((state) => state.pinnedAgentIds)
+  const pinned = useHostPreferences((state) => state.pinnedAgentIds)
   const channels = useChannels()
   const homes = useAgentHomeSupported()
   const canDelete = useCore((state) => state.rpc?.features.includes('agent-profile-deletion') ?? false)
@@ -122,7 +122,7 @@ function ProfilesView() {
   const [tab, setTab] = useState<'active' | 'archived'>('active')
   const tabsId = useId()
   const { view, templatesOpen, importOpen, profile, seed, template, editorKey, copyFrom, imported, drafted, describing, section, groupFilter, newGroupId } = useProfileEditor()
-  const defaultProviders = usePreferences((state) => state.defaultProviders)
+  const defaultProviders = useHostPreferences((state) => state.defaultProviders)
   const editing = view === 'editor'
   const all = Object.values(profiles).sort((a, b) => b.updatedAt - a.updatedAt)
   const archived = all.filter((item) => item.archivedAt !== null)
@@ -159,14 +159,14 @@ function ProfilesView() {
   const pick = (template: AgentProfileTemplate) => useProfileEditor.of(host).setState({ editorKey: crypto.randomUUID(), view: 'editor', templatesOpen: false, importOpen: false, profile: null, seed: agentProfileTemplateSeed(template, installed), template, copyFrom: null, imported: null, drafted: null, section: undefined })
   // A new draft starts from what it says, not from edits left over from an earlier one.
   const applyDraft = (draft: AgentProfileDraft, description: string) => {
-    saveProfileDraft(PROFILE_DRAFTED_KEY, null)
+    saveProfileDraft(host, PROFILE_DRAFTED_KEY, null)
     useProfileEditor.of(host).setState({
       editorKey: crypto.randomUUID(), view: 'editor', templatesOpen: false, importOpen: false, profile: null,
       seed: agentProfileDraftSeed(draft, defaultProviders[draft.agent] ?? null), template: null, copyFrom: null, imported: null, drafted: description, section: undefined
     })
   }
   const applyImport = (result: ImportedAgentMarkdown) => {
-    saveProfileDraft(PROFILE_IMPORT_DRAFT_KEY, null)
+    saveProfileDraft(host, PROFILE_IMPORT_DRAFT_KEY, null)
     useProfileEditor.of(host).setState({
       editorKey: crypto.randomUUID(), view: 'editor', templatesOpen: false, importOpen: false, profile: null,
       seed: result.fields, template: null, copyFrom: null, drafted: null,
@@ -180,11 +180,11 @@ function ProfilesView() {
   })
   const leave = () => {
     if (copyFrom) {
-      saveProfileDraft(profileCopyDraftKey(copyFrom), null)
+      saveProfileDraft(host, profileCopyDraftKey(copyFrom), null)
       setTab(profiles[copyFrom]?.archivedAt != null ? 'archived' : 'active')
     }
-    if (imported) saveProfileDraft(PROFILE_IMPORT_DRAFT_KEY, null)
-    if (drafted) saveProfileDraft(PROFILE_DRAFTED_KEY, null)
+    if (imported) saveProfileDraft(host, PROFILE_IMPORT_DRAFT_KEY, null)
+    if (drafted) saveProfileDraft(host, PROFILE_DRAFTED_KEY, null)
     useProfileEditor.of(host).setState({ view: 'list', templatesOpen: false, importOpen: false, copyFrom: null, imported: null, drafted: null })
   }
   // Back to the starting points, with what was written to draft from still in its box.
@@ -318,7 +318,7 @@ function ProfilesView() {
             {item.archivedAt === null && !forChannels(item) && <>
               {homes && <button type="button" className="tool-button" aria-label={t('AgentHome.title')} data-tooltip={t('AgentHome.title')} onClick={() => void openAgentHome(host, item.id)}><ChatIcon /></button>}
               <button type="button" className="tool-button" aria-label={t('AgentProfiles.chat')} data-tooltip={t('AgentProfiles.chat')} onClick={() => newAgentConversation(host, item.id)}><CommentAddIcon /></button>
-              <button type="button" className="tool-button" aria-label={t(pinned.includes(item.id) ? 'AgentProfiles.unpinFromSidebar' : 'AgentProfiles.pinToSidebar')} data-tooltip={t(pinned.includes(item.id) ? 'AgentProfiles.unpinFromSidebar' : 'AgentProfiles.pinToSidebar')} aria-pressed={pinned.includes(item.id)} onClick={() => pinAgent(item.id, !pinned.includes(item.id))}><PinIcon /></button>
+              <button type="button" className="tool-button" aria-label={t(pinned.includes(item.id) ? 'AgentProfiles.unpinFromSidebar' : 'AgentProfiles.pinToSidebar')} data-tooltip={t(pinned.includes(item.id) ? 'AgentProfiles.unpinFromSidebar' : 'AgentProfiles.pinToSidebar')} aria-pressed={pinned.includes(item.id)} onClick={() => pinAgent(host, item.id, !pinned.includes(item.id))}><PinIcon /></button>
             </>}
             <button type="button" className="tool-button" aria-label={t('AgentProfiles.edit')} data-tooltip={t('AgentProfiles.edit')} onClick={() => edit(item)}><PencilIcon /></button>
             <button type="button" className="tool-button" aria-label={t('CopyButton.copy')} data-tooltip={t('CopyButton.copy')} onClick={() => copy(item)}><CopyIcon /></button>

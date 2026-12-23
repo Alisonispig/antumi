@@ -7,7 +7,8 @@ import { useWindow } from '../window-store'
 import type { PinnedAgentEntry } from '../pinned-agent-items'
 import { usePreferences } from '../preferences'
 import { PinnedAgentSection } from './PinnedAgentSection'
-import { testCore, renderToStaticMarkup } from '../test-host'
+import { testCore, renderToStaticMarkup, TEST_HOST } from '../test-host'
+import { DEFAULT_HOST_PREFERENCES, useHostPreferences } from '../host-preferences'
 
 vi.mock('zustand', async (original) => {
   const zustand = await original<typeof import('zustand')>()
@@ -34,7 +35,8 @@ beforeEach(() => {
   testCore.setState(testCore.getInitialState(), true)
   useWindow.setState(useWindow.getInitialState(), true)
   usePreferences.setState(usePreferences.getInitialState(), true)
-  usePreferences.setState({ pinnedAgentIds: [id] })
+  useHostPreferences.of(TEST_HOST).setState(DEFAULT_HOST_PREFERENCES, true)
+  useHostPreferences.of(TEST_HOST).setState({ pinnedAgentIds: [id] })
   testCore.setState({ agentProfiles: { [id]: profile }, conversations: { [conversation.id]: conversation, [home.id]: home } })
 })
 
@@ -67,11 +69,11 @@ it('marks the agent as the one in front while its home is, or a new conversation
 })
 
 it('folds an agent\'s rows, or the whole section, and a search opens both', () => {
-  usePreferences.setState({ foldedPinnedAgents: [id] })
+  useHostPreferences.of(TEST_HOST).setState({ foldedPinnedAgents: [id] })
   expect(render()).toContain('aria-expanded="false"')
   expect(render()).not.toContain('data-row')
   expect(render({ searching: true })).toContain('data-row')
-  usePreferences.setState({ foldedPinnedAgents: [], foldedConversationGroups: ['pinnedAgents'] })
+  useHostPreferences.of(TEST_HOST).setState({ foldedPinnedAgents: [], foldedConversationGroups: ['pinnedAgents'] })
   expect(render()).not.toContain('代码审查')
   expect(render({ searching: true })).toContain('代码审查')
 })

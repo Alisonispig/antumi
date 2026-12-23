@@ -4,10 +4,11 @@ import { clearDanmakuCorpus, loadDanmakuCorpus, useDanmakuSupported, useHostKey 
 import type { DanmakuActivity } from '../danmaku-events'
 import { pickDanmakuSkin } from '../danmaku-lanes'
 import { CUSTOM_PERSONA_PRESETS, fillDanmakuLine, LocalDanmakuBank } from '../danmaku-local'
-import { DEFAULT_DANMAKU_PREFERENCES, type DanmakuItemSkin, type DanmakuPreferences, type DanmakuScope } from '../danmaku-preferences'
+import { DEFAULT_DANMAKU_MODEL, DEFAULT_DANMAKU_PREFERENCES, type DanmakuItemSkin, type DanmakuScope } from '../danmaku-preferences'
+import { changeDanmaku, useDanmakuSettings, type DanmakuSettings as DanmakuSettingsOf } from '../danmaku-settings'
 import { danmakuVoice, pickDanmakuPresentation, type DanmakuRenderItem } from '../danmaku-scheduler'
 import { contentText, t, useLocale } from '../i18n'
-import { setPreference, usePreferences } from '../preferences'
+import { usePreferences } from '../preferences'
 import { useReducedMotion } from '../reduced-motion'
 import { DanmakuAiSettings } from './DanmakuAiSettings'
 import { DanmakuDisplaySettings } from './DanmakuDisplaySettings'
@@ -17,7 +18,7 @@ import { DanmakuIcon } from './icons'
 import { Segmented, SettingsGroup, SettingsRow, Toggle } from './SettingsControls'
 import './danmaku-settings.css'
 
-export type DanmakuPatch = (next: Partial<DanmakuPreferences>) => void
+export type DanmakuPatch = (next: Partial<DanmakuSettingsOf>) => void
 
 // Enough of the newest saved lines for the preview to mix some in.
 const PREVIEW_CORPUS_LINES = 120
@@ -49,7 +50,7 @@ function sampleActivity(): DanmakuActivity {
 
 export function DanmakuSettings() {
   const host = useHostKey()
-  const prefs = usePreferences((s) => s.danmaku)
+  const prefs = useDanmakuSettings()
   const locale = useLocale((s) => s.locale)
   const reduced = useReducedMotion()
   const reducedRef = useRef(reduced)
@@ -63,8 +64,8 @@ export function DanmakuSettings() {
   const [corpusBusy, setCorpusBusy] = useState(false)
 
   const patch = useCallback<DanmakuPatch>((next) => {
-    setPreference('danmaku', { ...usePreferences.getState().danmaku, ...next })
-  }, [])
+    changeDanmaku(host, next)
+  }, [host])
 
   const refreshCorpus = useCallback(async () => {
     if (!aiSupported) return
@@ -287,7 +288,7 @@ export function DanmakuSettings() {
         <button
           type="button"
           className="button ghost"
-          onClick={() => setPreference('danmaku', { ...DEFAULT_DANMAKU_PREFERENCES, enabled: prefs.enabled })}
+          onClick={() => patch({ ...DEFAULT_DANMAKU_PREFERENCES, ...DEFAULT_DANMAKU_MODEL, enabled: prefs.enabled })}
         >
           {t('Danmaku.resetDefaults')}
         </button>

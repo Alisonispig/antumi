@@ -5,7 +5,7 @@ import { activateAccount, addAccount, signInLink, useSignInLinkSupported, remove
 import { setSettingsOpen, showError, showTerminal } from '../window-store'
 import { accountName, accountsOf } from '../agent-accounts'
 import { filesHere } from '../desktop-bridge'
-import { usePreferences } from '../preferences'
+import { useHostPreferences } from '../host-preferences'
 import { agentLabel } from '../labels'
 import { SettingsQuotaReadout } from './SettingsQuotaReadout'
 import { AccountCheckinRow, NativeAccountCheckinRow } from './AccountCheckin'
@@ -532,7 +532,7 @@ export function AgentAccountSettings() {
   const accounts = useCore((s) => s.accounts)
   const environment = useCore((s) => s.environment)
   const loginPoints = useCore((s) => s.chatSettings?.raccoonLoginPoints)
-  const disabled = usePreferences((s) => s.disabledAgents)
+  const disabled = useHostPreferences((s) => s.disabledAgents)
   if (!connected || !accounts || !environment) return <SettingsEmptyState icon={<PersonIcon />} title={connected ? t('SettingsPage.accountsLoading') : t('SettingsPage.accountsDisconnected')}>{connected ? t('SettingsPage.accountsLoadingHint') : t('ChatCommandSettings.connectToAntumiCoreToView')}</SettingsEmptyState>
   // Core supplies a default account even without a CLI; its account list also bounds older cores' support.
   const withAccounts = AGENT_KINDS.filter((agent) => accountsSupported(agent)

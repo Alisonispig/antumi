@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { RpcError, type GitTarget } from '@antumi/protocol'
 import { useCommitMessageSupported, useCore, useHostKey } from '../core-store'
 import { reasonText } from '../labels'
-import { usePreferences } from '../preferences'
+import { useHostPreferences } from '../host-preferences'
 import { SparkIcon } from './icons'
 import { Spinner } from './Spinner'
 import { coreOf } from '../hosts'
@@ -15,7 +15,7 @@ export function CommitMessageButton({ target, disabled, onMessage }: { target: G
   const host = useHostKey()
   const supported = useCommitMessageSupported()
   const agent = useCore((s) => (target.kind === 'conversation' ? s.conversations[target.id]?.agent : target.kind === 'task' ? s.tasks[target.id]?.agent : null) ?? null)
-  const model = usePreferences((p) => (agent ? p.quickModels[agent] : undefined))
+  const model = useHostPreferences((p) => (agent ? p.quickModels[agent] : undefined))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   if (!supported || !agent) return null
