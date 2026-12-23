@@ -39,6 +39,7 @@ import { reasonText } from '../labels'
 import { matchesListSearch, searchNeedle } from '../list-search'
 import { useHostPreferences } from '../host-preferences'
 import { AgentsPageHeader } from './AgentsPageHeader'
+import { EditorAway, useHostAway, useKeepsInView, useLastReached } from './HostAway'
 import { effortLabel } from './ChatOptionsBar'
 import { ChatPicker } from './ChatPicker'
 import { SupportActions } from './ContactAuthor'
@@ -113,13 +114,15 @@ export function PresetEditor({
   onSaved: (saved: DiscussionPreset) => void
 }) {
   const host = useHostKey()
-  const installed = useInstalledAgents()
-  const formatsSupported = useDiscussionFormatsSupported()
-  const providersSupported = useDiscussionModelProvidersSupported()
-  const requirementsSupported = useDiscussionRequirementsSupported()
-  const profilesSupported = useDiscussionProfilesSupported()
+  const away = useHostAway() !== null
+  useKeepsInView()
+  const installed = useLastReached(useInstalledAgents())
+  const formatsSupported = useLastReached(useDiscussionFormatsSupported())
+  const providersSupported = useLastReached(useDiscussionModelProvidersSupported())
+  const requirementsSupported = useLastReached(useDiscussionRequirementsSupported())
+  const profilesSupported = useLastReached(useDiscussionProfilesSupported())
   const profiles = useCore((state) => state.agentProfiles)
-  const freeSupported = useDiscussionFreeSupported()
+  const freeSupported = useLastReached(useDiscussionFreeSupported())
   const available = availableFormats({ formats: formatsSupported, free: freeSupported })
 
   const baseline = preset ?? seed
@@ -231,7 +234,7 @@ export function PresetEditor({
   }
 
   const save = async () => {
-    if (saving.current) return
+    if (away || saving.current) return
     const parsedName = DiscussionPresetName.safeParse(name)
     if (!parsedName.success) {
       setServerError(false)
@@ -306,6 +309,7 @@ export function PresetEditor({
         void save()
       }}
     >
+      <EditorAway />
       <p className="squad-block-hint muted">{t('DiscussionPresets.savedNote')}</p>
       <fieldset className="squad-fields" disabled={busy}>
         <label className="squad-field" htmlFor={nameId}>
@@ -428,7 +432,7 @@ export function PresetEditor({
         <button type="button" className="button ghost" disabled={busy} onClick={onCancel}>
           {t('ChatCommandSettings.cancel')}
         </button>
-        <button className="button primary" type="submit" disabled={busy}>
+        <button className="button primary" type="submit" disabled={busy || away}>
           {busy ? t('SourceSettingsSection.saving') : t('FileEditor.save')}
         </button>
       </footer>
@@ -520,7 +524,7 @@ export function DiscussionPresetsView({ editorBusy, onBusyChange }: { editorBusy
     >
       <AgentsPageHeader
         title={headerTitle}
-        hosted={!editing}
+        hosted={editing ? 'named' : 'choose'}
         description={editing ? null : t('DiscussionPresets.description')}
         back={presetEditorHeaderBack(editing, editorBusy, () => leave())}
         closeDisabled={editorBusy}

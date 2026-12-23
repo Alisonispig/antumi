@@ -62,7 +62,9 @@ it.each(['profiles', 'squads'] as const)('has the choice beside the title of the
   expect(on(BOX, createElement(AgentsView))).toMatch(/<h2>[^<]*<\/h2><span class="configuration-host"><button[^>]*aria-label="Computer: box/)
   // Making or changing one is of the computer it was begun on.
   useWindow.setState({ agentProfilesTab: 'squads', squadDraft: true })
-  expect(on(BOX, createElement(AgentsView))).not.toContain('configuration-host')
+  const editor = on(BOX, createElement(AgentsView))
+  expect(editor).not.toContain('configuration-host')
+  expect(editor).toMatch(/<\/h2><span class="configuration-mark">.*?box/)
 })
 
 it('keeps the choice on the agents page of one out of reach, and says how it stands', () => {

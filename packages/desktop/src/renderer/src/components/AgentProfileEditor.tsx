@@ -36,6 +36,7 @@ import { GroupedChecklist } from './GroupedChecklist'
 import type { ChecklistGroup } from '../grouped-checklist'
 import { AgentChannels } from './AgentChannels'
 import { AgentsPageHeader } from './AgentsPageHeader'
+import { EditorAway, useHostAway, useKeepsInView, useLastReached } from './HostAway'
 import { useChannelOpenSupported, useChannels, useChannelsSupported } from '../channels'
 import { AgentMemories } from './AgentMemories'
 import { ProjectPicker } from './ProjectPicker'
@@ -122,8 +123,10 @@ function ListRow({ label, hint, value, warn, open = false, children }: { label: 
 export function AgentProfileEditor({ profile, seed, template, copyFrom, imported, drafted = null, draftKey, onCancel, initialSection, groupId = null, onSaved }: { profile: AgentProfile | null; seed: AgentProfileFields | null; template: AgentProfileTemplate | null; copyFrom?: string | null; imported?: { sourceName: string | null; warnings: readonly AgentProfileMarkdownWarning[] } | null; drafted?: string | null; draftKey?: string; onCancel?: () => void; initialSection?: ProfileEditorSection; groupId?: string | null; onSaved: (profile: AgentProfile) => void }) {
   const host = useHostKey()
   const perform = usePerform()
+  const away = useHostAway() !== null
+  useKeepsInView()
   const formId = useId()
-  const installed = useInstalledAgents()
+  const installed = useLastReached(useInstalledAgents())
   const agentDefaultModels = useCore((s) => s.chatSettings?.agentDefaultModels)
   const draft = useAgentProfileDraft(profile, seed, template?.id, startingAgent(installed), copyFrom, draftKey)
   const { fields, setFields, replaceBaseline } = draft
@@ -143,18 +146,18 @@ export function AgentProfileEditor({ profile, seed, template, copyFrom, imported
   const servers = useCore((state) => state.mcpServers)
   const provider = useCore((state) => state.modelProviders.find((item) => item.id === fields.modelProvider) ?? null)
   const hasProviders = agentDescriptor(fields.agent).capabilities.modelProviders.length > 0
-  const modeSupported = useProfileDelegationModeSupported()
-  const permissionsSupported = useAgentPermissionsSupported()
-  const coordinatorSupported = useAgentCoordinatorSupported()
+  const modeSupported = useLastReached(useProfileDelegationModeSupported())
+  const permissionsSupported = useLastReached(useAgentPermissionsSupported())
+  const coordinatorSupported = useLastReached(useAgentCoordinatorSupported())
   const codingRulesEnabled = useCodingRulesEnabled()
   // A face can be rerolled only on a core that keeps it.
-  const faces = useAgentAvatarSupported()
+  const faces = useLastReached(useAgentAvatarSupported())
   // A new agent has no id to draw its face from yet: it gets a random one now, which the user may
   // reroll and which is saved with it, so the face seen here is the one it keeps.
   const [faceKey] = useState(() => crypto.randomUUID())
   const [newFace] = useState(() => rerolledAvatar(faceKey, undefined))
-  const homes = useAgentHomeSupported()
-  const patrols = useAgentPatrolSupported()
+  const homes = useLastReached(useAgentHomeSupported())
+  const patrols = useLastReached(useAgentPatrolSupported())
   // The agent as core has it now, which names its home conversation once one is open.
   const home = useCore((state) => { const current = profile ? state.agentProfiles[profile.id] : null; return current ? agentHome(current, state.conversations) : null })
   // Left out where the agent never had any, so a form opened and closed again is not a change.
@@ -164,7 +167,7 @@ export function AgentProfileEditor({ profile, seed, template, copyFrom, imported
   }
   const channels = useChannels()
   // A core that tells one that only reads to read takes any agent kind for it.
-  const readsByInstruction = useReadsByInstruction()
+  const readsByInstruction = useLastReached(useReadsByInstruction())
   const readOnlyUnsupported = !readsByInstruction && !forChannels(fields) && fields.capability !== 'develop' && !agentSupportsReadOnly(fields.agent)
   const { catalog, refreshing, refreshFailed, refresh } = useAgentCatalogState(readOnlyUnsupported ? null : fields.agent, true, provider, fields.modelProvider)
   const quickPreference = useHostPreferences((state) => state.quickModels[fields.agent])
@@ -204,7 +207,7 @@ export function AgentProfileEditor({ profile, seed, template, copyFrom, imported
   const [error, setError] = useState<string | null>(null)
   // tryIt: then start a conversation with it, its first question written for the user to send.
   const save = async (tryIt = false) => {
-    if (modelPending || importedModelCheck || readOnlyUnsupported || platformUnsupported || saving.current) return
+    if (away || modelPending || importedModelCheck || readOnlyUnsupported || platformUnsupported || saving.current) return
     if (!fields.name.trim()) { setError(t('ProfileEditor.nameRequired')); setSection('config'); requestAnimationFrame(() => document.getElementById(`${formId}-name`)?.focus()); return }
     const parsed = AgentProfileFields.safeParse(permissionsSupported ? { ...fields, permissions: fields.permissions ?? null } : fields)
     if (!parsed.success) { setError(parsed.error.issues[0]?.message ?? ''); return }
@@ -247,14 +250,14 @@ export function AgentProfileEditor({ profile, seed, template, copyFrom, imported
     newAgentConversation(host, saved.id)
   }
   const agents = installed.includes(fields.agent) ? installed : [fields.agent, ...installed]
-  const channelsSupported = useChannelsSupported()
+  const channelsSupported = useLastReached(useChannelsSupported())
   const audience = fields.audience ?? 'user'
   const toChannels = audience === 'channels'
   const channelsEnabled = audience !== 'user'
   // Open on a connection of its, which is the user's choice for each (ChannelFields.open): there it
   // runs as it does anywhere else. Locked down on all, an agent that only answers on chat platforms
   // has no tools, mode or memory of its own to set.
-  const channelOpen = useChannelOpenSupported()
+  const channelOpen = useLastReached(useChannelOpenSupported())
   const ownedChannels = channels.filter((channel) => channel.profileId === profile?.id)
   const opened = channelOpen && ownedChannels.some((channel) => channelOpenings(channel).includes(true))
   const lockedDown = toChannels && !opened
@@ -300,7 +303,7 @@ export function AgentProfileEditor({ profile, seed, template, copyFrom, imported
   // this only leaves out a page that would stay empty. A saved agent's conversations have one
   // except those a chat platform opens locked down, and an agent that only answers there locked
   // down has no others. core still keeps and lists one for it, should it come to work for the user.
-  const memoryOn = useAgentMemorySupported() && (!forChannels(profile ?? fields) || opened)
+  const memoryOn = useLastReached(useAgentMemorySupported()) && (!forChannels(profile ?? fields) || opened)
   const remembering = memoryOn ? profile : null
   const memory = useAgentMemories(remembering?.id ?? null)
   const waiting = memory?.memories.filter((each) => each.status === 'pending').length ?? 0
@@ -440,7 +443,7 @@ export function AgentProfileEditor({ profile, seed, template, copyFrom, imported
   useEffect(() => { if (needsAttention) setMoreOpen(true) }, [needsAttention])
   // A new agent for the user's own use can be tried at once; one only for chat platforms cannot.
   const tries = creating && !forChannels(fields)
-  const saveBlocked = busy || modelPending || importedModelCheck || readOnlyUnsupported || platformUnsupported
+  const saveBlocked = away || busy || modelPending || importedModelCheck || readOnlyUnsupported || platformUnsupported
   const createNote = draft.dirty && (copyFrom || imported || drafted) ? 'ProfileEditor.unsavedNewDiscarded' : draft.dirty && !draft.persisted ? 'ProfileEditor.draftMemory' : tries ? 'ProfileEditor.createHint' : 'ProfileEditor.saveHint'
   const sameAsAgent = t('ProfileEditor.sameAsAgent', { agent: agentLabel(fields.agent) })
   // The settings of the form, each said once and placed by how often it is changed: a saved agent
@@ -551,8 +554,9 @@ export function AgentProfileEditor({ profile, seed, template, copyFrom, imported
   const capabilityError = readOnlyUnsupported && <p className="modal-error" role="alert">{t('AgentTemplates.readOnlyUnsupported')}</p>
   const capabilityHelp = t(capability === 'develop' ? 'ProfileEditor.developHelp' : 'ProfileEditor.readOnlyHelp')
   return <>
-    {profile && <AgentsPageHeader mark={<MascotAvatar id={profile.id} avatar={fields.avatar} />} title={fields.name.trim() || profile.name} back={onCancel && { label: t('AgentProfiles.back'), onClick: onCancel }}
+    {profile && <AgentsPageHeader mark={<MascotAvatar id={profile.id} avatar={fields.avatar} />} title={fields.name.trim() || profile.name} hosted="named" back={onCancel && { label: t('AgentProfiles.back'), onClick: onCancel }}
       description={[agentLabel(fields.agent), modelName, toChannels && t('ProfileEditor.platformOnly'), permissionsSupported && !lockedDown && mode === 'bypass' && t('ChatPlan.allowEverything'), groupName && t('AgentGroups.inGroup', { name: groupName })].filter(Boolean).join(' · ')} />}
+    <EditorAway />
     <div className="squad-page-body profile-editor" data-creating={creating || undefined} onKeyDown={(event) => { if (event.target instanceof HTMLElement && event.target.closest('dialog')) return; if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') { event.preventDefault(); if (!busy && (draft.dirty || !profile)) event.currentTarget.querySelector('form')?.requestSubmit() } }}>
     <div className="profile-editor-layout">
       {!creating && <nav className="profile-editor-nav" aria-label={t('ProfileEditor.navigation')}>
@@ -647,7 +651,7 @@ export function AgentProfileEditor({ profile, seed, template, copyFrom, imported
   </div>}
   {!creating && channelsSupported && <div hidden={section !== 'channels'} className="profile-editor-connections">
       {profile && draft.dirty && <p className="profile-editor-note">{t('ProfileEditor.saveBeforeConnect')}</p>}
-      <fieldset className="profile-editor-connection" disabled={draft.dirty || busy} aria-label={t('ProfileEditor.channels')}><AgentChannels profileId={profile?.id ?? null} connects={channelsEnabled} onUse={useOn} agent={profile?.agent ?? fields.agent} hasProvider={Boolean(profile ? profile.modelProvider : fields.modelProvider)}
+      <fieldset className="profile-editor-connection" disabled={away || draft.dirty || busy} aria-label={t('ProfileEditor.channels')}><AgentChannels profileId={profile?.id ?? null} connects={channelsEnabled} onUse={useOn} agent={profile?.agent ?? fields.agent} hasProvider={Boolean(profile ? profile.modelProvider : fields.modelProvider)}
         capability={profile?.capability ?? fields.capability} blocker={channelBlocker(profile ?? fields, opens)} how={openChannelRunText(profile ?? fields)} /></fieldset>
       {(ownedChannels.length > 0 || toChannels) && <section ref={usage} className="profile-editor-only-channels">
         <div><h4 id={`${formId}-only-channels`}>{t('ProfileEditor.onlyChannels')}</h4><p>{t('ProfileEditor.onlyChannelsHint')}</p></div>

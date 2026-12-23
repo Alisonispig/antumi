@@ -8032,6 +8032,7 @@ export interface MessageValues {
   "HostChoice.awayStarting": { host: unknown }
   "HostChoice.away": { host: unknown }
   "HostChoice.awayMismatch": { host: unknown }
+  "HostChoice.editorAway": { host: unknown }
   "HostChoice.backend": NoValues
   "HostChoice.backendDescription": NoValues
   "HostChoice.webhooksDescription": NoValues

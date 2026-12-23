@@ -69,6 +69,22 @@ it('names the computer whose settings show, above them', () => {
   expect(page.indexOf('Computer: box')).toBeLessThan(page.indexOf('External agents'))
 })
 
+it('says beside the title whose a section is, this computer\'s too, and nothing where it is no core\'s', () => {
+  const marked = (host: typeof HERE, settingsSection: string) => {
+    useWindow.setState({ settingsSection })
+    return main(draw(host))
+  }
+  const box = marked(BOX, 'accounts')
+  expect(box).toContain('aria-labelledby="settings-accounts settings-host"')
+  expect(box).toMatch(/<h2[^>]*>Accounts<\/h2><span id="settings-host" class="configuration-mark">.*?Computer.*?box/)
+  expect(marked(HERE, 'usage')).toMatch(/<h2[^>]*>Quota<\/h2><span id="settings-host" class="configuration-mark">/)
+  expect(marked(BOX, 'general')).not.toContain('configuration-mark')
+  tellHosts(told(HERE), told(BOX, 'off', { on: false }))
+  const alone = marked(HERE, 'usage')
+  expect(alone).not.toContain('configuration-mark')
+  expect(alone).not.toContain('settings-host')
+})
+
 it('shows no choice, and one list, on one computer', () => {
   tellHosts(told(HERE), told(BOX, 'off', { on: false }))
   const page = navigation(draw())

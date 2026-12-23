@@ -17,7 +17,7 @@ import { useJustFinished } from '../chat-motion'
 import { usePinnedAgentStatus } from '../pinned-agent-status'
 import { AgentAvatar } from './AgentAvatar'
 import { AgentIcon, ArchiveIcon, ChannelPlatformIcon, ChatIcon, CheckIcon, ChevronDownIcon, CommentAddIcon, CopyIcon, DocumentIcon, DownloadIcon, FolderIcon, MoreIcon, PencilIcon, PinIcon, PlusIcon, RevertIcon, TrashIcon } from './icons'
-import { HostAway, useHostAway } from './HostAway'
+import { HostAway, useEditorOpen, useHostAway, useLastReached } from './HostAway'
 import { AgentsPageHeader } from './AgentsPageHeader'
 import { DiscussionPresetsView } from './DiscussionPresets'
 import { SquadsView } from './Squads'
@@ -72,16 +72,20 @@ export function createAgentProfile(host: HostKey): void {
   useProfileEditor.of(host).setState({ templatesOpen: true, importOpen: false })
 }
 export function AgentsView() {
-  const supported = useCore((state) => state.rpc?.features.includes('agent-profiles') ?? false)
-  const squadsSupported = useCore((state) => state.rpc?.features.includes('squads') ?? false)
-  const presetsSupported = useDiscussionPresetsSupported()
+  const { supported, squadsSupported, presetsSupported } = useLastReached({
+    supported: useCore((state) => state.rpc?.features.includes('agent-profiles') ?? false),
+    squadsSupported: useCore((state) => state.rpc?.features.includes('squads') ?? false),
+    presetsSupported: useDiscussionPresetsSupported()
+  })
   const tab = useWindow((state) => state.agentProfilesTab)
   const [presetSaving, setPresetSaving] = useState(false)
-  const away = useHostAway()
-  if (!supported && !presetsSupported) return away ? <section className="worktrees-page agents-page" aria-label={t('AgentProfiles.title')}>
-    <AgentsPageHeader title={t('AgentProfiles.title')} hosted />
+  // An editor stays as its host goes away, for what is typed in it; the lists give way to how it stands.
+  const editing = useEditorOpen()
+  if (useHostAway() !== null && !(editing && (supported || squadsSupported || presetsSupported))) return <section className="worktrees-page agents-page" aria-label={t('AgentProfiles.title')}>
+    <AgentsPageHeader title={t('AgentProfiles.title')} hosted="choose" />
     <HostAway />
-  </section> : <SquadsView />
+  </section>
+  if (!supported && !presetsSupported) return <SquadsView />
   const activeTab =
     tab === 'squads' && squadsSupported ? 'squads'
     : tab === 'discussions' && presetsSupported ? 'discussions'
@@ -286,7 +290,7 @@ function ProfilesView() {
   const newCard = tab === 'active' && !searching && !selecting
   return <section className="worktrees-page agents-page agent-profiles-page" data-editing={editing || undefined} aria-label={t('AgentProfiles.roles')}>
     {/* A saved agent's header is its own, drawn by the editor from what its form holds now. */}
-    {!(editing && profile) && <AgentsPageHeader title={t(editing ? 'AgentProfiles.create' : 'AgentProfiles.roles')} hosted={!editing}
+    {!(editing && profile) && <AgentsPageHeader title={t(editing ? 'AgentProfiles.create' : 'AgentProfiles.roles')} hosted={editing ? 'named' : 'choose'}
       description={editing ? t('AgentProfiles.createSubtitle') : undefined}
       back={!editing ? undefined : copyFrom ? { label: t('AgentProfiles.back'), onClick: leave } : { label: t('AgentProfiles.restart'), labelled: true, onClick: restart }}
       actions={view === 'list' && <div className="agent-profiles-actions"><button type="button" className="button" onClick={openImport}><DocumentIcon />{t('AgentMarkdown.importButton')}</button><button type="button" className="button primary" data-tour-target="new-agent" onClick={create}><PlusIcon />{t('AgentProfiles.create')}</button></div>} />}

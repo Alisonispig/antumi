@@ -13,6 +13,7 @@ import { defaultAddedMember, defaultSquadMembers, readOnlySeat, resolveSquadRost
 import { AgentIcon, AgentsIcon, CopyIcon, PencilIcon, PlusIcon, SlidersIcon, SquadIcon } from './icons'
 import { ProfileAvatar } from './AgentAvatar'
 import { AgentsPageHeader } from './AgentsPageHeader'
+import { EditorAway, useHostAway, useKeepsInView, useLastReached } from './HostAway'
 import { useHostPreferences } from '../host-preferences'
 import { agentDefaultModelChoice, resolveEffectiveModelChoice, resolveModel, useProviderCatalogState } from '../agent-models'
 import { providerFor } from '../model-provider-choice'
@@ -253,8 +254,8 @@ function MemberEditor({ member, leader, agents, disabled, onChange, onLead, onRe
   const modelProvider = profile ? profile.modelProvider : member.modelProvider ?? null
   const { catalog, refreshing, refreshFailed, refresh } = useProviderCatalogState(effectiveAgent, modelProvider, true)
   const provider = useCore((state) => providerFor(state.modelProviders, modelProvider, effectiveAgent))
-  const modesSupported = useSquadMemberModesSupported()
-  const byInstruction = useReadsByInstruction()
+  const modesSupported = useLastReached(useSquadMemberModesSupported())
+  const byInstruction = useLastReached(useReadsByInstruction())
   const supportsReadOnly = readOnlySeat(effectiveAgent, byInstruction)
   const readOnlyUnsupported = !leader && member.capability === 'readOnly' && !supportsReadOnly
   const referenceIssue = !member.profileId ? null : !profile || forChannels(profile) ? 'Squads.unavailableMemberProfile'
@@ -350,7 +351,9 @@ function ChartSeat({ member, lead, selected, flagged, onSelect }: { member: Squa
 
 function SquadEditor({ squad, seed, onDone }: { squad: Squad | null; seed?: SquadFields; onDone: (saved: boolean) => void }) {
   const host = useHostKey()
-  const installed = useInstalledAgents()
+  const away = useHostAway() !== null
+  useKeepsInView()
+  const installed = useLastReached(useInstalledAgents())
   const defaultProvider = (agent: AgentKind) => useHostPreferences.of(host).getState().defaultProviders[agent] ?? null
   const profiles = useCore((state) => state.agentProfiles)
   const baseline = squad ?? seed
@@ -370,7 +373,7 @@ function SquadEditor({ squad, seed, onDone }: { squad: Squad | null; seed?: Squa
   const [busy, setBusy] = useState(false)
   const leader = members.find((member) => member.id === leaderId) ?? null
   const others = members.filter((member) => member.id !== leaderId)
-  const byInstruction = useReadsByInstruction()
+  const byInstruction = useLastReached(useReadsByInstruction())
   const seatIssues = squadSeatIssues({ members: resolveSquadRoster({ members, leaderId }, profiles), leaderId }, byInstruction)
   const readOnlyIssue = seatIssues[0] ?? null
   const change = (next: SquadMember) => setMembers(members.map((each) => each.id === next.id ? next : each))
@@ -395,6 +398,7 @@ function SquadEditor({ squad, seed, onDone }: { squad: Squad | null; seed?: Squa
   const changed = () => JSON.stringify(latest.current) !== lastSaved.current
   const persist = async (): Promise<boolean> => {
     if (!squad || !changed()) return true
+    if (away) return false
     if (saving.current) return false
     const next = latest.current
     const issue = squadSeatIssues({ members: resolveSquadRoster(next, profiles), leaderId: next.leaderId }, byInstruction)[0]
@@ -418,15 +422,16 @@ function SquadEditor({ squad, seed, onDone }: { squad: Squad | null; seed?: Squa
   const persistRef = useRef(persist)
   persistRef.current = persist
   useEffect(() => {
-    if (!autosave || !changed()) return
+    // What was typed while its computer was away is saved once it is back.
+    if (!autosave || away || !changed()) return
     setStatus({ state: 'saving' })
     clearTimeout(timer.current)
     timer.current = setTimeout(() => void persistRef.current(), 600)
-  }, [name, description, instructions, members, leaderId])
+  }, [name, description, instructions, members, leaderId, away])
   // Leaving the page keeps what was typed last.
   useEffect(() => () => { clearTimeout(timer.current); void persistRef.current() }, [])
   const save = async () => {
-    if (saving.current) return
+    if (away || saving.current) return
     if (readOnlyIssue) {
       setOpened(readOnlyIssue.memberId)
       showSaveError(squadReadOnlyIssueText(readOnlyIssue))
@@ -449,7 +454,8 @@ function SquadEditor({ squad, seed, onDone }: { squad: Squad | null; seed?: Squa
   }
   return (
     <form ref={form} className="squad-page-body squad-editor-form" onSubmit={(event) => { event.preventDefault(); void (autosave ? persistRef.current() : save()) }}>
-      {autosave && (
+      <EditorAway />
+      {autosave && !(away && changed()) && (
         <p className="squad-save-status" role="status" data-error={status.state === 'error' || undefined}>
           {status.state === 'error' ? t('Squads.notSaved', { message: status.message }) : status.state === 'saving' ? t('SourceSettingsSection.saving') : t('Squads.autosaved')}
         </p>
@@ -488,7 +494,7 @@ function SquadEditor({ squad, seed, onDone }: { squad: Squad | null; seed?: Squa
       {!autosave && (
         <footer className="squad-editor-footer">
           <button type="button" className="button ghost" disabled={busy} onClick={() => onDone(false)}>{t('ChatCommandSettings.cancel')}</button>
-          <button className="button primary" type="submit" disabled={busy || Boolean(readOnlyIssue)}>{busy ? t('SourceSettingsSection.saving') : t('Squads.createSquad')}</button>
+          <button className="button primary" type="submit" disabled={busy || away || Boolean(readOnlyIssue)}>{busy ? t('SourceSettingsSection.saving') : t('Squads.createSquad')}</button>
         </footer>
       )}
     </form>
@@ -507,7 +513,7 @@ function SquadPage({ squad, onCopy }: { squad: Squad; onCopy: () => void }) {
 }
 
 function PageHeader({ title, description, back, actions = null }: { title: string; description: string | null; back: boolean | { label: string; onClick(): void }; actions?: ReactNode }) {
-  return <AgentsPageHeader title={title} description={description} hosted={!back} back={!back ? undefined : back === true ? { label: t('Squads.backToSquadList'), onClick: () => selectSquad(null) } : back} actions={actions} />
+  return <AgentsPageHeader title={title} description={description} hosted={back ? 'named' : 'choose'} back={!back ? undefined : back === true ? { label: t('Squads.backToSquadList'), onClick: () => selectSquad(null) } : back} actions={actions} />
 }
 
 export function SquadsView() {
@@ -521,7 +527,7 @@ export function SquadsView() {
     <section className="worktrees-page agents-page squads-page" aria-label={t('Squads.developmentSquads')}>
       {copy && squad?.id === copy.sourceId ? (
         <>
-          <AgentsPageHeader title={t('Squads.newDevelopmentSquad')} back={{ label: t('ChatCommandSettings.cancel'), onClick: cancelCopy }} />
+          <AgentsPageHeader title={t('Squads.newDevelopmentSquad')} hosted="named" back={{ label: t('ChatCommandSettings.cancel'), onClick: cancelCopy }} />
           <SquadEditor key="copy" squad={null} seed={copy.fields} onDone={cancelCopy} />
         </>
       ) : draft ? (

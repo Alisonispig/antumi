@@ -43,6 +43,7 @@ import {
   workModeLabel
 } from '../coding-rules-presentation'
 import { askConfirm } from '../confirm-dialog'
+import { EditorAway, useHostAway, useKeepsInView } from './HostAway'
 import { canTrashNativeRuleFile, trashNativeRuleFile } from '../desktop-bridge'
 import type { NativeRuleTrashReason } from '../../../shared/native-rule-trash'
 import { t, tr } from '../i18n'
@@ -136,6 +137,8 @@ function knownAgentLabel(kind: string): string {
 
 function RuleForm({ draft, projects, onDone }: { draft: RuleDraft; projects: readonly string[]; onDone: () => void }) {
   const host = useHostKey()
+  const away = useHostAway() !== null
+  useKeepsInView()
   const submitKey = useShortcutLabel('submit-form')
   const fileInput = useRef<HTMLInputElement>(null)
   const importSeq = useRef(0)
@@ -234,7 +237,7 @@ function RuleForm({ draft, projects, onDone }: { draft: RuleDraft; projects: rea
 
   const save = async (event?: FormEvent) => {
     event?.preventDefault()
-    if (!valid || saving) return
+    if (!valid || saving || away) return
     setSaving(true)
     const saved = await saveCodingRule(host, { ...(draft.id ? { id: draft.id } : {}), ...fields })
     setSaving(false)
@@ -243,6 +246,7 @@ function RuleForm({ draft, projects, onDone }: { draft: RuleDraft; projects: rea
 
   return (
     <form className="coding-rules-form" onSubmit={(event) => void save(event)}>
+      <EditorAway />
       <div className="coding-rules-form-toolbar">
         <span className="coding-rules-field-hint">{t('CodingRules.importDropHint')}</span>
         <button type="button" className="button" disabled={saving} onClick={() => fileInput.current?.click()}>
@@ -456,7 +460,7 @@ function RuleForm({ draft, projects, onDone }: { draft: RuleDraft; projects: rea
 
       <div className="chat-command-actions">
         <button type="button" className="button ghost" onClick={onDone}>{t('ChatCommandSettings.cancel')}</button>
-        <button type="submit" className="button primary" disabled={!valid || saving}>
+        <button type="submit" className="button primary" disabled={!valid || saving || away}>
           {tr('ChatCommandSettings.save', { value1: submitKey && <kbd>{submitKey}</kbd> })}
         </button>
       </div>
@@ -869,6 +873,7 @@ export function CodingRulesSettings({ initialProjectPath = null }: { initialProj
   const host = useHostKey()
   const perform = usePerform()
   const connected = useCore((s) => s.connection === 'connected')
+  const away = useHostAway() !== null
   const enabled = useCodingRulesEnabled()
   const rules = useCore((s) => s.codingRules)
   const [draft, setDraft] = useState<RuleDraft | null>(null)
@@ -949,7 +954,7 @@ export function CodingRulesSettings({ initialProjectPath = null }: { initialProj
     setDraft(draftFromImported(parsed.rules[0]!, file.scope === 'project' ? selectedProject : null))
   }
 
-  if (!connected) return <p className="settings-empty">{t('ChatCommandSettings.connectToAntumiCoreToView')}</p>
+  if (!connected && !(away && draft)) return <p className="settings-empty">{t('ChatCommandSettings.connectToAntumiCoreToView')}</p>
 
   if (draft) {
     return (

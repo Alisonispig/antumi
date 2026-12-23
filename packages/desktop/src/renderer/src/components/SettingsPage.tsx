@@ -92,8 +92,8 @@ import { BackendLocationSettings } from './BackendLocationSettings'
 import { useBackendLocationShown } from '../backend-location-state'
 import { useChoosesHost } from '../host-choice'
 import { HostScope, useHostKeys } from '../host-scope'
-import { ConfigurationHostPicker } from './HostPicker'
-import { HostAway, useHostAway } from './HostAway'
+import { ConfigurationHostMark, ConfigurationHostPicker } from './HostPicker'
+import { HostAway, useEditorOpen, useHostAway } from './HostAway'
 import { SupportSettings } from './SupportSettings'
 import { ProjectConfigDialog, projectConfigSummary } from './ProjectConfigDialog'
 import { useOccludesBrowser } from '../browser-occlusion'
@@ -1554,7 +1554,11 @@ export function SettingsPage() {
   const reached = useRef<string | null>(null)
   const unreached = away && active?.place === 'host'
   if (!unreached) reached.current = panel?.id ?? null
-  const body = !several ? own : unreached ? reached.current === panel?.id ? <div hidden>{own}</div> : null : <div>{own}</div>
+  const kept = unreached && reached.current === panel?.id
+  // One being edited stays in view, and says itself that its host is away.
+  const editing = useEditorOpen() && kept
+  const body = !several ? own : unreached && !kept ? null : <div hidden={unreached && !editing}>{own}</div>
+  const marked = several && active?.place === 'host'
   const [footerVersion, setFooterVersion] = useState(packageJson.version)
   useEffect(() => {
     void appVersion().then((running) => { if (running) setFooterVersion(running) })
@@ -1608,10 +1612,11 @@ export function SettingsPage() {
                   {listed('computer').map(item)}
                 </div>
               )}
-              <div className="settings-place">
+              {/* A search that finds none of these leaves nothing to choose a computer for. */}
+              {listed('host').length > 0 && <div className="settings-place">
                 <p className="settings-group-title">{t('HostChoice.eachComputers')}</p>
                 <ConfigurationHostPicker size="field" onChoose={() => useWindow.setState({ settingsSection: selectedId ?? null, settingsCodingRulesProject: null })} />
-              </div>
+              </div>}
               {grouped(listed('host'))}
             </>
           ) : grouped(visible)}
@@ -1623,10 +1628,12 @@ export function SettingsPage() {
         <div className="titlebar-drag" aria-hidden="true" />
         <div className="settings-inner" data-section={panel?.id}>
           {active ? (
-            <section aria-labelledby={`settings-${active.id}`}>
+            <section aria-labelledby={marked ? `settings-${active.id} settings-host` : `settings-${active.id}`}>
               <header className="settings-section-header">
                 <div className="settings-heading">
-                  <h2 id={`settings-${active.id}`}>{actionOpen ? panel?.title : active.title}</h2>
+                  {marked
+                    ? <div className="hosted-title"><h2 id={`settings-${active.id}`}>{actionOpen ? panel?.title : active.title}</h2><ConfigurationHostMark id="settings-host" /></div>
+                    : <h2 id={`settings-${active.id}`}>{actionOpen ? panel?.title : active.title}</h2>}
                   {action && (
                     <button type="button" className="button" onClick={() => select(actionOpen ? active.id : action.id)}>
                       {actionOpen ? action.back : action.title}
@@ -1641,9 +1648,9 @@ export function SettingsPage() {
                   <Segmented labelId={tabsLabel} value={selectedId} options={active.tabs.map(({ id, title }) => ({ value: id, label: title }))} onChange={select} />
                 </div>
               )}
-              {unreached && <HostAway />}
-              {panel?.grouped || unreached ? body : (
-                <div className="settings-card">
+              {unreached && !editing && <HostAway />}
+              {panel?.grouped || !body ? body : (
+                <div className="settings-card" hidden={unreached && !editing}>
                   {body}
                 </div>
               )}

@@ -8739,6 +8739,7 @@
     "awayStarting": "Conectando a {host}. Esta página aparece assim que estiver pronto.",
     "away": "Não é possível acessar {host}, então o que há nele não pode ser exibido.",
     "awayMismatch": "{host} usa uma versão com a qual este app não conversa, então o que há nele não pode ser exibido.",
+    "editorAway": "Não é possível acessar {host}. O que você escreveu continua aqui e pode ser salvo quando a conexão voltar.",
     "backend": "Backend e Git",
     "backendDescription": "A conexão com o backend deste computador e o Git que ele usa.",
     "webhooksDescription": "Avise um chat ou seu telefone quando um agente precisar de você.",

@@ -19,6 +19,8 @@ import { ChatAddMenu, ChatImageStrip, useComposerImages } from './ChatImages'
 import { modeLabel } from './ChatOptionsBar'
 import { ChatPicker } from './ChatPicker'
 import { HandoffTargetPicker, handoffIsTeam, handoffValueOf, HANDOFF_START_OPTIONS, PROFILE, SQUAD } from './HandoffTargetPicker'
+import { EditorAway, useHostAway, useLastReached } from './HostAway'
+import { NamedTitle } from './HostPicker'
 import { ProjectPicker } from './ProjectPicker'
 import { useSettingsLink } from './SchedulePicker'
 import { Segmented } from './SettingsControls'
@@ -73,11 +75,13 @@ export function RoutineEditor({ routine, seed = null, template = null, onClose }
   const mode = useCore((s) => s.chatSettings?.unattendedMode ?? 'acceptEdits')
   const settingsLink = useSettingsLink()
   const rpc = useCore((s) => s.rpc)
-  const optionsSupported = useChatOptionsSupported()
-  const providersSupported = rpc?.features.includes('provider-selection-v2') ?? false
-  const cronSupported = rpc?.features.includes('routine-cron') ?? false
-  const conversationModeSupported = rpc?.features.includes('routine-conversation-mode') ?? false
-  const installed = useInstalledAgents().filter((agent) => agentDescriptor(agent).capabilities.unattended)
+  const away = useHostAway() !== null
+  const features = useLastReached(rpc?.features)
+  const optionsSupported = useLastReached(useChatOptionsSupported())
+  const providersSupported = features?.includes('provider-selection-v2') ?? false
+  const cronSupported = features?.includes('routine-cron') ?? false
+  const conversationModeSupported = features?.includes('routine-conversation-mode') ?? false
+  const installed = useLastReached(useInstalledAgents()).filter((agent) => agentDescriptor(agent).capabilities.unattended)
   // A copy starts from the fields of the routine it came from, without that routine's id or history.
   const baseline = routine ?? seed
   const [conversationMode, setConversationMode] = useState<RoutineConversationMode>(baseline?.conversationMode ?? 'new')
@@ -86,14 +90,14 @@ export function RoutineEditor({ routine, seed = null, template = null, onClose }
   // A routine runs a bare agent, or one of the user's saved agents, which brings its own model.
   const bare = baseline?.target.kind === 'new' ? baseline.target : null
   const profiles = useCore((s) => s.agentProfiles)
-  const profilesSupported = rpc?.features.includes('routine-profiles') ?? false
+  const profilesSupported = features?.includes('routine-profiles') ?? false
   const runnable = profilesSupported ? Object.values(profiles).filter((each) => checkRoutineProfile(each, { into: 'new' }) === null).sort((a, b) => a.name.localeCompare(b.name)) : []
   const [profileId, setProfileId] = useState<string | null>(baseline?.target.kind === 'profile' ? baseline.target.profileId : null)
   const [readOnly, setReadOnly] = useState(baseline?.target.kind === 'profile' && baseline.target.readOnly === true)
   const profile = runnable.find((each) => each.id === profileId) ?? null
   // Where a saved agent's runs go: a conversation of each run's own, or the agent's home, which
   // works in the agent's projects. Either may only look, which the run's message says.
-  const homes = useAgentHomeSupported()
+  const homes = useLastReached(useAgentHomeSupported())
   const [into, setInto] = useState<'new' | 'home'>(baseline?.target.kind === 'profile' ? baseline.target.into : 'new')
   const home = profile !== null && homes && into === 'home'
   const reads = readOnly
@@ -117,7 +121,7 @@ export function RoutineEditor({ routine, seed = null, template = null, onClose }
   const [preview, setPreview] = useState<{ expression: string; rpc: typeof rpc; result: CronPreview | null } | null>(null)
   // What becomes of a run that ends well (feature routine-handoff): its result goes on as a task
   // to a named agent, saved agent or team, started at once or kept for the user.
-  const handoffSupported = rpc?.features.includes('routine-handoff') ?? false
+  const handoffSupported = features?.includes('routine-handoff') ?? false
   const [handoffOn, setHandoffOn] = useState(baseline?.handoff != null)
   const [handoffTarget, setHandoffTarget] = useState<string | null>(handoffValueOf(baseline?.handoff))
   const [handoffAutoStart, setHandoffAutoStart] = useState(baseline?.handoff?.kind !== 'squad' && baseline?.handoff?.autoStart !== false)
@@ -201,7 +205,7 @@ export function RoutineEditor({ routine, seed = null, template = null, onClose }
     const agent = AgentKind.safeParse(handoffTarget)
     return agent.success ? { kind: 'agent', agent: agent.data, ...base, ...(handoffAutoStart ? {} : { autoStart: false }) } : null
   }
-  const canSubmit = connected && !busy && attached.uploading === 0 && hasPrompt && validSchedule && !runnerGone && (!handoffOn || handoffTarget !== null)
+  const canSubmit = connected && !away && !busy && attached.uploading === 0 && hasPrompt && validSchedule && !runnerGone && (!handoffOn || handoffTarget !== null)
 
   async function submit() {
     if (!canSubmit || submitting.current) return
@@ -263,9 +267,10 @@ export function RoutineEditor({ routine, seed = null, template = null, onClose }
     >
       <div className="modal-body">
         <header className="modal-header">
-          <h2 id={`${ids}-heading`}>{routine ? t('RoutineEditor.editRoutine') : t('RoutineEditor.newRoutine')}</h2>
+          <NamedTitle id={`${ids}-heading`}>{routine ? t('RoutineEditor.editRoutine') : t('RoutineEditor.newRoutine')}</NamedTitle>
           <button type="button" className="icon-button modal-close" aria-label={t('BackdropPicker.close')} onClick={onClose}>×</button>
         </header>
+        <EditorAway />
 
         <label className="modal-field">
           <span className="modal-label">{tr('RoutineEditor.name', { value1: <span className="modal-optional">{t('RoutineEditor.useTheFirstInstructionLineIfEmpty')}</span> })}</span>
