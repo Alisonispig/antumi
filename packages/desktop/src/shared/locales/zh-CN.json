@@ -8739,7 +8739,7 @@
     "aboutDescription": "版本与更新。",
     "newWorkOn": "新建默认在",
     "newWorkOnDescription": "新会话、任务和群聊默认在哪台电脑上运行。「自动」用上次新建的那台；选定的那台没连上时也按自动。",
-    "changedTo": "已改为{value}",
+    "changedTo": "已改为「{value}」",
     "changedBecause": "{host} 上没有{was}，已改为{value}。",
     "chooseProject": "请重新选择项目",
     "projectGone": "{host} 上没有 {was}，请重新选择项目。",
