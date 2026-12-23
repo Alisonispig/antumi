@@ -3,6 +3,7 @@ import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ConversationList } from './components/ConversationList'
+import { useConfirmDialog } from './confirm-dialog'
 import { useHostPreferences } from './host-preferences'
 import { coreOf, removeHost } from './hosts'
 import { setLocale } from './i18n'
@@ -184,6 +185,114 @@ describe('one repository on two computers', () => {
     act(() => removeHost(BOX))
     expect(headings()).toEqual(['APapp2'])
     expect(marks()).toEqual([])
+  })
+})
+
+describe('dragging in a project of two computers', () => {
+  const KEY = 'github.com/acme/app'
+  const MOVES = ['conversation-archive', 'attention-summaries', 'discussions', 'conversation-move-project']
+  const transfer = { setData: () => {}, effectAllowed: '', dropEffect: '' }
+  const item = (title: string) => {
+    const found = elements(list, (each) => each.nodeName === 'LI' && each.textContent.includes(title))[0]
+    if (!found) throw new Error(`no row ${title}`)
+    return found
+  }
+  const grip = (title: string) => {
+    const found = withClass('conversation-row').find((each) => each.textContent.includes(title))
+    if (!found) throw new Error(`no row ${title}`)
+    return found
+  }
+  const group = (name: string) => {
+    const found = withClass('conversation-group').find((each) => each.getAttribute('aria-label') === name)
+    if (!found) throw new Error(`no group ${name}`)
+    return found
+  }
+  const headingOf = (name: string) => {
+    const [title] = elements(group(name), (each) => each.nodeName === 'H3')
+    if (!title) throw new Error(`no heading ${name}`)
+    return title
+  }
+  const lift = (from: FakeElement) => act(() => handler(from, 'onDragStart')({ dataTransfer: transfer }))
+  // Over the lower half of it, as every box is of no height here. Answers whether it may be dropped.
+  const over = (at: FakeElement) => {
+    let taken = false
+    act(() => handler(at, 'onDragOver')({ currentTarget: at, clientY: 1, dataTransfer: transfer, preventDefault: () => { taken = true } }))
+    return taken
+  }
+  const drop = (at: FakeElement) => act(async () => { handler(at, 'onDrop')({ currentTarget: at, clientY: 1, dataTransfer: transfer, preventDefault: () => {} }) })
+  const refused = () => elements(list, (each) => each.getAttribute('data-drop-refused') === 'true')
+  const orders = () => [HERE, BOX].map((host) => useHostPreferences.of(host).getState().conversationSidebarOrder)
+
+  beforeEach(() => {
+    act(() => {
+      setPreference('conversationGroup', 'project')
+      setPreference('conversationSort', 'manual')
+      connected(HERE, { rpc: fakeCore({}, MOVES).rpc, conversations: byId(chat(1, 'Here old'), chat(5, 'Here new'), chat(6, 'Here notes', { projectPaths: ['/code/notes'] })) })
+      connected(BOX, { rpc: fakeCore({}, MOVES).rpc, conversations: byId(chat(2, 'Box old', { projectPaths: ['/srv/app'] }), chat(3, 'Box middle', { projectPaths: ['/srv/app'] }), chat(7, 'Box newest', { projectPaths: ['/code/other'] })) })
+      useProjectKeys.of(HERE).setState({ '/code/app': KEY })
+      useProjectKeys.of(BOX).setState({ '/srv/app': KEY })
+      for (const host of [HERE, BOX]) useHostPreferences.of(host).setState({ conversationSidebarOrder: { projects: [], rows: {}, children: {} } })
+    })
+    draw()
+  })
+
+  it('orders a row among those of its own computer', async () => {
+    lift(grip('Box middle'))
+    expect(over(item('Box old'))).toBe(true)
+    await drop(item('Box old'))
+    expect(titles().slice(0, 4)).toEqual(['Here new', 'Here old', 'Box old', 'Box middle'])
+    expect(orders()).toEqual([{ projects: [], rows: {}, children: {} }, { projects: [], rows: { 'project:/srv/app': [uuid(2), uuid(3)] }, children: {} }])
+  })
+
+  it('refuses a row among those of the other computer, and says so where it is held', async () => {
+    const before = orders()
+    lift(grip('Here new'))
+    expect(over(item('Box old'))).toBe(false)
+    expect(over(group('app'))).toBe(false)
+    expect(refused()).toEqual([item('Box old')])
+    await drop(item('Box old'))
+    expect(orders()).toEqual(before)
+    act(() => handler(grip('Here new'), 'onDragEnd')({}))
+    expect(refused()).toEqual([])
+  })
+
+  it('moves a row to the project where its own computer has it, over whichever of its rows', async () => {
+    lift(grip('Box newest'))
+    expect(over(item('Here new'))).toBe(false)
+    expect(refused()).toEqual([])
+    expect(over(group('app'))).toBe(true)
+    expect(group('app').getAttribute('data-project-drop')).toBe('true')
+    await drop(group('app'))
+    expect(useConfirmDialog.getState().asking).not.toBeNull()
+    const box = fakeCore({ 'conversations.moveToProject': () => chat(7, 'Box newest', { projectPaths: ['/srv/app'] }) }, MOVES)
+    act(() => coreOf(BOX).setState({ rpc: box.rpc }))
+    await act(async () => { useConfirmDialog.getState().asking?.answer(true); for (let turn = 0; turn < 10; turn++) await Promise.resolve() })
+    expect(box.params('conversations.moveToProject')).toEqual([{ id: uuid(7), projectPath: '/srv/app' }])
+  })
+
+  it('refuses a row over a project its computer does not have', () => {
+    lift(grip('Here new'))
+    expect(over(group('other'))).toBe(false)
+    expect(refused()).toEqual([group('other')])
+    // One of its own takes it.
+    expect(over(group('notes'))).toBe(true)
+    expect(refused()).toEqual([])
+  })
+
+  it('orders projects among those of one computer only', async () => {
+    const heading = (name: string) => {
+      const found = withClass('conversation-group-fold').find((each) => each.textContent.includes(name))
+      if (!found) throw new Error(`no heading ${name}`)
+      return found
+    }
+    lift(heading('other'))
+    expect(over(headingOf('app'))).toBe(false)
+    expect(refused()).toEqual([headingOf('app')])
+    act(() => handler(heading('other'), 'onDragEnd')({}))
+    lift(heading('app'))
+    expect(over(headingOf('notes'))).toBe(true)
+    await drop(headingOf('notes'))
+    expect(headings().map((each) => each.replace(/^[A-Z]+/, ''))).toEqual(['notes1', 'app4', 'otherbox1'])
   })
 })
 

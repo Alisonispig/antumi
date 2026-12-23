@@ -24,7 +24,7 @@ import { DiscussionContextMenu } from './DiscussionActions'
 import { canSplit } from '../conversation-split'
 import { askConfirm } from '../confirm-dialog'
 import { endConversationDrag, startConversationDrag } from '../conversation-drag'
-import { moveSidebarItem, moveSidebarRowToProject, PROJECT_ORDER_SCOPE, sidebarChildScope, sidebarKeyboardMove, useSidebarOrderDrag, useSidebarProjectDrag, type ProjectDragSource } from '../sidebar-order'
+import { moveSidebarItem, type OrderPlace, moveSidebarRowToProject, PROJECT_ORDER_SCOPE, sidebarChildScope, sidebarKeyboardMove, useSidebarOrderDrag, useSidebarProjectDrag, type ProjectDragSource } from '../sidebar-order'
 import { hasPrimaryModifier } from '../shortcut-keys'
 import { MAX_PROJECT_NAME, setHostPreference, useHostPreferences, type HostPreferences } from '../host-preferences'
 import { CONVERSATION_DENSITIES, CONVERSATION_GROUPS, CONVERSATION_KINDS, CONVERSATION_SORTS, setPreference, usePreferences, type Preferences } from '../preferences'
@@ -42,7 +42,6 @@ import { OutOfReachMenu } from './OutOfReach'
 import { AgentIcon, ArchiveIcon, ChatIcon, ChevronDownIcon, CloseIcon, FolderIcon, GroupChatIcon, PencilIcon, PinIcon, PlusIcon, SlidersIcon, TrashIcon } from './icons'
 import { ProjectIcon } from './ProjectIcon'
 import { defaultProjectColor, PROJECT_COLORS, projectColorKey, setProjectColor } from '../project-colors'
-import { projectName } from './ProjectPicker'
 import { SidebarSearchField, SidebarSearchToggle } from './SidebarSearch'
 import { TitleEditor } from './TitleEditor'
 import { placesName, renameProject } from '../project-names'
@@ -376,7 +375,7 @@ const familyKeys = (family: { expanded: boolean; toggle: () => void } | null) =>
 
 // Where a row is listed: under which heading, whose project it may be dragged out of (null: none),
 // and its place in the order set by hand.
-type RowPlace = { heading: GroupBy; markOf: HostMarks['row']; origin: ItemOrigin | null; orderScope?: string; project?: string | null; underAgent?: true; relation?: OriginKind; child?: true; family?: { node: LineageNode<ListItem>; expanded: boolean } }
+type RowPlace = { heading: GroupBy; markOf: HostMarks['row']; origin: ItemOrigin | null; orderScope?: string; apart?: OrderPlace[]; project?: string | null; underAgent?: true; relation?: OriginKind; child?: true; family?: { node: LineageNode<ListItem>; expanded: boolean } }
 type RevealKeyboardMove = (target: string, through: number) => void
 
 // The conversations, group chats and started tasks of every host, in one list.
@@ -494,7 +493,7 @@ export function ConversationList() {
   const moveToProject = async (source: ProjectDragSource, project: string) => {
     const { host } = source
     const confirmed = await askConfirm({
-      message: t('ConversationList.moveToProjectConfirm', { value1: source.title, value2: projectName(host, project) }),
+      message: t('ConversationList.moveToProjectConfirm', { value1: source.title, value2: placesName(projects.places(host, project)) }),
       confirm: t('ConversationList.moveToProject'),
     })
     if (!confirmed) return
@@ -607,7 +606,7 @@ export function ConversationList() {
 
   // A family's root carries its fold for keyboards beside the row, never inside it: the row is a button
   // too. It stays out of sight, and shows its focus on the counts the mouse clicks.
-  const row = (host: HostKey, item: ListItem, { heading, markOf, origin, orderScope, project, underAgent, relation, child, family }: RowPlace) => {
+  const row = (host: HostKey, item: ListItem, { heading, markOf, origin, orderScope, apart, project, underAgent, relation, child, family }: RowPlace) => {
     const state = stateOf(host)
     const conversation = itemConversation(item)
     const front = item.kind === 'conversation' ? section === 'conversations' && selected === item.id
@@ -618,7 +617,7 @@ export function ConversationList() {
     const toggle = () => toggleFamily(host, item.id)
     return <li key={item.id} className={family ? 'conversation-family' : child ? 'conversation-family-child' : undefined}
       onKeyDown={family || child ? familyKeys(family ? { expanded: family.expanded, toggle } : null) : undefined}
-      {...(orderScope && sidebarDrag.target({ host, scope: orderScope, id: item.id }))}>
+      {...(orderScope && sidebarDrag.target({ host, scope: orderScope, id: item.id }, apart))}>
       <ConversationListRow host={host} item={item} heading={heading} mark={markOf(host)} interrupted={interrupted} now={now} language={getLanguage()}
         current={front} renaming={renamingId === item.id} menuOpen={menu?.id === item.id} pane={pane}
         origin={relation || !state ? null : originSource(origin, state.conversations, state.tasks)?.label ?? null} relation={relation}
@@ -635,7 +634,7 @@ export function ConversationList() {
   // A family is its root, then what came from it: all of it when opened, else only what waits on
   // the user or is open. A child names the root's side of the relation; one drawn from a sibling
   // further down names its own source instead.
-  const familyRows = (host: HostKey, family: LineageNode<ListItem>, place: Pick<RowPlace, 'heading' | 'markOf' | 'underAgent' | 'orderScope' | 'project'>) => {
+  const familyRows = (host: HostKey, family: LineageNode<ListItem>, place: Pick<RowPlace, 'heading' | 'markOf' | 'underAgent' | 'orderScope' | 'apart' | 'project'>) => {
     if (family.children.length === 0) return [row(host, family.item, { ...place, origin: family.origin })]
     const expanded = familyOpen(host, family.item.id)
     const rootKey = itemSourceKey(family.item)
@@ -647,7 +646,8 @@ export function ConversationList() {
     return [
       row(host, family.item, { ...place, origin: family.origin, family: { node: family, expanded } }),
       ...children.map((child) => row(host, child.item, {
-        ...place, origin: child.origin, orderScope: childScope, child: true,
+        // On the root's own computer, which its row names.
+        ...place, markOf: () => null, origin: child.origin, orderScope: childScope, child: true,
         ...(child.origin?.sourceId === rootKey ? { relation: child.origin.kind } : {})
       }))
     ]
@@ -719,8 +719,8 @@ export function ConversationList() {
           const renaming = renamingProject !== null && project === renamingProject.path && host === renamingProject.host
           // A whole project group takes a dropped row, heading and empty space alike; a group without a
           // project, as under a pinned agent or 无项目, has nowhere to move it to.
-          const drop = places.some((place) => projectMoveOn(place.host)) ? projectDrag.target(places) : {}
-          const heading = <h3 className="conversation-group-title" {...(orderScope && host && sidebarDrag.target({ host, scope: PROJECT_ORDER_SCOPE, id: group.key }))}>
+          const drop = places.length > 0 && states.some(({ host }) => projectMoveOn(host)) ? projectDrag.target(places) : {}
+          const heading = <h3 className="conversation-group-title" {...(orderScope && host && sidebarDrag.target({ host, scope: PROJECT_ORDER_SCOPE, id: group.key }, states.flatMap((each) => each.host === host ? [] : [{ host: each.host, scope: PROJECT_ORDER_SCOPE }])))}>
               {renaming
                 ? <TitleEditor title={placesName(places)} label={t('ConversationList.projectName')} maxLength={MAX_PROJECT_NAME} onSave={(name) => places.forEach((place) => renameProject(place.host, place.project, name))} onDone={() => setRenamingProject(null)} />
                 : <button
@@ -762,7 +762,7 @@ export function ConversationList() {
                 // Rows in a project group carry its path; rows in 无项目 carry null and may move to any project.
                 const own = group.places?.find((place) => place.host === its)?.project ?? project
                 const rowProject = projectMoveOn(its) ? own ?? (group.key === 'pinned' ? undefined : null) : undefined
-                return familyRows(its, family, { heading: group.key === 'pinned' ? 'none' : groupBy, markOf: marks.row, orderScope: orderScope && `project:${own}`, project: rowProject })
+                return familyRows(its, family, { heading: group.key === 'pinned' ? 'none' : groupBy, markOf: marks.row, orderScope: orderScope && `project:${own}`, apart: orderScope ? places.flatMap((place) => place.host === its ? [] : [{ host: place.host, scope: `project:${place.project}` }]) : undefined, project: rowProject })
               })}
               {!searching && group.families.length > GROUP_LIMIT && (() => {
                 const hidden = group.families.length - families.length
