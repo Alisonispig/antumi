@@ -2,7 +2,7 @@ import type { CSSProperties, Ref } from 'react'
 import { agentAvatarUri } from '@antumi/protocol'
 import appIcon from '../assets/antumi-icon-96.png?inline'
 import { getLanguage, t } from '../i18n'
-import { groupSeats, listedMembers, posterTint, type Poster, type PosterFace, type PosterShape } from '../poster'
+import { groupSeats, listedMembers, posterTint, type Poster, type PosterFace, type PosterRun, type PosterShape } from '../poster'
 import { agentLabel } from '../labels'
 import { AgentIcon } from './icons'
 import styles from './poster.css?raw'
@@ -14,19 +14,13 @@ const FLOOR: Record<PosterShape, number> = { portrait: 380, story: 750 }
 const FACE_SIZE: Record<PosterShape, number> = { portrait: 380, story: 460 }
 const FACE_DROP = 30
 
-// One dot is one piece of work, so past what fits there is only the number.
-const AGENT_DOTS = 18
-const MEMBER_DOTS = 12
-
 function Face({ face, size, x, top }: { face: PosterFace; size: number; x: number; top: number }) {
   return <img className="poster-face" src={agentAvatarUri(face.id, face.avatar)} alt="" style={{ width: size, height: size, left: x - size / 2, top }} />
 }
 
-const Dots = ({ count }: { count: number }) => <span className="poster-dots">{Array.from({ length: count }, (_, index) => <i key={index} />)}</span>
-
-// Names, tools and counts, and the description where asked for: never instructions, projects or
+// Names, tools and counts, and the description and models (modelOf) where asked for: never instructions, projects or
 // what was worked on.
-export function PosterCard({ poster, shape, description, ref }: { poster: Poster; shape: PosterShape; description: boolean; ref?: Ref<HTMLDivElement> }) {
+export function PosterCard({ poster, shape, description, modelOf, ref }: { poster: Poster; shape: PosterShape; description: boolean; modelOf?: ((run: PosterRun) => string | null) | undefined; ref?: Ref<HTMLDivElement> }) {
   const lead = poster.kind === 'agent' ? poster.face : poster.members[0]?.face
   const tint = posterTint(lead ?? { id: poster.name })
   const style: CSSProperties & Record<`--${string}`, string> = { '--tint': tint, '--tint-ground': `color-mix(in oklch, ${tint} 34%, white)` }
@@ -45,14 +39,15 @@ export function PosterCard({ poster, shape, description, ref }: { poster: Poster
         <h3 data-long={long}>{poster.name}</h3>
         {description && poster.description && <p>{poster.description}</p>}
         {poster.kind === 'agent' && poster.finished > 0 && (
-          <div className="poster-finished">{t('Poster.finishedCalls', { count: poster.finished })}{poster.finished <= AGENT_DOTS && <Dots count={poster.finished} />}</div>
+          <div className="poster-finished">{t('Poster.finishedCalls', { count: poster.finished })}</div>
         )}
         {poster.kind === 'squad' && (
           <ul className="poster-members" data-two={two || undefined}>
             {listed.map((member) => (
               <li key={member.id}>
-                <span className="poster-tool" role="img" aria-label={agentLabel(member.agent)}><AgentIcon agent={member.agent} /></span><b>{member.name}</b>
-                {member.finished > 0 && (!two && member.finished <= MEMBER_DOTS ? <Dots count={member.finished} /> : <em>{t('Poster.memberFinished', { count: member.finished })}</em>)}
+                <span className="poster-tool" role="img" aria-label={agentLabel(member.run.agent)}><AgentIcon agent={member.run.agent} /></span><b>{member.name}</b>
+                {modelOf && <span className="poster-model">{modelOf(member.run) ?? agentLabel(member.run.agent)}</span>}
+                {member.finished > 0 && <em>{t('Poster.memberFinished', { count: member.finished })}</em>}
               </li>
             ))}
             {rest > 0 && <li><span>{t('Poster.moreMembers', { count: rest })}</span></li>}
@@ -61,7 +56,7 @@ export function PosterCard({ poster, shape, description, ref }: { poster: Poster
       </div>
       <footer className="poster-foot">
         <img src={appIcon} alt="" /><b>Antumi</b>
-        <span>{poster.kind === 'agent' ? poster.tool : total > 0 ? t('Poster.finishedTogether', { count: total }) : t('Poster.teamOf', { count: poster.members.length })}</span>
+        <span>{poster.kind === 'agent' ? [agentLabel(poster.run.agent), modelOf?.(poster.run)].filter(Boolean).join(' · ') : total > 0 ? t('Poster.finishedTogether', { count: total }) : t('Poster.teamOf', { count: poster.members.length })}</span>
       </footer>
     </div>
   )

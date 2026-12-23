@@ -21,22 +21,18 @@
 .poster[data-kind='squad'] .poster-words h3[data-long] { font-size: 30px; }
 .poster[data-kind='squad'] .poster-words p { margin-top: 6px; font-size: 15px; -webkit-line-clamp: 1; }
 
-.poster-finished { display: flex; align-items: center; gap: 14px; margin-top: 18px; font-size: 17px; font-weight: 600; white-space: nowrap; }
-.poster-dots { display: inline-flex; gap: 5px; }
-.poster-dots i { width: 13px; height: 13px; border-radius: 50%; background: var(--text); }
-.poster-dots i:last-child { border: 3px solid var(--tint); background: none; }
+.poster-finished { margin-top: 18px; font-size: 17px; font-weight: 600; }
 
 .poster-members { display: grid; gap: 7px 28px; margin-top: 14px; font-size: 15px; line-height: 1.5; list-style: none; }
 .poster-members[data-two] { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 28px; font-size: 14px; }
 .poster-members li { display: flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; }
-.poster-members b { flex: 0 1 auto; overflow: hidden; font-weight: 600; text-overflow: ellipsis; }
+.poster-members b { flex: none; max-width: 60%; overflow: hidden; font-weight: 600; text-overflow: ellipsis; }
 .poster-members span { flex: none; color: var(--text-muted); }
 .poster .poster-members .poster-tool { display: flex; color: var(--text); }
 .poster-members .agent-mark { width: 18px; height: 18px; }
 .poster-members .agent-mark-claude { color: #d97757; }
-.poster-members .poster-dots, .poster-members em { margin-left: auto; }
-.poster-members .poster-dots i { width: 11px; height: 11px; }
-.poster-members em { flex: none; font-style: normal; font-weight: 600; }
+.poster .poster-members .poster-model { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
+.poster-members em { flex: none; margin-left: auto; font-style: normal; font-weight: 600; }
 
 .poster-foot { position: absolute; right: 40px; bottom: 28px; left: 40px; display: flex; align-items: center; gap: 8px; color: var(--text-muted); font-size: 13px; }
 .poster[data-shape='story'] .poster-foot { bottom: auto; top: 806px; }

@@ -2,9 +2,9 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it } from 'vitest'
-import { AgentKind, AgentProfile, SquadMember } from '@antumi/protocol'
+import { AgentKind, AgentProfile, ChatCatalog, SquadMember } from '@antumi/protocol'
 import { setLocale } from './i18n'
-import { agentPoster, groupSeats, listedMembers, squadPoster, type PosterMember } from './poster'
+import { agentPoster, groupSeats, listedMembers, posterModel, squadPoster, type PosterMember } from './poster'
 import { POSTER_VARIABLES, PosterCard } from './components/PosterCard'
 
 afterEach(() => setLocale('zh-CN'))
@@ -12,13 +12,11 @@ afterEach(() => setLocale('zh-CN'))
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 const profile = AgentProfile.parse({ id: uuid(1), name: '绘图师', description: '画图', instructions: 'secret-instructions', agent: 'codex', archivedAt: null, createdAt: 0, updatedAt: 0 })
 const member = (n: number, patch: Record<string, unknown> = {}) => SquadMember.parse({ id: uuid(n), name: `成员${n}`, agent: 'claude', role: 'secret-role', ...patch })
-const people = (count: number): PosterMember[] => Array.from({ length: count }, (_, n) => ({ id: uuid(n), name: `成员${n}`, agent: 'codex', face: { id: uuid(n) }, finished: 0 }))
+const people = (count: number): PosterMember[] => Array.from({ length: count }, (_, n) => ({ id: uuid(n), name: `成员${n}`, run: { agent: 'codex', modelProvider: null, model: null }, face: { id: uuid(n) }, finished: 0 }))
 const html = (poster: Parameters<typeof PosterCard>[0]['poster'], description = true) => renderToStaticMarkup(createElement(PosterCard, { poster, shape: 'portrait', description }))
 
 describe('agent poster', () => {
-  it('shows a dot for each finished delegation, only the number past what fits, and nothing for none', () => {
-    const dots = (count: number) => html(agentPoster(profile, count)).match(/<i><\/i>/g)?.length ?? 0
-    expect([0, 9, 18, 19].map(dots)).toEqual([0, 9, 18, 0])
+  it('says how much it finished, and nothing where that is none', () => {
     expect(html(agentPoster(profile, 19))).toContain('完成 19 次委派')
     expect(html(agentPoster(profile, 0))).not.toContain('委派')
   })
@@ -27,6 +25,34 @@ describe('agent poster', () => {
     expect(html(agentPoster(profile, 1))).not.toContain('secret')
     expect(html(agentPoster(profile, 1))).toContain('画图')
     expect(html(agentPoster(profile, 1), false)).not.toContain('画图')
+  })
+})
+
+describe('model names', () => {
+  const run = { agent: 'opencode' as const, modelProvider: null, model: null }
+  const model = (id: string, label: string, isDefault = false) => ({ id, label, description: null, efforts: [], isDefault })
+  const catalog = ChatCatalog.parse({ models: [model('a/one', 'OpenCode / One', true), model('a/two', 'OpenCode / Two')] })
+
+  it('names the picked model, else the default set in Antumi, else the agent\'s own', () => {
+    expect(posterModel({ ...run, model: 'a/two' }, catalog, undefined)).toBe('Two')
+    expect(posterModel(run, catalog, { opencode: { model: 'a/two' } })).toBe('Two')
+    expect(posterModel({ ...run, modelProvider: 'p' }, catalog, { opencode: { model: 'a/two' } })).toBe('One')
+    expect(posterModel(run, catalog, undefined)).toBe('One')
+  })
+
+  it('falls back to the id of a model not listed, and knows none without a list', () => {
+    expect(posterModel({ ...run, model: 'b/three' }, catalog, undefined)).toBe('three')
+    expect(posterModel(run, undefined, undefined)).toBeNull()
+    expect(posterModel(run, ChatCatalog.parse({ models: [model('auto', 'Auto', true)] }), undefined)).toBeNull()
+  })
+
+  it('shows them only when asked, a tool\'s name standing in for one not known', () => {
+    const poster = agentPoster(profile, 0)
+    const shown = (modelOf?: () => string | null) => renderToStaticMarkup(createElement(PosterCard, { poster, shape: 'portrait', description: true, modelOf }))
+    expect(shown(() => 'GPT-X')).toContain('Codex · GPT-X')
+    expect(shown()).not.toContain('Codex ·')
+    const team = renderToStaticMarkup(createElement(PosterCard, { poster: { kind: 'squad', name: '小队', description: '', members: people(2) }, shape: 'portrait', description: true, modelOf: () => null }))
+    expect(team).toContain('<span class="poster-model">Codex</span>')
   })
 })
 
@@ -58,7 +84,7 @@ describe('team poster', () => {
   })
 
   it('draws every tool\'s logo from the poster itself, as a file would be missing from the picture', () => {
-    const members = AgentKind.options.map((agent, n): PosterMember => ({ id: uuid(n), name: agent, agent, face: { id: uuid(n) }, finished: 0 }))
+    const members = AgentKind.options.map((agent, n): PosterMember => ({ id: uuid(n), name: agent, run: { agent, modelProvider: null, model: null }, face: { id: uuid(n) }, finished: 0 }))
     for (const each of members) {
       const shown = html({ kind: 'squad', name: '小队', description: '', members: [each] })
       expect(shown, each.name).toContain('class="agent-mark')

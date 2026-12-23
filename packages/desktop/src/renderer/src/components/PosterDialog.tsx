@@ -1,9 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import type { AgentProfile, Squad } from '@antumi/protocol'
+import { accountsSupported, activeAccount, type AgentProfile, type ChatCatalog, type Squad } from '@antumi/protocol'
 import { useOccludesBrowser } from '../browser-occlusion'
 import { useCore } from '../core-store'
 import { localized, t } from '../i18n'
-import { POSTER_SHAPES, agentPoster, squadPoster, type Poster, type PosterShape } from '../poster'
+import { POSTER_SHAPES, agentPoster, posterModel, squadPoster, type Poster, type PosterRun, type PosterShape } from '../poster'
 import { resolveSquadRoster } from '../squads'
 import { CloseIcon } from './icons'
 import { POSTER_VARIABLES, PosterCard } from './PosterCard'
@@ -40,6 +40,31 @@ export function SquadPosterDialog({ squad, onClose }: { squad: Squad; onClose: (
   return <PosterDialog poster={squadPoster(squad, resolveSquadRoster(squad, profiles), profiles, finished)} onClose={onClose} />
 }
 
+const catalogOf = ({ agent, modelProvider }: PosterRun) => `${agent}|${modelProvider ?? ''}`
+
+// Names the model of each one on the poster, asking once for each list of models they pick from.
+function usePosterModels(poster: Poster): (run: PosterRun) => string | null {
+  const rpc = useCore((state) => state.rpc)
+  const accounts = useCore((state) => state.accounts)
+  const defaults = useCore((state) => state.chatSettings?.agentDefaultModels)
+  const [catalogs, setCatalogs] = useState<Record<string, ChatCatalog | null>>({})
+  const runs = new Map((poster.kind === 'agent' ? [poster.run] : poster.members.map((member) => member.run)).map((run) => [catalogOf(run), run]))
+  const asked = useRef(runs)
+  asked.current = runs
+  const keys = [...runs.keys()].join()
+  useEffect(() => {
+    if (!rpc) return
+    let current = true
+    for (const [key, { agent, modelProvider }] of asked.current) {
+      const account = !modelProvider && accounts && accountsSupported(agent) ? activeAccount(accounts, agent) : null
+      rpc.call('conversations.chatCatalog', { agent, ...(modelProvider ? { modelProvider } : account ? { account } : {}) })
+        .then((catalog) => { if (current) setCatalogs((known) => ({ ...known, [key]: catalog })) }, () => {})
+    }
+    return () => { current = false }
+  }, [rpc, accounts, keys])
+  return (run) => posterModel(run, catalogs[catalogOf(run)], defaults)
+}
+
 function PosterDialog({ poster, onClose }: { poster: Poster; onClose: () => void }) {
   useOccludesBrowser()
   const dialog = useRef<HTMLDialogElement>(null)
@@ -47,6 +72,8 @@ function PosterDialog({ poster, onClose }: { poster: Poster; onClose: () => void
   const id = useId()
   const [shape, setShape] = useState<PosterShape>('portrait')
   const [description, setDescription] = useState(true)
+  const [models, setModels] = useState(true)
+  const modelOf = usePosterModels(poster)
   useEffect(() => {
     const element = dialog.current
     element?.showModal()
@@ -62,7 +89,7 @@ function PosterDialog({ poster, onClose }: { poster: Poster; onClose: () => void
           <button type="button" className="icon-button modal-close" aria-label={t('BackdropPicker.close')} onClick={onClose}><CloseIcon /></button>
         </header>
         <div className="usage-share">
-          <div className="usage-share-preview" data-shape={shape}><PosterCard ref={card} poster={poster} shape={shape} description={description} /></div>
+          <div className="usage-share-preview" data-shape={shape}><PosterCard ref={card} poster={poster} shape={shape} description={description} modelOf={models ? modelOf : undefined} /></div>
           <div className="usage-share-options">
             <div className="usage-share-option">
               <span id={`${id}-shape`}>{t('Poster.size')}</span>
@@ -75,6 +102,10 @@ function PosterDialog({ poster, onClose }: { poster: Poster; onClose: () => void
                 <Toggle labelId={`${id}-description`} checked={description} onChange={setDescription} />
               </div>
             )}
+            <div className="usage-share-option" data-inline>
+              <span id={`${id}-models`}>{t('Poster.showModels')}</span>
+              <Toggle labelId={`${id}-models`} checked={models} onChange={setModels} />
+            </div>
             <p className="muted">{t('Poster.privacy')}</p>
             <SharePictureActions card={card} image={{ ...POSTER_SHAPES[shape], scale: SCALE, variables: POSTER_VARIABLES }}
               fileName={`${poster.name.replace(/[\\/:*?"<>|\p{Cc}]+/gu, '-')}-${shape === 'story' ? '9x16' : '3x4'}.png`} />

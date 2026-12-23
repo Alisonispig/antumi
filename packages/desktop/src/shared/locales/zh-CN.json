@@ -7130,9 +7130,10 @@
     "portraitHint": "适合小红书、公众号和朋友圈。",
     "storyHint": "适合抖音图文：文字在上方，避开底部文案和右侧按钮。",
     "showDescription": "显示说明",
-    "privacy": "海报只有名字、说明、所用工具和完成次数，不含提示词、项目和会话内容。",
+    "showModels": "显示模型",
+    "privacy": "海报只有名字、说明、所用工具、模型和完成次数，不含提示词、项目和会话内容。",
     "finishedCalls": "{count, plural, other {完成 # 次委派}}",
-    "memberFinished": "{count, plural, other {# 件}}",
+    "memberFinished": "{count, plural, other {完成 # 件}}",
     "finishedTogether": "{count, plural, other {一起完成 # 件工作}}",
     "teamOf": "{count, plural, other {# 人团队}}",
     "moreMembers": "{count, plural, other {还有 # 位成员}}"

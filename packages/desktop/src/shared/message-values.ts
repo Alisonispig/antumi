@@ -6523,6 +6523,7 @@ export interface MessageValues {
   "Poster.portraitHint": NoValues
   "Poster.storyHint": NoValues
   "Poster.showDescription": NoValues
+  "Poster.showModels": NoValues
   "Poster.privacy": NoValues
   "Poster.finishedCalls": { count: number }
   "Poster.memberFinished": { count: number }
