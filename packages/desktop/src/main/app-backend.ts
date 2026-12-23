@@ -1,236 +1,358 @@
-import { compareVersions, type CoreEndpoint } from '@antumi/protocol'
-import { hostKey, hostLocation, type BackendLocation, type BackendLocationState, type ConnectedHost, type HostKey, type HostStartup, type SaveBackendServer, type SavedSshServer } from '../shared/backend-location'
-import { readBackendLocation, writeBackendLocation } from './backend-location'
+import { compareVersions, PROTOCOL_VERSION, type CoreEndpoint } from '@antumi/protocol'
+import type { BackendStop } from '@antumi/protocol/node'
+import type { HostDaemonBuild } from '../shared/daemon-build'
+import { hostKey, hostLocation, type BackendLocation, type ConnectedHost, type HostChange, type HostKey, type HostPlaces, type HostStartup, type NewServer, type SavedSshServer, type ServerEdit } from '../shared/backend-location'
+import { readBackendLocation } from './backend-location'
 import { readSavedServers, SAVED_SERVER_LIMIT, writeSavedServers } from './backend-servers'
 import { BackendSessions, type BackendSessionsParts } from './backend-sessions'
-import type { CurrentHost } from './browser/browser-partitions'
+import type { BrowserHost } from './browser/browser-host'
+import { readHostSwitches, writeHostSwitches } from './host-switches'
 import { LocalSession } from './local-session'
 import { SessionOpener, type SessionOpenerOptions } from './session-opener'
-import { listDistros } from './wsl/wsl-distros'
+import { listDistros, type WslDistro } from './wsl/wsl-distros'
 
-// The one host this app is on today, out of those BackendSessions can hold: where the user chose to
-// run the backend, on this machine as ever, in a WSL distro (docs/WSL.md) or on a server over SSH
-// (docs/REMOTE.md), with this machine's as what it falls back to when the chosen one will not start.
-// The rest of main asks the sessions what a host's backend can do, never which kind it is.
+// The hosts this app can be connected to, and which of them the user has switched on: this machine, a
+// WSL distro (docs/WSL.md), a server over SSH (docs/REMOTE.md). Those that are on are all connected at
+// once, through BackendSessions, and none stands in for another. There is no host of the app's own:
+// whoever needs one names it.
 
 export type AppBackendOptions = SessionOpenerOptions & {
-  // The user's choice, beside the app's other preferences.
-  locationFile: string
-  // The servers kept for the location picker, beside the choice.
+  // Which hosts are on, beside the app's other preferences.
+  hostsFile: string
+  // The servers the user added.
   serversFile: string
+  // The one place an app from before several could be on ran its backend. Read while hostsFile is not
+  // there, and for whose the browser's shared session was; never written. Both, and the file, can go
+  // once nobody upgrades from 0.23 any more.
+  locationFile: string
   onSshStartup?: (startup: HostStartup) => void
   onCoreReady?: (host: HostKey, endpoint: CoreEndpoint) => void
-  // The hosts the app is on, when that is no longer what hosts() answered.
+  // The hosts, when that is no longer what was last told.
   onHostsChanged?: (hosts: ConnectedHost[]) => void
 }
 
+export type AppBackendParts = Partial<Pick<BackendSessionsParts, 'local' | 'open'>> & {
+  distros?: typeof listDistros
+  wslSupported?: () => Promise<boolean>
+}
+
+type BrowserAccess = Pick<BrowserHost, 'connect' | 'disconnect'>
+
 export class AppBackend {
   readonly sessions: BackendSessions
-  private chosen: BackendLocation = { kind: 'local' }
-  private servers: SavedSshServer[] = []
-  private serversLoaded = false
-  // The host chosen as the app started, which it is not on if that one did not start.
-  private wanted: HostKey = 'local'
-  // The host the app is on, or is getting to; null until the choice is read.
-  private on: HostKey | null = null
+  private on: readonly HostKey[] = []
+  private servers: readonly SavedSshServer[] = []
+  private distros: readonly WslDistro[] = []
+  private former: HostKey = 'local'
+  private read: Promise<void> | null = null
+  private begun: Promise<Promise<unknown>[]> | null = null
+  private changing: Promise<unknown> = Promise.resolve()
+  private browser: BrowserAccess | null = null
+  private readonly lending = new Map<HostKey, Promise<void>>()
+  private told = ''
   private stopped = false
-  private choiceRead: Promise<void> | null = null
-  private decided: Promise<void> | null = null
-  private started: Promise<void> | null = null
   private readonly opener: SessionOpener
 
   // Tests stand their own sessions in.
-  constructor(private readonly options: AppBackendOptions, parts: Partial<Pick<BackendSessionsParts, 'local' | 'open'>> = {}) {
+  constructor(private readonly options: AppBackendOptions, private readonly parts: AppBackendParts = {}) {
     const opener = new SessionOpener(options)
     this.opener = opener
     this.sessions = new BackendSessions({
       local: parts.local ?? new LocalSession((endpoint) => options.onCoreReady?.('local', endpoint)),
       open: parts.open ?? ((location, reports) => opener.open(location, reports)),
       onCoreReady: (host, endpoint) => options.onCoreReady?.(host, endpoint),
-      onSshStartup: (host, progress) => options.onSshStartup?.({ host, progress })
+      onSshStartup: (host, progress) => options.onSshStartup?.({ host, progress }),
+      onChange: () => this.tell()
     })
   }
 
-  // Starts the backend where the user chose, once. One elsewhere that will not start leaves the app
-  // on this machine's, and `state` saying why.
-  start(): Promise<void> {
-    this.started ??= this.decide().then(async () => {
-      if (this.stopped) return
-      await Promise.all(this.connectedHosts().map((host) => this.sessions.start(this.locationOf(host))))
-    })
-    return this.started
+  // Connects to every host that is on, all at once. Done when each is up or has failed, which none of
+  // the others hears of.
+  async start(): Promise<void> {
+    await Promise.all(await this.begin())
   }
 
-  private readChoice(): Promise<void> {
-    this.choiceRead ??= (async () => {
-      await this.loadServers()
-      this.chosen = await readBackendLocation(this.options.locationFile)
-      this.wanted = hostKey(this.chosen)
-      this.on = this.wanted
+  private begin(): Promise<Promise<unknown>[]> {
+    this.begun ??= this.readHosts().then(() => this.stopped ? [] : this.on.map((host) => this.launch(host)))
+    return this.begun
+  }
+
+  private async launch(host: HostKey): Promise<void> {
+    await this.sessions.start(this.locationOf(host))
+    this.lend(host)
+  }
+
+  private readHosts(): Promise<void> {
+    this.read ??= (async () => {
+      this.servers = await readSavedServers(this.options.serversFile)
+      const former = await readBackendLocation(this.options.locationFile)
+      this.former = hostKey(former)
+      const on = await readHostSwitches(this.options.hostsFile)
+      if (on === 'absent') await this.carryOver(former)
+      // This machine asks nothing of any other.
+      else this.on = on === 'unreadable' ? ['local'] : on
     })()
-    return this.choiceRead
+    return this.read
   }
 
-  // Which host this is: the chosen one once it runs, else this machine.
-  private decide(): Promise<void> {
-    this.decided ??= (async () => {
-      await this.readChoice()
-      await this.sessions.connect(this.chosen).catch((error: unknown) => console.error('[antumi] the chosen backend did not start', error))
-      if (this.stopped || this.wanted === 'local') return
-      if (!this.sessions.connected(this.wanted)) this.on = 'local'
-      this.options.onHostsChanged?.(this.listed())
-    })()
-    return this.decided
+  // The first start with switches: on is what the app was on until now, and nothing else, so that no
+  // backend is started that was not before. Without a choice on file that is this machine.
+  private async carryOver(former: BackendLocation): Promise<void> {
+    this.on = [this.former]
+    if (former.kind === 'ssh') {
+      const known = this.servers.find((server) => server.host === former.host)
+      const server = { host: former.host, ...known, ...(former.allowSharedStorage === true ? { allowSharedStorage: true } : {}) }
+      this.servers = known ? this.servers.map((each) => each === known ? server : each) : [server, ...this.servers]
+    }
+    try {
+      if (former.kind === 'ssh') await writeSavedServers(this.options.serversFile, [...this.servers])
+      await writeHostSwitches(this.options.hostsFile, this.on)
+    } catch (error) {
+      // The next start works it out again.
+      console.error('[antumi] the hosts were not recorded', error)
+    }
   }
 
-  // The hosts the app is on: one, for as long as a choice is applied by restarting.
-  private connectedHosts(): HostKey[] {
-    return this.on !== null && this.sessions.connected(this.on) ? [this.on] : []
+  // The host a window named, if the app is connected to it; null refuses the rest, so nothing asked of
+  // one machine is ever done on another, this machine included.
+  connected(named: unknown): HostKey | null {
+    return this.on.find((host) => host === named && this.sessions.connected(host)) ?? null
   }
 
-  // The host a window named, if the app is on it; null refuses the rest, so nothing asked of one
-  // machine is ever done on another. This machine too, when the app is on a server.
-  connected(host: unknown): HostKey | null {
-    return this.connectedHosts().find((each) => each === host) ?? null
+  // The same, once that host is no longer on its way. It waits for no other.
+  async settled(named: unknown): Promise<HostKey | null> {
+    await this.begin()
+    const host = this.on.find((each) => each === named)
+    return host && await this.sessions.settled(host) ? this.connected(host) : null
   }
 
-  // The same, once it is known which host the app is on.
-  async settled(host: unknown): Promise<HostKey | null> {
-    await this.decide()
-    return this.connected(host)
+  isOn(host: HostKey): boolean {
+    return this.on.includes(host)
   }
 
-  // Waits for no backend: one that is still starting is listed as that.
+  // Waits for no backend, nor for wsl.exe: one that is starting is listed as that, and the distros
+  // once places() has asked for them.
   async hosts(): Promise<ConnectedHost[]> {
-    await this.readChoice()
+    await this.readHosts()
     return this.listed()
   }
 
   private listed(): ConnectedHost[] {
-    if (this.on === null) return []
-    const location = this.locationOf(this.on)
-    return [{
-      key: this.on,
+    const known: HostKey[] = ['local', ...this.distros.map(({ name }): HostKey => `wsl:${name}`), ...this.servers.map(({ host }): HostKey => `ssh:${host}`)]
+    // One switched on stays listed though its server's entry, or wsl.exe's word of it, is gone.
+    return [...known, ...this.on.filter((host) => !known.includes(host))].map((key) => this.describe(key))
+  }
+
+  private describe(key: HostKey): ConnectedHost {
+    const location = this.locationOf(key)
+    const on = this.isOn(key)
+    const core = on ? this.sessions.core(key) : null
+    const distro = location.kind === 'wsl' ? this.distros.find(({ name }) => name === location.distro) : undefined
+    return {
+      key,
       location,
-      name: (location.kind === 'ssh' ? this.serverName(location.host) : undefined) ?? null,
-      access: this.sessions.access(this.on),
-      state: this.sessions.connected(this.on) ? 'up' : 'starting',
-      problem: this.sessions.problem(this.on)
-    }]
+      name: this.serverOf(location)?.name || null,
+      on,
+      state: on ? this.sessions.state(key) : 'off',
+      problem: on ? this.sessions.problem(key) : null,
+      access: on ? this.sessions.access(key) : null,
+      version: core?.version ?? null,
+      // This machine's is kept to this build.
+      newer: key !== 'local' && core?.version !== undefined && compareVersions(core.version, this.options.version) > 0,
+      mismatch: !core || core.protocolVersion === PROTOCOL_VERSION ? null : core.protocolVersion > PROTOCOL_VERSION ? 'app' : 'backend',
+      distro: distro ? { version: distro.version, isDefault: distro.isDefault } : null
+    }
+  }
+
+  private serverOf(location: BackendLocation): SavedSshServer | undefined {
+    return location.kind === 'ssh' ? this.servers.find((server) => server.host === location.host) : undefined
   }
 
   // A host's place, with the consent its server was given.
   private locationOf(host: HostKey): BackendLocation {
     const location = hostLocation(host) ?? { kind: 'local' }
-    if (location.kind !== 'ssh') return location
-    const consent = this.chosen.kind === 'ssh' && this.chosen.host === location.host
-      ? this.chosen.allowSharedStorage === true
-      : this.servers.find((server) => server.host === location.host)?.allowSharedStorage === true
-    return { ...location, ...(consent ? { allowSharedStorage: true } : {}) }
+    return { ...location, ...(this.serverOf(location)?.allowSharedStorage === true ? { allowSharedStorage: true } : {}) }
+  }
+
+  private tell(): void {
+    if (this.stopped) return
+    const hosts = this.listed()
+    const text = JSON.stringify(hosts)
+    if (text === this.told) return
+    this.told = text
+    this.options.onHostsChanged?.(hosts)
+  }
+
+  // Where else this app can connect, asking wsl.exe anew. A list it will not give leaves the one known.
+  async places(): Promise<HostPlaces> {
+    await this.readHosts()
+    const ssh = await this.opener.sshSupported()
+    if (!await (this.parts.wslSupported ?? (() => this.opener.wslSupported()))()) return { ssh, wsl: 'no' }
+    const answer = await (this.parts.distros ?? listDistros)()
+    if (answer.status !== 'ok') return { ssh, wsl: 'unlisted' }
+    this.distros = answer.distros
+    this.tell()
+    return { ssh, wsl: 'listed' }
+  }
+
+  // One change at a time, each on the hosts the last one left.
+  private change(work: () => Promise<HostChange>): Promise<HostChange> {
+    const done = this.changing.then(async () => {
+      await this.begin()
+      const result = await work()
+      this.tell()
+      return result
+    }).catch((error: unknown) => {
+      console.error('[antumi] the hosts were not changed', error)
+      return 'failed' as const
+    })
+    this.changing = done
+    return done
+  }
+
+  // Connects to a host, installing and starting its backend where that is needed, or lets go of one,
+  // whose daemon, core and agents run on. Switching on one that failed tries it again. Answers once the
+  // choice is kept; how the host fares is told as it goes.
+  setOn(host: HostKey, on: boolean): Promise<HostChange> {
+    return this.change(async () => {
+      if (on) return this.switchOn(host)
+      return this.isOn(host) ? this.switchOff(host) : 'done'
+    })
+  }
+
+  private async switchOn(host: HostKey): Promise<HostChange> {
+    if (!this.isOn(host)) {
+      if (!this.canConnect(host)) return 'unavailable'
+      await this.keepOn([...this.on, host])
+    } else if (this.sessions.state(host) === 'failed') this.letGo(host)
+    else return 'done'
+    void this.launch(host)
+    return 'done'
+  }
+
+  // A distro of WSL 1 has no way to run a backend.
+  private canConnect(host: HostKey): boolean {
+    return this.listed().some(({ key, location, distro }) => key === host && (location.kind !== 'wsl' || distro?.version === 2))
+  }
+
+  private async switchOff(host: HostKey): Promise<HostChange> {
+    // With none on there would be no app to use.
+    if (this.on.length === 1) return 'last'
+    await this.keepOn(this.on.filter((each) => each !== host))
+    this.letGo(host)
+    return 'done'
+  }
+
+  private async keepOn(on: HostKey[]): Promise<void> {
+    await writeHostSwitches(this.options.hostsFile, on)
+    this.on = on
+  }
+
+  private letGo(host: HostKey): void {
+    this.sessions.stop(host)
+    this.queueLending(host, async (browser) => browser.disconnect(host))
+  }
+
+  // Adds a server and switches it on.
+  addServer({ host, name }: NewServer): Promise<HostChange> {
+    return this.change(async () => {
+      const known = this.servers.find((server) => server.host === host)
+      if (!known && this.servers.length >= SAVED_SERVER_LIMIT) return 'full'
+      const server = { ...known, host, ...(name ? { name } : {}) }
+      await this.keepServers([server, ...this.servers.filter((each) => each !== known)])
+      return this.switchOn(`ssh:${host}`)
+    })
+  }
+
+  // A name shows at once. Shared storage once accepted is what a server refused over it was waiting
+  // for; for one that is connected it counts from the next time.
+  editServer({ key, name, allowSharedStorage }: ServerEdit): Promise<HostChange> {
+    return this.change(async () => {
+      const location = this.listed().find((host) => host.key === key)?.location
+      if (location?.kind !== 'ssh') return 'unavailable'
+      const known = this.serverOf(location)
+      const named = name === undefined ? known?.name : name
+      const allowed = allowSharedStorage ?? known?.allowSharedStorage
+      const server = { host: location.host, ...(named ? { name: named } : {}), ...(allowed ? { allowSharedStorage: true } : {}) }
+      await this.keepServers(known ? this.servers.map((each) => each === known ? server : each) : [server, ...this.servers])
+      return allowSharedStorage && this.isOn(key) ? this.switchOn(key) : 'done'
+    })
+  }
+
+  // Forgets a server, letting go of it first. Nothing there is touched, nor the browser session its
+  // tabs had, which it finds again if it is added again.
+  removeServer(key: HostKey): Promise<HostChange> {
+    return this.change(async () => {
+      if (hostLocation(key)?.kind !== 'ssh') return 'unavailable'
+      if (this.isOn(key)) {
+        const result = await this.switchOff(key)
+        if (result !== 'done') return result
+      }
+      await this.keepServers(this.servers.filter(({ host }) => `ssh:${host}` !== key))
+      return 'done'
+    })
+  }
+
+  private async keepServers(servers: SavedSshServer[]): Promise<void> {
+    await writeSavedServers(this.options.serversFile, servers)
+    this.servers = servers
+  }
+
+  // Whose the browser's shared session is, when that is not on record yet: the one the app was on
+  // before several could be.
+  async browserOwner(): Promise<HostKey> {
+    await this.readHosts()
+    return this.former
+  }
+
+  // Lets the cores use the built-in browser: of every host that is connected, and of the others as they
+  // are. A core of this machine left running while it is switched off does not find it.
+  useBrowser(browser: BrowserAccess): void {
+    this.browser = browser
+    for (const host of this.on) this.lend(host)
+  }
+
+  private lend(host: HostKey): void {
+    this.queueLending(host, async (browser) => {
+      if (this.connected(host)) await this.sessions.joinBrowser(host, browser)
+    })
+  }
+
+  // One step at a time for a host, so letting go of it and connecting again end as they were asked.
+  private queueLending(host: HostKey, step: (browser: BrowserAccess) => Promise<void>): void {
+    const { browser } = this
+    if (!browser || this.stopped) return
+    const next = (this.lending.get(host) ?? Promise.resolve())
+      .then(() => step(browser))
+      .catch((error: unknown) => console.error(`[antumi] the browser was not lent to ${host}`, error))
+    this.lending.set(host, next)
+  }
+
+  private connectedHosts(): HostKey[] {
+    return this.on.filter((host) => this.sessions.connected(host))
   }
 
   // One host's failure keeps no other from being looked after.
   async replaceOldDaemon(): Promise<void> {
-    await this.decide()
     const failed = (await Promise.allSettled(this.connectedHosts().map((host) => this.sessions.replaceOldDaemon(host)))).find((each) => each.status === 'rejected')
     if (failed) throw failed.reason
   }
 
-  // Whose the browser's shared session is, when that is not on record yet.
-  async currentHost(): Promise<CurrentHost> {
-    await this.decide()
-    return { host: this.on ?? 'local', settled: this.on === this.wanted }
+  // The daemon's build at each host where this build can say; none for one that is off, or whose old
+  // daemon may be being replaced as it starts.
+  async daemonBuilds(): Promise<HostDaemonBuild[]> {
+    await this.begin()
+    const builds = await Promise.all(this.connectedHosts().filter((host) => this.sessions.state(host) !== 'starting').map(async (host) => ({ host, state: await this.sessions.daemonBuild(host) })))
+    return builds.flatMap(({ host, state }) => state && this.isOn(host) ? [{ host, state }] : [])
   }
 
-  // Lets the cores use the built-in browser. Only of hosts the app is on: a core of this machine, left
-  // running from before, must not find the browser as its own while the app is on a server.
-  async joinBrowser(browser: Parameters<BackendSessions['joinBrowser']>[1]): Promise<void> {
-    await this.decide()
-    await Promise.all(this.connectedHosts().map((host) => this.sessions.joinBrowser(host, browser)))
+  async replaceStaleDaemon(named: HostKey, confirmed?: readonly string[]): Promise<BackendStop | null> {
+    const host = this.connected(named)
+    return host && this.sessions.replaceStaleDaemon(host, confirmed)
   }
 
-  async state(): Promise<BackendLocationState> {
-    await this.decide()
-    const wsl = await this.opener.wslSupported()
-    const listed = wsl ? await listDistros() : null
-    return {
-      wsl,
-      ssh: await this.opener.sshSupported(),
-      chosen: this.chosen,
-      servers: this.servers,
-      running: this.locationOf(this.on ?? 'local').kind,
-      newerBackend: this.newerBackend(),
-      distros: listed?.status === 'ok' ? listed.distros.map(({ name, version, isDefault }) => ({ name, version, isDefault })) : wsl ? null : [],
-      problem: this.sessions.problem(this.wanted)
-    }
-  }
-
-  // The version of a backend newer than this app, which a server several apps reach keeps.
-  private newerBackend(): string | null {
-    const version = this.sessions.coreVersion(this.on ?? 'local')
-    return version && compareVersions(version, this.options.version) > 0 ? version : null
-  }
-
-  // Kept for the next start: the app talks to one backend for as long as it runs.
-  async choose(location: BackendLocation): Promise<void> {
-    await writeBackendLocation(this.options.locationFile, location)
-    this.chosen = location
-    if (location.kind === 'ssh') await this.rememberServer(location)
-  }
-
-  // A saved server keeps the consent it was last used with, so switching back needs no new prompt.
-  private async rememberServer(location: Extract<BackendLocation, { kind: 'ssh' }>): Promise<void> {
-    await this.loadServers()
-    if (!this.servers.some((server) => server.host === location.host)) return
-    this.servers = this.servers.map((server) => server.host === location.host
-      ? {
-          host: server.host,
-          ...(server.name ? { name: server.name } : {}),
-          ...(location.allowSharedStorage === true ? { allowSharedStorage: true } : {})
-        }
-      : server)
-    await writeSavedServers(this.options.serversFile, this.servers)
-  }
-
-  private async loadServers(): Promise<void> {
-    if (this.serversLoaded) return
-    this.servers = await readSavedServers(this.options.serversFile)
-    this.serversLoaded = true
-  }
-
-  // Keep or forget a server for the picker; this changes no running backend.
-  async setServerSaved(request: SaveBackendServer): Promise<SavedSshServer[]> {
-    await this.loadServers()
-    const existing = this.servers.find((saved) => saved.host === request.host)
-    // A name left out keeps the one it had; an empty one takes it away.
-    const name = request.name === undefined ? existing?.name : request.name.trim() || undefined
-    const allow = request.allowSharedStorage === undefined ? existing?.allowSharedStorage === true : request.allowSharedStorage === true
-    const server: SavedSshServer = {
-      host: request.host,
-      ...(name ? { name } : {}),
-      ...(allow ? { allowSharedStorage: true } : {})
-    }
-    this.servers = request.saved
-      ? [server, ...this.servers.filter((saved) => saved.host !== request.host)].slice(0, SAVED_SERVER_LIMIT)
-      : this.servers.filter((saved) => saved.host !== request.host)
-    await writeSavedServers(this.options.serversFile, this.servers)
-    if (this.connected(`ssh:${request.host}`)) this.options.onHostsChanged?.(this.listed())
-    return this.servers
-  }
-
-  // What the user calls a kept server, for notifications about it.
-  serverName(host: string): string | undefined {
-    return this.servers.find((server) => server.host === host)?.name
-  }
-
-  // Where this app actually talks to, after a chosen one that would not start fell back here.
-  async runningLocation(): Promise<BackendLocation> {
-    await this.decide()
-    return this.locationOf(this.on ?? 'local')
-  }
-
-  // Lets go of every tunnel; daemon and core run on wherever they are. Nothing is started any more,
-  // so a server given up on halfway does not bring up this machine's backend as the app quits.
+  // Lets go of every host; daemon and core run on wherever they are. One still connecting goes on to
+  // install and start nothing.
   stop(): void {
     this.stopped = true
     this.sessions.stopAll()

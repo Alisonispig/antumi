@@ -655,27 +655,3 @@ export function showError(message: string): void {
 export function dismissError(): void {
   useWindow.setState({ error: null })
 }
-
-// --- The host the window starts on ---
-
-// What the window holds of a host under the name it had, told by the one it turned out to have.
-export function renameWindowHost(from: HostKey, to: HostKey): void {
-  const named = <T extends { host: HostKey }>(held: T | null) => held?.host === from ? { ...held, host: to } : held
-  const values = <K extends string>(hosts: Partial<Record<K, HostKey>>): Partial<Record<K, HostKey>> => {
-    const renamed = { ...hosts }
-    for (const key in renamed) if (renamed[key] === from) renamed[key] = to
-    return renamed
-  }
-  useWindow.setState((s) => ({
-    pluginPage: named(s.pluginPage),
-    settingsCodingRulesProject: named(s.settingsCodingRulesProject),
-    inboxTab: named(s.inboxTab),
-    gitLocation: named(s.gitLocation),
-    filesFolders: named(s.filesFolders),
-    usageCardAgent: named(s.usageCardAgent),
-    panelWindowHosts: values(s.panelWindowHosts),
-    pluginPanelHosts: values(s.pluginPanelHosts),
-    conversationDraftHost: s.conversationDraftHost === from ? to : s.conversationDraftHost,
-    newTaskHost: s.newTaskHost === from ? to : s.newTaskHost
-  }))
-}

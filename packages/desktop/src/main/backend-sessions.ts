@@ -1,5 +1,6 @@
 import { connectRpc, coreUrl, type CoreEndpoint } from '@antumi/protocol'
-import { hostKey, type BackendAccess, type BackendLocation, type BackendProblem, type HostKey, type HostStartup, type RemoteBackend, type SshBackendProblem, type SshStartupProgress, type SshStartupStage } from '../shared/backend-location'
+import type { BackendStop, DaemonBuildState } from '@antumi/protocol/node'
+import { hostKey, type BackendAccess, type BackendLocation, type BackendProblem, type HostKey, type HostStartup, type HostState, type RemoteBackend, type SshBackendProblem, type SshStartupProgress, type SshStartupStage } from '../shared/backend-location'
 import { backendAccess, type BackendElsewhere, type BackendFiles } from './linux-backend/backend-elsewhere'
 import type { BrowserEntry, BrowserMachine } from './browser/browser-machine'
 import { SshStartup } from './ssh/ssh-startup'
@@ -14,6 +15,10 @@ export type HostSession = Omit<BackendElsewhere, 'where'> & {
   readonly where: RemoteBackend | null
   // Brings back a core that went away, for a session whose endpoint() does not do that itself.
   restoreCore?(): Promise<void>
+  // Whether its daemon is one this build should replace, and doing it, for a backend whose daemon is
+  // this app's own binary.
+  daemonBuild?(): Promise<DaemonBuildState>
+  replaceStaleDaemon?(confirmed?: readonly string[]): Promise<BackendStop>
 }
 
 // What a session on a server says while it starts.
@@ -21,6 +26,8 @@ export type StartupReports = {
   stage(host: string, stage: SshStartupStage): void
   problem(problem: SshBackendProblem): void
   tunnelError(detail: string | null): void
+  // The tunnel to it came up, or went and is being started again.
+  link(up: boolean): void
 }
 
 export type BackendSessionsParts = {
@@ -31,6 +38,8 @@ export type BackendSessionsParts = {
   // Core on a host elsewhere answered for the first time. This machine's session tells of its own.
   onCoreReady?(host: HostKey, endpoint: CoreEndpoint): void
   onSshStartup?(host: HostKey, progress: SshStartupProgress): void
+  // What state(), problem() or core() answers for a host may have changed.
+  onChange?(host: HostKey): void
   // Asks a core which machine it is on; tests answer for it.
   hostId?(endpoint: CoreEndpoint): Promise<string | null>
 }
@@ -46,6 +55,9 @@ type HostEntry = {
   session: HostSession | null
   // Whether it has started once; a session that did brings its backend back by itself.
   up: boolean
+  // The core it last answered with, and whether it has gone out of reach since.
+  core: CoreEndpoint | null
+  lost: boolean
   stopped: boolean
   problem: BackendProblem | null
   connecting: Promise<BackendProblem | null> | null
@@ -62,16 +74,19 @@ export class BackendSessions {
 
   constructor(private readonly parts: BackendSessionsParts) {
     // This machine's core is found by its file, whether or not this app started it.
-    this.entries.set('local', { ...this.newEntry('local'), session: parts.local, up: true, connecting: Promise.resolve(null) })
+    this.entries.set('local', this.newEntry('local'))
   }
 
   private newEntry(host: HostKey): HostEntry {
+    const here = host === 'local'
     const entry: HostEntry = {
-      session: null,
-      up: false,
+      session: here ? this.parts.local : null,
+      up: here,
+      core: null,
+      lost: false,
       stopped: false,
       problem: null,
-      connecting: null,
+      connecting: here ? Promise.resolve(null) : null,
       started: null,
       // A session let go of may still have something to say, about a host since started anew.
       startup: new SshStartup((progress) => { if (!entry.stopped) this.parts.onSshStartup?.(host, progress) }),
@@ -89,47 +104,91 @@ export class BackendSessions {
     return entry
   }
 
-  // Installs and starts the backend of a host elsewhere, once, and joins it: null once core answers,
-  // or where this app cannot run one there, which connected() tells apart. This machine's needs no
-  // joining; start() is what launches it. One that failed is tried again after stop().
+  private changed(host: HostKey, entry: HostEntry, to: Partial<Pick<HostEntry, 'up' | 'core' | 'lost' | 'problem'>>): void {
+    Object.assign(entry, to)
+    if (!entry.stopped) this.parts.onChange?.(host)
+  }
+
+  // Installs and starts the backend of a host elsewhere, once, and joins it: null once core answers.
+  // This machine's needs no joining; start() is what launches it. One that failed is tried again
+  // after stop().
   connect(location: BackendLocation): Promise<BackendProblem | null> {
-    const entry = this.entryFor(hostKey(location))
-    entry.connecting ??= this.join(entry, location)
+    const host = hostKey(location)
+    const entry = this.entryFor(host)
+    entry.connecting ??= this.join(host, entry, location).catch((error: unknown) => {
+      entry.session?.stop()
+      return this.failed(host, entry, { kind: 'start', detail: String(error) })
+    })
     return entry.connecting
   }
 
-  private async join(entry: HostEntry, location: BackendLocation): Promise<BackendProblem | null> {
+  private failed(host: HostKey, entry: HostEntry, problem: BackendProblem): BackendProblem {
+    if (host !== 'local') entry.session = null
+    if (!entry.stopped) console.error(`[antumi] the backend at ${host} did not start: ${JSON.stringify(problem)}`)
+    this.changed(host, entry, { problem })
+    return problem
+  }
+
+  private async join(host: HostKey, entry: HostEntry, location: BackendLocation): Promise<BackendProblem | null> {
     const session = await this.parts.open(location, {
-      stage: (host, stage) => entry.startup.stage(host, stage),
-      problem: (problem) => entry.startup.failed(problem, !entry.up),
-      tunnelError: (detail) => entry.startup.tunnelError(detail)
+      stage: (destination, stage) => entry.startup.stage(destination, stage),
+      problem: (problem) => entry.startup.failed(problem),
+      tunnelError: (detail) => entry.startup.tunnelError(detail),
+      // Up says nothing of a core not heard from yet.
+      link: (up) => { if (entry.up) this.changed(host, entry, { lost: !up || !entry.core }) }
     })
     // Stopped while it opened: nothing is installed or started for a host no longer wanted.
-    if (!session || entry.stopped) return null
+    if (entry.stopped) return null
+    if (!session) return this.failed(host, entry, { kind: 'install', detail: 'This build of the app carries no backend for it.' })
     entry.session = session
     const problem = await session.start()
     if (entry.stopped) return null
-    if (!problem) {
-      entry.up = true
-      return null
+    if (problem) {
+      session.stop()
+      return this.failed(host, entry, problem)
     }
-    entry.problem = problem
-    entry.session = null
-    console.error(`[antumi] the backend at ${JSON.stringify(location)} did not start: ${JSON.stringify(problem)}`)
-    session.stop()
-    return problem
+    this.changed(host, entry, { up: true })
+    return null
   }
 
   // Connects to a host and tells of its core, once; for this machine, launches daemon and core.
   start(location: BackendLocation): Promise<BackendProblem | null> {
     const host = hostKey(location)
     const entry = this.entryFor(host)
-    entry.started ??= host === 'local' ? this.parts.local.start() : this.connect(location).then(async (problem) => {
-      const endpoint = entry.up ? await entry.session?.endpoint().catch(() => null) : null
-      if (endpoint) this.parts.onCoreReady?.(host, endpoint)
+    entry.started ??= host === 'local' ? this.startHere(entry) : this.connect(location).then(async (problem) => {
+      const endpoint = entry.up ? await this.reach(host, entry).catch(() => null) : null
+      if (endpoint && !entry.stopped) this.parts.onCoreReady?.(host, endpoint)
       return problem
     })
     return entry.started
+  }
+
+  // A core that did not come up here may yet: whoever asks for its endpoint next learns, and clears
+  // the problem.
+  private async startHere(entry: HostEntry): Promise<BackendProblem | null> {
+    try {
+      const problem = await this.parts.local.start()
+      if (problem) return this.failed('local', entry, problem)
+      if (await this.reach('local', entry)) return null
+      return entry.stopped ? null : this.failed('local', entry, { kind: 'start', detail: '' })
+    } catch (error) {
+      return this.failed('local', entry, { kind: 'start', detail: String(error) })
+    }
+  }
+
+  // Asks a session where its core is, and keeps what that says of the host.
+  private async reach(host: HostKey, entry: HostEntry): Promise<CoreEndpoint | null> {
+    const endpoint = (await entry.session?.endpoint()) ?? null
+    if (entry.stopped) return null
+    if (endpoint) this.changed(host, entry, { core: endpoint, lost: false, problem: null })
+    else if (entry.core || host !== 'local') this.changed(host, entry, { lost: true })
+    return endpoint
+  }
+
+  // Once a host is no longer on its way: whether it is connected.
+  async settled(host: HostKey): Promise<boolean> {
+    await this.entries.get(host)?.connecting?.catch(() => null)
+    return this.connected(host)
   }
 
   connected(host: HostKey): boolean {
@@ -141,15 +200,29 @@ export class BackendSessions {
     return this.entries.get(host)?.problem ?? null
   }
 
+  // For a host that is to be connected; one not started yet is about to be.
+  state(host: HostKey): Exclude<HostState, 'off'> {
+    const entry = this.entries.get(host)
+    if (!entry || entry.stopped) return 'starting'
+    if (entry.problem) return 'failed'
+    if (entry.lost) return 'interrupted'
+    return entry.core ? 'up' : 'starting'
+  }
+
+  // The core last heard from there, which outlives its going out of reach.
+  core(host: HostKey): Pick<CoreEndpoint, 'version' | 'protocolVersion'> | null {
+    return this.entries.get(host)?.core ?? null
+  }
+
   // Available while the host is still starting, for a window that opens midway.
   sshStartup(host: HostKey): SshStartupProgress | null {
     return this.entries.get(host)?.startup.progress() ?? null
   }
 
-  // Every host's that has begun, one that failed too: the window says why it is not on it.
+  // Every host's that has begun, one that failed too: the window says why.
   sshStartups(): HostStartup[] {
     return [...this.entries].flatMap(([host, entry]) => {
-      const progress = entry.startup.progress()
+      const progress = entry.stopped ? null : entry.startup.progress()
       return progress ? [{ host, progress }] : []
     })
   }
@@ -159,8 +232,8 @@ export class BackendSessions {
   async endpoint(host: HostKey): Promise<CoreEndpoint | null> {
     const entry = this.entries.get(host)
     await entry?.connecting?.catch(() => null)
-    if (!entry?.up || !entry.session) return null
-    const endpoint = await entry.session.endpoint()
+    if (!entry?.up || entry.stopped) return null
+    const endpoint = await this.reach(host, entry)
     if (endpoint) entry.startup.connecting()
     return endpoint
   }
@@ -181,6 +254,15 @@ export class BackendSessions {
 
   async replaceOldDaemon(host: HostKey): Promise<void> {
     await this.entries.get(host)?.session?.replaceOldDaemon()
+  }
+
+  // Null where the daemon is not this app's own binary.
+  async daemonBuild(host: HostKey): Promise<DaemonBuildState | null> {
+    return (await this.entries.get(host)?.session?.daemonBuild?.()) ?? null
+  }
+
+  async replaceStaleDaemon(host: HostKey, confirmed?: readonly string[]): Promise<BackendStop | null> {
+    return (await this.entries.get(host)?.session?.replaceStaleDaemon?.(confirmed)) ?? null
   }
 
   // Where core on that host finds the built-in browser; for a host that is connected.
@@ -244,15 +326,11 @@ export class BackendSessions {
     return (await this.entries.get(host)?.session?.socksPort()) ?? null
   }
 
-  coreVersion(host: HostKey): string | null {
-    return this.entries.get(host)?.session?.coreVersion() ?? null
-  }
-
-  // Lets go of the tunnel to a host elsewhere; its daemon and core run on, and starting it again
-  // opens a new session. There is nothing to let go of on this machine.
+  // Lets go of a host: of the tunnel, for one elsewhere. Its daemon and core run on, and starting it
+  // again opens a new session.
   stop(host: HostKey): void {
     const entry = this.entries.get(host)
-    if (!entry || host === 'local') return
+    if (!entry || entry.stopped) return
     entry.stopped = true
     entry.session?.stop()
   }

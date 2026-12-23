@@ -25,7 +25,7 @@ import { usePluginLooks } from './plugin-looks'
 import { usePreferences } from './preferences'
 import { translate, useTranslations } from './translation'
 import { saveTaskText, startUnsavedEditRetries } from './unsaved-edits'
-import { openNewTask, openPluginPage, renameWindowHost, setGitLocation, togglePluginPanel, useWindow } from './window-store'
+import { openNewTask, openPluginPage, setGitLocation, togglePluginPanel, useWindow } from './window-store'
 
 const HERE: HostKey = 'local'
 const SERVER: HostKey = 'ssh:dev@box'
@@ -351,16 +351,5 @@ describe('what is kept beside a core store', () => {
     receivePlugins(HERE, [])
     await vi.advanceTimersByTimeAsync(0)
     expect(usePreferences.getState().markdownTheme).toBe('default')
-  })
-})
-
-describe('a host the window turns out not to be on', () => {
-  it('leaves what the window held of it to the one it is on', () => {
-    setGitLocation(HERE, '/repo', '/repo')
-    openNewTask(HERE)
-    togglePluginPanel(HERE, 'a.one', 'ci')
-
-    renameWindowHost(HERE, SERVER)
-    expect(useWindow.getState()).toMatchObject({ gitLocation: { host: SERVER, project: '/repo' }, newTaskHost: SERVER, pluginPanelHosts: { 'plugin:a.one:ci': SERVER } })
   })
 })

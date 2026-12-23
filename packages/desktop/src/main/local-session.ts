@@ -1,6 +1,6 @@
 import type { CoreEndpoint } from '@antumi/protocol'
-import { isProcessAlive, readCoreEndpoint } from '@antumi/protocol/node'
-import { ensureBackend, replaceOldDaemon, restoreCore } from './backend'
+import { isProcessAlive, readCoreEndpoint, type BackendStop, type DaemonBuildState } from '@antumi/protocol/node'
+import { ensureBackend, readDaemonBuild, replaceOldDaemon, replaceStaleDaemon, restoreCore } from './backend'
 import type { HostSession } from './backend-sessions'
 
 // This machine's backend: found by core.json, with paths and files as they are here.
@@ -9,8 +9,8 @@ export class LocalSession implements HostSession {
 
   constructor(private readonly onCoreReady?: (endpoint: CoreEndpoint) => void) {}
 
-  // Tells of core itself, once it is up. A core that does not come up is only logged: there is no
-  // other backend to turn to.
+  // Tells of core itself, once it is up. One that does not come up is only logged here:
+  // endpoint() has none then.
   async start(): Promise<null> {
     await ensureBackend(this.onCoreReady)
     return null
@@ -30,6 +30,14 @@ export class LocalSession implements HostSession {
 
   replaceOldDaemon(): Promise<void> {
     return replaceOldDaemon()
+  }
+
+  daemonBuild(): Promise<DaemonBuildState> {
+    return readDaemonBuild()
+  }
+
+  replaceStaleDaemon(confirmed?: readonly string[]): Promise<BackendStop> {
+    return replaceStaleDaemon(confirmed)
   }
 
   // Core here reads the browser host's file.
@@ -57,11 +65,6 @@ export class LocalSession implements HostSession {
 
   // The browser goes out from here already.
   async socksPort(): Promise<null> {
-    return null
-  }
-
-  // The app's own, which ensureBackend keeps to this build.
-  coreVersion(): null {
     return null
   }
 }

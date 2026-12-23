@@ -23,7 +23,6 @@ import { ConversationView } from './components/ConversationView'
 import { ConversationSplit } from './components/ConversationSplit'
 import { ConversationDraft } from './components/ConversationDraft'
 import { EnvironmentNotice } from './components/EnvironmentNotice'
-import { BackendLocationNotice } from './components/BackendLocationNotice'
 import { StaleDaemonNotice } from './components/StaleDaemonNotice'
 import { BackendLocationOverlay } from './components/BackendLocationOverlay'
 import { StatusBar } from './components/StatusBar'
@@ -168,7 +167,6 @@ export function App() {
                 <SquadsEntry />
               </>}
               <EnvironmentNotice />
-              <BackendLocationNotice />
               <StaleDaemonNotice />
               {!menuCollapsed && <SidebarTasks />}
               <ConversationList />

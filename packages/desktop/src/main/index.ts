@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, net, Notification, protocol, safeStorage, screen, session, shell, systemPreferences, Tray, type OpenDialogOptions, type WebContents } from 'electron'
 import { z } from 'zod'
 import { agentDescriptor, AgentPreviewRef, connectRpc, coreUrl, PLUGIN_PAGE_SCHEME, PluginPageFiles, isAgentKind, VISUALIZATION_SCHEME, type CoreEndpoint } from '@antumi/protocol'
-import { antumiPaths } from '@antumi/protocol/node'
+import { antumiPaths, runningCore } from '@antumi/protocol/node'
 import { AGENT_PREVIEW_SCHEME } from '../shared/agent-preview'
 import { leavesPreviewHost, PREVIEW_SCHEME } from '../shared/file-preview'
 import { previewResponse, servePreview } from './file-preview'
@@ -20,10 +20,10 @@ import { applicationMenu } from './application-menu'
 import { hasNativeText, loadNativeText, nativeText, type NativeArgs, type NativeKey, type NativeLabel } from './native-text'
 import { offeredLanguage } from '../shared/ui-languages'
 import { ShortcutAction, ShortcutSettings } from '../shared/keyboard-shortcuts'
-import { ensureBackend, installBlockers, readDaemonBuild, replaceStaleDaemon, stopBackendForInstall } from './backend'
+import { ensureBackend, installBlockers, stopBackendForInstall } from './backend'
 import { AppBackend } from './app-backend'
 import { HostCalls } from './host-calls'
-import { BackendLocation, SaveBackendServer, sameLocation, type HostKey } from '../shared/backend-location'
+import { HostKey, HostSwitch, NewServer, ServerEdit, type HostChange } from '../shared/backend-location'
 import { readNotice } from './notice'
 import { popupWindowOptions, RequestPopup } from './request-popup'
 import { defaultIslandMode, islandDisplay } from './popup-placement'
@@ -68,10 +68,10 @@ function broadcast(channel: string, ...payload: unknown[]): void {
 const broadcastCoreReady = (host: HostKey, endpoint: CoreEndpoint) => broadcast('antumi:core-ready', host, endpoint)
 const localCoreReady = (endpoint: CoreEndpoint) => broadcastCoreReady('local', endpoint)
 
-// Daemon and core, on this machine, in a WSL distro or on an SSH host: asked here for where core is
-// and how a path of its reads on this machine. What a window asks names the host, and is answered only
-// for one the app is on.
+// The hosts: daemon and core on this machine, in WSL distros and on SSH hosts. What a window asks names
+// the host, and is answered only for one the app is connected to.
 const backend = new AppBackend({
+  hostsFile: join(app.getPath('userData'), 'backend-hosts.json'),
   locationFile: join(app.getPath('userData'), 'backend.json'),
   serversFile: join(app.getPath('userData'), 'backend-servers.json'),
   version: app.getVersion(),
@@ -85,7 +85,10 @@ const backend = new AppBackend({
     }
   },
   onCoreReady: broadcastCoreReady,
-  onHostsChanged: (hosts) => broadcast('antumi:hosts-changed', hosts),
+  onHostsChanged: (hosts) => {
+    broadcast('antumi:hosts-changed', hosts)
+    publishDaemonBuilds()
+  },
   // From source: pack-linux-backend's and pack-mac-backend's output, to try a backend in WSL or on a server.
   ...(process.env.ANTUMI_LINUX_BACKEND ? { linuxBackendFolder: process.env.ANTUMI_LINUX_BACKEND } : {}),
   ...(process.env.ANTUMI_SSH_CONFIG ? { sshConfig: process.env.ANTUMI_SSH_CONFIG } : {})
@@ -363,20 +366,6 @@ function sendWhenLoaded(win: BrowserWindow, channel: string, payload: unknown): 
 function revealMainWindow(click?: { host: HostKey; target: unknown }): void {
   const win = bringMainWindowUp()
   if (win && click && click.target !== undefined) sendWhenLoaded(win, 'antumi:notification-click', click)
-}
-
-// Switching restarts the app.
-async function switchBackend(location: BackendLocation): Promise<boolean> {
-  try {
-    if (sameLocation(await backend.runningLocation(), location)) return true
-    await backend.choose(location)
-    app.relaunch({ args: process.argv.slice(1) })
-    app.quit()
-    return true
-  } catch (error) {
-    console.error('[antumi] the backend did not switch', error)
-    return false
-  }
 }
 
 const requestPopup = new RequestPopup(() => {
@@ -692,31 +681,24 @@ ipcMain.handle('antumi:open-checkin-app', async (event, agent: unknown) => {
   return await openRegisteredApp(url, { openExternal: (target) => shell.openExternal(target) })
 })
 
-// The hosts the app is on, or is getting to: what a window shows, and names in all it asks of one.
+// The hosts there are, on or off, each with how it fares, and changing them: main tells of every change
+// by hosts-changed. A window names one in all it asks of it.
 ipcMain.handle('antumi:hosts', () => backend.hosts())
+ipcMain.handle('antumi:host-places', () => backend.places())
+const changeHosts = <T>(channel: string, schema: z.ZodType<T>, change: (request: T) => Promise<HostChange>) =>
+  ipcMain.handle(channel, (event, request: unknown): Promise<HostChange> | HostChange => {
+    const parsed = schema.safeParse(request)
+    return parsed.success && fromMain(event.sender) ? change(parsed.data) : 'failed'
+  })
+changeHosts('antumi:host-on', HostSwitch, ({ host, on }) => backend.setOn(host, on))
+changeHosts('antumi:server-add', NewServer, (server) => backend.addServer(server))
+changeHosts('antumi:server-edit', ServerEdit, (edit) => backend.editServer(edit))
+changeHosts('antumi:server-remove', HostKey, (host) => backend.removeServer(host))
+ipcMain.handle('antumi:ssh-startup', () => backend.sessions.sshStartups())
 // Not restored while an update stops core to replace its files.
 ipcMain.handle('antumi:core-endpoint', (_event, host: unknown) => hostCalls.coreEndpoint(host, updater?.current().status !== 'installing'))
-
-// Where the backend runs, and the choice of it for the next start: the app talks to one backend
-// for as long as it runs, so a new choice restarts it.
-ipcMain.handle('antumi:backend-location', () => backend.state())
-ipcMain.handle('antumi:ssh-startup', () => backend.sessions.sshStartups())
 // Whether a host's files are reached here, asked each time a folder is picked.
 ipcMain.handle('antumi:backend-access', (_event, host: unknown) => hostCalls.access(host))
-ipcMain.handle('antumi:backend-location-set', async (_event, location: unknown) => {
-  const parsed = BackendLocation.safeParse(location)
-  return parsed.success && switchBackend(parsed.data)
-})
-// Keep or forget a server in the runtime location picker; this restarts nothing.
-ipcMain.handle('antumi:backend-server-saved', async (_event, request: unknown) => {
-  const parsed = SaveBackendServer.safeParse(request)
-  if (!parsed.success) return null
-  try {
-    return await backend.setServerSaved(parsed.data)
-  } catch {
-    return null
-  }
-})
 ipcMain.handle('antumi:put-dropped', (_event, host: unknown, local: unknown) => hostCalls.putDropped(host, local))
 ipcMain.handle('antumi:web-files-put', (event, host: unknown) => fromMain(event.sender) ? hostCalls.putWebFiles(host, interfaceFolder()) : null)
 // Synchronous, as a drop's handler is.
@@ -968,6 +950,8 @@ ipcMain.handle('antumi:desktop-pet-action', (event, action: unknown) => {
 // Newer Antumi releases on GitHub. Only a packaged app looks, unless ANTUMI_UPDATE_API points it at
 // a stand-in for GitHub's API (to try an update by hand). On macOS the app replaces its own bundle;
 // elsewhere the user downloads the installer.
+// An update is of this machine's app and backend alone: hosts elsewhere run on, and are connected to
+// again by the new version.
 const updateApi = process.env.ANTUMI_UPDATE_API
 const updater = app.isPackaged || updateApi ? new AppUpdater({
   current: app.getVersion(),
@@ -998,9 +982,10 @@ const updater = app.isPackaged || updateApi ? new AppUpdater({
       if (blockers?.length) throw new InstallBlocked(blockers)
     }
     const staged = await stageFromDmg(installer, bundle, version)
+    const restore = await backendHereToRestore()
     await replaceMacBundle({
       stop: () => stopBackendForInstall(confirmed),
-      restore: () => ensureBackend(localCoreReady),
+      restore,
       replaceBundle: () => swapInto(bundle, staged)
     })
     try {
@@ -1015,17 +1000,25 @@ const updater = app.isPackaged || updateApi ? new AppUpdater({
   publish: (state) => mainWindow?.webContents.send('antumi:update', state)
 }) : null
 
+// What brings this machine's backend back after an install that did not happen. One that is switched
+// off and was not running stays so.
+async function backendHereToRestore(): Promise<() => Promise<void>> {
+  const wanted = backend.isOn('local') || await runningCore() !== null
+  return async () => { if (wanted) await ensureBackend(localCoreReady) }
+}
+
 // Windows will not overwrite an exe that runs, and daemon and core run as Antumi.exe from the
 // install folder, so both must exit before the installer starts.
 // The installer then runs silently into the same folder (--updated keeps it an update) and starts
 // the new version when done (--force-run).
 async function installOnWindows(installer: string, confirmed?: readonly string[]): Promise<void> {
-  const backend = await stopBackendForInstall(confirmed)
-  if (!backend.stopped) {
-    if (backend.blockers) throw new InstallBlocked(backend.blockers)
+  const restore = await backendHereToRestore()
+  const stop = await stopBackendForInstall(confirmed)
+  if (!stop.stopped) {
+    if (stop.blockers) throw new InstallBlocked(stop.blockers)
     // Part of it may have gone before the rest would not: bring back what is missing.
-    void ensureBackend(localCoreReady)
-    throw new Error(backend.process === 'core' ? 'core-unresponsive' : 'daemon-unresponsive')
+    void restore()
+    throw new Error(stop.process === 'core' ? 'core-unresponsive' : 'daemon-unresponsive')
   }
   const child = spawn(installer, ['/S', '--updated', '--force-run'], { detached: true, stdio: 'ignore', windowsHide: true })
   try {
@@ -1035,7 +1028,7 @@ async function installOnWindows(installer: string, confirmed?: readonly string[]
     })
   } catch (error) {
     // Nothing replaced the app: bring back what was stopped for it.
-    void ensureBackend(localCoreReady)
+    void restore()
     throw error
   }
   child.unref()
@@ -1074,22 +1067,30 @@ ipcMain.handle('antumi:update-automatic', (event, automatic: unknown) => {
 })
 ipcMain.handle('antumi:update-prerelease', (_event, prerelease: unknown) => updater?.setPrerelease(prerelease === true))
 
-function publishDaemonBuild(): void {
-  void readDaemonBuild().then((state) => {
+// One reading at a time, so the last told is the latest; asking while one waits its turn adds none.
+let daemonBuildsRead = Promise.resolve()
+let daemonBuildsAsked = false
+function publishDaemonBuilds(): void {
+  if (daemonBuildsAsked) return
+  daemonBuildsAsked = true
+  daemonBuildsRead = daemonBuildsRead.then(async () => {
+    daemonBuildsAsked = false
+    const builds = await backend.daemonBuilds()
     if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isDestroyed()) {
-      mainWindow.webContents.send('antumi:daemon-build', state)
+      mainWindow.webContents.send('antumi:daemon-builds', builds)
     }
   }).catch((error: unknown) => console.error('[antumi] leftover daemon state was not read', error))
 }
 
-ipcMain.handle('antumi:daemon-build', () => readDaemonBuild())
-ipcMain.handle('antumi:replace-stale-daemon', async (event, confirmed: unknown) => {
+ipcMain.handle('antumi:daemon-builds', () => backend.daemonBuilds())
+ipcMain.handle('antumi:replace-stale-daemon', async (event, host: unknown, confirmed: unknown) => {
   if (event.sender !== mainWindow?.webContents) return
+  const named = HostKey.safeParse(host)
   const ids = z.array(z.string().min(1)).nonempty().optional().safeParse(confirmed)
-  if (!ids.success) return
-  const stop = await replaceStaleDaemon(ids.data)
-  publishDaemonBuild()
-  return stop
+  if (!named.success || !ids.success) return
+  const stop = await backend.replaceStaleDaemon(named.data, ids.data)
+  publishDaemonBuilds()
+  return stop ?? undefined
 })
 
 // How often a daemon an update left running, busy at launch, is asked again whether it can go,
@@ -1160,26 +1161,25 @@ void app.whenReady().then(async () => {
   closeBehavior = await readCloseBehavior(closeBehaviorFile)
   if (appQuitting) return
   // Start launching daemon and core alongside tray/window creation once pending updates are cleared.
-  const backendStart = backend.start()
+  void backend.start().catch((error: unknown) => console.error('[antumi] the hosts were not started', error))
   createSystemTray()
   mainWindowInitialized = true
   createWindow()
   void removeUpdateLeftovers()
-  // After the backend: ensureBackend may move the home, and the host file belongs in the one core reads.
-  void backendStart.catch(() => {}).then(async () => {
-    const partitions = await BrowserPartitions.load(join(app.getPath('userData'), 'browser-partitions.json'), await backend.currentHost())
+  // Beside the backends: each core is let in as it comes up.
+  void (async () => {
+    const partitions = await BrowserPartitions.load(join(app.getPath('userData'), 'browser-partitions.json'), await backend.browserOwner())
     browserHost = await startBrowserHost(slot, antumiPaths().browserHostFile, partitions, confirmLeavePage, (key) => uiText(key))
-    await backend.joinBrowser(browserHost)
-  }).catch((error: unknown) => console.error('[antumi] the browser host did not start', error))
+    backend.useBrowser(browserHost)
+  })().catch((error: unknown) => console.error('[antumi] the browser host did not start', error))
   // Left by a version that watched the backend it had switched away from.
   void rm(join(app.getPath('userData'), 'watched-backend.json'), { force: true }).catch(() => {})
-  void backendStart.then(() => publishDaemonBuild(), () => {})
   // A failed check is only logged: the next tick tries again.
   setInterval(
     () => {
       if (updater?.current().status !== 'installing') {
         void backend.replaceOldDaemon()
-          .then(() => publishDaemonBuild())
+          .then(() => publishDaemonBuilds())
           .catch((error: unknown) => console.error('[antumi] the old daemon was not replaced', error))
       }
     },

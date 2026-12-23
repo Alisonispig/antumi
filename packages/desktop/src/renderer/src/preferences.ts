@@ -102,7 +102,6 @@ export const Preferences = z.object({
   notifications: z.boolean().catch(true),
   pauseBackgroundAnimations: z.boolean().catch(true),
   // Ask before switching a runtime location; the dialog's「不再提醒」turns this off.
-  backendSwitchConfirm: z.boolean().catch(true),
   // Where an agent held up on the user shows outside the window: on a card at the top of the
   // screen when its request comes while they are in another app; on macOS always, as an island at
   // the notch that also shows the agents at work (components/RequestPopup.tsx); or nowhere.

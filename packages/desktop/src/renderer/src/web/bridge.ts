@@ -63,8 +63,9 @@ export function createWebBridge(api: GatewayApi, ui: WebPageUi, build: string | 
     platform: 'web',
     web,
     onFullScreenChange: () => () => {},
-    // The backend whose gateway served this page, and no other.
-    hosts: () => Promise.resolve([{ key: 'local', location: { kind: 'local' }, name: null, access: ACCESS, state: 'up', problem: null }]),
+    // The backend whose gateway served this page, and no other. Which hosts the desktop app is connected
+    // to is not a browser's to change, so there is nothing here that would.
+    hosts: () => Promise.resolve([{ key: 'local', location: { kind: 'local' }, name: null, on: true, access: ACCESS, state: 'up', problem: null, version: null, newer: false, mismatch: null, distro: null }]),
     async getCoreEndpoint() {
       const answer = await api.session()
       if (answer.kind === 'signed-out') ui.askSignIn()

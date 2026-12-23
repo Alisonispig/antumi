@@ -10,7 +10,7 @@ import { connectBrowserHost, type HostLink } from '../../../../core/src/browser-
 import type { HostKey } from '../../shared/backend-location'
 import { startBrowserHost, type BrowserHost } from './browser-host'
 import type { BrowserEntry, BrowserMachine } from './browser-machine'
-import { BrowserPartitions, type CurrentHost } from './browser-partitions'
+import { BrowserPartitions } from './browser-partitions'
 import { WindowSlot } from './window-slot'
 
 type GateListener = (details: { url: string; resourceType: string; webContentsId: number }, callback: (response: CallbackResponse) => void) => void
@@ -135,14 +135,14 @@ let host: BrowserHost
 let links: HostLink[]
 
 // The host as the app starts it, on whichever machine it is on; again for a restart.
-async function start(current: CurrentHost = { host: 'local', settled: true }) {
-  const partitions = await BrowserPartitions.load(path.join(dir, 'browser-partitions.json'), current)
+async function start(owner: HostKey = 'local') {
+  const partitions = await BrowserPartitions.load(path.join(dir, 'browser-partitions.json'), owner)
   return startBrowserHost(new WindowSlot(false), hostFile, partitions, () => true, (key) => key)
 }
-async function restart(current?: CurrentHost) {
+async function restart(owner?: HostKey) {
   await host.shutdown()
   fake.sessions.clear()
-  host = await start(current)
+  host = await start(owner)
 }
 const partitionIn = async (at: BrowserMachine) => {
   const { link } = await join(at)
@@ -342,8 +342,8 @@ describe('a machine\'s session', () => {
 
 describe('a machine\'s session over restarts', () => {
   it('is the shared one for a server the app was on first, and one of its own for this machine', async () => {
-    rmSync(path.join(dir, 'browser-partitions.json'))
-    await restart({ host: 'ssh:a', settled: true })
+    rmSync(path.join(dir, 'browser-partitions.json'), { force: true })
+    await restart('ssh:a')
     // Whichever opens a tab first.
     const here = await join(machine('local', { hostId: async () => ID_B }))
     await host.connect(serverA())

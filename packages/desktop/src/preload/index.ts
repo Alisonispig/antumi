@@ -55,13 +55,19 @@ contextBridge.exposeInMainWorld('antumi', {
     ipcRenderer.on('antumi:full-screen', handler)
     return () => ipcRenderer.removeListener('antumi:full-screen', handler)
   },
-  // The backends the app is on. Every call about one names it, by its key, and main refuses others.
+  // The hosts, on or off, and changing them. Every call about a backend names its host, by its key, and
+  // main refuses one it is not connected to.
   hosts: (): Promise<unknown> => ipcRenderer.invoke('antumi:hosts'),
   onHostsChanged: (listener: (hosts: unknown) => void): (() => void) => {
     const handler = (_event: IpcRendererEvent, hosts: unknown) => listener(hosts)
     ipcRenderer.on('antumi:hosts-changed', handler)
     return () => ipcRenderer.removeListener('antumi:hosts-changed', handler)
   },
+  hostPlaces: (): Promise<unknown> => ipcRenderer.invoke('antumi:host-places'),
+  setHostOn: (host: string, on: boolean): Promise<unknown> => ipcRenderer.invoke('antumi:host-on', { host, on }),
+  addServer: (server: unknown): Promise<unknown> => ipcRenderer.invoke('antumi:server-add', server),
+  editServer: (edit: unknown): Promise<unknown> => ipcRenderer.invoke('antumi:server-edit', edit),
+  removeServer: (host: string): Promise<unknown> => ipcRenderer.invoke('antumi:server-remove', host),
   getCoreEndpoint: (host: string): Promise<unknown> => ipcRenderer.invoke('antumi:core-endpoint', host),
   onCoreReady: (listener: (host: unknown, endpoint: unknown) => void): (() => void) => {
     const handler = (_event: IpcRendererEvent, host: unknown, endpoint: unknown) => listener(host, endpoint)
@@ -116,7 +122,6 @@ contextBridge.exposeInMainWorld('antumi', {
   localPathForFile: (file: File): string => webUtils.getPathForFile(file),
   putWebFiles: (host: string): Promise<unknown> => ipcRenderer.invoke('antumi:web-files-put', host),
   putDropped: (host: string, path: string): Promise<unknown> => ipcRenderer.invoke('antumi:put-dropped', host, path),
-  backendLocation: (): Promise<unknown> => ipcRenderer.invoke('antumi:backend-location'),
   sshStartup: (): Promise<unknown> => ipcRenderer.invoke('antumi:ssh-startup'),
   onSshStartup: (listener: (startup: unknown) => void): (() => void) => {
     const handler = (_event: IpcRendererEvent, startup: unknown) => listener(startup)
@@ -124,8 +129,6 @@ contextBridge.exposeInMainWorld('antumi', {
     return () => ipcRenderer.removeListener('antumi:ssh-startup', handler)
   },
   backendAccess: (host: string): Promise<unknown> => ipcRenderer.invoke('antumi:backend-access', host),
-  setBackendLocation: (location: unknown): Promise<unknown> => ipcRenderer.invoke('antumi:backend-location-set', location),
-  setBackendServerSaved: (request: unknown): Promise<unknown> => ipcRenderer.invoke('antumi:backend-server-saved', request),
   openWithApps: (host: string): Promise<unknown> => ipcRenderer.invoke('antumi:open-with-apps', host),
   openWith: (host: string, path: string, app: string): Promise<unknown> => ipcRenderer.invoke('antumi:open-with', host, path, app),
   notify: (host: string, notice: unknown): Promise<unknown> => ipcRenderer.invoke('antumi:notify', host, notice),
@@ -187,12 +190,12 @@ contextBridge.exposeInMainWorld('antumi', {
     ipcRenderer.on('antumi:update', handler)
     return () => ipcRenderer.removeListener('antumi:update', handler)
   },
-  daemonBuild: (): Promise<unknown> => ipcRenderer.invoke('antumi:daemon-build'),
-  replaceStaleDaemon: (confirmed?: string[]): Promise<unknown> => ipcRenderer.invoke('antumi:replace-stale-daemon', confirmed),
-  onDaemonBuild: (listener: (state: unknown) => void): (() => void) => {
-    const handler = (_event: IpcRendererEvent, state: unknown) => listener(state)
-    ipcRenderer.on('antumi:daemon-build', handler)
-    return () => ipcRenderer.removeListener('antumi:daemon-build', handler)
+  daemonBuilds: (): Promise<unknown> => ipcRenderer.invoke('antumi:daemon-builds'),
+  replaceStaleDaemon: (host: string, confirmed?: string[]): Promise<unknown> => ipcRenderer.invoke('antumi:replace-stale-daemon', host, confirmed),
+  onDaemonBuilds: (listener: (builds: unknown) => void): (() => void) => {
+    const handler = (_event: IpcRendererEvent, builds: unknown) => listener(builds)
+    ipcRenderer.on('antumi:daemon-builds', handler)
+    return () => ipcRenderer.removeListener('antumi:daemon-builds', handler)
   },
   onBrowserShortcut: (listener: (event: unknown) => void): (() => void) => {
     const handler = (_event: IpcRendererEvent, payload: unknown) => listener(payload)

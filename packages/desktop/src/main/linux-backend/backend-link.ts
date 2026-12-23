@@ -18,6 +18,8 @@ export type BackendLinkOptions = {
   connects?: boolean
   log?: (line: string) => void
   onError?: (detail: string | null) => void
+  // The tunnel came up, or is down and being started again. Not told of one replaced or stopped.
+  onLink?: (up: boolean) => void
   // How long after the helper went before it is started again; doubles up to a minute.
   retryMs?: number
 }
@@ -86,6 +88,7 @@ export class BackendLink {
       this.link = link
       this.failures = 0
       this.options.onError?.(null)
+      this.options.onLink?.(true)
       void link.closed.then((reason) => {
         if (run !== this.run) return
         if (reason) {
@@ -139,6 +142,7 @@ export class BackendLink {
   private again(run: number): void {
     const ends = this.ends
     if (this.stopped || run !== this.run || !ends) return
+    this.options.onLink?.(false)
     const wait = Math.min((this.options.retryMs ?? 1000) * 2 ** this.failures, 60_000)
     this.failures += 1
     this.retry = setTimeout(() => {
