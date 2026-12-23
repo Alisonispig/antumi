@@ -5,12 +5,12 @@ import {
   generateDanmaku,
   loadDanmakuCorpus,
   openConversationTarget,
-  selectDiscussion,
   selectTask,
   useCore,
   useDanmakuSupported,
   type CoreState
 } from '../core-store'
+import { selectDiscussion, useWindow, type WindowState } from '../window-store'
 import { danmakuBacklogSummary, holdDanmakuEvents, releaseDanmakuBacklog } from '../danmaku-backlog'
 import { DanmakuActivityTracker, type DanmakuActivity, type DanmakuEvent, type DanmakuJumpTarget } from '../danmaku-events'
 import { DanmakuScheduler, type AwaitingStageEffect, type DanmakuContext } from '../danmaku-scheduler'
@@ -37,12 +37,14 @@ function navigateToTarget(target: DanmakuJumpTarget): void {
   openConversationTarget(target.id)
 }
 
-const watched = (next: CoreState, prev: CoreState): boolean =>
+const saidMore = (next: CoreState, prev: CoreState): boolean =>
   next.tasks !== prev.tasks
   || next.conversations !== prev.conversations
   || next.squadRuns !== prev.squadRuns
   || next.discussions !== prev.discussions
-  || next.section !== prev.section
+
+const movedOn = (next: WindowState, prev: WindowState): boolean =>
+  next.section !== prev.section
   || next.selectedId !== prev.selectedId
   || next.selectedConversationId !== prev.selectedConversationId
   || next.selectedDiscussionId !== prev.selectedDiscussionId
@@ -162,11 +164,12 @@ export function ActiveDanmaku({ settingsOpen }: { settingsOpen: boolean }) {
 
   const observe = useCallback(() => {
     const core = useCore.getState()
+    const w = useWindow.getState()
     const { events, running, activities } = trackerRef.current.observe({
-      section: core.section,
-      selectedId: core.selectedId,
-      selectedConversationId: core.selectedConversationId,
-      selectedDiscussionId: core.selectedDiscussionId,
+      section: w.section,
+      selectedId: w.selectedId,
+      selectedConversationId: w.selectedConversationId,
+      selectedDiscussionId: w.selectedDiscussionId,
       splitPanes: usePreferences.getState().splitPanes,
       tasks: core.tasks,
       conversations: core.conversations,
@@ -207,7 +210,10 @@ export function ActiveDanmaku({ settingsOpen }: { settingsOpen: boolean }) {
     }
     observe()
     const offCore = useCore.subscribe((next, prev) => {
-      if (watched(next, prev)) later()
+      if (saidMore(next, prev)) later()
+    })
+    const offWindow = useWindow.subscribe((next, prev) => {
+      if (movedOn(next, prev)) later()
     })
     const offPrefs = usePreferences.subscribe((next, prev) => {
       if (next.splitPanes !== prev.splitPanes) later()
@@ -217,6 +223,7 @@ export function ActiveDanmaku({ settingsOpen }: { settingsOpen: boolean }) {
     })
     return () => {
       offCore()
+      offWindow()
       offPrefs()
       offRest()
       if (pending !== null) clearTimeout(pending)

@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { taskCallOpen, type Conversation, type TaskCall } from '@antumi/protocol'
 import { perform, selectTask, useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { useTaskCalls, tasksToReview, reviewFocus } from '../task-calls'
 import { t } from '../i18n'
 import { AgentCallQuestions } from './AgentCallQuestions'
@@ -25,7 +26,7 @@ function TaskCallAvatar({ call }: { call: Pick<TaskCall, 'profileId' | 'agent'> 
 // the inspector (detail), where its brief and result read in full.
 export function TaskCallCard({ call, detail = false }: { call: TaskCall; detail?: boolean }) {
   const [cancelling, setCancelling] = useState(false)
-  const focused = useCore((state) => state.agentCallFocus === call.id)
+  const focused = useWindow((state) => state.agentCallFocus === call.id)
   const record = useRef<HTMLElement>(null)
   useEffect(() => { if (detail && focused) record.current?.scrollIntoView({ block: 'nearest' }) }, [detail, focused])
   const taskExists = useCore((state) => Boolean(state.tasks[call.taskId]))

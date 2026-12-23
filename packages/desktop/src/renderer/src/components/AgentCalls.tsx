@@ -3,8 +3,8 @@ import { TaskCalls } from './TaskCalls'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { agentCallOpen, openQuestion, type AgentCall, type Conversation } from '@antumi/protocol'
 import { pathShortener } from '../chat-state'
-import { openGit, perform, useCore } from '../core-store'
-import { showError } from '../window-store'
+import { perform, useCore } from '../core-store'
+import { openGit, showError, useWindow } from '../window-store'
 import { callModelText, worktreeStatusText } from '../delegation-worktree'
 import { callModeText } from '../agent-call-mode'
 import { scopeDirs } from '../delegation-scope'
@@ -37,7 +37,7 @@ export function AgentCalls({ conversation }: { conversation: Conversation }) {
   const storageKey = `antumi.hidden-agent-calls.${conversation.id}`
   const [hidden, setHidden] = useState(() => readHidden(storageKey))
   const [expandedId, setExpandedId] = useState<string | null>(null)
-  const focus = useCore((state) => state.agentCallFocus)
+  const focus = useWindow((state) => state.agentCallFocus)
   const [limit, setLimit] = useState(PAGE_SIZE)
   const list = useRef<HTMLOListElement>(null)
   const more = useRef<HTMLButtonElement>(null)
@@ -80,13 +80,13 @@ export function AgentCalls({ conversation }: { conversation: Conversation }) {
     } catch { /* Keep the in-memory selection. */ }
   }
   const hideEnded = () => {
-    if (focused && hideable.some((call) => call.id === focused)) useCore.setState({ agentCallFocus: null })
+    if (focused && hideable.some((call) => call.id === focused)) useWindow.setState({ agentCallFocus: null })
     if (expandedId && hideable.some((call) => call.id === expandedId)) setExpandedId(null)
     updateHidden(new Set(hideable.map(attemptKey)))
   }
   const toggle = (id: string) => {
     setExpandedId(opened === id ? null : id)
-    if (focused) useCore.setState({ agentCallFocus: null })
+    if (focused) useWindow.setState({ agentCallFocus: null })
   }
   const shorten = useMemo(
     () => pathShortener(conversation.projectPaths.length ? conversation.projectPaths : [conversation.workspacePath]),

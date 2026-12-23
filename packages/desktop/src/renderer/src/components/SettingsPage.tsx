@@ -8,7 +8,8 @@ import { servingProviders } from '../model-provider-choice'
 import { useProviderCatalog } from '../agent-models'
 import { AGENT_KINDS, ANTUMI_TOOL_COUNTS, ANTUMI_TOOL_GROUPS, agentDescriptor, antumiToolsOn, isManagementToolGroup, MANAGEMENT_TOOL_GROUPS, DEFAULT_AGENT_CONCURRENCY, HISTORY_TOOLS, LANGUAGE_NAMES, PROTOCOL_VERSION, quickModel, TODO_TOOLS, TRANSLATE_LANGUAGES, UNATTENDED_MODES, type AgentKind, type AntumiToolGroup, type SourceDescriptor, type UnattendedMode } from '@antumi/protocol'
 import packageJson from '../../../../package.json'
-import { openProjectCodingRules, perform, setAwakeMode, setChatSettings, setSettingsOpen, useAwakeSupported, useCore, useBrowserSupported, useChatCommandsSupported, useCodingRulesSupported, useConfigTransferSupported, useConversationArchiveSupported, useKnowledgeBaseSupported, useMcpServersSupported, useModelProvidersSupported, useSessionImportSupported, useWorkbenchImportSupported, useAccountsSupported, useAgentProxySupported, useProjectConfigEditSupported, useSkillsSupported, useTranslateSupported, useWireLogSupported } from '../core-store'
+import { perform, setAwakeMode, setChatSettings, useAwakeSupported, useCore, useBrowserSupported, useChatCommandsSupported, useCodingRulesSupported, useConfigTransferSupported, useConversationArchiveSupported, useKnowledgeBaseSupported, useMcpServersSupported, useModelProvidersSupported, useSessionImportSupported, useWorkbenchImportSupported, useAccountsSupported, useAgentProxySupported, useProjectConfigEditSupported, useSkillsSupported, useTranslateSupported, useWireLogSupported } from '../core-store'
+import { openProjectCodingRules, setSettingsOpen, useWindow } from '../window-store'
 import { MAX_PROJECT_NAME, setPreference, usePreferences, type Preferences } from '../preferences'
 import { renameProject } from '../project-names'
 import { ProjectColorPicker } from './ProjectColorPicker'
@@ -1074,7 +1075,7 @@ const CHAT_COMMANDS_PANEL: SettingsPanel = localized(() => ({
 }))
 
 function ProjectCodingRulesSettings() {
-  const projectPath = useCore((state) => state.settingsCodingRulesProject)
+  const projectPath = useWindow((state) => state.settingsCodingRulesProject)
   return <CodingRulesSettings key={projectPath} initialProjectPath={projectPath} />
 }
 
@@ -1385,7 +1386,7 @@ export function SettingsPage() {
       })
     return [...own, ...(plugins ? [PLUGINS_SECTION] : []), ...sourcesSection(sources ?? []), ...(knowledge ? [KNOWLEDGE_SECTION] : []), ...(browser ? [BROWSER_SECTION] : []), ...(phones ? [MOBILE_SECTION] : []), ...(webAccess ? [WEB_ACCESS_SECTION] : []), ...(skills ? [SKILLS_SECTION] : []), ...(mcp ? [MCP_SECTION] : []), ...(configTransfer ? [CONFIG_TRANSFER_SECTION] : []), ...update, ...support, ...(wireLog ? [DEBUG_SECTION] : [])]
   }, [sources, browser, phones, webAccess, pet, voice, storage, knowledge, skills, mcp, configTransfer, sessionImport, workbenchImport, archive, isolation, accounts, modelProviders, agentProxy, chatCommands, codingRules, wireLog, plugins, run, permissions, antumiTools, backendLocation, loginItem, closeBehavior, language])
-  const requestedId = useCore((state) => state.settingsSection)
+  const requestedId = useWindow((state) => state.settingsSection)
   let activeId = requestedId ?? SECTIONS[0]?.id ?? ''
   if ((requestedId === 'run' && !run) || (requestedId === 'permissions' && !permissions)) activeId = 'run-permissions'
   if (requestedId === 'danmaku' || requestedId === 'webhooks') activeId = 'notifications'
@@ -1417,7 +1418,7 @@ export function SettingsPage() {
   const rowSelected = active?.rows?.some((row) => row.id === selectedId) ?? false
   useEffect(() => { if (!rowSelected) content.current?.scrollTo({ top: 0 }) }, [selectedId])
   const select = (id: string) => {
-    useCore.setState({ settingsSection: id, settingsCodingRulesProject: null })
+    useWindow.setState({ settingsSection: id, settingsCodingRulesProject: null })
     setQuery('')
   }
   const tabsLabel = useId()

@@ -100,10 +100,11 @@ describe('ProviderQuotaAlert', () => {
     expect(render()).toBe('')
 
     usePreferences.setState({ quotaAdvice: true })
-    useCore.setState({ settingsOpen: true, settingsSection: 'model-providers' })
+    useWindow.setState({ settingsOpen: true, settingsSection: 'model-providers' })
     expect(render()).toBe('')
 
-    useCore.setState({ settingsOpen: false, settingsSection: null, providerQuotaAlerts: [agentAlert] })
+    useCore.setState({ providerQuotaAlerts: [agentAlert] })
+    useWindow.setState({ settingsOpen: false, settingsSection: null })
     expect(render()).toBe('')
   })
 
@@ -128,7 +129,7 @@ describe('ProviderQuotaAlert', () => {
     expect(useCore.getState().providerQuotaAlerts).toEqual([])
 
     usePreferences.setState({ quotaAdvice: true })
-    useCore.setState({ settingsOpen: true, settingsSection: 'model-providers' })
+    useWindow.setState({ settingsOpen: true, settingsSection: 'model-providers' })
     receiveQuotaAlert(providerAlert('exhausted'))
     expect(useCore.getState().providerQuotaAlerts).toEqual([])
 

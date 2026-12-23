@@ -6,35 +6,35 @@ import { addQuote } from './chat-quotes'
 import { focusPanelWindow, onPanelShortcut, onPanelWindows, openPanelWindow, panelHostReady, panelReceipt, sendPanelCommand } from './desktop-bridge'
 import { exportFileTabs, importFileTabs } from './file-tabs'
 import { runForwardedShortcut } from './panel-shortcuts'
-import { hiddenUtilityPanel, openConversationDraft, shownUtilityPanel, showTerminal, useCore, type CoreState } from './core-store'
-import { showError, useWindow } from './window-store'
+import { openConversationDraft, useCore } from './core-store'
+import { hiddenUtilityPanel, showError, showTerminal, shownUtilityPanel, useWindow, type WindowState } from './window-store'
 import { panelContext } from './panel-window-context'
 import { insertBrowserContext } from './browser-context'
 import { t } from './i18n'
 
-function isOpen(state: CoreState, kind: PanelKind): boolean {
+function isOpen(state: WindowState, kind: PanelKind): boolean {
   if (kind === 'browser') return state.browserPanelOpen
   if (kind === 'files') return state.filesPanelOpen
   if (kind === 'git') return state.gitPanelOpen
   return state.terminalPanelOpen
 }
 
-function selectionContext(state: CoreState): PanelCommand {
+function selectionContext(state: WindowState): PanelCommand {
   return { type: 'context', ...panelContext(state) }
 }
 
 function filesSnapshot(): z.infer<typeof FilesSnapshot> {
-  return FilesSnapshot.parse({ ...exportFileTabs(), filesFolders: useCore.getState().filesFolders })
+  return FilesSnapshot.parse({ ...exportFileTabs(), filesFolders: useWindow.getState().filesFolders })
 }
 
 function commandsFor(kind: PanelKind): PanelCommand[] {
-  const state = useCore.getState()
+  const state = useWindow.getState()
   const commands: PanelCommand[] = [selectionContext(state)]
   if (kind === 'git') commands.push({ type: 'show-git', location: state.gitLocation })
   if (kind === 'files') commands.push({ type: 'files-state', snapshot: filesSnapshot() })
   if (kind === 'terminal') commands.push({ type: 'select-terminal', id: state.activeTerminalId })
   if (kind === 'browser') {
-    const tabId = dockTabs(useBrowserTabs.getState(), dockScope(state)).selectedId
+    const tabId = dockTabs(useBrowserTabs.getState(), dockScope(state, useCore.getState())).selectedId
     if (tabId) commands.push({ type: 'focus-tab', tabId })
   }
   return commands
@@ -42,12 +42,12 @@ function commandsFor(kind: PanelKind): PanelCommand[] {
 
 // Moves a docked panel into a window. Asking again brings that window forward.
 export async function detachPanel(kind: PanelKind): Promise<void> {
-  if (useCore.getState().panelWindows.includes(kind)) {
+  if (useWindow.getState().panelWindows.includes(kind)) {
     focusPanelWindow(kind)
     return
   }
   const commands = commandsFor(kind)
-  useCore.setState((state) => ({
+  useWindow.setState((state) => ({
     ...hiddenUtilityPanel(state, kind),
     panelWindows: state.panelWindows.includes(kind) ? state.panelWindows : [...state.panelWindows, kind]
   }))
@@ -55,14 +55,14 @@ export async function detachPanel(kind: PanelKind): Promise<void> {
     if (await openPanelWindow(kind, commands)) return
     throw new Error(t('PanelWindow.openFailed'))
   } catch (error) {
-    useCore.setState((state) => ({ panelWindows: state.panelWindows.filter((each) => each !== kind), ...shownUtilityPanel(state, kind) }))
+    useWindow.setState((state) => ({ panelWindows: state.panelWindows.filter((each) => each !== kind), ...shownUtilityPanel(state, kind) }))
     showError(error instanceof Error ? error.message : String(error))
   }
 }
 
 function applyPanelWindows(message: PanelWindowsMessage): void {
-  useCore.setState((state) => {
-    let next: CoreState = { ...state, panelWindows: message.open }
+  useWindow.setState((state) => {
+    let next: WindowState = { ...state, panelWindows: message.open }
     for (const kind of message.open) {
       if (isOpen(next, kind)) next = { ...next, ...hiddenUtilityPanel(next, kind) }
     }
@@ -75,7 +75,7 @@ function applyDelivery(action: PanelDelivery['action']): boolean {
   if (action.type === 'browser-context') return insertBrowserContext(action.tab, action.text, action.images)
   const { handoff, kind, docked } = action
   if (handoff.files) importFileTabs(handoff.files)
-  useCore.setState((state) => {
+  useWindow.setState((state) => {
     const next = {
       ...state,
       ...(docked ? handoff.context : {}),
@@ -135,9 +135,9 @@ export function startPanelWindowHost(): () => void {
     if (parsed.success) runForwardedShortcut(parsed.data.action, parsed.data.addressFocused)
   })
   let last = ''
-  const offCore = useCore.subscribe(() => {
-    drain()
-    const state = useCore.getState()
+  // What arrived before core was there waits for it.
+  const offCore = useCore.subscribe(drain)
+  const offWindow = useWindow.subscribe((state) => {
     const watching = state.panelWindows
     if (watching.length === 0) return
     const command = selectionContext(state)
@@ -147,5 +147,5 @@ export function startPanelWindowHost(): () => void {
     for (const kind of watching) sendPanelCommand(kind, command)
   })
   panelHostReady()
-  return () => { offWindows(); offShortcuts(); offCore() }
+  return () => { offWindows(); offShortcuts(); offCore(); offWindow() }
 }

@@ -183,8 +183,7 @@ describe('overview page', () => {
     if (typeof scroll !== 'function') throw new Error('missing scroll handler')
     scroll({ currentTarget: { scrollTop: 420 } })
     click('打开：提交修复')
-    expect(useCore.getState()).toMatchObject({ overviewOpen: false, selectedConversationId: id(1) })
-    expect(useWindow.getState()).toMatchObject({ overviewScroll: 420 })
+    expect(useWindow.getState()).toMatchObject({ overviewOpen: false, selectedConversationId: id(1), overviewScroll: 420 })
   })
 
   it('says in the head what waits, who works and what comes next', () => {
@@ -223,7 +222,7 @@ describe('overview page', () => {
     expect(sent.at(-1)).toMatchObject({ method: 'todos.check', params: { id: id(1), groupId: 'g', itemId: 'a', done: true } })
     click('交给 Agent：补测试')
     expect(useQuotes(id(1))).toEqual([expect.objectContaining({ text: '补测试', note: '请处理这一项待办，做完后在待办里把它勾掉。' })])
-    expect(useCore.getState()).toMatchObject({ selectedConversationId: id(1), conversationInspectorOpen: true, conversationInspectorTab: 'todos' })
+    expect(useWindow.getState()).toMatchObject({ selectedConversationId: id(1), conversationInspectorOpen: true, conversationInspectorTab: 'todos' })
   })
 
   it('shows six to-do conversations and folds the rest', () => {
@@ -292,9 +291,9 @@ describe('overview page', () => {
     expect(markup).toContain('role="img" aria-label="定时任务"')
     expect(markup).toContain('aria-hidden="true"')
     click('查看失败的预约：预约工作')
-    expect(useCore.getState()).toMatchObject({ routinesOpen: true, routinesTab: 'schedules', overviewOpen: false })
+    expect(useWindow.getState()).toMatchObject({ routinesOpen: true, routinesTab: 'schedules', overviewOpen: false })
     click('查看失败的定时任务：定时巡检')
-    expect(useCore.getState()).toMatchObject({ routinesOpen: true, routinesTab: 'routines' })
+    expect(useWindow.getState()).toMatchObject({ routinesOpen: true, routinesTab: 'routines' })
   })
 
   it('opens a running task from the row by keyboard', () => {
@@ -306,7 +305,7 @@ describe('overview page', () => {
     if (typeof row.onKeyDown !== 'function') throw new Error('missing keyboard handler')
     row.onKeyDown({ key: 'Enter', preventDefault })
     expect(preventDefault).toHaveBeenCalled()
-    expect(useCore.getState()).toMatchObject({ overviewOpen: false, selectedId: 'task' })
+    expect(useWindow.getState()).toMatchObject({ overviewOpen: false, selectedId: 'task' })
   })
 
   it('collapses tomorrow and later, then expands and collapses on click', () => {
@@ -424,7 +423,7 @@ describe('overview page', () => {
 
     // Clicking the source conversation opens that conversation's context with its to-dos tab.
     click('查看来源会话：方案设计')
-    expect(useCore.getState()).toMatchObject({ selectedConversationId: c1, conversationInspectorOpen: true, conversationInspectorTab: 'todos' })
+    expect(useWindow.getState()).toMatchObject({ selectedConversationId: c1, conversationInspectorOpen: true, conversationInspectorTab: 'todos' })
 
     // Switching back keeps the by-conversation view intact.
     click('按会话')

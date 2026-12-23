@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { agentDescriptor, agentSupportsReadOnly, squadMemberMode, squadMemberOwnMode, squadReadOnlyIssues, startModes, type AgentKind, type ChatPermissionMode, type AgentProfile, type Squad, type SquadFields, type SquadMember, type SquadReadOnlyIssue, type SquadRun } from '@antumi/protocol'
-import { perform, selectSquad, useCore } from './core-store'
-import { useWindow } from './window-store'
+import { perform, useCore } from './core-store'
+import { selectSquad, useWindow } from './window-store'
 import { isPluginPanel } from './utility-panel-order'
 import { setPreference, usePreferences } from './preferences'
 import { replaySummaryChanges } from './attention-summaries'
@@ -75,10 +75,10 @@ export function rememberSquadMode(squadId: string, mode: ChatPermissionMode): vo
 // A squad that started shows its run beside the task's chat, if the user is still there; an open
 // tool panel (terminal, browser…) is left in place, as the user may be watching setup in it.
 export function showSquadRun(taskId: string): void {
-  const state = useCore.getState()
+  const state = useWindow.getState()
   if (state.section !== 'tasks' || state.selectedId !== taskId || state.view !== 'chat') return
   const toolOpen = state.browserPanelOpen || state.terminalPanelOpen || state.portsPanelOpen || state.filesPanelOpen || state.gitPanelOpen || state.utilityPanelOrder.some(isPluginPanel)
-  useCore.setState({ taskInspectorTab: 'squad', ...(toolOpen ? {} : { inspectorOpen: true }) })
+  useWindow.setState({ taskInspectorTab: 'squad', ...(toolOpen ? {} : { inspectorOpen: true }) })
 }
 
 export function squadReadOnlyIssueText(issue: SquadReadOnlyIssue): string {

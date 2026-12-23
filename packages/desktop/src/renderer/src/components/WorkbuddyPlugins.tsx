@@ -1,7 +1,8 @@
 import { t } from '../i18n'
 import { useState } from 'react'
 import { agentDescriptor, isAgentKind, type WorkbuddyPlugin } from '@antumi/protocol'
-import { installWorkbuddyPlugin, setSettingsOpen, uninstallWorkbuddyPlugin, useCore, useWorkbuddyPluginsSupported, workbuddyPlugins } from '../core-store'
+import { installWorkbuddyPlugin, uninstallWorkbuddyPlugin, useCore, useWorkbuddyPluginsSupported, workbuddyPlugins } from '../core-store'
+import { setSettingsOpen } from '../window-store'
 
 // The section asked for from Settings → Accounts: the skills page opens on its tab.
 export const WORKBUDDY_PLUGINS_TAB = 'workbuddy-plugins' as const

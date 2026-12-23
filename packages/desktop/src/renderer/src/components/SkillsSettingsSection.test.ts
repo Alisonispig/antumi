@@ -104,7 +104,7 @@ describe('SkillsSettingsSection', () => {
 
   it('opens on WorkBuddy’s plugins when asked from the accounts page, and points to a sign-in while there is none', () => {
     withPlugins()
-    useCore.setState({ settingsSection: 'workbuddy-plugins' })
+    useWindow.setState({ settingsSection: 'workbuddy-plugins' })
     const render = () => renderToStaticMarkup(createElement(SkillsSettingsSection))
     expect(render()).toContain('浏览插件市场')
     expect(render()).toContain('去登录')

@@ -7,7 +7,8 @@ import { GitInspector } from './GitInspector'
 import { useEffect, useState, type ReactNode } from 'react'
 import { openTodoCount, type Conversation, type FolderChanges } from '@antumi/protocol'
 import { pathShortener, usePlans } from '../chat-state'
-import { clearInspectorFile, refreshConversationRuleSnapshots, setConversationInspectorOpen, setConversationInspectorTab, showConversationPlan, showInspectorFile, useCodingRulesEnabled, useConversationRuleSnapshots, useCore } from '../core-store'
+import { refreshConversationRuleSnapshots, useCodingRulesEnabled, useConversationRuleSnapshots, useCore } from '../core-store'
+import { clearInspectorFile, setConversationInspectorOpen, setConversationInspectorTab, showConversationPlan, showInspectorFile, useWindow } from '../window-store'
 import { createDiffFileNavigation, flattenInspectorChanges } from '../diff-file-navigation'
 import { changedFileIndex } from '../inspector-file'
 import { usePreferences } from '../preferences'
@@ -87,8 +88,8 @@ export function ConversationInspector({ conversation, widthRatio, onWidthRatioCh
   const conversationId = conversation.id
   const gitRevision = useCore((state) => state.gitRevision)
   const rpc = useCore((state) => state.rpc)
-  const wanted = useCore((state) => state.conversationInspectorTab)
-  const selectedPlan = useCore((state) => state.conversationPlan)
+  const wanted = useWindow((state) => state.conversationInspectorTab)
+  const selectedPlan = useWindow((state) => state.conversationPlan)
   const plans = usePlans(conversation.id)
   const todosShown = useTodosShown()
   const todos = useConversationTodos(todosShown ? conversation.id : null)
@@ -103,7 +104,7 @@ export function ConversationInspector({ conversation, widthRatio, onWidthRatioCh
   const [gitMaximized, setGitMaximized] = useState(false)
   useEffect(() => { setGitMaximized(false) }, [wanted, conversation.id])
 
-  const selected = useCore((state) => state.inspectorFile?.kind === 'conversation' && state.inspectorFile.id === conversation.id ? state.inspectorFile : null)
+  const selected = useWindow((state) => state.inspectorFile?.kind === 'conversation' && state.inspectorFile.id === conversation.id ? state.inspectorFile : null)
   const changedFilesView = usePreferences((state) => state.changedFilesView)
   const changes = useFolderChanges(conversation.id, conversation.updatedAt, refreshCount)
   const heads = useProjectHeads({ kind: 'conversation', id: conversation.id }, conversation.updatedAt, refreshCount)

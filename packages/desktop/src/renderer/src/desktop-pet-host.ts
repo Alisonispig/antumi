@@ -1,5 +1,6 @@
 import { canShowDesktopPet, onDesktopPetAction, onDesktopPetMiniChanged, onDesktopPetPositionSaved, pickFolder, syncDesktopPet, tellDesktopPetAttention, tellDesktopPetViewing } from './desktop-bridge'
-import { openConversationDraft, openConversationTarget, selectTask, setSettingsOpen, useCore, visibleConversationIds } from './core-store'
+import { openConversationDraft, openConversationTarget, selectTask, useCore, visibleConversationIds } from './core-store'
+import { setSettingsOpen, useWindow } from './window-store'
 import { setPreference, usePreferences } from './preferences'
 import { unseenConversations } from './attention'
 import type { PetWindowConfig } from '../../shared/desktop-pet'
@@ -30,7 +31,7 @@ export function startDesktopPetHost(): () => void {
   const viewing = () => {
     if (usePreferences.getState().petMode !== 'desktop') { viewingKey = null; return }
     const focused = typeof document !== 'undefined' && typeof document.hasFocus === 'function' ? document.hasFocus() : false
-    const ids = focused ? [...visibleConversationIds(useCore.getState())] : []
+    const ids = focused ? [...visibleConversationIds(useWindow.getState(), useCore.getState())] : []
     const key = ids.join('\n')
     if (key === viewingKey) return
     viewingKey = key
@@ -58,6 +59,9 @@ export function startDesktopPetHost(): () => void {
     }),
     useCore.subscribe((next, prev) => {
       if (next.conversations !== prev.conversations || next.tasks !== prev.tasks || next.unseen !== prev.unseen || next.squadRuns !== prev.squadRuns) attention()
+      if (next.tasks !== prev.tasks || next.conversations !== prev.conversations) viewing()
+    }),
+    useWindow.subscribe((next, prev) => {
       if (
         next.section !== prev.section ||
         next.selectedConversationId !== prev.selectedConversationId ||
@@ -69,9 +73,7 @@ export function startDesktopPetHost(): () => void {
         next.routinesOpen !== prev.routinesOpen ||
         next.overviewOpen !== prev.overviewOpen ||
         next.inboxOpen !== prev.inboxOpen ||
-        next.conversationDraft !== prev.conversationDraft ||
-        next.tasks !== prev.tasks ||
-        next.conversations !== prev.conversations
+        next.conversationDraft !== prev.conversationDraft
       ) viewing()
     }),
     onDesktopPetPositionSaved((position) => {

@@ -4,8 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { Task, type TodoGroup } from '@antumi/protocol'
 import { receiveTodos } from '../conversation-todos'
-import { clearChatTodoReveal, revealChatTodo, selectConversation, useCore } from '../core-store'
-import { useWindow } from '../window-store'
+import { revealChatTodo, selectConversation, useCore } from '../core-store'
+import { clearChatTodoReveal, useWindow } from '../window-store'
 import { TodoPanel } from './TodoPanel'
 
 vi.hoisted(() => {
@@ -61,20 +61,20 @@ describe('TodoPanel', () => {
       createdAt: 100_000
     }
     revealChatTodo(target)
-    const first = useCore.getState().chatTodoReveal
+    const first = useWindow.getState().chatTodoReveal
     expect(first).toEqual({ ...target, seq: 1 })
 
     // Repeating the same todo increments seq so repeated clicks still scroll.
     revealChatTodo(target)
-    const second = useCore.getState().chatTodoReveal
+    const second = useWindow.getState().chatTodoReveal
     expect(second).toEqual({ ...target, seq: 2 })
 
     // Clearing a stale seq leaves the newer request intact.
     clearChatTodoReveal(1)
-    expect(useCore.getState().chatTodoReveal).toEqual(second)
+    expect(useWindow.getState().chatTodoReveal).toEqual(second)
 
     clearChatTodoReveal(2)
-    expect(useCore.getState().chatTodoReveal).toBeNull()
+    expect(useWindow.getState().chatTodoReveal).toBeNull()
 
     // Returning from a squad member view to the leader conversation that owns the inspector's to-dos.
     const leaderTask = Task.parse({
@@ -89,12 +89,13 @@ describe('TodoPanel', () => {
       createdAt: 1,
       updatedAt: 1
     })
-    useCore.setState({ section: 'tasks', selectedId: 'task-1', tasks: { 'task-1': leaderTask }, taskMemberConversationId: 'member-1' })
+    useCore.setState({ tasks: { 'task-1': leaderTask } })
+    useWindow.setState({ section: 'tasks', selectedId: 'task-1', taskMemberConversationId: 'member-1' })
     revealChatTodo(target)
-    expect(useCore.getState().taskMemberConversationId).toBeNull()
+    expect(useWindow.getState().taskMemberConversationId).toBeNull()
 
     // Switching to another conversation drops any pending locate request.
     selectConversation('conv-2')
-    expect(useCore.getState().chatTodoReveal).toBeNull()
+    expect(useWindow.getState().chatTodoReveal).toBeNull()
   })
 })

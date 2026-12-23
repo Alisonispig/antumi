@@ -15,7 +15,8 @@ afterEach(() => vi.unstubAllGlobals())
 
 describe('browser feedback in the chat composer', () => {
   it('queues page context and its image without CSS by default, without starting a conversation or replacing existing input', async () => {
-    useCore.setState({ section: 'conversations', selectedConversationId: conversation.id, overviewOpen: false, conversations: { [conversation.id]: conversation } })
+    useCore.setState({ conversations: { [conversation.id]: conversation } })
+    useWindow.setState({ section: 'conversations', selectedConversationId: conversation.id, overviewOpen: false })
     const context = { url: tab.url, title: 'Example', text: 'Selected text', selector: '#buy', html: '<button id="buy">Buy</button>', styles: { display: 'flex' } }
     const text = browserContextText(context, tab.id)
     await sendBrowserContextToComposer(tab, text, [{ id: `${'a'.repeat(64)}.jpg`, width: 100, height: 60 }])
@@ -27,7 +28,7 @@ describe('browser feedback in the chat composer', () => {
     expect(pending[0]?.text).not.toContain('display: flex;')
     expect(pending[0]?.images).toHaveLength(1)
     expect(takeComposerInsertions(conversation.id)).toEqual([])
-    expect(useCore.getState().conversationDraft).toBe(false)
+    expect(useWindow.getState().conversationDraft).toBe(false)
   })
 
   it('includes computed CSS only when requested and styles are present', () => {
@@ -40,18 +41,20 @@ describe('browser feedback in the chat composer', () => {
 
   it('uses the task conversation even if it is not listed as a free conversation', () => {
     const task = Task.parse({ id: 'task', title: 'Fix checkout', details: '', status: 'running', agent: 'claude', repos: [], dependsOn: [], conversationId: 'task-conversation', createdAt: 1, updatedAt: 1 })
-    useCore.setState({ section: 'tasks', overviewOpen: false, selectedId: task.id, tasks: { [task.id]: task } })
-    expect(browserConversationTarget(useCore.getState(), tab)).toBe('task-conversation')
+    useCore.setState({ tasks: { [task.id]: task } })
+    useWindow.setState({ section: 'tasks', overviewOpen: false, selectedId: task.id })
+    expect(browserConversationTarget(useWindow.getState(), useCore.getState(), tab)).toBe('task-conversation')
     expect(browserConversationChoices(useCore.getState())).toContainEqual({ id: 'task-conversation', title: 'Fix checkout' })
   })
 
   it('offers context on the new-conversation page when no existing conversation is selected', async () => {
     await sendBrowserContextToComposer(tab, 'Page feedback')
-    expect(useCore.getState().conversationDraft).toBe(true)
+    expect(useWindow.getState().conversationDraft).toBe(true)
     expect(takeComposerInsertions(null)).toEqual([{ text: 'Page feedback', images: [] }])
   })
   it('keeps context in an open new-conversation draft even if the page belongs to another chat', async () => {
-    useCore.setState({ section: 'conversations', overviewOpen: false, conversationDraft: true, conversations: { [conversation.id]: conversation } })
+    useCore.setState({ conversations: { [conversation.id]: conversation } })
+    useWindow.setState({ section: 'conversations', overviewOpen: false, conversationDraft: true })
     await sendBrowserContextToComposer({ ...tab, conversationId: conversation.id }, 'Draft feedback')
     expect(takeComposerInsertions(null)).toEqual([{ text: 'Draft feedback', images: [] }])
     expect(takeComposerInsertions(conversation.id)).toEqual([])
@@ -67,7 +70,7 @@ describe('browser feedback in the chat composer', () => {
     expect(send).toHaveBeenCalledWith({ tab, text: 'Feedback', images })
     expect(takeComposerInsertions(null)).toEqual([])
     expect(takeComposerInsertions(conversation.id)).toEqual([])
-    expect(useCore.getState().conversationDraft).toBe(false)
+    expect(useWindow.getState().conversationDraft).toBe(false)
     if (!accept) throw new Error('Missing IPC request')
     accept(true)
     expect(await sending).toBe(true)

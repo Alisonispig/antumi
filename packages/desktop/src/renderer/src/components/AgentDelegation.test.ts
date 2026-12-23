@@ -173,10 +173,10 @@ describe('delegation surfaces', () => {
 
   it('opens the inspector on the very call a card names, and marks that card', () => {
     showAgentCalls('conversation', call.id)
-    expect(useCore.getState()).toMatchObject({ conversationInspectorOpen: true, conversationInspectorTab: 'delegation', agentCallFocus: call.id })
+    expect(useWindow.getState()).toMatchObject({ conversationInspectorOpen: true, conversationInspectorTab: 'delegation', agentCallFocus: call.id })
     expect(renderCard({ state: 'running' })).toContain('data-focused="true"')
     showAgentCalls('conversation')
-    expect(useCore.getState().agentCallFocus).toBeNull()
+    expect(useWindow.getState().agentCallFocus).toBeNull()
   })
 
   it('draws a batch as one fan-out from the caller, counting how it stands only when there are several', () => {
@@ -194,7 +194,7 @@ describe('delegation surfaces', () => {
   })
 
   it('hides delegation tabs and empty inspector entries before the first record arrives', () => {
-    useCore.setState({ conversationInspectorTab: 'delegation', taskInspectorTab: 'delegation' })
+    useWindow.setState({ conversationInspectorTab: 'delegation', taskInspectorTab: 'delegation' })
     for (const calls of [null, []]) {
       vi.mocked(useAgentCalls).mockReturnValue({ calls, error: null })
       for (const html of [
@@ -211,7 +211,7 @@ describe('delegation surfaces', () => {
 
   it('keeps existing history reachable in both inspectors even without git, todos or a helper', () => {
     vi.mocked(useAgentCalls).mockReturnValue({ calls: [{ ...call, state: 'completed' }], error: null })
-    useCore.setState({ conversationInspectorTab: 'delegation', taskInspectorTab: 'delegation' })
+    useWindow.setState({ conversationInspectorTab: 'delegation', taskInspectorTab: 'delegation' })
     const conversation = renderToStaticMarkup(createElement(ConversationInspector, { conversation: parent, widthRatio: 0.35, onWidthRatioChange() {} }))
     const taskPanel = renderToStaticMarkup(createElement(TaskInspector, { task, widthRatio: 0.35, onWidthRatioChange() {} }))
     for (const html of [conversation, taskPanel]) {
@@ -250,11 +250,11 @@ describe('delegation surfaces', () => {
   })
 
   it('routes history to its owning inspector without changing the other inspector', () => {
-    useCore.setState({ taskInspectorTab: 'branch', inspectorOpen: false })
+    useWindow.setState({ taskInspectorTab: 'branch', inspectorOpen: false })
     showAgentCalls('conversation')
-    expect(useCore.getState()).toMatchObject({ conversationInspectorOpen: true, conversationInspectorTab: 'delegation', taskInspectorTab: 'branch', inspectorOpen: false })
+    expect(useWindow.getState()).toMatchObject({ conversationInspectorOpen: true, conversationInspectorTab: 'delegation', taskInspectorTab: 'branch', inspectorOpen: false })
     showAgentCalls('task')
-    expect(useCore.getState()).toMatchObject({ inspectorOpen: true, taskInspectorTab: 'delegation' })
+    expect(useWindow.getState()).toMatchObject({ inspectorOpen: true, taskInspectorTab: 'delegation' })
   })
 
   it('recognizes delivery refs independently of user text and sums up whose results came back in one row', () => {

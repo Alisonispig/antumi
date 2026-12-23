@@ -1,5 +1,6 @@
 import { t } from '../i18n'
 import { setInboxOpen, useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { hasFreshIssues, useInboxSeen } from '../inbox-news'
 import { CountBadge } from './CountBadge'
 import { InboxIcon } from './icons'
@@ -10,7 +11,7 @@ import { inboxLocked } from '../sidebar-entries'
 // brings a source (before it is signed in, the inbox says how). A failed sync shows in place of
 // the count; issues the user has not looked over yet fill it in.
 export function InboxEntry() {
-  const open = useCore((s) => s.inboxOpen)
+  const open = useWindow((s) => s.inboxOpen)
   const inboxes = useCore((s) => s.inboxes)
   const sources = useCore((s) => s.sources)
   const active = Object.values(inboxes).filter((inbox) => inbox.active)

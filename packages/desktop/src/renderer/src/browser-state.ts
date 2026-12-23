@@ -1,7 +1,8 @@
 import { createContext, useEffect, useMemo, useState } from 'react'
 import { create } from 'zustand'
 import { isBrowserTool, type AgentKind, type AgentProfile, type BrowserTab, type RpcConnection } from '@antumi/protocol'
-import { maximizedUtilityPanel, perform, showBrowserPanel, showBrowserTab, useCore, type CoreState } from './core-store'
+import { perform, showBrowserTab, useCore, type CoreState, useWindowAndCore } from './core-store'
+import { maximizedUtilityPanel, showBrowserPanel, useWindow, type WindowState } from './window-store'
 import { urlPath } from './file-links'
 import { usePreferences } from './preferences'
 import { browserHomepage } from './desktop-bridge'
@@ -49,11 +50,16 @@ function scopeOf(conversationId: string | null): string {
   return conversationId ?? USER_TABS
 }
 
-export function browserPanelScope(s: CoreState): string {
-  if (s.settingsOpen || s.worktreesOpen || s.routinesOpen || s.overviewOpen || s.inboxOpen) return USER_TABS
-  if (s.section === 'conversations') return s.conversationDraft ? USER_TABS : scopeOf(s.selectedConversationId)
-  if (s.section !== 'tasks' || !s.selectedId) return USER_TABS
-  return scopeOf((s.view === 'chat' ? s.taskMemberConversationId : null) ?? s.tasks[s.selectedId]?.conversationId ?? null)
+export function browserPanelScope(w: WindowState, s: Pick<CoreState, 'tasks'>): string {
+  if (w.settingsOpen || w.worktreesOpen || w.routinesOpen || w.overviewOpen || w.inboxOpen) return USER_TABS
+  if (w.section === 'conversations') return w.conversationDraft ? USER_TABS : scopeOf(w.selectedConversationId)
+  if (w.section !== 'tasks' || !w.selectedId) return USER_TABS
+  return scopeOf((w.view === 'chat' ? w.taskMemberConversationId : null) ?? s.tasks[w.selectedId]?.conversationId ?? null)
+}
+
+// That of what is on screen now.
+export function followedBrowserScope(): string {
+  return browserPanelScope(useWindow.getState(), useCore.getState())
 }
 
 // A tab asked for by name whose chat is not the one on screen (a port of another chat, a helper's
@@ -63,35 +69,39 @@ export const useBrowserDetour = create<{ detour: BrowserDetour | null }>()(() =>
 let endDetour: (() => void) | null = null
 
 function detour(scope: string, from: string): void {
-  if (browserPanelScope(useCore.getState()) !== from) return
+  if (followedBrowserScope() !== from) return
   useBrowserDetour.setState({ detour: { scope, from } })
-  endDetour ??= useCore.subscribe((s) => {
-    if (browserPanelScope(s) === useBrowserDetour.getState().detour?.from) return
+  if (endDetour) return
+  const moved = () => {
+    if (followedBrowserScope() === useBrowserDetour.getState().detour?.from) return
     useBrowserDetour.setState({ detour: null })
     endDetour?.()
     endDetour = null
-  })
+  }
+  const offWindow = useWindow.subscribe(moved)
+  const offCore = useCore.subscribe(moved)
+  endDetour = () => { offWindow(); offCore() }
 }
 
 // The scope the dock shows: the chat on screen's, or the one a detour lent it.
-export function dockScope(s: CoreState, lent = useBrowserDetour.getState().detour): string {
-  const followed = browserPanelScope(s)
+export function dockScope(w: WindowState, s: Pick<CoreState, 'tasks'>, lent = useBrowserDetour.getState().detour): string {
+  const followed = browserPanelScope(w, s)
   return lent?.from === followed ? lent.scope : followed
 }
 
 export function useDockScope(): string {
   const lent = useBrowserDetour((s) => s.detour)
-  return useCore((s) => dockScope(s, lent))
+  return useWindowAndCore((w, s) => dockScope(w, s, lent))
 }
 
 // Whether the dock is showing this scope right now: the chat it follows, with the browser panel up
 // and the browser not in a window of its own. Only the tab the user is looking at is worth keeping
 // when the chat's first tab arrives.
 function dockShowing(scope: string): boolean {
-  const s = useCore.getState()
-  const maximized = maximizedUtilityPanel(s)
-  return s.browserPanelOpen && !s.panelWindows.includes('browser')
-    && (!maximized || maximized === 'browser') && dockScope(s) === scope
+  const w = useWindow.getState()
+  const maximized = maximizedUtilityPanel(w)
+  return w.browserPanelOpen && !w.panelWindows.includes('browser')
+    && (!maximized || maximized === 'browser') && dockScope(w, useCore.getState()) === scope
 }
 
 // Every tab, grouped by owner, with the scope of all kept in step.
@@ -237,12 +247,12 @@ export function focusBrowserConversation(conversationId: string): void {
   focus({ conversationId })
 }
 
-export function focusBrowserTab(tabId: string, scope = browserPanelScope(useCore.getState())): void {
+export function focusBrowserTab(tabId: string, scope = followedBrowserScope()): void {
   focus({ tabId, scope })
 }
 
 // Only tabs the user starts without an address inherit the local browser's homepage.
-export async function openUserBrowserTab(scope = browserPanelScope(useCore.getState())): Promise<void> {
+export async function openUserBrowserTab(scope = followedBrowserScope()): Promise<void> {
   const url = await browserHomepage()
   const opened = await perform((rpc) => rpc.call('browser.newTab', url ? { url } : {}))
   if (opened) focusBrowserTab(opened.id, scope)
@@ -268,7 +278,7 @@ export async function openFileInBrowser(path: string, conversationId: string): P
       : rpc.call('browser.newTab', { conversationId, url })
   })
   if (!tab) return
-  if (useCore.getState().panelWindows.includes('browser')) showBrowserTab(tab.id, conversationId)
+  if (useWindow.getState().panelWindows.includes('browser')) showBrowserTab(tab.id, conversationId)
   else focusBrowserTab(tab.id, conversationId)
 }
 
@@ -276,8 +286,8 @@ export async function openFileInBrowser(path: string, conversationId: string): P
 // their own with the panel up on it, as a port is opened. Without a browser in core it goes to the
 // system's, as a link in a reply does.
 export async function openWebPage(url: string): Promise<void> {
-  const state = useCore.getState()
-  if (!state.rpc?.features.includes('browser')) {
+  const scope = followedBrowserScope()
+  if (!useCore.getState().rpc?.features.includes('browser')) {
     window.open(url, '_blank', 'noreferrer')
     return
   }
@@ -287,7 +297,7 @@ export async function openWebPage(url: string): Promise<void> {
     return rpc.call('browser.newTab', { url })
   })
   if (tab) {
-    showBrowserTab(tab.id, browserPanelScope(state))
+    showBrowserTab(tab.id, scope)
     return
   }
   // A core that refused, or one that is not there, leaves the page nowhere to open. The Harmony shell

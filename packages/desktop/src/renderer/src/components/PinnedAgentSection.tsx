@@ -1,6 +1,5 @@
 import { useState, type MouseEvent, type ReactNode } from 'react'
 import type { AgentProfile, Conversation } from '@antumi/protocol'
-import { useCore } from '../core-store'
 import { useWindow } from '../window-store'
 import { getLanguage, t } from '../i18n'
 import { shortTimeAgo } from '../conversation-state'
@@ -33,9 +32,7 @@ export function PinnedAgentSection({ agents, homes, searching, current, now, row
 }) {
   const groups = usePreferences((p) => p.foldedConversationGroups)
   const foldedAgents = usePreferences((p) => p.foldedPinnedAgents)
-  const draftProfileId = useWindow((s) => s.draftProfileId)
-  const drafting = useCore((s) => s.section === 'conversations' && s.conversationDraft)
-  const draft = drafting ? draftProfileId : null
+  const draft = useWindow((s) => s.section === 'conversations' && s.conversationDraft ? s.draftProfileId : null)
   const [menu, setMenu] = useState<{ profile: AgentProfile; at: MenuPoint } | null>(null)
   if (agents.length === 0) return null
   // A search opens everything, so nothing it found is folded away.

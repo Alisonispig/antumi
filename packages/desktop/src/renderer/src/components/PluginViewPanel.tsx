@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import type { PluginViewTarget } from '@antumi/protocol'
-import { setPluginPanelMaximized, togglePluginPanel, useCore } from '../core-store'
+import { useCore, useWindowAndCore } from '../core-store'
+import { setPluginPanelMaximized, togglePluginPanel, useWindow } from '../window-store'
 import { t, useLocale } from '../i18n'
 import { pluginOwnerName } from '../plugin-owner-name'
 import { findPanelEntry, panelTarget } from '../plugin-view-surfaces'
@@ -13,7 +14,7 @@ import './plugin-view.css'
 // What the panel follows: the task or conversation on screen. A string so that a store change
 // that leaves it where it was does not draw the panel again.
 function useFollowed(): PluginViewTarget | null {
-  const followed = useCore((s) => { const target = panelTarget(s); return target ? `${target.kind}:${target.id}` : '' })
+  const followed = useWindowAndCore(({ section, selectedId, selectedConversationId }, { tasks, conversations }) => { const target = panelTarget({ section, selectedId, selectedConversationId, tasks, conversations }); return target ? `${target.kind}:${target.id}` : '' })
   return useMemo(() => {
     const [kind, ...rest] = followed.split(':')
     return kind === 'task' || kind === 'conversation' ? { kind, id: rest.join(':') } : null
@@ -27,7 +28,7 @@ export function PluginViewPanel({ kind }: { kind: PluginPanelKind }) {
   // Worked out here, not in the selector: it makes a new object each time, which the store would take for a change.
   const entry = useMemo(() => findPanelEntry(plugins, kind, language), [plugins, kind, language])
   const name = entry ? pluginOwnerName(plugins, entry.plugin) : ''
-  const maximized = useCore((s) => s.pluginPanelMaximized === kind)
+  const maximized = useWindow((s) => s.pluginPanelMaximized === kind)
   const target = useFollowed()
   const ref = parsePluginPanelKind(kind)
   if (!entry || !ref) return null

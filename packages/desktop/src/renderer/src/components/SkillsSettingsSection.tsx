@@ -3,6 +3,7 @@ import { useId, useRef, useState, type FormEvent } from 'react'
 import { AGENT_KINDS, agentDescriptor, knowledgeBaseSkillRefs, skillRepositoryUrl, type RecommendedSkillRepo, type SkillRepo, type SkillSearchResult } from '@antumi/protocol'
 import { useEffect } from 'react'
 import { perform, setChatSettings, useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { canPickFolder, pickFolder } from '../desktop-bridge'
 import { agentLabel } from '../labels'
 import { Segmented, SettingsGroup, SettingsRow, Toggle } from './SettingsControls'
@@ -144,7 +145,7 @@ export function SkillsSettingsSection() {
   const [url, setUrl] = useState('')
   const [installing, setInstalling] = useState(false)
   const workbuddyPlugins = useWorkbuddyPluginsTab()
-  const requested = useCore((s) => s.settingsSection)
+  const requested = useWindow((s) => s.settingsSection)
   const [tab, setTab] = useState<SkillTab>(requested === WORKBUDDY_PLUGINS_TAB ? WORKBUDDY_PLUGINS_TAB : 'installed')
   useEffect(() => { if (requested === WORKBUDDY_PLUGINS_TAB) setTab(WORKBUDDY_PLUGINS_TAB) }, [requested])
   const [managing, setManaging] = useState<string | null>(null)

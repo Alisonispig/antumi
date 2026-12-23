@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { useCore } from './core-store'
+import { useWindow } from './window-store'
 import { startFeatureTourIfNew } from './feature-tour-controller'
 import { setPreference, usePreferences } from './preferences'
 import { initialSetupStatus, type SetupProgress } from './setup-progress'
@@ -9,7 +10,7 @@ export function updateSetup(change: Partial<SetupProgress>): void {
 }
 
 export function openSetup(): void {
-  useCore.setState({ guideOpen: false })
+  useWindow.setState({ guideOpen: false })
   const previous = usePreferences.getState().setup
   updateSetup({ status: 'active', ...(previous.status === 'complete' ? { sourceChoice: 'pending', sessionChoice: 'pending', confirmed: null } : {}) })
 }

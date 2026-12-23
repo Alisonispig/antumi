@@ -13,6 +13,7 @@ import { useResponder } from './ChatRequestCards'
 import { ChatPicker } from './ChatPicker'
 import { SchedulePicker } from './SchedulePicker'
 import { perform, useCore, usePlanModesSupported, useSchedulesSupported } from '../core-store'
+import { useWindow } from '../window-store'
 import { setPreference, usePreferences, type Preferences } from '../preferences'
 import { ContextMenu, type MenuPoint } from './ContextMenu'
 import { CheckIcon, ChevronDownIcon, CopyIcon, DownloadIcon } from './icons'
@@ -192,7 +193,7 @@ export function ChatPlanCard({ conversationId, item, modes }: { conversationId: 
   const key = itemKey(item)
   // One translation for the plan, wherever it shows (the inspector's plan tab too).
   const translated = useTranslated(conversationId, planTranslationKey(key), item.detail ?? '', true, preview)
-  const inView = useCore((s) => surface.inspector === 'task'
+  const inView = useWindow((s) => surface.inspector === 'task'
     ? s.inspectorOpen && s.taskInspectorTab === 'plan' && (s.taskInspectorPlan === null || s.taskInspectorPlan === key)
     : s.conversationInspectorOpen && s.conversationInspectorTab === 'plan' && (s.conversationPlan === null || s.conversationPlan === key))
   // Comments made on the plan, and passages quoted from the chat, go back with it to keep planning.

@@ -1,6 +1,7 @@
 import { t, tr } from '../i18n'
 import { useId, useState, type ReactNode } from 'react'
-import { setSettingsOpen, useCore } from '../core-store'
+import { useCore } from '../core-store'
+import { setSettingsOpen } from '../window-store'
 import { fromLocalInput, nextNight, toLocalInput, UNATTENDED_LABEL } from '../schedules'
 import { Popover } from './Popover'
 import { Segmented } from './SettingsControls'

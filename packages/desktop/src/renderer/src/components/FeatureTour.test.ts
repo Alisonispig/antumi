@@ -2,8 +2,8 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
-import { openOverview, selectConversation, useCore } from '../core-store'
-import { useWindow } from '../window-store'
+import { selectConversation, useCore } from '../core-store'
+import { openOverview, useWindow } from '../window-store'
 import {
   endFeatureTour,
   featureTourTargetFound,
@@ -36,7 +36,7 @@ vi.mock('zustand', async (importOriginal) => {
 })
 
 const render = () => renderToStaticMarkup(createElement(FeatureTour))
-const state = () => useCore.getState()
+const state = () => useWindow.getState()
 // The overview keeps the tasks section under it, so the board is the tasks section without the overview over it.
 const page = () => ({ overview: state().overviewOpen, conversation: state().conversationDraft, tasks: state().section === 'tasks' && !state().overviewOpen, agents: state().section === 'squads' })
 
@@ -54,7 +54,7 @@ describe('FeatureTour', () => {
   })
 
   it('starts at the overview, wherever the user was, on the first step', () => {
-    useCore.setState({ section: 'conversations', selectedConversationId: 'conversation-1', conversationDraft: true, overviewOpen: false, settingsOpen: true })
+    useWindow.setState({ section: 'conversations', selectedConversationId: 'conversation-1', conversationDraft: true, overviewOpen: false, settingsOpen: true })
     startFeatureTour()
     expect(useFeatureTour.getState()).toEqual({ step: 0, missing: 0 })
     expect(state().selectedConversationId).toBeNull()

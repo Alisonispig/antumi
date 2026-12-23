@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { BrowserCaptureMode, BrowserTab } from '@antumi/protocol'
 import { browserContextText, browserConversationChoices, browserConversationTarget, sendBrowserContextToComposer, shownChoices } from '../browser-context'
-import { perform, useCore } from '../core-store'
+import { perform, useCore, useWindowAndCore } from '../core-store'
 import { useWindow } from '../window-store'
 import { t } from '../i18n'
 import { setPreference, usePreferences } from '../preferences'
@@ -68,12 +68,12 @@ export function BrowserShareButton({ tab }: { tab: BrowserTab }) {
   const close = useCallback(() => setOpen(false), [])
   const conversations = useCore((state) => state.conversations)
   const tasks = useCore((state) => state.tasks)
-  const current = useCore((state) => browserConversationTarget(state, tab))
+  const current = useWindowAndCore((w, state) => browserConversationTarget(w, state, tab))
   const [target, setTarget] = useState(current ?? '')
   const [busy, setBusy] = useState(false)
   const [count, setCount] = useState(CHOICES_PAGE)
   if (!tab.userOwned) return null
-  const { shown: choices, more } = shownChoices(browserConversationChoices({ ...useCore.getState(), conversations, tasks }), count, target || null)
+  const { shown: choices, more } = shownChoices(browserConversationChoices({ conversations, tasks }), count, target || null)
   const shared = tab.conversationId !== null
   const change = async (id: string | null) => {
     setBusy(true)

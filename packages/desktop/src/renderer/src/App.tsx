@@ -1,8 +1,8 @@
 import { AgentsView } from './components/AgentProfiles'
 import { t, useLocale } from './i18n'
 import { useEffect } from 'react'
-import { maximizedUtilityPanel, selectTask, setSettingsOpen, useCore, useSplitPanes } from './core-store'
-import { conversationDraftKey, useWindow } from './window-store'
+import { selectTask, useCore, useSplitPanes } from './core-store'
+import { conversationDraftKey, maximizedUtilityPanel, setSettingsOpen, useWindow } from './window-store'
 import { NewTaskDialog } from './components/NewTaskDialog'
 import { SettingsPage } from './components/SettingsPage'
 import { SourceInboxView } from './components/SourceInboxView'
@@ -63,7 +63,7 @@ import { closesSettings, modalOverlayOpen, recordingPanelShortcut, usePanelShort
 // Esc goes from a task's details back to the board (its chat stays, as any chat does), unless it is
 // meant for what has the focus: typing, a terminal, or a menu or dialog, which close first.
 function leavesTask(event: KeyboardEvent): boolean {
-  const s = useCore.getState()
+  const s = useWindow.getState()
   const w = useWindow.getState()
   if (event.defaultPrevented || s.section !== 'tasks' || s.selectedId === null || s.view === 'chat') return false
   if (s.settingsOpen || w.newTaskOpen || w.taskLaunchId || s.worktreesOpen || s.routinesOpen || s.overviewOpen || s.inboxOpen) return false
@@ -81,41 +81,41 @@ export function App() {
   useMaintenancePolling()
   useBackendLocationFeed()
   useStaleDaemonFeed()
-  const selectedId = useCore((s) => s.selectedId)
-  const section = useCore((s) => s.section)
-  const selectedConversationId = useCore((s) => s.selectedConversationId)
+  const selectedId = useWindow((s) => s.selectedId)
+  const section = useWindow((s) => s.section)
+  const selectedConversationId = useWindow((s) => s.selectedConversationId)
   const splitPanes = useSplitPanes()
-  const conversationDraft = useCore((s) => s.conversationDraft)
+  const conversationDraft = useWindow((s) => s.conversationDraft)
   const conversationDraftFrom = useWindow((s) => s.conversationDraftFrom)
   const draftProfileId = useWindow((s) => s.draftProfileId)
   const productHelpDraft = useWindow((s) => s.conversationDraftCarry?.productHelp === true)
-  const selectedDiscussionId = useCore((s) => s.selectedDiscussionId)
-  const pluginPage = useCore((s) => s.pluginPage)
+  const selectedDiscussionId = useWindow((s) => s.selectedDiscussionId)
+  const pluginPage = useWindow((s) => s.pluginPage)
   const draftMode = useWindow((s) => s.conversationDraftMode)
   const discussionDraftFrom = useWindow((s) => s.discussionDraftFrom)
   const discussionDraftPreset = useWindow((s) => s.discussionDraftPreset)
   const saveDiscussionPresetTarget = useWindow((s) => s.saveDiscussionPresetTarget)
-  const view = useCore((s) => s.view)
+  const view = useWindow((s) => s.view)
   const error = useWindow((s) => s.error)
   const newTaskOpen = useWindow((s) => s.newTaskOpen)
   const taskLaunchId = useWindow((s) => s.taskLaunchId)
-  const settingsOpen = useCore((s) => s.settingsOpen)
-  const gitPanelOpen = useCore((s) => s.gitPanelOpen)
-  const worktreesOpen = useCore((s) => s.worktreesOpen)
-  const routinesOpen = useCore((s) => s.routinesOpen)
-  const overviewOpen = useCore((s) => s.overviewOpen)
-  const guideOpen = useCore((s) => s.guideOpen)
+  const settingsOpen = useWindow((s) => s.settingsOpen)
+  const gitPanelOpen = useWindow((s) => s.gitPanelOpen)
+  const worktreesOpen = useWindow((s) => s.worktreesOpen)
+  const routinesOpen = useWindow((s) => s.routinesOpen)
+  const overviewOpen = useWindow((s) => s.overviewOpen)
+  const guideOpen = useWindow((s) => s.guideOpen)
   useFirstRunSetup()
-  const inboxOpen = useCore((s) => s.inboxOpen)
+  const inboxOpen = useWindow((s) => s.inboxOpen)
   const loginOpen = useCore((s) => s.login !== null)
-  const terminalPanelOpen = useCore((s) => s.terminalPanelOpen)
-  const browserPanelOpen = useCore((s) => s.browserPanelOpen)
-  const portsPanelOpen = useCore((s) => s.portsPanelOpen)
-  const filesPanelOpen = useCore((s) => s.filesPanelOpen)
+  const terminalPanelOpen = useWindow((s) => s.terminalPanelOpen)
+  const browserPanelOpen = useWindow((s) => s.browserPanelOpen)
+  const portsPanelOpen = useWindow((s) => s.portsPanelOpen)
+  const filesPanelOpen = useWindow((s) => s.filesPanelOpen)
   const search = useWindow((s) => s.search)
-  const utilityPanelOrder = useCore((s) => s.utilityPanelOrder)
+  const utilityPanelOrder = useWindow((s) => s.utilityPanelOrder)
   const menuCollapsed = usePreferences((s) => s.sidebarMenuCollapsed)
-  const maximizedUtility = useCore(maximizedUtilityPanel)
+  const maximizedUtility = useWindow(maximizedUtilityPanel)
 
   // With the menu collapsed to icons, the title bar, the icons and the status bar frame the pages,
   // which sit on a card below the title bar.

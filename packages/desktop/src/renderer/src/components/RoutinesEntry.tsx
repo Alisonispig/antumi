@@ -1,5 +1,6 @@
 import { t } from '../i18n'
-import { setRoutinesOpen, useCore, useRoutinesSupported } from '../core-store'
+import { useCore, useRoutinesSupported } from '../core-store'
+import { setRoutinesOpen, useWindow } from '../window-store'
 import { CountBadge } from './CountBadge'
 import { ClockIcon } from './icons'
 
@@ -7,7 +8,7 @@ import { ClockIcon } from './icons'
 // conversations are kept out of the list below, with how many runs are unread; and the reservations,
 // marked when one could not start, as the status bar marks it. Gone on a core without routines.
 export function RoutinesEntry() {
-  const open = useCore((s) => s.routinesOpen)
+  const open = useWindow((s) => s.routinesOpen)
   const unread = useCore((s) => s.routines.reduce((sum, routine) => sum + routine.unread, 0))
   // A routine's runs are the routine's, counted above.
   const failed = useCore((s) => s.schedules.filter((run) => run.status === 'failed' && run.target.kind !== 'routine').length)

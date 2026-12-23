@@ -1,5 +1,6 @@
 import { localized, t } from '../i18n'
-import { setRoutinesOpen, useCore, useSchedulesSupported, type RoutinesTab } from '../core-store'
+import { useSchedulesSupported } from '../core-store'
+import { type RoutinesTab, setRoutinesOpen, useWindow } from '../window-store'
 import { RoutinesSection } from './RoutinesSection'
 import { SchedulesPanel } from './SchedulesPanel'
 import './agent-profiles.css'
@@ -11,7 +12,7 @@ const TABS: ReadonlyArray<{ value: RoutinesTab; label: string }> = localized(() 
 // agents' do, so the sidebar's pages switch alike.
 export function RoutinesView() {
   const schedulesSupported = useSchedulesSupported()
-  const chosen = useCore((s) => s.routinesTab)
+  const chosen = useWindow((s) => s.routinesTab)
   const tab = schedulesSupported ? chosen : 'routines'
   return (
     <section className="agents-hub">

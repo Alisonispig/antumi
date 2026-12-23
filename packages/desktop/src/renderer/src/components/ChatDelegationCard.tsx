@@ -5,6 +5,7 @@ import { callAvatarMotion } from '../avatar-motion'
 import { useJustFinished } from '../chat-motion'
 import { workedFor } from '../chat-tools'
 import { perform, useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { callModelText, worktreeStatusText } from '../delegation-worktree'
 import { scopeDirs } from '../delegation-scope'
 import { t } from '../i18n'
@@ -49,7 +50,7 @@ export function ChatDelegationCard({ call, fresh = false }: { call: AgentCall; f
   const surface = useChatSurface()
   const pane = useConversationPane()
   const [cancelling, setCancelling] = useState(false)
-  const focused = useCore((state) => state.agentCallFocus === call.id && (surface.inspector === 'task' ? state.inspectorOpen : state.conversationInspectorOpen))
+  const focused = useWindow((state) => state.agentCallFocus === call.id && (surface.inspector === 'task' ? state.inspectorOpen : state.conversationInspectorOpen))
   const active = call.state === 'running' || call.state === 'starting'
   const open = agentCallOpen(call)
   const finished = useJustFinished(open) && call.state === 'completed'

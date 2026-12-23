@@ -2,7 +2,8 @@ import { SupportActions } from './ContactAuthor'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { RpcError, type GitProject } from '@antumi/protocol'
 import { t } from '../i18n'
-import { selectConversation, selectTask, setGitLocation, setGitMaximized, toggleGitPanel, useCore } from '../core-store'
+import { selectConversation, selectTask, useCore } from '../core-store'
+import { setGitLocation, setGitMaximized, toggleGitPanel, useWindow } from '../window-store'
 import { canPickFolder, pickFolder } from '../desktop-bridge'
 import { setPreference, usePreferences } from '../preferences'
 import { ChatPicker } from './ChatPicker'
@@ -21,8 +22,8 @@ const opened = new Map<string, GitProject>()
 
 export function GitPanel({ windowed = false }: { windowed?: boolean }) {
   const rpc = useCore((s) => s.rpc)
-  const location = useCore((s) => s.gitLocation)
-  const maximized = useCore((s) => s.gitMaximized)
+  const location = useWindow((s) => s.gitLocation)
+  const maximized = useWindow((s) => s.gitMaximized)
   const revision = useCore((s) => s.gitRevision)
   const tasks = useCore((s) => s.tasks)
   const conversations = useCore((s) => s.conversations)
@@ -54,7 +55,7 @@ export function GitPanel({ windowed = false }: { windowed?: boolean }) {
       if (sequence !== request.current) return
       opened.set(selected, project)
       setData({ path: selected, project })
-      const latest = useCore.getState().gitLocation
+      const latest = useWindow.getState().gitLocation
       if ((!latest || latest.project === selected && latest.workspace === selected) && project.directory !== selected) setGitLocation(selected, project.directory)
       setPreference('gitLastProject', selected)
     }, (failure: unknown) => {

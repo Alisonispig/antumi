@@ -3,6 +3,7 @@ import { useMemo, useSyncExternalStore } from 'react'
 import { delegatesUnattended, type AgentCall, type ChatItem, type Conversation, type ConversationDoing, type RpcConnection } from '@antumi/protocol'
 import { pathShortener } from './chat-state'
 import { perform, selectConversation, useCore } from './core-store'
+import { useWindow } from './window-store'
 import { agentQuestionCallIds, agentResultCallIds } from './delegation-delivery'
 import { doingText } from './squad-progress'
 
@@ -63,8 +64,8 @@ export function isAgentCallDelivery(item: Pick<ChatItem, 'kind' | 'id'>): boolea
 
 // The inspector on its 委派 page; with a call, on that one, picked out and open.
 export function showAgentCalls(inspector: 'task' | 'conversation', callId: string | null = null): void {
-  if (inspector === 'task') useCore.setState({ inspectorOpen: true, taskInspectorTab: 'delegation', agentCallFocus: callId })
-  else useCore.setState({ conversationInspectorOpen: true, conversationInspectorTab: 'delegation', agentCallFocus: callId })
+  if (inspector === 'task') useWindow.setState({ inspectorOpen: true, taskInspectorTab: 'delegation', agentCallFocus: callId })
+  else useWindow.setState({ conversationInspectorOpen: true, conversationInspectorTab: 'delegation', agentCallFocus: callId })
 }
 
 export function useAgentCallsSupported(conversation: Conversation | undefined): boolean {

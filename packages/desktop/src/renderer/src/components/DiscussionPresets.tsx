@@ -13,7 +13,6 @@ import { discussionModeBlocked } from '../discussion-member-mode'
 import { discussionPresetCopySeed } from '../configuration-copy'
 import { askConfirm } from '../confirm-dialog'
 import {
-  openDiscussionDraftPreset,
   useCore,
   useDiscussionFormatsSupported,
   useDiscussionFreeSupported,
@@ -21,7 +20,7 @@ import {
   useDiscussionProfilesSupported,
   useDiscussionRequirementsSupported
 } from '../core-store'
-import { dismissError, useWindow } from '../window-store'
+import { dismissError, openDiscussionDraftPreset, useWindow } from '../window-store'
 import { timeAgo } from '../conversation-state'
 import { availableFormats, defaultRounds, DISCUSSION_FORMATS } from '../discussion-formats'
 import { debateStances } from '../discussion-requirements'

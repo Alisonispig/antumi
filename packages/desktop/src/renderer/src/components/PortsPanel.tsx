@@ -2,7 +2,8 @@ import { t, tr } from '../i18n'
 import { agentLabel } from '../labels'
 import { useCallback, useEffect, useState } from 'react'
 import type { ListeningPort } from '@antumi/protocol'
-import { setPortsMaximized, showTerminal, togglePortsPanel, useCore } from '../core-store'
+import { useCore } from '../core-store'
+import { setPortsMaximized, showTerminal, togglePortsPanel, useWindow } from '../window-store'
 import { openPort, portGroups, portKey, stopPort, usePorts } from '../port-state'
 import { ChatPicker } from './ChatPicker'
 import { Popover } from './Popover'
@@ -44,10 +45,10 @@ export function PortsPanel() {
   const tasks = useCore((s) => s.tasks)
   const conversations = useCore((s) => s.conversations)
   const terminals = useCore((s) => s.terminals)
-  const section = useCore((s) => s.section)
-  const selectedTask = useCore((s) => s.selectedId)
-  const selectedConversation = useCore((s) => s.selectedConversationId)
-  const maximized = useCore((s) => s.portsMaximized)
+  const section = useWindow((s) => s.section)
+  const selectedTask = useWindow((s) => s.selectedId)
+  const selectedConversation = useWindow((s) => s.selectedConversationId)
+  const maximized = useWindow((s) => s.portsMaximized)
   const [scope, setScope] = useState('all')
   const current = section === 'tasks' ? selectedTask : selectedConversation
   useEffect(() => { if (!current) setScope('all') }, [current])

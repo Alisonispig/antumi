@@ -1,6 +1,6 @@
 import { t } from './i18n'
-import { openTerminal, showTerminal, useCore } from './core-store'
-import { showError } from './window-store'
+import { openTerminal, useCore } from './core-store'
+import { showError, showTerminal } from './window-store'
 import { runsAtOnce } from './code-commands'
 import { terminalReady, typeIntoTerminal } from './components/terminal-surface'
 

@@ -57,23 +57,25 @@ describe('a chord pressed outside the window', () => {
     expect(runShortcutChord(primary('k', 'KeyK'))).toBe(true)
     expect(useWindow.getState().search).toBe('all')
     expect(runShortcutChord(primary(',', 'Comma'))).toBe(true)
-    expect(useCore.getState().settingsOpen).toBe(true)
+    expect(useWindow.getState().settingsOpen).toBe(true)
   })
 
   it('does nothing for a chord that matches none', () => {
     const before = useCore.getState()
+    const shown = useWindow.getState()
     expect(runShortcutChord({ key: 'q', code: 'KeyQ', metaKey: false, ctrlKey: false, altKey: true, shiftKey: true })).toBe(false)
     expect(runShortcutChord({ key: 'k', code: 'KeyK', metaKey: false, ctrlKey: false, altKey: false, shiftKey: false })).toBe(false)
     expect(useCore.getState()).toBe(before)
+    expect(useWindow.getState()).toBe(shown)
   })
 
   it('does not toggle the hidden sidebar while settings are open', () => {
-    useCore.setState({ settingsOpen: true })
+    useWindow.setState({ settingsOpen: true })
     const collapsed = usePreferences.getState().sidebarMenuCollapsed
     expect(runShortcutChord(primary('b', 'KeyB'))).toBe(false)
     expect(usePreferences.getState().sidebarMenuCollapsed).toBe(collapsed)
     expect(runShortcutChord(primary(',', 'Comma'))).toBe(true)
-    expect(useCore.getState().settingsOpen).toBe(false)
+    expect(useWindow.getState().settingsOpen).toBe(false)
   })
 })
 
@@ -109,7 +111,7 @@ describe('overlay shortcut guards and Esc in settings', () => {
   })
 
   it('keeps settings open on Esc when a sub-dialog or text field owns Escape, but still closes from toggles and sliders', () => {
-    useCore.setState({ settingsOpen: true })
+    useWindow.setState({ settingsOpen: true })
     stubDocument({})
     expect(closesSettings({ defaultPrevented: false, target: new FakeElement([]) })).toBe(true)
     expect(closesSettings({ defaultPrevented: false, target: new FakeElement(['input'], { type: 'checkbox' }) })).toBe(true)

@@ -1,6 +1,6 @@
 import { t } from '../i18n'
 import { ALL_TABS, useBrowserPanelTabs, useDockScope, useWatchAllBrowser } from '../browser-state'
-import { setBrowserMaximized, toggleBrowserPanel, useCore } from '../core-store'
+import { setBrowserMaximized, toggleBrowserPanel, useWindow } from '../window-store'
 import { hideThisPanel } from '../panel-window-page'
 import { BrowserPanel, BrowserTabStrip } from './BrowserPanel'
 import { CloseIcon, MaximizeIcon, RestoreIcon } from './icons'
@@ -10,7 +10,7 @@ import { usePanelShortcut } from '../panel-shortcuts'
 // The dock follows the selected chat. The independent window can browse every hosted tab.
 export function BrowserSidePanel({ windowed = false }: { windowed?: boolean }) {
   const shortcut = usePanelShortcut('toggle-browser')
-  const maximized = useCore((s) => s.browserMaximized)
+  const maximized = useWindow((s) => s.browserMaximized)
   const docked = useDockScope()
   const scope = windowed ? ALL_TABS : docked
   useWatchAllBrowser()

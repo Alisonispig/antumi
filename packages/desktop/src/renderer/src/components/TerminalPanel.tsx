@@ -2,8 +2,8 @@ import { t, tr } from '../i18n'
 import { memo, useEffect, useState } from 'react'
 import type { Terminal } from '@antumi/protocol'
 import { addQuote } from '../chat-quotes'
-import { closeTerminal, openTerminal, selectTerminal, setTerminalMaximized, toggleTerminalPanel, useCore, useTerminalCommandsSupported, type CoreState } from '../core-store'
-import { useWindow } from '../window-store'
+import { closeTerminal, openTerminal, toggleTerminalPanel, useCore, useWindowAndCore, useTerminalCommandsSupported, type CoreState } from '../core-store'
+import { selectTerminal, setTerminalMaximized, useWindow, type WindowState } from '../window-store'
 import { hideThisPanel, quoteFromPanel, thisPanelKind } from '../panel-window-page'
 import { ProfileAvatar } from './AgentAvatar'
 import { AgentIcon, CloseIcon, MaximizeIcon, PlusIcon, QuoteIcon, RestoreIcon } from './icons'
@@ -15,11 +15,11 @@ import { usePanelShortcut } from '../panel-shortcuts'
 
 // Where a passage of the terminal goes: the conversation whose agent runs it, else the chat the
 // user currently has open, matching the active section (a task's included).
-export function quoteTarget(state: CoreState, terminal: Terminal | undefined): string | null {
+export function quoteTarget(w: WindowState, state: Pick<CoreState, 'tasks'>, terminal: Terminal | undefined): string | null {
   if (terminal?.conversationId) return terminal.conversationId
-  if (state.settingsOpen || state.overviewOpen || state.inboxOpen || state.worktreesOpen || state.routinesOpen) return null
-  if (state.section === 'conversations') return state.selectedConversationId
-  if (state.section === 'tasks') return state.selectedId ? state.tasks[state.selectedId]?.conversationId ?? null : null
+  if (w.settingsOpen || w.overviewOpen || w.inboxOpen || w.worktreesOpen || w.routinesOpen) return null
+  if (w.section === 'conversations') return w.selectedConversationId
+  if (w.section === 'tasks') return w.selectedId ? state.tasks[w.selectedId]?.conversationId ?? null : null
   return null
 }
 
@@ -31,7 +31,7 @@ function selectedLines(sessionId: string): string {
 // Quotes what is selected in the terminal into a chat's input, to ask the agent about it; shown by
 // the selection itself. It says where the passage went, then goes.
 function QuoteSelection({ terminal, dismiss }: { terminal: Terminal; dismiss: () => void }) {
-  const target = useCore((s) => quoteTarget(s, terminal))
+  const target = useWindowAndCore((w, s) => quoteTarget(w, s, terminal))
   const title = useCore((s) => (target ? s.conversations[target]?.title ?? null : null))
   const [done, setDone] = useState(false)
   useEffect(() => {
@@ -115,8 +115,8 @@ const TerminalTab = memo(function TerminalTab({ terminal, active }: { terminal: 
 export function TerminalPanel({ windowed = false }: { windowed?: boolean }) {
   const shortcut = usePanelShortcut('toggle-terminal')
   const terminals = useCore((s) => s.terminals)
-  const activeId = useCore((s) => s.activeTerminalId)
-  const maximized = useCore((s) => s.terminalMaximized)
+  const activeId = useWindow((s) => s.activeTerminalId)
+  const maximized = useWindow((s) => s.terminalMaximized)
   const commandsSupported = useTerminalCommandsSupported()
   const active = terminals.find((terminal) => terminal.id === activeId) ?? terminals.at(-1)
   return (

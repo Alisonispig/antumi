@@ -57,7 +57,8 @@ function connect(features = ['conversation-configuration', 'chat-options']) {
   const sent: Array<{ id: number; method: string; params: unknown }> = []
   const client = createRpcClient((frame) => sent.push(JSON.parse(frame)))
   const rpc: RpcConnection = { ...client, features, close() {}, closed: new Promise(() => {}) }
-  useCore.setState({ rpc, conversations: { [source.id]: source }, section: 'conversations', selectedConversationId: source.id })
+  useCore.setState({ rpc, conversations: { [source.id]: source } })
+  useWindow.setState({ section: 'conversations', selectedConversationId: source.id })
   return { rpc, sent }
 }
 
@@ -161,8 +162,7 @@ describe('new conversation from current settings', () => {
     await opening
     const state = useCore.getState()
     const { conversationDraftFrom } = useWindow.getState()
-    expect(state).toMatchObject({ conversationDraft: true, selectedConversationId: null })
-    expect(useWindow.getState()).toMatchObject({ conversationDraftIssue: null, conversationDraftProjects: { paths: configuration.projectPaths }, conversationDraftFrom: { title: source.title, configuration } })
+    expect(useWindow.getState()).toMatchObject({ conversationDraft: true, selectedConversationId: null, conversationDraftIssue: null, conversationDraftProjects: { paths: configuration.projectPaths }, conversationDraftFrom: { title: source.title, configuration } })
     expect(state.conversations).toEqual({ [source.id]: source })
     expect(composerDraft(null).text).toBe('ordinary draft')
     expect(composerDraft(source.id).images).toHaveLength(1)
@@ -182,7 +182,7 @@ describe('new conversation from current settings', () => {
     const failed = newConversationFrom(source)
     rpc.receive(JSON.stringify({ jsonrpc: '2.0', id: sent[0]?.id, error: { code: -32000, message: 'source is gone' } }))
     await failed
-    expect(useCore.getState()).toMatchObject({ selectedConversationId: source.id, conversationDraft: false })
+    expect(useWindow.getState()).toMatchObject({ selectedConversationId: source.id, conversationDraft: false })
     const first = newConversationFrom(source)
     rpc.receive(JSON.stringify({ jsonrpc: '2.0', id: sent[1]?.id, result: configuration }))
     await first
@@ -292,7 +292,7 @@ describe('send to a new conversation', () => {
     } })
     reply(1, created)
     expect(await sending).toBe(true)
-    expect(useCore.getState().selectedConversationId).toBe(created.id)
+    expect(useWindow.getState().selectedConversationId).toBe(created.id)
     expect(useInitialMessages.getState()[created.id]).toMatchObject({ text: 'next task', images: [image] })
     await vi.waitFor(() => expect(sent[2]).toMatchObject({ method: 'conversations.continue', params: { id: created.id } }))
     expect(JSON.stringify(sent.slice(1))).not.toContain(source.id)
@@ -306,7 +306,7 @@ describe('send to a new conversation', () => {
     rpc.receive(JSON.stringify({ jsonrpc: '2.0', id: sent[0]?.id, error: { code: -32000, message: 'source is gone' } }))
     expect(await sending).toBe(false)
     expect(sent).toHaveLength(1)
-    expect(useCore.getState().selectedConversationId).toBe(source.id)
+    expect(useWindow.getState().selectedConversationId).toBe(source.id)
   })
 
   it('offers restart in the context menu only when a conversation exited unexpectedly', () => {

@@ -28,8 +28,8 @@ import {
   type UsageForecast,
   type UsageWindow
 } from '@antumi/protocol'
-import { activateAccount, refreshUsage, setSettingsOpen, spendResetCredit, useCore } from '../core-store'
-import { openUsageCard, useWindow } from '../window-store'
+import { activateAccount, refreshUsage, spendResetCredit, useCore } from '../core-store'
+import { openUsageCard, setSettingsOpen, useWindow } from '../window-store'
 import { accountName, accountsOf } from '../agent-accounts'
 import { useInstalledAgents } from '../installed-agents'
 import { agentLabel } from '../labels'

@@ -4,11 +4,9 @@ import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRe
 import { RpcError, type ChatDecision } from '@antumi/protocol'
 import { quickApproval, type ActionableItem } from '../attention'
 import {
-  openAttentionItem, perform, refreshAttentionSummaries, selectConversation, selectTask, setConversationInspectorOpen,
-  setConversationInspectorTab, setInspectorOpen, setRoutinesOpen,
-  setSchedulesOpen, setSettingsOpen, setTaskInspectorTab, showView, useDashboardSupported, useOverview, useCore
+  openAttentionItem, perform, refreshAttentionSummaries, selectConversation, selectTask, showView, useDashboardSupported, useOverview, useCore
 } from '../core-store'
-import { type OverviewFilter, setOverviewFilter, setOverviewScroll, setOverviewView, useWindow } from '../window-store'
+import { type OverviewFilter, setConversationInspectorOpen, setConversationInspectorTab, setInspectorOpen, setOverviewFilter, setOverviewScroll, setOverviewView, setRoutinesOpen, setSchedulesOpen, setSettingsOpen, setTaskInspectorTab, useWindow } from '../window-store'
 import { DashboardPanel } from './DashboardPanel'
 import { Segmented } from './SettingsControls'
 import { addQuote } from '../chat-quotes'
@@ -48,7 +46,7 @@ function openRow(row: OverviewRow): void {
     selectTask(taskId)
     if (row.conversationId) {
       showView('chat')
-      if (state.conversations[row.conversationId]?.squadRunId) useCore.setState({ taskMemberConversationId: row.conversationId })
+      if (state.conversations[row.conversationId]?.squadRunId) useWindow.setState({ taskMemberConversationId: row.conversationId })
     }
   } else if (row.conversationId && state.conversations[row.conversationId]) {
     selectConversation(row.conversationId)

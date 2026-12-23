@@ -3,8 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import type { StateCreator } from 'zustand'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AgentProfile, createRpcClient, type ChatCatalog, type ConversationConfiguration, type ModelProvider, type RpcConnection } from '@antumi/protocol'
-import { closeConversationDraft, useCore } from '../core-store'
-import { useWindow } from '../window-store'
+import { useCore } from '../core-store'
+import { closeConversationDraft, useWindow } from '../window-store'
 import { useConfirmDialog } from '../confirm-dialog'
 import { EMPTY_DRAFT, saveComposerDraft } from '../composer-drafts'
 import { providerChoiceKey } from '../draft-choices'
@@ -86,8 +86,8 @@ vi.mock('react/jsx-dev-runtime', async (original) => {
 beforeEach(() => {
   const client = createRpcClient(() => {})
   const rpc: RpcConnection = { ...client, features: ['chat-images', 'source-investigate', 'source-investigate-images'], close() {}, closed: new Promise(() => {}) }
-  useCore.setState({ ...useCore.getInitialState(), rpc, conversationDraft: true }, true)
-  useWindow.setState({ ...useWindow.getInitialState(), conversationDraftIssue: { provider: 'demo', instance: 'default', source: 'Demo', key: 'D-1', title: 'Issue', url: 'https://example.test/issues/D-1' } }, true)
+  useCore.setState({ ...useCore.getInitialState(), rpc }, true)
+  useWindow.setState({ ...useWindow.getInitialState(), conversationDraft: true, conversationDraftIssue: { provider: 'demo', instance: 'default', source: 'Demo', key: 'D-1', title: 'Issue', url: 'https://example.test/issues/D-1' } }, true)
   saveComposerDraft(null, { ...EMPTY_DRAFT, images: [{ id: `${'a'.repeat(64)}.png`, width: 8, height: 6 }] })
 })
 
@@ -599,8 +599,8 @@ describe('installed agent default models in ConversationDraft', () => {
       }
       client.receive(JSON.stringify({ jsonrpc: '2.0', id: request.id, error: { code: -32603, message: 'stop after create' } }))
     })
-    useCore.setState({ rpc: { ...client, features: ['chat-options', 'prompt-suggestions'], close() {}, closed: new Promise(() => {}) }, conversationDraft: true, chatSettingsStatus: 'ready', chatSettings: { promptSuggestions: true, agentDefaultModels: { claude: { model: 'sonnet', effort: 'high' } } } })
-    useWindow.setState({ conversationDraftIssue: null, conversationDraftCarry: { text: 'Hello', projects: [], agent: 'claude', model: null } })
+    useCore.setState({ rpc: { ...client, features: ['chat-options', 'prompt-suggestions'], close() {}, closed: new Promise(() => {}) }, chatSettingsStatus: 'ready', chatSettings: { promptSuggestions: true, agentDefaultModels: { claude: { model: 'sonnet', effort: 'high' } } } })
+    useWindow.setState({ conversationDraft: true, conversationDraftIssue: null, conversationDraftCarry: { text: 'Hello', projects: [], agent: 'claude', model: null } })
     usePreferences.setState({ ...usePreferences.getState(), draftChoices: { claude: { mode: 'acceptEdits', model: 'opus', effort: 'low' } } })
 
     const renderMounted = () => {

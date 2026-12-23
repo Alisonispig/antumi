@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { SourceComment, SourceUpdateTarget, SourceUpdates, TaskSource } from '@antumi/protocol'
-import { perform, showSourceUpdates, useCore } from '../core-store'
+import { perform, useCore } from '../core-store'
+import { showSourceUpdates, useWindow } from '../window-store'
 import { askConfirm } from '../confirm-dialog'
 import { t } from '../i18n'
 import { dayAndTime } from '../labels'
@@ -47,7 +48,7 @@ export function SourceUpdatesButton({ target }: { target: SourceUpdateTarget }) 
   const summary = useSourceUpdateSummary(target)
   const source = useCore((state) => target.kind === 'task' ? state.tasks[target.id]?.source : state.conversations[target.id]?.source)
   const pane = useConversationPane()
-  const expanded = useCore((state) => target.kind === 'task'
+  const expanded = useWindow((state) => target.kind === 'task'
     ? state.inspectorOpen && state.taskInspectorTab === 'source'
     : state.conversationInspectorOpen && state.conversationInspectorTab === 'source')
   if (!summary) return null

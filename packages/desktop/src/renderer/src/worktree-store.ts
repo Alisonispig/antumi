@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import type { ManagedWorktree, WorktreeCleanResult } from '@antumi/protocol'
 import { perform, useCore } from './core-store'
+import { useWindow } from './window-store'
 
 // null until core answers, and for an older core without worktrees. external: the projects' worktrees
 // Antumi did not lay out, read only while the page that shows them is open.
@@ -22,7 +23,7 @@ async function load(): Promise<void> {
     useWorktrees.setState({ list: null, external: [] })
     return
   }
-  const external = useCore.getState().worktreesOpen && rpc.features.includes('external-worktrees')
+  const external = useWindow.getState().worktreesOpen && rpc.features.includes('external-worktrees')
   const list = await rpc.call('worktrees.list', external ? { external } : {}).catch(() => null)
   if (!list || useCore.getState().rpc !== rpc) return
   useWorktrees.setState({ list: list.filter((each) => !each.place), ...(external ? { external: list.filter((each) => each.place) } : {}) })

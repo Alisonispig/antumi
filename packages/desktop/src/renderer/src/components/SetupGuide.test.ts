@@ -3,8 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { agentSetupIdentity, ModelProvider, type Environment, type ExternalSession } from '@antumi/protocol'
-import { openGuide, openOverview, setSettingsOpen, useCore } from '../core-store'
-import { useWindow } from '../window-store'
+import { useCore } from '../core-store'
+import { openGuide, openOverview, setSettingsOpen, useWindow } from '../window-store'
 import { useExternalSessions } from '../external-sessions'
 import { setLocale } from '../i18n'
 import { DEFAULT_PREFERENCES, usePreferences } from '../preferences'
@@ -157,7 +157,7 @@ describe('SetupGuide', () => {
   })
 
   it('keeps the pet and actions available in settings, without forcing an off pet on', () => {
-    useCore.setState({ settingsOpen: true })
+    useWindow.setState({ settingsOpen: true })
     expect(render()).toContain('打开外部智能体')
     expect(render()).not.toContain('data-test-pet')
     usePreferences.setState({ petLevel: 'medium' })
@@ -182,7 +182,7 @@ describe('SetupGuide', () => {
     openGuide()
     updateSetup({ status: 'paused', agent: 'codex' })
     openSetup()
-    expect(useCore.getState().guideOpen).toBe(false)
+    expect(useWindow.getState().guideOpen).toBe(false)
     expect(usePreferences.getState().setup.agent).toBe('codex')
     expect(render()).toContain('检查使用环境')
   })

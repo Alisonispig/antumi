@@ -3,7 +3,7 @@ import type { SearchCategory } from './search-palette'
 import { mergeCliStatuses } from './agent-cli-state'
 import { getLanguage, t } from './i18n'
 import { accountsSupported, activeAccount, agentDescriptor, forChannels, isHelper, sourceRunStop, usageAccount, type AccountCheckin, type AccountCheckinClaim, type AccountCredits, type AccountKey, type AgentAccount, type AgentAccounts } from '@antumi/protocol'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { create } from 'zustand'
 import {
   RpcError,
@@ -38,10 +38,7 @@ import {
   type SourceInbox,
   type SourceUpdateSummary,
   type SourceWriteback,
-  type SourceUpdateTarget,
   type SourceProblem,
-  type SourceTaskDraft,
-  type TaskSource,
   type Task,
   type Terminal,
   type TerminalCommand,
@@ -56,18 +53,15 @@ import {
   type McpServer,
   type ModelProvider,
   type Conversation,
-  type ConversationConfiguration,
   type ComputerAwakeStatus,
   type ChatSettings,
   type Environment,
   type ScheduledRun,
   type Discussion,
-  type DiscussionFormat,
   type DiscussionPreset,
   type AgentGroup,
   type Squad,
   type SquadRun,
-  type SquadPlanRef,
   type PullRequestLink,
   type PluginInfo,
   type PluginsState,
@@ -79,7 +73,7 @@ import {
   type ConfigTransferPathMapping,
   type ConfigTransferPreview
 } from '@antumi/protocol'
-import { findPluginPage, type PluginPageRef } from './plugin-pages'
+import { findPluginPage } from './plugin-pages'
 import { forgetBadges, receiveBadges, receiveBadgesChange } from './plugin-badges'
 import { PLUGIN_CHECKINS_FEATURE, receivePluginCheckins } from './plugin-checkins'
 import { PLUGIN_QUOTAS_FEATURE, receivePluginQuotas } from './plugin-quotas'
@@ -113,22 +107,16 @@ import { receiveTodos } from './conversation-todos'
 import { isPluginPanel, openUtilityPanel, pluginPanelKind, visibleUtilityPanelOrder, type PluginPanelKind, type UtilityPanelKind, type UtilityPanelsOpen } from './utility-panel-order'
 import { asOffered, closePanelWindow, focusPanelWindow, sendPanelCommand } from './desktop-bridge'
 import type { PanelKind } from '../../shared/panel-window'
-import { exclusivePanels } from './side-panels'
 import { actionableItems, type ActionableItem } from './attention'
 import { overview, type Overview } from './overview'
 import { attentionSummaryMode, fetchAttentionSummaries, replaySummaryChanges, type AttentionSummaryMode } from './attention-summaries'
 import { lastTurnKey, workFailureRecovered } from './pet-dismissed-failures'
-import { closeSaveDiscussionPreset, showError, useWindow, type DraftCarry, type DraftIssue, type WindowState } from './window-store'
-
-export type RoutinesTab = 'routines' | 'schedules'
+import {
+  closeSaveDiscussionPreset, hiddenUtilityPanel, leavePluginPage, openOverview, panelIsOut, selectDiscussion, showError, showTaskChanges,
+  showTerminal, shownUtilityPanel, useWindow, utilityPanels, type DraftCarry, type DraftIssue, type TaskView, type WindowState
+} from './window-store'
 
 export type ConnectionState = 'waiting-for-core' | 'connecting' | 'connected'
-
-// What the right-hand pane shows for the selected task.
-// terminal: a task's agent in a terminal · chat: a task started in the chat view, in its chat
-export type TaskView = 'detail' | 'chat'
-// plugin: a page a plugin ships (pluginPage), full size in the main pane.
-export type Section = 'tasks' | 'conversations' | 'discussions' | 'squads' | 'plugin'
 
 // A sign-in this window started. The flow lives in core and ends if the connection drops.
 export type LoginState = {
@@ -163,10 +151,6 @@ export type CoreState = {
   conversations: Record<string, Conversation>
   // Conversations whose turn finished while the user was elsewhere, until they look.
   unseen: Readonly<Record<string, true>>
-  section: Section
-  selectedConversationId: string | null
-  // The page a new conversation starts from while chats are the default (see ConversationDraft).
-  conversationDraft: boolean
   // Group chats as core keeps them; empty on a core without them.
   agentProfiles: Record<string, AgentProfile>
   agentProfilesUnavailable: boolean
@@ -178,41 +162,15 @@ export type CoreState = {
   // Why core's latest listing of an agent's memory failed, for where it is shown to say and to ask
   // again; gone once one is asked for.
   agentMemoryProblems: Record<string, string>
-  agentProfilesTab: 'profiles' | 'squads' | 'discussions'
   squads: Record<string, Squad>
   squadRuns: Record<string, SquadRun>
-  selectedSquadId: string | null
-  squadDraft: boolean
   discussions: Record<string, Discussion>
   discussionPresets: DiscussionPreset[]
-  selectedDiscussionId: string | null
-  // The plugin page the plugin section shows.
-  pluginPage: PluginPageRef | null
   // The plugins core runs, as it last said; null until it does, or on a core without them.
   plugins: PluginInfo[] | null
   // What core says of them all together; null on a core that does not (feature plugin-state).
   pluginsState: PluginsState | null
-  taskMemberConversationId: string | null
-  selectedId: string | null
-  view: TaskView
-  // The inspector beside a task's terminal or chat, kept open from one task to the next, on the
-  // tab last shown; a chat task's plan tab shows taskInspectorPlan (an item key; null: the newest).
-  inspectorOpen: boolean
-  taskInspectorTab: InspectorTab
-  taskInspectorPlan: string | null
-  // A conversation's, which the user opens, or a plan the agent proposes; on the tab last shown.
-  conversationInspectorOpen: boolean
-  conversationInspectorTab: InspectorTab
-  // The delegation a card's 详情 named, picked out on the inspector's 委派 page; null for none.
-  agentCallFocus: string | null
-  // The plan its plan tab shows, by item key; null for the newest.
-  conversationPlan: string | null
   gitRevision: number
-  inspectorFile: InspectorFile | null
-  // A turn's edit a chat should bring into view; seq tells a repeat of the same one apart.
-  chatReveal: (ChatEdit & { seq: number }) | null
-  // A to-do item or group the inspector asked the chat to locate.
-  chatTodoReveal: (TodoLocateTarget & { seq: number }) | null
   // The hosted browser as core last reported it; null until core says, or on a core without one.
   browser: BrowserStatus | null
   awake: ComputerAwakeStatus | null
@@ -225,29 +183,9 @@ export type CoreState = {
   environmentLoadFailed: boolean
   // Tasks whose start this window is waiting on: their chat shows that it is coming.
   startingTasks: readonly string[]
-  settingsOpen: boolean
-  // Which settings section to show when settings open; null keeps the first.
-  settingsSection: string | null
-  settingsCodingRulesProject: string | null
-  // The source inbox takes the right-hand pane instead of a task.
-  inboxOpen: boolean
-  // The inbox tab last shown, as an inboxKey; the tabs appear once two sources are signed in.
-  inboxTab: string | null
-  // Git keeps its selected checkout while the user navigates.
-  gitPanelOpen: boolean
-  gitMaximized: boolean
-  gitLocation: { project: string; workspace: string } | null
-  // Worktrees open as a page over the current content.
-  worktreesOpen: boolean
-  // And the page of what runs later: its routines, or its reservations (预约).
-  routinesOpen: boolean
-  routinesTab: RoutinesTab
   // The routines as core keeps them, each with how many of its runs the user has yet to look at;
   // empty on a core without them.
   routines: Routine[]
-  overviewOpen: boolean
-  // The getting-started guide stands in the overview's place until anything else is opened.
-  guideOpen: boolean
   attentionSummaryMode: AttentionSummaryMode | null
   attentionSummaryLoading: boolean
   attentionSummaryError: string | null
@@ -269,25 +207,6 @@ export type CoreState = {
   inboxes: Record<string, SourceInbox>
   // Shells in the app's terminal panel, oldest first. The panel only hides them; they keep running.
   terminals: Terminal[]
-  terminalPanelOpen: boolean
-  terminalMaximized: boolean
-  portsPanelOpen: boolean
-  portsMaximized: boolean
-  filesPanelOpen: boolean
-  filesMaximized: boolean
-  // Folders the user picked in the files panel over what they look at, while they still look at it
-  // (the context it was picked in); null to follow it.
-  filesFolders: { scope: FileScope; context: string } | null
-  // The browser panel in the shared utility dock.
-  browserPanelOpen: boolean
-  browserMaximized: boolean
-  // Panels showing in a window of their own, so the dock leaves them out.
-  panelWindows: PanelKind[]
-  // Top to bottom among the utility panels that are open; reopening one moves it to the end.
-  utilityPanelOrder: UtilityPanelKind[]
-  // The plugin panel shown alone in the dock, if one is.
-  pluginPanelMaximized: PluginPanelKind | null
-  activeTerminalId: string | null
   // Commands kept for the terminal panel, oldest first; empty from a core that keeps none.
   terminalCommands: TerminalCommand[]
   // Pages kept for the built-in browser, oldest first; empty from a core that keeps none.
@@ -324,39 +243,18 @@ export const useCore = create<CoreState>()(() => ({
   tasks: {},
   conversations: {},
   unseen: {},
-  section: 'tasks',
-  selectedConversationId: null,
-  conversationDraft: false,
   agentProfiles: {},
   agentProfilesUnavailable: false,
   agentGroups: [],
   agentMemories: {},
   agentMemoryProblems: {},
-  agentProfilesTab: 'profiles',
   squads: {},
   squadRuns: {},
-  selectedSquadId: null,
-  squadDraft: false,
   discussions: {},
   discussionPresets: [],
-  selectedDiscussionId: null,
-  pluginPage: null,
   plugins: null,
   pluginsState: null,
-  taskMemberConversationId: null,
-  selectedId: null,
-  view: 'detail',
-  inspectorOpen: false,
-  taskInspectorTab: 'changes',
-  taskInspectorPlan: null,
-  conversationInspectorOpen: false,
-  conversationInspectorTab: 'changes',
-  agentCallFocus: null,
-  conversationPlan: null,
   gitRevision: 0,
-  inspectorFile: null,
-  chatReveal: null,
-  chatTodoReveal: null,
   browser: null,
   awake: null,
   chatSettings: null,
@@ -365,19 +263,6 @@ export const useCore = create<CoreState>()(() => ({
   environment: null,
   environmentLoadFailed: false,
   startingTasks: [],
-  settingsOpen: false,
-  settingsSection: null,
-  settingsCodingRulesProject: null,
-  inboxOpen: false,
-  inboxTab: null,
-  gitPanelOpen: false,
-  gitMaximized: false,
-  gitLocation: null,
-  worktreesOpen: false,
-  routinesOpen: false,
-  routinesTab: 'routines',
-  overviewOpen: true,
-  guideOpen: false,
   attentionSummaryMode: null,
   attentionSummaryLoading: true,
   attentionSummaryError: null,
@@ -392,19 +277,6 @@ export const useCore = create<CoreState>()(() => ({
   pullRequests: {},
   inboxes: {},
   terminals: [],
-  terminalPanelOpen: false,
-  terminalMaximized: false,
-  portsPanelOpen: false,
-  portsMaximized: false,
-  filesPanelOpen: false,
-  filesMaximized: false,
-  filesFolders: null,
-  browserPanelOpen: false,
-  browserMaximized: false,
-  panelWindows: [],
-  utilityPanelOrder: [],
-  pluginPanelMaximized: null,
-  activeTerminalId: null,
   terminalCommands: [],
   bookmarks: [],
   browserHistoryVersion: 0,
@@ -418,222 +290,63 @@ export const useCore = create<CoreState>()(() => ({
   login: null
 }))
 
-// A page replacing the chat should get the whole workspace. Tools can still be opened there
-// explicitly, for example the terminal while installing an agent from settings.
-function nonChatPage(s: CoreState): string | null {
-  if (s.settingsOpen) return 'settings'
-  if (s.overviewOpen) return 'overview'
-  if (s.inboxOpen) return 'inbox'
-  if (s.worktreesOpen) return 'worktrees'
-  if (s.routinesOpen) return 'routines'
-  if (s.section === 'squads') return 'agents'
-  if (s.section === 'plugin') return 'plugin'
-  if (s.section === 'discussions') return s.selectedDiscussionId ? null : 'discussions'
-  if (s.section === 'conversations') return s.selectedConversationId || s.conversationDraft ? null : 'conversations'
-  return s.selectedId && s.view === 'chat' ? null : s.selectedId ? 'task-detail' : 'tasks'
+const subscribeBoth = (listener: () => void) => {
+  const offWindow = useWindow.subscribe(listener)
+  const offCore = useCore.subscribe(listener)
+  return () => { offWindow(); offCore() }
 }
 
-// One side of the room beside the content at a time: the terminal, ports or files panel, or an inspector.
-useCore.subscribe((next, previous) => {
-  const page = nonChatPage(next)
-  if (page !== null && page !== nonChatPage(previous)) {
-    useCore.setState({ ...utilityPanels(next, [], false), inspectorOpen: false, conversationInspectorOpen: false, chatTodoReveal: null })
-    return
-  }
-  const patch = exclusivePanels(next, previous)
-  if (patch) useCore.setState(patch)
-})
+// What a component derives from what the window shows and what core says together, as the task of the
+// selected id is. The two stores change one after the other, so this reads both when it draws; as
+// with useCore, the selector answers a plain value or something kept in a store.
+export function useWindowAndCore<T>(select: (w: WindowState, s: CoreState) => T): T {
+  return useSyncExternalStore(subscribeBoth, () => select(useWindow.getState(), useCore.getState()), () => select(useWindow.getInitialState(), useCore.getInitialState()))
+}
 
 // A started task opens on its chat until it is closed: that is where the work happens. One under
 // review opens with the inspector showing what the agent changed.
 export function selectTask(id: string | null, view?: TaskView): void {
-  const s = useCore.getState()
-  const task = id ? s.tasks[id] : undefined
+  const { tasks, conversations } = useCore.getState()
+  const task = id ? tasks[id] : undefined
   const origin = task?.sourceInvestigationConversationId
-  if (view !== 'detail' && task?.sourceInvestigationOnly && origin && !s.conversations[origin]?.taskId) {
+  if (view !== 'detail' && task?.sourceInvestigationOnly && origin && !conversations[origin]?.taskId) {
     selectConversation(origin)
     return
   }
-  useCore.setState((s) => {
-    const task = id ? s.tasks[id] : undefined
-    const review = task?.status === 'review'
-    const chat = view ? view === 'chat' && Boolean(task?.conversationId) : task?.conversationId && task.status !== 'done' && task.status !== 'abandoned'
-    return {
-      selectedId: id,
-      // Opening its chat is looking at the reply its row marked as new.
-      ...(chat && task?.conversationId ? { unseen: withoutUnseen(s.unseen, task.conversationId) } : {}),
-      taskMemberConversationId: null,
-      inspectorFile: s.section === 'tasks' && s.selectedId === id ? s.inspectorFile : null,
-      chatTodoReveal: s.section === 'tasks' && s.selectedId === id ? s.chatTodoReveal : null,
-      section: 'tasks',
-      inboxOpen: false,
-      worktreesOpen: false,
-      routinesOpen: false,
-      overviewOpen: false,
-      settingsOpen: false,
-      view: chat ? 'chat' : 'detail',
-      inspectorOpen: review || s.inspectorOpen
-    }
-  })
-}
-
-export function setTaskInspectorTab(tab: InspectorTab): void {
-  useCore.setState({ taskInspectorTab: tab })
-}
-
-export function showTaskChanges(): void {
-  useCore.setState({ inspectorOpen: true, taskInspectorTab: 'changes', inspectorFile: null })
-}
-
-export function showInspectorFile(kind: InspectorFile['kind'], id: string, project: string, file: string, edit: ChatEdit | null = null): void {
-  useCore.setState((s) => ({
-    inspectorFile: { kind, id, project, file, revision: (s.inspectorFile?.revision ?? 0) + 1, edit },
-    ...(kind === 'task'
-      ? { inspectorOpen: true, taskInspectorTab: 'changes' as const }
-      : { conversationInspectorOpen: true, conversationInspectorTab: 'changes' as const })
+  const review = task?.status === 'review'
+  const chat = view ? view === 'chat' && Boolean(task?.conversationId) : task?.conversationId && task.status !== 'done' && task.status !== 'abandoned'
+  useWindow.setState((w) => ({
+    selectedId: id,
+    taskMemberConversationId: null,
+    inspectorFile: w.section === 'tasks' && w.selectedId === id ? w.inspectorFile : null,
+    chatTodoReveal: w.section === 'tasks' && w.selectedId === id ? w.chatTodoReveal : null,
+    section: 'tasks',
+    inboxOpen: false,
+    worktreesOpen: false,
+    routinesOpen: false,
+    overviewOpen: false,
+    settingsOpen: false,
+    view: chat ? 'chat' : 'detail',
+    inspectorOpen: review || w.inspectorOpen
   }))
-}
-
-export function revealChatEdit(edit: ChatEdit): void {
-  useCore.setState((s) => ({ chatReveal: { ...edit, seq: (s.chatReveal?.seq ?? 0) + 1 } }))
+  // Opening its chat is looking at the reply its row marked as new.
+  if (chat && task?.conversationId) clearUnseen(task.conversationId)
 }
 
 export function revealChatTodo(target: TodoLocateTarget): void {
-  useCore.setState((s) => ({
-    chatTodoReveal: { ...target, seq: (s.chatTodoReveal?.seq ?? 0) + 1 },
+  const { tasks } = useCore.getState()
+  useWindow.setState((w) => ({
+    chatTodoReveal: { ...target, seq: (w.chatTodoReveal?.seq ?? 0) + 1 },
     // In a task's squad member view, return to the leader chat that owns the inspector's to-dos.
-    ...(s.section === 'tasks' && s.selectedId && s.tasks[s.selectedId]?.conversationId === target.conversationId && s.taskMemberConversationId
+    ...(w.section === 'tasks' && w.selectedId && tasks[w.selectedId]?.conversationId === target.conversationId && w.taskMemberConversationId
       ? { taskMemberConversationId: null } : {})
   }))
-}
-
-export function clearChatTodoReveal(seq: number): void {
-  useCore.setState((s) => (s.chatTodoReveal?.seq === seq ? { chatTodoReveal: null } : {}))
-}
-
-export function clearInspectorFile(): void {
-  useCore.setState({ inspectorFile: null })
-}
-
-// One of a chat task's plans by item key, or null for its newest.
-export function showTaskPlan(key: string | null): void {
-  useCore.setState({ inspectorOpen: true, taskInspectorTab: 'plan', taskInspectorPlan: key })
 }
 
 // Older cores list only free conversations, so a task's view may still need its summary.
 export async function loadConversation(id: string): Promise<void> {
   const conversation = await perform((rpc) => rpc.call('conversations.get', { id }))
   if (conversation) useCore.setState((s) => ({ conversations: { ...s.conversations, [conversation.id]: conversation } }))
-}
-
-export function setInspectorOpen(open: boolean): void {
-  useCore.setState({ inspectorOpen: open })
-}
-
-export function setConversationInspectorOpen(open: boolean): void {
-  useCore.setState({ conversationInspectorOpen: open })
-}
-
-export function setConversationInspectorTab(tab: InspectorTab): void {
-  useCore.setState({ conversationInspectorTab: tab })
-}
-
-export function showConversationChanges(): void {
-  useCore.setState({ conversationInspectorOpen: true, conversationInspectorTab: 'changes', inspectorFile: null })
-}
-
-// One of the conversation's plans by item key, or null for its newest.
-export function showConversationPlan(key: string | null): void {
-  useCore.setState({ conversationInspectorOpen: true, conversationInspectorTab: 'plan', conversationPlan: key })
-}
-
-export function showConversationRules(): void {
-  useCore.setState({ conversationInspectorOpen: true, conversationInspectorTab: 'rules' })
-}
-
-export function showTaskRules(): void {
-  useCore.setState({ inspectorOpen: true, taskInspectorTab: 'rules' })
-}
-
-export function openCodingRulesSettings(): void {
-  setSettingsOpen(true, 'coding-rules')
-}
-
-export function openProjectCodingRules(projectPath: string): void {
-  setSettingsOpen(true, 'coding-rules', projectPath)
-}
-
-export function showSourceUpdates(target: SourceUpdateTarget): void {
-  useCore.setState(target.kind === 'task'
-    ? { inspectorOpen: true, taskInspectorTab: 'source' }
-    : { conversationInspectorOpen: true, conversationInspectorTab: 'source' })
-}
-
-type UtilityPanelState = Pick<CoreState, 'utilityPanelOrder' | 'pluginPanelMaximized' | 'browserPanelOpen' | 'terminalPanelOpen' | 'portsPanelOpen' | 'filesPanelOpen' | 'browserMaximized' | 'terminalMaximized' | 'portsMaximized' | 'filesMaximized' | 'gitPanelOpen' | 'gitMaximized'>
-
-// The browser, terminal and ports panels as the dock's order says, which is what decides: those in
-// it are open, and a maximized one stays so only while it is, and only if asked to.
-function utilityPanels(s: CoreState, order: UtilityPanelKind[], keepMaximized: boolean): UtilityPanelState {
-  const open = (panel: UtilityPanelKind) => order.includes(panel)
-  return {
-    utilityPanelOrder: order,
-    pluginPanelMaximized: keepMaximized && s.pluginPanelMaximized !== null && open(s.pluginPanelMaximized) ? s.pluginPanelMaximized : null,
-    browserPanelOpen: open('browser'),
-    terminalPanelOpen: open('terminal'),
-    portsPanelOpen: open('ports'),
-    filesPanelOpen: open('files'),
-    gitPanelOpen: open('git'),
-    browserMaximized: keepMaximized && s.browserMaximized && open('browser'),
-    terminalMaximized: keepMaximized && s.terminalMaximized && open('terminal'),
-    portsMaximized: keepMaximized && s.portsMaximized && open('ports'),
-    filesMaximized: keepMaximized && s.filesMaximized && open('files'),
-    gitMaximized: keepMaximized && s.gitMaximized && open('git')
-  }
-}
-
-function openPanels(s: CoreState): UtilityPanelsOpen {
-  return { browser: s.browserPanelOpen, terminal: s.terminalPanelOpen, ports: s.portsPanelOpen, files: s.filesPanelOpen, git: s.gitPanelOpen }
-}
-
-export function maximizedUtilityPanel(s: CoreState): UtilityPanelKind | undefined {
-  return s.pluginPanelMaximized && s.utilityPanelOrder.includes(s.pluginPanelMaximized)
-    ? s.pluginPanelMaximized
-    : s.browserPanelOpen && s.browserMaximized
-    ? 'browser'
-    : s.terminalPanelOpen && s.terminalMaximized
-      ? 'terminal'
-      : s.portsPanelOpen && s.portsMaximized
-        ? 'ports'
-        : s.filesPanelOpen && s.filesMaximized
-          ? 'files'
-          : s.gitPanelOpen && s.gitMaximized
-            ? 'git'
-            : undefined
-}
-
-// One panel brought up: below what is open, the top one going past two, and no other left
-// maximized over it. Nothing changes for one already up.
-export function shownUtilityPanel(s: CoreState, panel: UtilityPanelKind): Partial<UtilityPanelState> {
-  if (isPluginPanel(panel) ? s.utilityPanelOrder.includes(panel) : openPanels(s)[panel]) return {}
-  return utilityPanels(s, openUtilityPanel(s.utilityPanelOrder, openPanels(s), panel), false)
-}
-
-export function hiddenUtilityPanel(s: CoreState, panel: UtilityPanelKind): UtilityPanelState {
-  return utilityPanels(s, visibleUtilityPanelOrder(s.utilityPanelOrder, openPanels(s)).filter((each) => each !== panel), true)
-}
-
-function panelIsOut(kind: PanelKind): boolean {
-  return useCore.getState().panelWindows.includes(kind)
-}
-
-// Opens the browser panel on a conversation's tab: the one it has, or the one about to appear.
-export function showBrowserPanel(conversationId: string | null): void {
-  if (panelIsOut('browser')) {
-    focusPanelWindow('browser')
-    if (conversationId) sendPanelCommand('browser', { type: 'focus-conversation', conversationId })
-    return
-  }
-  useCore.setState((s) => shownUtilityPanel(s, 'browser'))
 }
 
 // Opens the browser panel on one tab, from the page's card in the chat.
@@ -643,20 +356,20 @@ export function showBrowserTab(tabId: string, scope?: string): void {
     sendPanelCommand('browser', { type: 'focus-tab', tabId })
     return
   }
-  useCore.setState((s) => shownUtilityPanel(s, 'browser'))
+  useWindow.setState((w) => shownUtilityPanel(w, 'browser'))
   focusBrowserTab(tabId, scope)
 }
 
 // A new terminal starts in the folder of whatever the user is looking at: a task's worktree, a
 // conversation's project. Core falls back to home.
-function contextFolder(s: CoreState): string | undefined {
-  if (s.section === 'plugin') return undefined
-  if (s.section === 'discussions') return (s.selectedDiscussionId ? s.discussions[s.selectedDiscussionId] : undefined)?.projectPaths[0]
-  if (s.section === 'conversations') {
-    const conversation = s.selectedConversationId ? s.conversations[s.selectedConversationId] : undefined
+function contextFolder(w: WindowState, s: CoreState): string | undefined {
+  if (w.section === 'plugin') return undefined
+  if (w.section === 'discussions') return (w.selectedDiscussionId ? s.discussions[w.selectedDiscussionId] : undefined)?.projectPaths[0]
+  if (w.section === 'conversations') {
+    const conversation = w.selectedConversationId ? s.conversations[w.selectedConversationId] : undefined
     return conversation && !conversation.managedWorkspace ? conversation.workspacePath : undefined
   }
-  const repo = (s.selectedId ? s.tasks[s.selectedId] : undefined)?.repos[0]
+  const repo = (w.selectedId ? s.tasks[w.selectedId] : undefined)?.repos[0]
   return repo ? repo.worktreePath ?? repo.path : undefined
 }
 
@@ -665,7 +378,7 @@ function activeAmong(id: string | null, terminals: readonly Terminal[]): string 
   return terminals.some((terminal) => terminal.id === id) ? id : terminals.at(-1)?.id ?? null
 }
 
-export async function openTerminal(cwd = contextFolder(useCore.getState())): Promise<Terminal | null> {
+export async function openTerminal(cwd = contextFolder(useWindow.getState(), useCore.getState())): Promise<Terminal | null> {
   const colorPrompt = useCore.getState().rpc?.features.includes('terminal-color-prompt') ? { colorPrompt: usePreferences.getState().colorPrompt } : {}
   const terminal = await perform((rpc) => rpc.call('terminals.open', { cwd, ...colorPrompt }))
   if (terminal) showTerminalOf(terminal)
@@ -718,20 +431,6 @@ export function stopTerminals(terminals: readonly Terminal[]): void {
   }
 }
 
-export function selectTerminal(id: string): void {
-  useCore.setState({ activeTerminalId: id })
-}
-
-// Brings up the panel on one terminal, as an agent's tool card does for the command it started.
-export function showTerminal(id: string): void {
-  if (panelIsOut('terminal')) {
-    focusPanelWindow('terminal')
-    sendPanelCommand('terminal', { type: 'select-terminal', id })
-    return
-  }
-  useCore.setState((s) => ({ activeTerminalId: id, ...shownUtilityPanel(s, 'terminal') }))
-}
-
 // Opening the panel with nothing in it starts a shell right away. A panel in its own window is
 // closed instead, and the shell keeps running.
 export async function toggleTerminalPanel(): Promise<void> {
@@ -739,28 +438,9 @@ export async function toggleTerminalPanel(): Promise<void> {
     closePanelWindow('terminal')
     return
   }
-  const { terminalPanelOpen, terminals } = useCore.getState()
-  const open = !terminalPanelOpen
-  useCore.setState((s) => (open ? shownUtilityPanel(s, 'terminal') : hiddenUtilityPanel(s, 'terminal')))
-  if (open && terminals.length === 0) await openTerminal()
-}
-
-// A plugin's panel (a view with slot 'panel'): open or put away, as a built-in one is.
-export function togglePluginPanel(plugin: string, view: string): void {
-  const kind = pluginPanelKind(plugin, view)
-  useCore.setState((s) => (s.utilityPanelOrder.includes(kind) ? hiddenUtilityPanel(s, kind) : shownUtilityPanel(s, kind)))
-}
-
-export function setPluginPanelMaximized(kind: PluginPanelKind, maximized: boolean): void {
-  useCore.setState((s) => (maximized && s.utilityPanelOrder.includes(kind) ? { pluginPanelMaximized: kind } : s.pluginPanelMaximized === kind ? { pluginPanelMaximized: null } : {}))
-}
-
-export function togglePortsPanel(): void {
-  useCore.setState((s) => (s.portsPanelOpen ? hiddenUtilityPanel(s, 'ports') : shownUtilityPanel(s, 'ports')))
-}
-
-export function setPortsMaximized(maximized: boolean): void {
-  useCore.setState({ portsMaximized: maximized, ...(maximized ? { gitMaximized: false, terminalMaximized: false, browserMaximized: false, filesMaximized: false } : {}) })
+  const open = !useWindow.getState().terminalPanelOpen
+  useWindow.setState((w) => (open ? shownUtilityPanel(w, 'terminal') : hiddenUtilityPanel(w, 'terminal')))
+  if (open && useCore.getState().terminals.length === 0) await openTerminal()
 }
 
 // The list updates when core says so, through terminalCommands.changed.
@@ -841,64 +521,36 @@ export function readNativeCodingRuleFile(
   }))
 }
 
-export function setTerminalMaximized(maximized: boolean): void {
-  useCore.setState({ terminalMaximized: maximized, ...(maximized ? { gitMaximized: false, browserMaximized: false, portsMaximized: false, filesMaximized: false } : {}) })
-}
-
-export function toggleBrowserPanel(): void {
-  if (panelIsOut('browser')) {
-    closePanelWindow('browser')
-    return
-  }
-  useCore.setState((s) => (s.browserPanelOpen ? hiddenUtilityPanel(s, 'browser') : shownUtilityPanel(s, 'browser')))
-}
-
-export function setBrowserMaximized(maximized: boolean): void {
-  useCore.setState({ browserMaximized: maximized, ...(maximized ? { gitMaximized: false, terminalMaximized: false, portsMaximized: false, filesMaximized: false } : {}) })
-}
-
-export function setFilesMaximized(maximized: boolean): void {
-  useCore.setState({ filesMaximized: maximized, ...(maximized ? { gitMaximized: false, terminalMaximized: false, portsMaximized: false, browserMaximized: false } : {}) })
-}
-
-export function toggleFilesPanel(): void {
-  if (panelIsOut('files')) {
-    closePanelWindow('files')
-    return
-  }
-  useCore.setState((s) => (s.filesPanelOpen ? hiddenUtilityPanel(s, 'files') : shownUtilityPanel(s, 'files')))
-}
-
 // What the user is looking at, which the files panel follows: a key that changes when they look
 // elsewhere, and the folders it has, null where it has none (a page, or nothing selected).
-export function filesContext(s: CoreState): { key: string; scope: FileScope | null } {
-  if (s.settingsOpen || s.overviewOpen || s.inboxOpen || s.worktreesOpen || s.routinesOpen || s.section === 'plugin') return { key: 'page', scope: null }
-  if (s.section === 'discussions') {
-    const discussion = s.selectedDiscussionId ? s.discussions[s.selectedDiscussionId] : undefined
-    return { key: `discussion:${s.selectedDiscussionId ?? ''}`, scope: discussion?.projectPaths.length ? { conversationId: null, roots: discussion.projectPaths } : null }
+export function filesContext(w: WindowState, s: Pick<CoreState, 'tasks' | 'conversations' | 'discussions'>): { key: string; scope: FileScope | null } {
+  if (w.settingsOpen || w.overviewOpen || w.inboxOpen || w.worktreesOpen || w.routinesOpen || w.section === 'plugin') return { key: 'page', scope: null }
+  if (w.section === 'discussions') {
+    const discussion = w.selectedDiscussionId ? s.discussions[w.selectedDiscussionId] : undefined
+    return { key: `discussion:${w.selectedDiscussionId ?? ''}`, scope: discussion?.projectPaths.length ? { conversationId: null, roots: discussion.projectPaths } : null }
   }
-  if (s.section === 'conversations') {
-    const conversation = s.selectedConversationId ? s.conversations[s.selectedConversationId] : undefined
-    return { key: `conversation:${s.selectedConversationId ?? ''}`, scope: conversation ? { conversationId: conversation.id, roots: conversation.projectPaths } : null }
+  if (w.section === 'conversations') {
+    const conversation = w.selectedConversationId ? s.conversations[w.selectedConversationId] : undefined
+    return { key: `conversation:${w.selectedConversationId ?? ''}`, scope: conversation ? { conversationId: conversation.id, roots: conversation.projectPaths } : null }
   }
-  const task = s.selectedId ? s.tasks[s.selectedId] : undefined
+  const task = w.selectedId ? s.tasks[w.selectedId] : undefined
   const conversation = task?.conversationId ? s.conversations[task.conversationId] : undefined
   const scope: FileScope | null = conversation ? { conversationId: conversation.id, roots: conversation.projectPaths }
     : task?.repos.length ? { conversationId: null, roots: task.repos.map((repo) => repo.worktreePath ?? repo.path) } : null
-  return { key: `task:${s.selectedId ?? ''}`, scope }
+  return { key: `task:${w.selectedId ?? ''}`, scope }
 }
 
 // The folders the files panel shows: the ones the user picked while they look at the same thing,
 // else those of what they look at.
-export function filesScope(s: CoreState): FileScope | null {
-  const context = filesContext(s)
-  return s.filesFolders?.context === context.key ? s.filesFolders.scope : context.scope
+export function filesScope(w: WindowState, s: Pick<CoreState, 'tasks' | 'conversations' | 'discussions'>): FileScope | null {
+  const context = filesContext(w, s)
+  return w.filesFolders?.context === context.key ? w.filesFolders.scope : context.scope
 }
 
 // A scope as two plain values, so components re-render only when it changes.
-function useScope(select: (s: CoreState) => FileScope | null): FileScope | null {
-  const conversationId = useCore((s) => select(s)?.conversationId ?? null)
-  const roots = useCore((s) => select(s)?.roots.join('\0') ?? null)
+function useScope(select: (w: WindowState, s: CoreState) => FileScope | null): FileScope | null {
+  const conversationId = useWindowAndCore((w, s) => select(w, s)?.conversationId ?? null)
+  const roots = useWindowAndCore((w, s) => select(w, s)?.roots.join('\0') ?? null)
   return useMemo(() => roots === null ? null : { conversationId, roots: roots ? roots.split('\0') : [] }, [conversationId, roots])
 }
 
@@ -907,7 +559,7 @@ export function useFilesScope(): FileScope | null {
 }
 
 export function useFilesContextScope(): FileScope | null {
-  return useScope((s) => filesContext(s).scope)
+  return useScope((w, s) => filesContext(w, s).scope)
 }
 
 // Opens the files panel, on `scope` when given (null: follow what the user looks at).
@@ -917,29 +569,29 @@ export function showFilesPanel(scope?: FileScope | null): void {
     sendPanelCommand('files', scope === undefined ? { type: 'show-files' } : { type: 'show-files', scope: scope && { conversationId: scope.conversationId, roots: [...scope.roots] } })
     return
   }
-  useCore.setState((s) => {
-    const context = filesContext(s)
+  const s = useCore.getState()
+  useWindow.setState((w) => {
+    const context = filesContext(w, s)
     const follows = scope === undefined ? {} : {
       filesFolders: scope && (!context.scope || fileScopeKey(scope) !== fileScopeKey(context.scope)) ? { scope, context: context.key } : null
     }
-    return { ...follows, ...shownUtilityPanel(s, 'files') }
+    return { ...follows, ...shownUtilityPanel(w, 'files') }
   })
 }
 
 export function selectConversation(id: string | null): void {
-  const s = useCore.getState()
-  const conversation = id ? s.conversations[id] : undefined
-  if (conversation?.taskId && s.tasks[conversation.taskId]?.sourceInvestigationConversationId === id) {
+  const { tasks, conversations } = useCore.getState()
+  const conversation = id ? conversations[id] : undefined
+  if (conversation?.taskId && tasks[conversation.taskId]?.sourceInvestigationConversationId === id) {
     selectTask(conversation.taskId, 'chat')
     return
   }
-  const current = s.section === 'conversations' ? s.selectedConversationId : null
-  setSplitPanes(panesAfterSelect(savedPanes(), current, id))
-  useCore.setState((s) => {
-    const { [id ?? '']: _seen, ...unseen } = s.unseen
-    return { selectedConversationId: id, section: 'conversations', inspectorFile: s.section === 'conversations' && s.selectedConversationId === id ? s.inspectorFile : null, chatTodoReveal: s.section === 'conversations' && s.selectedConversationId === id ? s.chatTodoReveal : null, settingsOpen: false, worktreesOpen: false, routinesOpen: false, overviewOpen: false, inboxOpen: false, conversationDraft: false, unseen }
-  })
-  if (id) markRoutineRunSeen(id)
+  const { section, selectedConversationId } = useWindow.getState()
+  setSplitPanes(panesAfterSelect(savedPanes(), section === 'conversations' ? selectedConversationId : null, id))
+  useWindow.setState((w) => ({ selectedConversationId: id, section: 'conversations', inspectorFile: w.section === 'conversations' && w.selectedConversationId === id ? w.inspectorFile : null, chatTodoReveal: w.section === 'conversations' && w.selectedConversationId === id ? w.chatTodoReveal : null, settingsOpen: false, worktreesOpen: false, routinesOpen: false, overviewOpen: false, inboxOpen: false, conversationDraft: false }))
+  if (!id) return
+  clearUnseen(id)
+  markRoutineRunSeen(id)
 }
 
 function savedPanes(): SplitPanes | null {
@@ -954,20 +606,20 @@ function setSplitPanes(panes: SplitPanes | null): void {
 // The two conversations side by side while one of them is in front; otherwise null.
 export function useSplitPanes(): SplitPanes | null {
   const saved = usePreferences((p) => p.splitPanes)
-  const current = useCore((s) => (s.section === 'conversations' ? s.selectedConversationId : null))
+  const current = useWindow((w) => (w.section === 'conversations' ? w.selectedConversationId : null))
   const exists = useCore((s) => saved.every((id) => s.conversations[id]))
   const panes = useMemo(() => splitPanesOf(saved), [saved, getLanguage()])
   return exists ? shownPanes(panes, current) : null
 }
 
-function visiblePanes(s: CoreState): SplitPanes | null {
-  return s.section === 'conversations' ? shownPanes(savedPanes(), s.selectedConversationId) : null
+function visiblePanes(w: WindowState): SplitPanes | null {
+  return w.section === 'conversations' ? shownPanes(savedPanes(), w.selectedConversationId) : null
 }
 
 // Opens a conversation beside the one in front, which stays where it is; the new one comes forward.
 export function openBeside(id: string): void {
-  const s = useCore.getState()
-  const current = s.section === 'conversations' ? s.selectedConversationId : null
+  const w = useWindow.getState()
+  const current = w.section === 'conversations' ? w.selectedConversationId : null
   const panes = panesBeside(savedPanes(), current, id)
   if (!panes) return
   setSplitPanes(panes)
@@ -976,7 +628,7 @@ export function openBeside(id: string): void {
 
 // Closing one column leaves the other on its own, remembered for ⌘\ to bring the pair back.
 export function closeSplitPane(id: string): void {
-  const panes = visiblePanes(useCore.getState())
+  const panes = visiblePanes(useWindow.getState())
   if (!panes) return
   usePreferences.setState({ splitPanes: [], splitLast: [...panes] })
   selectConversation(closePane(panes, id))
@@ -984,21 +636,21 @@ export function closeSplitPane(id: string): void {
 
 // ⌘\: two side by side become the one in front; one becomes a pair again with its last partner.
 export function toggleSplit(): void {
-  const s = useCore.getState()
-  const panes = visiblePanes(s)
-  const current = s.section === 'conversations' ? s.selectedConversationId : null
+  const w = useWindow.getState()
+  const panes = visiblePanes(w)
+  const current = w.section === 'conversations' ? w.selectedConversationId : null
   if (panes && current) {
     closeSplitPane(panes[0] === current ? panes[1] : panes[0])
     return
   }
   if (!current) return
-  const restored = restorePanes(current, usePreferences.getState().splitLast, s.conversations)
+  const restored = restorePanes(current, usePreferences.getState().splitLast, useCore.getState().conversations)
   if (restored) setSplitPanes(restored)
 }
 
 // ⌘1 / ⌘2: the column to bring to the front, its input taking the keyboard.
 export function focusSplitPane(index: 0 | 1): boolean {
-  const panes = visiblePanes(useCore.getState())
+  const panes = visiblePanes(useWindow.getState())
   if (!panes) return false
   selectConversation(panes[index])
   focusPaneInput(index)
@@ -1028,15 +680,13 @@ export function markRoutineRunSeen(conversationId: string): void {
 // Conversations currently open in front of the user inside the main window (including split panes
 // and an active task's chat or inspected squad member chat). Empty while a full-pane view covers them.
 export function visibleConversationIds(
-  s: Pick<
-    CoreState,
+  w: Pick<
+    WindowState,
     | 'section'
     | 'selectedConversationId'
     | 'selectedId'
     | 'view'
     | 'taskMemberConversationId'
-    | 'tasks'
-    | 'conversations'
     | 'settingsOpen'
     | 'worktreesOpen'
     | 'routinesOpen'
@@ -1044,25 +694,26 @@ export function visibleConversationIds(
     | 'inboxOpen'
     | 'conversationDraft'
   >,
+  s: Pick<CoreState, 'tasks' | 'conversations'>,
   splitPanes?: readonly string[]
 ): ReadonlySet<string> {
   const ids = new Set<string>()
-  if (s.settingsOpen || s.worktreesOpen || s.routinesOpen || s.overviewOpen || s.inboxOpen) return ids
-  if (s.section === 'conversations') {
-    if (s.conversationDraft) return ids
-    if (s.selectedConversationId) ids.add(s.selectedConversationId)
-    const panes = shownPanes(splitPanes !== undefined ? splitPanesOf(splitPanes) : savedPanes(), s.selectedConversationId)
+  if (w.settingsOpen || w.worktreesOpen || w.routinesOpen || w.overviewOpen || w.inboxOpen) return ids
+  if (w.section === 'conversations') {
+    if (w.conversationDraft) return ids
+    if (w.selectedConversationId) ids.add(w.selectedConversationId)
+    const panes = shownPanes(splitPanes !== undefined ? splitPanesOf(splitPanes) : savedPanes(), w.selectedConversationId)
     if (panes) {
       for (const id of panes) if (s.conversations[id]) ids.add(id)
     }
-  } else if (s.section === 'tasks' && s.view === 'chat' && s.selectedId !== null) {
-    const task = s.tasks[s.selectedId]
-    if (s.taskMemberConversationId) {
-      if (s.conversations[s.taskMemberConversationId]) ids.add(s.taskMemberConversationId)
+  } else if (w.section === 'tasks' && w.view === 'chat' && w.selectedId !== null) {
+    const task = s.tasks[w.selectedId]
+    if (w.taskMemberConversationId) {
+      if (s.conversations[w.taskMemberConversationId]) ids.add(w.taskMemberConversationId)
     } else if (task?.conversationId) {
       ids.add(task.conversationId)
     } else {
-      const owned = Object.values(s.conversations).find((c) => c.taskId === s.selectedId && !isHelper(c))
+      const owned = Object.values(s.conversations).find((c) => c.taskId === w.selectedId && !isHelper(c))
       if (owned) ids.add(owned.id)
     }
   }
@@ -1071,11 +722,11 @@ export function visibleConversationIds(
 
 // A turn that was going and is now over, in a conversation the user is not looking at. A
 // routine's conversation is left out: core keeps whether its run was looked at.
-function finishedUnseen(s: CoreState, previous: Conversation | undefined, next: Conversation): boolean {
+function finishedUnseen(w: WindowState, s: CoreState, previous: Conversation | undefined, next: Conversation): boolean {
   if (next.delegation?.open || isHelper(next) || next.routineId || next.discussionId || next.squadRunId || next.parentConversationId) return false
   // Both columns of a split are in view: neither one finishing is news. Nor is a task's chat open.
-  const looking = s.section === 'conversations' && (s.selectedConversationId === next.id || Boolean(visiblePanes(s)?.includes(next.id)))
-    || s.section === 'tasks' && s.view === 'chat' && s.selectedId !== null && s.tasks[s.selectedId]?.conversationId === next.id
+  const looking = w.section === 'conversations' && (w.selectedConversationId === next.id || Boolean(visiblePanes(w)?.includes(next.id)))
+    || w.section === 'tasks' && w.view === 'chat' && w.selectedId !== null && s.tasks[w.selectedId]?.conversationId === next.id
   return previous !== undefined && conversationFinished(previous, next) && !looking
 }
 
@@ -1083,8 +734,7 @@ function finishedUnseen(s: CoreState, previous: Conversation | undefined, next: 
 // `issue`: the inbox issue the conversation is opened to look into.
 export function openConversationDraft(projects?: readonly string[], issue: DraftIssue | null = null, from: WindowState['conversationDraftFrom'] = null, profileId: string | null = null, carry: DraftCarry | null = null): void {
   const profile = reusableAgentProfile(useCore.getState().agentProfiles, profileId ?? from?.configuration.profileId, from?.configuration.agent)
-  useWindow.setState({ conversationDraftMode: 'single', conversationDraftCarry: carry, conversationDraftProjects: projects ? { paths: [...projects] } : null, conversationDraftIssue: issue, conversationDraftFrom: from, discussionDraftFrom: null, discussionDraftPreset: null, draftProfileId: profile?.id ?? null })
-  useCore.setState({ selectedConversationId: null, section: 'conversations', conversationDraft: true, ...PAGES_CLOSED })
+  useWindow.setState({ selectedConversationId: null, section: 'conversations', settingsOpen: false, worktreesOpen: false, routinesOpen: false, overviewOpen: false, inboxOpen: false, conversationDraft: true, conversationDraftMode: 'single', conversationDraftCarry: carry, conversationDraftProjects: projects ? { paths: [...projects] } : null, conversationDraftIssue: issue, conversationDraftFrom: from, discussionDraftFrom: null, discussionDraftPreset: null, draftProfileId: profile?.id ?? null })
 }
 
 export function reusableAgentProfile(profiles: Readonly<Record<string, AgentProfile>>, profileId: string | null | undefined, agent?: AgentKind): AgentProfile | null {
@@ -1102,41 +752,17 @@ export function useSourceInvestigateSupported(): boolean {
   return useCore((state) => state.rpc?.features.includes('source-investigate') ?? false)
 }
 
-export function closeConversationDraft(): void {
-  openOverview()
-}
-
-const PAGES_CLOSED = { settingsOpen: false, worktreesOpen: false, routinesOpen: false, overviewOpen: false, inboxOpen: false } as const
-
-export function selectSquad(id: string | null, draft = false): void {
-  useCore.setState({ section: 'squads', agentProfilesTab: 'squads', selectedSquadId: id, squadDraft: draft, ...PAGES_CLOSED })
-}
-
-export function openDiscussionPresets(): void {
-  useCore.setState({ section: 'squads', agentProfilesTab: 'discussions', selectedSquadId: null, squadDraft: false, ...PAGES_CLOSED })
-}
-
-// A plugin's page, full size in the main pane. Whatever else is selected stays so, for leaving it.
-export function openPluginPage(plugin: string, page: string): void {
-  useCore.setState({ section: 'plugin', pluginPage: { plugin, page }, ...PAGES_CLOSED })
-}
-
-// Back to the conversations, as they were before the page opened.
-export function leavePluginPage(): void {
-  useCore.setState((s) => s.section === 'plugin' ? { section: 'conversations', pluginPage: null } : { pluginPage: null })
-}
-
 // The plugins as core says they are now; a page whose plugin was disabled or removed, or no longer
 // ships it, closes.
 export function receivePlugins(plugins: PluginInfo[]): void {
   forgetPluginPageFiles()
-  // A plugin's panel goes with its view: disabled, removed, or no longer declared.
-  useCore.setState((s) => {
-    const order = withoutGonePluginPanels(s.utilityPanelOrder, plugins)
-    return order.length === s.utilityPanelOrder.length ? { plugins } : { plugins, ...utilityPanels(s, order, true) }
-  })
-  const { pluginPage } = useCore.getState()
+  // A plugin's panel goes with its view: disabled, removed, or no longer declared. The window lets go
+  // of it before the plugin leaves the list, so nothing is shown whose plugin is not there.
+  const { utilityPanelOrder, pluginPage } = useWindow.getState()
+  const order = withoutGonePluginPanels(utilityPanelOrder, plugins)
+  if (order.length !== utilityPanelOrder.length) useWindow.setState((w) => utilityPanels(w, order, true))
   if (pluginPage && !findPluginPage(plugins, pluginPage)) leavePluginPage()
+  useCore.setState({ plugins })
   // The themes and palettes they ship, which this window holds rather than core.
   void syncPluginLooks(plugins, useCore.getState().rpc)
 }
@@ -1153,29 +779,6 @@ export function usePluginPagesSupported(): boolean {
 
 export function useSquadsSupported(): boolean {
   return useCore((state) => state.rpc?.features.includes('squads') ?? false)
-}
-
-export function selectDiscussion(id: string | null): void {
-  useCore.setState({ selectedDiscussionId: id, section: 'discussions', conversationDraft: false, ...PAGES_CLOSED })
-}
-
-// The new page set to a group chat on `text`, with the members and projects of `from`, in `format`
-// where one is asked for: going on from what a group chat produced.
-export function openDiscussionDraftWith(from: Discussion, text: string, format?: DiscussionFormat): void {
-  openDiscussionDraft(from)
-  useWindow.setState({ conversationDraftCarry: { text, projects: [...from.projectPaths], agent: null, model: null, ...(format ? { format } : {}) } })
-}
-
-// The new page, set to a group chat. from: a group whose members, projects and options it starts with.
-export function openDiscussionDraft(from?: Discussion): void {
-  useWindow.setState({ conversationDraftMode: 'group', conversationDraftCarry: null, conversationDraftProjects: null, conversationDraftIssue: null, conversationDraftFrom: null, discussionDraftFrom: from ? { discussion: from } : null, discussionDraftPreset: null, draftProfileId: null })
-  useCore.setState({ selectedConversationId: null, selectedDiscussionId: null, section: 'conversations', conversationDraft: true, ...PAGES_CLOSED })
-}
-
-// Opens a fresh group chat draft prefilled from a saved config. Topic and projects stay per-session.
-export function openDiscussionDraftPreset(preset: DiscussionPreset): void {
-  useWindow.setState({ conversationDraftMode: 'group', conversationDraftCarry: null, conversationDraftProjects: null, conversationDraftIssue: null, conversationDraftFrom: null, discussionDraftFrom: null, discussionDraftPreset: { key: crypto.randomUUID(), preset }, draftProfileId: null })
-  useCore.setState({ selectedConversationId: null, selectedDiscussionId: null, section: 'conversations', conversationDraft: true, ...PAGES_CLOSED })
 }
 
 // Whether core runs group chats (discussions.*).
@@ -1324,36 +927,31 @@ export function useDiscussionTopicsSupported(): boolean {
 // conversation, so the inbox belongs to neither. The sidebar entry shows a failure in place of the
 // count, so opening it then shows that failure.
 export function setInboxOpen(open: boolean): void {
-  useCore.setState((s) => open
-    ? {
-        inboxOpen: true,
-        inboxTab: activeInboxes(s.sources, s.inboxes).find((entry) => entry.inbox.problem)?.key ?? s.inboxTab,
-        section: 'tasks',
-        selectedId: null,
-        selectedConversationId: null,
-        conversationDraft: false,
-        settingsOpen: false,
-        worktreesOpen: false,
-        routinesOpen: false,
-        overviewOpen: false
-      }
-    : OVERVIEW)
-}
-
-export function setInboxTab(key: string): void {
-  useCore.setState({ inboxTab: key })
+  if (!open) return openOverview()
+  const { sources, inboxes } = useCore.getState()
+  useWindow.setState((w) => ({
+    inboxOpen: true,
+    inboxTab: activeInboxes(sources, inboxes).find((entry) => entry.inbox.problem)?.key ?? w.inboxTab,
+    section: 'tasks',
+    selectedId: null,
+    selectedConversationId: null,
+    conversationDraft: false,
+    settingsOpen: false,
+    worktreesOpen: false,
+    routinesOpen: false,
+    overviewOpen: false
+  }))
 }
 
 export function showView(view: TaskView): void {
-  useCore.setState((s) => {
-    const conversationId = view === 'chat' && s.selectedId ? s.tasks[s.selectedId]?.conversationId : null
-    return { view, ...(conversationId ? { unseen: withoutUnseen(s.unseen, conversationId) } : {}) }
-  })
+  useWindow.setState({ view })
+  const { selectedId } = useWindow.getState()
+  const conversationId = view === 'chat' && selectedId ? useCore.getState().tasks[selectedId]?.conversationId : null
+  if (conversationId) clearUnseen(conversationId)
 }
 
-function withoutUnseen(unseen: CoreState['unseen'], id: string): CoreState['unseen'] {
-  const { [id]: _seen, ...rest } = unseen
-  return rest
+function clearUnseen(id: string): void {
+  useCore.setState((s) => (s.unseen[id] ? { unseen: without(s.unseen, id) } : s))
 }
 
 export function setTaskStarting(id: string, starting: boolean): void {
@@ -1365,7 +963,7 @@ export function setTaskStarting(id: string, starting: boolean): void {
 // to the details while the user is still on the task, unless the task already has a chat to show.
 export async function openChatWhileStarting(taskId: string, start: () => Promise<unknown>): Promise<boolean> {
   selectTask(taskId)
-  useCore.setState({ view: 'chat' })
+  useWindow.setState({ view: 'chat' })
   setTaskStarting(taskId, true)
   let ok = false
   try {
@@ -1374,76 +972,11 @@ export async function openChatWhileStarting(taskId: string, start: () => Promise
   } finally {
     setTaskStarting(taskId, false)
     if (!ok) {
-      const state = useCore.getState()
-      if (state.selectedId === taskId && !state.tasks[taskId]?.conversationId) {
-        useCore.setState({ view: 'detail' })
+      if (useWindow.getState().selectedId === taskId && !useCore.getState().tasks[taskId]?.conversationId) {
+        useWindow.setState({ view: 'detail' })
       }
     }
   }
-}
-
-export function setSettingsOpen(open: boolean, section: string | null = null, codingRulesProject: string | null = null): void {
-  useCore.setState({ settingsOpen: open, settingsSection: section, settingsCodingRulesProject: codingRulesProject, ...(open ? { overviewOpen: false } : {}) })
-}
-
-export function openGit(workspace?: string): void {
-  if (workspace) setGitLocation(workspace, workspace)
-  if (panelIsOut('git')) {
-    if (workspace) sendPanelCommand('git', { type: 'show-git', location: { project: workspace, workspace } })
-    focusPanelWindow('git')
-    return
-  }
-  useCore.setState((s) => shownUtilityPanel(s, 'git'))
-}
-
-export function toggleGitPanel(): void {
-  if (panelIsOut('git')) {
-    closePanelWindow('git')
-    return
-  }
-  useCore.setState((s) => s.gitPanelOpen ? hiddenUtilityPanel(s, 'git') : shownUtilityPanel(s, 'git'))
-}
-
-export function setGitMaximized(maximized: boolean): void {
-  useCore.setState({ gitMaximized: maximized, ...(maximized ? { terminalMaximized: false, portsMaximized: false, browserMaximized: false, filesMaximized: false } : {}) })
-}
-
-export function setGitLocation(project: string, workspace: string): void {
-  useCore.setState({ gitLocation: { project, workspace } })
-}
-
-export function setWorktreesOpen(open: boolean): void {
-  useCore.setState(open ? { worktreesOpen: true, routinesOpen: false, overviewOpen: false, inboxOpen: false, settingsOpen: false } : OVERVIEW)
-}
-
-// The reservations are a tab of the routines' page: what runs once, beside what runs again.
-export function setSchedulesOpen(open: boolean): void {
-  setRoutinesOpen(open, 'schedules')
-}
-
-// Without a tab, the page opens on the one it was left on.
-export function setRoutinesOpen(open: boolean, tab?: RoutinesTab): void {
-  if (!open) return openOverview()
-  useCore.setState({ routinesOpen: true, ...(tab ? { routinesTab: tab } : {}), worktreesOpen: false, overviewOpen: false, inboxOpen: false, settingsOpen: false })
-}
-
-export function useSchedulesOpen(): boolean {
-  return useCore((s) => s.routinesOpen && s.routinesTab === 'schedules')
-}
-
-// The overview has no close of its own: it is what every other page leaves behind when it closes,
-// but a task, which goes back to the task board.
-const OVERVIEW = {
-  overviewOpen: true, guideOpen: false, section: 'tasks', selectedId: null, selectedConversationId: null, conversationDraft: false,
-  squadDraft: false, inboxOpen: false, worktreesOpen: false, routinesOpen: false, settingsOpen: false
-} as const
-
-export function openOverview(): void {
-  useCore.setState(OVERVIEW)
-}
-
-export function openGuide(): void {
-  useCore.setState({ ...OVERVIEW, guideOpen: true })
 }
 
 export function useActionableItems(): ActionableItem[] {
@@ -1453,17 +986,6 @@ export function useActionableItems(): ActionableItem[] {
   const schedules = useCore((s) => s.schedules)
   const squadRuns = useCore((state) => state.squadRuns)
   return useMemo(() => actionableItems({ tasks, conversations, schedules, squadRuns }, mode === 'complete'), [tasks, conversations, schedules, squadRuns, mode, getLanguage()])
-}
-
-// The statistics are a pane of the overview, reached in one step from the status bar.
-export function openStats(): void {
-  useWindow.setState({ overviewView: 'stats', overviewScroll: 0 })
-  useCore.setState(OVERVIEW)
-}
-
-export function useStatsOpen(): boolean {
-  const statsShown = useWindow((s) => s.overviewView === 'stats')
-  return useCore((s) => s.overviewOpen && !s.guideOpen) && statsShown
 }
 
 export function useOverview(): Overview {
@@ -1499,7 +1021,7 @@ export function openConversationTarget(id: string): void {
 
 function openTaskMember(taskId: string, conversationId: string): void {
   selectTask(taskId, 'chat')
-  useCore.setState({ taskMemberConversationId: conversationId, inspectorOpen: true, taskInspectorTab: 'squad' })
+  useWindow.setState({ taskMemberConversationId: conversationId, inspectorOpen: true, taskInspectorTab: 'squad' })
 }
 
 export function openAttentionItem(item: ActionableItem): void {
@@ -1743,11 +1265,8 @@ export async function setAccountAutoSwitch(autoSwitch: boolean): Promise<void> {
 
 function showTerminalOf(terminal: Terminal): void {
   const out = panelIsOut('terminal')
-  useCore.setState((s) => ({
-    terminals: s.terminals.some((each) => each.id === terminal.id) ? s.terminals : [...s.terminals, terminal],
-    activeTerminalId: terminal.id,
-    ...(out ? {} : shownUtilityPanel(s, 'terminal'))
-  }))
+  useCore.setState((s) => (s.terminals.some((each) => each.id === terminal.id) ? s : { terminals: [...s.terminals, terminal] }))
+  useWindow.setState((w) => ({ activeTerminalId: terminal.id, ...(out ? {} : shownUtilityPanel(w, 'terminal')) }))
   if (out) {
     sendPanelCommand('terminal', { type: 'select-terminal', id: terminal.id })
     focusPanelWindow('terminal')
@@ -1915,12 +1434,6 @@ export function useFileMentionsSupported(): boolean {
 // A core that keeps a long paste as a file the conversation's agent reads (attachments.commitText).
 export function usePastedTextSupported(): boolean {
   return useCore((s) => s.rpc?.features.includes('pasted-text') ?? false)
-}
-
-// The task board stands where a task would: the tasks section with none open and no page over it.
-export function useTaskBoardOpen(): boolean {
-  return useCore((s) => s.section === 'tasks' && s.selectedId === null && !s.inboxOpen && !s.worktreesOpen
-    && !s.routinesOpen && !s.overviewOpen && !s.settingsOpen)
 }
 
 // Whether a task's chat can go to another agent (tasks.handoff).
@@ -2207,11 +1720,12 @@ const sameProviderWindow = (a: QuotaAlert, b: QuotaAlert) =>
 // A restored alert replaces only the warning it ends: another provider's, or the other window's,
 // stays until seen.
 export function receiveQuotaAlert(quotaAlert: QuotaAlert): void {
+  const { settingsOpen, settingsSection } = useWindow.getState()
   useCore.setState((s) => ({
     quotaAlert,
     ...(quotaAlert.target.kind === 'provider'
       && usePreferences.getState().quotaAdvice
-      && !(s.settingsOpen && s.settingsSection === 'model-providers')
+      && !(settingsOpen && settingsSection === 'model-providers')
       ? { providerQuotaAlerts: [...s.providerQuotaAlerts.filter((alert) => !sameProviderWindow(alert, quotaAlert)), quotaAlert] } : {})
   }))
 }
@@ -2591,22 +2105,20 @@ export function startCoreConnection(scope: 'app' | 'requests' | 'pet' = 'app'): 
         rpc.on('tasks.deleted', ({ id }) => {
           forgetSidebarOrder(id)
           if (!summariesLoaded) taskChanges.set(id, null)
-          useCore.setState((s) => {
-            const { [id]: _removed, ...tasks } = s.tasks
-            return { tasks, squadRuns: Object.fromEntries(Object.entries(s.squadRuns).filter(([, run]) => run.taskId !== id)), selectedId: s.selectedId === id ? null : s.selectedId }
-          })
+          if (useWindow.getState().selectedId === id) useWindow.setState({ selectedId: null })
+          useCore.setState((s) => ({ tasks: without(s.tasks, id), squadRuns: Object.fromEntries(Object.entries(s.squadRuns).filter(([, run]) => run.taskId !== id)) }))
         })
         rpc.on('conversations.changed', ({ conversation }) => {
           if (!summariesLoaded) conversationChanges.set(conversation.id, conversation)
           useCore.setState((s) => ({
             conversations: { ...s.conversations, [conversation.id]: conversation },
             ...(workFailureRecovered(s.workFailure, s.workFailureAfterTurn, conversation) ? { workFailure: null, workFailureAfterTurn: null } : {}),
-            ...(finishedUnseen(s, s.conversations[conversation.id], conversation) ? { unseen: { ...s.unseen, [conversation.id]: true } } : {})
+            ...(finishedUnseen(useWindow.getState(), s, s.conversations[conversation.id], conversation) ? { unseen: { ...s.unseen, [conversation.id]: true } } : {})
           }))
-          const state = useCore.getState()
-          if (summariesLoaded && conversation.taskId && state.tasks[conversation.taskId]?.sourceInvestigationConversationId === conversation.id) {
+          if (summariesLoaded && conversation.taskId && useCore.getState().tasks[conversation.taskId]?.sourceInvestigationConversationId === conversation.id) {
             if (savedPanes()?.includes(conversation.id)) setSplitPanes(null)
-            if (state.section === 'conversations' && state.selectedConversationId === conversation.id) selectTask(conversation.taskId, 'chat')
+            const { section, selectedConversationId } = useWindow.getState()
+            if (section === 'conversations' && selectedConversationId === conversation.id) selectTask(conversation.taskId, 'chat')
           }
         })
         rpc.on('conversations.deleted', ({ id }) => {
@@ -2618,11 +2130,12 @@ export function startCoreConnection(scope: 'app' | 'requests' | 'pet' = 'app'): 
           const other = panes?.includes(id) ? closePane(panes, id) : null
           if (panes?.includes(id)) usePreferences.setState({ splitPanes: [], splitLast: [] })
           if (!summariesLoaded) conversationChanges.set(id, null)
+          if (useWindow.getState().selectedConversationId === id) useWindow.setState({ selectedConversationId: other })
           useCore.setState((s) => {
             const { [id]: _removed, ...conversations } = s.conversations
             const { [id]: _removedSnapshots, ...conversationRuleSnapshots } = s.conversationRuleSnapshots
             ruleSnapshotListings.get(rpc)?.delete(id)
-            return { conversations, conversationRuleSnapshots, selectedConversationId: s.selectedConversationId === id ? other : s.selectedConversationId }
+            return { conversations, conversationRuleSnapshots }
           })
         })
         if (full && rpc.features.includes('quota-alerts')) rpc.on('quota.alert', receiveQuotaAlert)
@@ -2697,13 +2210,13 @@ export function startCoreConnection(scope: 'app' | 'requests' | 'pet' = 'app'): 
           }))
         })
         // The last shell exiting puts the panel away, as closing the last tab would.
-        if (full) rpc.on('terminals.changed', ({ terminals }) =>
-          useCore.setState((s) => ({
-            terminals,
-            activeTerminalId: activeAmong(s.activeTerminalId, terminals),
-            ...(terminals.length === 0 && s.terminalPanelOpen ? hiddenUtilityPanel(s, 'terminal') : {})
+        if (full) rpc.on('terminals.changed', ({ terminals }) => {
+          useCore.setState({ terminals })
+          useWindow.setState((w) => ({
+            activeTerminalId: activeAmong(w.activeTerminalId, terminals),
+            ...(terminals.length === 0 && w.terminalPanelOpen ? hiddenUtilityPanel(w, 'terminal') : {})
           }))
-        )
+        })
         if (full) rpc.on('terminalCommands.changed', ({ commands }) => useCore.setState({ terminalCommands: commands }))
         if (full) rpc.on('bookmarks.changed', ({ bookmarks }) => useCore.setState({ bookmarks }))
         if (full) rpc.on('browserHistory.changed', () => useCore.setState((s) => ({ browserHistoryVersion: s.browserHistoryVersion + 1 })))
@@ -2746,11 +2259,10 @@ export function startCoreConnection(scope: 'app' | 'requests' | 'pet' = 'app'): 
           discussionChanges?.set(id, null)
           forgetDiscussionPosts(id)
           saveDiscussionComposerDraft(id, EMPTY_DISCUSSION_DRAFT)
-          if (useWindow.getState().saveDiscussionPresetTarget?.id === id) closeSaveDiscussionPreset()
-          useCore.setState((s) => {
-            const { [id]: _removed, ...discussions } = s.discussions
-            return { discussions, selectedDiscussionId: s.selectedDiscussionId === id ? null : s.selectedDiscussionId }
-          })
+          const { selectedDiscussionId, saveDiscussionPresetTarget } = useWindow.getState()
+          if (saveDiscussionPresetTarget?.id === id) closeSaveDiscussionPreset()
+          if (selectedDiscussionId === id) useWindow.setState({ selectedDiscussionId: null })
+          useCore.setState((s) => ({ discussions: without(s.discussions, id) }))
         })
         if (full && rpc.features.includes('discussion-presets')) rpc.on('discussionPresets.changed', ({ presets }) => {
           if (!initialized) changedPresets = presets
@@ -2833,9 +2345,10 @@ export function startCoreConnection(scope: 'app' | 'requests' | 'pet' = 'app'): 
         if (full) void optionalStartupRead(rpc.call('terminals.list', {})).then((terminals) => {
           if (!terminals) return
           // A terminal change received during the read is newer than its snapshot.
-          useCore.setState((s) => s.rpc === rpc && s.terminals === beforeOptionalReads.terminals
-            ? { terminals, activeTerminalId: activeAmong(s.activeTerminalId, terminals) }
-            : s)
+          const s = useCore.getState()
+          if (s.rpc !== rpc || s.terminals !== beforeOptionalReads.terminals) return
+          useCore.setState({ terminals })
+          useWindow.setState((w) => ({ activeTerminalId: activeAmong(w.activeTerminalId, terminals) }))
         })
         if (full && rpc.features.includes('model-providers')) void optionalStartupRead(rpc.call('modelProviders.list', {})).then((providers) => {
           if (!providers) return
@@ -2872,10 +2385,9 @@ export function startCoreConnection(scope: 'app' | 'requests' | 'pet' = 'app'): 
             inboxChanges = null
             if (!inboxes) return
             const currentInboxes = { ...Object.fromEntries(inboxes.map((inbox) => [inboxKey(inbox), inbox])), ...changes }
-            useCore.setState((s) => s.rpc !== rpc ? s : {
-              inboxes: currentInboxes,
-              ...(s.inboxOpen && !Object.values(currentInboxes).some((inbox) => inbox.active) ? OVERVIEW : {})
-            })
+            if (useCore.getState().rpc !== rpc) return
+            if (useWindow.getState().inboxOpen && !Object.values(currentInboxes).some((inbox) => inbox.active)) openOverview()
+            useCore.setState({ inboxes: currentInboxes })
           })
         }
         const [sourceUpdates, pullRequestLinks, terminalCommands, schedules, routines, discussionPresets, agentGroups] = await Promise.all([
@@ -2887,6 +2399,8 @@ export function startCoreConnection(scope: 'app' | 'requests' | 'pet' = 'app'): 
           full && rpc.features.includes('discussion-presets') ? optionalStartupRead(rpc.call('discussionPresets.list', {})) : undefined,
           full && rpc.features.includes('agent-groups') ? optionalStartupRead(rpc.call('agentGroups.list', {})) : undefined
         ])
+        // A core without pages (an older one, after a restart) has none to show.
+        if (useCore.getState().rpc === rpc && useWindow.getState().section === 'plugin' && !rpc.features.includes('plugin-pages')) leavePluginPage()
         const pullRequests: Record<string, PullRequestLink[]> = {}
         for (const link of pullRequestLinks ?? []) (pullRequests[link.taskId] ??= []).push(link)
         useCore.setState((s) => {
@@ -2901,9 +2415,7 @@ export function startCoreConnection(scope: 'app' | 'requests' | 'pet' = 'app'): 
             sourceUpdates: Object.fromEntries((sourceUpdateChanges ?? sourceUpdates ?? []).map((summary) => [`${summary.target.kind}:${summary.target.id}`, summary])),
             terminalCommands: s.terminalCommands === beforeOptionalReads.terminalCommands ? terminalCommands ?? [] : s.terminalCommands,
             ...(rpc.features.includes('plugins') ? {} : { plugins: null }),
-            ...(rpc.features.includes('plugin-state') ? {} : { pluginsState: null }),
-            // A core without pages (an older one, after a restart) has none to show.
-            ...(s.section === 'plugin' && !rpc.features.includes('plugin-pages') ? { section: 'conversations' as const, pluginPage: null } : {})
+            ...(rpc.features.includes('plugin-state') ? {} : { pluginsState: null })
           }
         })
         initialized = true

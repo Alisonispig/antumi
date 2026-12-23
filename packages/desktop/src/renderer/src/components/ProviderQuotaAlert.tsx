@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { quotaAlertText, type QuotaAlert } from '@antumi/protocol'
-import { clearProviderQuotaAlerts, dismissProviderQuotaAlert, setSettingsOpen, useCore } from '../core-store'
+import { clearProviderQuotaAlerts, dismissProviderQuotaAlert, useCore } from '../core-store'
+import { setSettingsOpen, useWindow } from '../window-store'
 import { getLocale, t } from '../i18n'
 import { usePreferences } from '../preferences'
 import { scheduleErrorToastDismiss } from './ErrorToast'
@@ -77,8 +78,8 @@ function ProviderQuotaAlertPill({ alert, onView }: { alert: QuotaAlert; onView: 
 export function ProviderQuotaAlert() {
   const alerts = useCore((s) => s.providerQuotaAlerts)
   const alert = alerts.at(-1)
-  const settingsOpen = useCore((s) => s.settingsOpen)
-  const settingsSection = useCore((s) => s.settingsSection)
+  const settingsOpen = useWindow((s) => s.settingsOpen)
+  const settingsSection = useWindow((s) => s.settingsSection)
   const quotaAdvice = usePreferences((s) => s.quotaAdvice)
   const viewingProviders = settingsOpen && settingsSection === 'model-providers'
 

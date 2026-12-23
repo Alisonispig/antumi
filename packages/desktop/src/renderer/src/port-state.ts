@@ -2,15 +2,16 @@ import { t } from './i18n'
 import { useEffect } from 'react'
 import { create } from 'zustand'
 import type { Conversation, ListeningPort, PortList, RpcConnection, Task, Terminal } from '@antumi/protocol'
-import { browserPanelScope } from './browser-state'
-import { perform, showBrowserPanel, showBrowserTab, useCore } from './core-store'
+import { followedBrowserScope } from './browser-state'
+import { perform, showBrowserTab, useCore } from './core-store'
+import { showBrowserPanel, useWindow } from './window-store'
 
 export const usePorts = create<{ list: PortList; loading: boolean }>()(() => ({ list: { ports: [], problem: null }, loading: true }))
 
 // Poll only while the panel is visible, without overlapping OS scans or applying a disconnected reply.
 export function usePortPolling(): void {
   const rpc = useCore((s) => s.rpc)
-  const open = useCore((s) => s.portsPanelOpen)
+  const open = useWindow((s) => s.portsPanelOpen)
   useEffect(() => {
     if (!rpc) {
       usePorts.setState({ list: { ports: [], problem: null }, loading: true })
@@ -59,7 +60,7 @@ export function portGroups(ports: readonly ListeningPort[], tasks: Record<string
 }
 
 export async function openPort(port: ListeningPort): Promise<void> {
-  const scope = browserPanelScope(useCore.getState())
+  const scope = followedBrowserScope()
   showBrowserPanel(null)
   const tab = await perform(async (rpc) => {
     const url = portUrl(port)

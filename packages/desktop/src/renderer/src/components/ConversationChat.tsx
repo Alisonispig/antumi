@@ -19,7 +19,8 @@ import { ChatDisclosureScope, ChatFindExpansion, setOpened, useDisclosure } from
 import { isCompaction, noticeSummary, readableNotice } from '../chat-notices'
 import { parseQuotes, withoutQuoteMarkers } from '../chat-quotes'
 import { formatTokens, isSubagent, thoughtFor, workedFor } from '../chat-tools'
-import { clearChatTodoReveal, perform, showConversationRules, showTaskRules, useCodingRulesEnabled, useConversationArchiveSupported, useConversationRuleSnapshots, useCore } from '../core-store'
+import { perform, useCodingRulesEnabled, useConversationArchiveSupported, useConversationRuleSnapshots, useCore } from '../core-store'
+import { clearChatTodoReveal, showConversationRules, showTaskRules, useWindow } from '../window-store'
 import { briefError, performStart } from '../start-report'
 import { stageSnapshotForDivider } from '../coding-rules-presentation'
 import { ChatStageRulesRow } from './ChatStageRulesRow'
@@ -1046,7 +1047,7 @@ export function ConversationChat({ conversation, surface, onHandoff, variant = '
     }
   }), [id, getLanguage()])
   // The inspector sends the user back here when git has nothing left of a file this chat edited.
-  const reveal = useCore((s) => s.chatReveal?.conversationId === id ? s.chatReveal : null)
+  const reveal = useWindow((s) => s.chatReveal?.conversationId === id ? s.chatReveal : null)
   useEffect(() => {
     if (reveal) folds.reveal(reveal.fold, reveal.path)
   }, [reveal?.seq])
@@ -1194,7 +1195,7 @@ export function ConversationChat({ conversation, surface, onHandoff, variant = '
 
   // Inspector to-dos locate their creating user_todo_add call (loading older history as needed),
   // falling back to in-chat keyword find for manually added or unlinked items.
-  const todoReveal = useCore((s) => s.chatTodoReveal?.conversationId === id ? s.chatTodoReveal : null)
+  const todoReveal = useWindow((s) => s.chatTodoReveal?.conversationId === id ? s.chatTodoReveal : null)
   const { setOpen: setFindOpen } = find
   useEffect(() => {
     if (!todoReveal || !page || variant === 'compact') return

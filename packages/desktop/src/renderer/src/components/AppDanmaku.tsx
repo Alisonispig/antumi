@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react'
-import { useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { usePreferences } from '../preferences'
 
 const ActiveDanmaku = lazy(() => import('./ActiveDanmaku').then((module) => ({ default: module.ActiveDanmaku })))
@@ -8,7 +8,7 @@ const ActiveDanmaku = lazy(() => import('./ActiveDanmaku').then((module) => ({ d
 // it would forget where every task stood and miss what finished meanwhile.
 export function AppDanmaku() {
   const enabled = usePreferences((s) => s.danmaku.enabled)
-  const settingsOpen = useCore((s) => s.settingsOpen)
+  const settingsOpen = useWindow((s) => s.settingsOpen)
   const guiding = usePreferences((s) => s.setup.status === 'active')
   if (!enabled || guiding) return null
   return (

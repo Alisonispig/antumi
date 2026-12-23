@@ -6,7 +6,8 @@ import { SourceCommentBadge } from './SourceUpdatesPanel'
 import { getLanguage, t, tr } from '../i18n'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import type { SourceInbox, SourceIssue, Task } from '@antumi/protocol'
-import { openConversationDraft, perform, selectConversation, selectTask, setInboxOpen, setInboxTab, setSettingsOpen, useCore, useSourceInvestigateSupported } from '../core-store'
+import { openConversationDraft, perform, selectConversation, selectTask, setInboxOpen, useCore, useSourceInvestigateSupported } from '../core-store'
+import { setInboxTab, setSettingsOpen, useWindow } from '../window-store'
 import { defaultAgent } from '../default-agent'
 import { sourceProblemText } from '../labels'
 import { activeInboxes, inboxKey, inboxTab, inboxTypeFilter, investigationProjects, issueTypes, setInboxTypeFilter, type ActiveInbox } from '../source-inboxes'
@@ -285,7 +286,7 @@ function InboxHeader() {
 export function SourceInboxView() {
   const sources = useCore((s) => s.sources)
   const inboxes = useCore((s) => s.inboxes)
-  const wanted = useCore((s) => s.inboxTab)
+  const wanted = useWindow((s) => s.inboxTab)
   const pluginsSupported = useCore((s) => s.rpc?.features.includes('plugins') ?? false)
   const automationSupported = useCore((s) => s.rpc?.features.includes('source-auto-investigation') ?? false)
   const [imported, setImported] = useState<Task | null>(null)

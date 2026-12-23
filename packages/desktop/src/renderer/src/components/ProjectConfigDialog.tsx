@@ -2,7 +2,8 @@ import { localized, t, tr } from '../i18n'
 import { useEffect, useRef, useState } from 'react'
 import { tidyProjectConfig, type ProjectConfig } from '@antumi/protocol'
 import { useOccludesBrowser } from '../browser-occlusion'
-import { openProjectCodingRules, perform, useCodingRulesSupported, useCore } from '../core-store'
+import { perform, useCodingRulesSupported, useCore } from '../core-store'
+import { openProjectCodingRules } from '../window-store'
 import { CloseIcon, SparkIcon } from './icons'
 
 // Commands stay as written; only the separator follows the interface language.
