@@ -128,12 +128,12 @@ contextBridge.exposeInMainWorld('antumi', {
   setBackendServerSaved: (request: unknown): Promise<unknown> => ipcRenderer.invoke('antumi:backend-server-saved', request),
   openWithApps: (host: string): Promise<unknown> => ipcRenderer.invoke('antumi:open-with-apps', host),
   openWith: (host: string, path: string, app: string): Promise<unknown> => ipcRenderer.invoke('antumi:open-with', host, path, app),
-  notify: (notice: unknown): Promise<unknown> => ipcRenderer.invoke('antumi:notify', notice),
+  notify: (host: string | null, notice: unknown): Promise<unknown> => ipcRenderer.invoke('antumi:notify', host, notice),
   watchedBackendEndpoint: (): Promise<unknown> => ipcRenderer.invoke('antumi:watched-backend-endpoint'),
   takePendingOpen: (): Promise<unknown> => ipcRenderer.invoke('antumi:take-pending-open'),
   setBadge: (count: number): Promise<unknown> => ipcRenderer.invoke('antumi:set-badge', count),
-  onNotificationClick: (listener: (target: unknown) => void): (() => void) => {
-    const handler = (_event: IpcRendererEvent, target: unknown) => listener(target)
+  onNotificationClick: (listener: (click: unknown) => void): (() => void) => {
+    const handler = (_event: IpcRendererEvent, click: unknown) => listener(click)
     ipcRenderer.on('antumi:notification-click', handler)
     return () => ipcRenderer.removeListener('antumi:notification-click', handler)
   },
@@ -166,7 +166,7 @@ contextBridge.exposeInMainWorld('antumi', {
   requestPopupLayout: (layout: { visible: boolean; height: number }): void => ipcRenderer.send('antumi:request-popup-layout', layout),
   requestPopupInteractive: (interactive: boolean): void => ipcRenderer.send('antumi:request-popup-interactive', interactive),
   requestPopupComposing: (composing: boolean): void => ipcRenderer.send('antumi:request-popup-composing', composing),
-  openFromRequestPopup: (target: unknown): Promise<unknown> => ipcRenderer.invoke('antumi:request-popup-open', target),
+  openFromRequestPopup: (host: string, target: unknown): Promise<unknown> => ipcRenderer.invoke('antumi:request-popup-open', host, target),
   // The built-in browser's tab on show, placed over the panel by main.
   browserShow: (tabId: string | null): Promise<unknown> => ipcRenderer.invoke('antumi:browser-show', tabId),
   browserHomepage: (): Promise<unknown> => ipcRenderer.invoke('antumi:browser-homepage'),

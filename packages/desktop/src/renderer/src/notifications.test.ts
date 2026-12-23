@@ -27,7 +27,7 @@ it('sends the live failure through the system notification bridge once and honor
   event('b'.repeat(64))
   usePreferences.setState({ notifications: false })
   event('c'.repeat(64))
-  expect(notify).toHaveBeenCalledExactlyOnceWith({
+  expect(notify).toHaveBeenCalledExactlyOnceWith(TEST_HOST, {
     title: 'Antumi', body: expect.stringMatching(/团队成员工作失败 · 模型服务不可用|team member’s work failed · Model service unavailable/), target: { kind: 'conversation', id: conversationId }
   })
 })
@@ -46,6 +46,30 @@ it('opens what a notification from another backend left, once core answers', asy
   freshCore.setState({ connection: 'connected' })
   await vi.waitFor(() => expect(freshWindow.getState().selectedId).toBe('t'))
   expect(takePendingOpen).toHaveBeenCalledOnce()
+})
+
+it('opens a click only on the host it is of', async () => {
+  vi.resetModules()
+  const listeners: ((click: unknown) => void)[] = []
+  vi.stubGlobal('window', { antumi: { notify: vi.fn(async () => {}), setBadge: vi.fn(async () => {}), onNotificationClick: (listener: (click: unknown) => void) => { listeners.push(listener); return () => {} } } })
+  vi.stubGlobal('document', { hasFocus: () => true })
+  const { registerHost, coreOf } = await import('./hosts')
+  const { useWindow } = await import('./window-store')
+  const { startNotifications: start } = await import('./notifications')
+  const task = (title: string) => Task.parse({ id: 't', title, details: '', status: 'running', repos: [], dependsOn: [], agent: 'claude', createdAt: 1, updatedAt: 1 })
+  registerHost('ssh:a')
+  registerHost('ssh:b')
+  // Only b has it: a's own notifications must not answer for b.
+  coreOf('ssh:b').setState({ tasks: { t: task('b') } })
+  start('ssh:a')
+  start('ssh:b')
+  const click = (host: string) => listeners.forEach((listener) => listener({ host, target: { kind: 'task', id: 't' } }))
+  click('ssh:a')
+  click('ssh:c')
+  click('nowhere')
+  expect(useWindow.getState().selectedId).toBeNull()
+  click('ssh:b')
+  expect(useWindow.getState().selectedId).toBe('t')
 })
 
 it('lets the desktop pet replace request popups only with its active permission bubble', () => {
@@ -128,7 +152,7 @@ it('routes squad member blocking requests to the request popup when enabled and 
   freshCore.setState((state) => ({ conversations: { ...state.conversations, [memberId]: runningMember } }))
   freshPreferences.setState({ island: 'off' })
   freshCore.setState((state) => ({ conversations: { ...state.conversations, [memberId]: { ...runningMember, chat: { turn: 'awaiting', request: { ...approval, requestId: 'req-3' } } } } }))
-  expect(notify).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+  expect(notify).toHaveBeenCalledExactlyOnceWith('local', expect.objectContaining({
     title: '研发团队',
     target: { kind: 'conversation', id: memberId }
   }))

@@ -23,7 +23,8 @@ import { ShortcutAction, ShortcutSettings } from '../shared/keyboard-shortcuts'
 import { ensureBackend, installBlockers, readDaemonBuild, replaceStaleDaemon, stopBackendForInstall } from './backend'
 import { AppBackend } from './app-backend'
 import { HostCalls } from './host-calls'
-import { BackendLocation, SaveBackendServer, sameLocation, type HostKey } from '../shared/backend-location'
+import { BackendLocation, hostKey, SaveBackendServer, sameLocation, type HostKey } from '../shared/backend-location'
+import { readNotice } from './notice'
 import { NoticeTarget, openTargetArgument, pendingTargetArgument, takeWatchedBackend, writeWatchedBackend, type WatchedBackendRef } from './watched-backends'
 import { popupWindowOptions, RequestPopup } from './request-popup'
 import { defaultIslandMode, islandDisplay } from './popup-placement'
@@ -370,10 +371,10 @@ function sendWhenLoaded(win: BrowserWindow, channel: string, payload: unknown): 
   else win.webContents.send(channel, payload)
 }
 
-// Brings the main window up, on a page the renderer is told of when there is one.
-function revealMainWindow(target?: unknown): void {
+// Brings the main window up, on a page of a host's the renderer is told of when there is one.
+function revealMainWindow(click?: { host: HostKey; target: unknown }): void {
   const win = bringMainWindowUp()
-  if (win && target !== undefined) sendWhenLoaded(win, 'antumi:notification-click', target)
+  if (win && click && click.target !== undefined) sendWhenLoaded(win, 'antumi:notification-click', click)
 }
 
 // A notification from the backend left behind: the window confirms the switch, as the picker does.
@@ -398,7 +399,7 @@ async function switchBackend(location: BackendLocation, target?: NoticeTarget): 
   try {
     const current = await backend.runningLocation()
     if (sameLocation(current, location)) {
-      if (target) revealMainWindow(target)
+      if (target) revealMainWindow({ host: hostKey(location), target })
       return true
     }
     await writeWatchedBackend(watchedFile, current)
@@ -890,26 +891,19 @@ ipcMain.handle('antumi:open-with-apps', async (_event, host: unknown) => Promise
 })))
 ipcMain.handle('antumi:open-with', (_event, host: unknown, path: unknown, id: unknown) => hostCalls.openWith(host, path, id))
 
-// What the renderer says and where a click leads; the target is handed back as it came. A notice
-// from the backend left behind also carries its location: the window confirms that switch.
-const Notice = z.object({ title: z.string().max(200), body: z.string().max(1000), target: z.unknown(), watched: BackendLocation.optional() })
-
-// A system notification from the renderer, which decides what is worth one; clicking it brings
-// the window up and tells the renderer where to go. Main only relays: what is said is the
-// renderer's, so an older or newer renderer changes nothing here.
-ipcMain.handle('antumi:notify', (event, notice: unknown) => {
-  if (event.sender !== mainWindow?.webContents) return false
-  const parsed = Notice.safeParse(notice)
-  if (!Notification.isSupported() || !parsed.success) return false
-  const { title, body, target, watched } = parsed.data
+// A system notification from the renderer, which decides what is worth one and names the host it is
+// of; clicking it brings the window up and tells the renderer where to go. Main only relays: what is
+// said is the renderer's, so an older or newer renderer changes nothing here.
+ipcMain.handle('antumi:notify', (event, host: unknown, said: unknown) => {
+  if (event.sender !== mainWindow?.webContents || !Notification.isSupported()) return false
+  const notice = readNotice(host, said, (named) => backend.connected(named))
+  if (!notice) return false
+  const { title, body, click } = notice
   const notification = new Notification({ title, body })
   notification.on('click', () => {
-    if (!watched) {
-      revealMainWindow(target)
-      return
-    }
-    const wanted = NoticeTarget.safeParse(target)
-    if (wanted.success) revealWatchedNotification(watched, wanted.data)
+    if (!click) return
+    if ('location' in click) revealWatchedNotification(click.location, click.target)
+    else revealMainWindow(click)
   })
   notification.show()
   return true
@@ -975,10 +969,11 @@ ipcMain.on('antumi:request-popup-composing', (event, composing: unknown) => {
   requestPopup.setComposing(composing)
 })
 // The target goes to the main window as a notification's would, which checks it the same way.
-ipcMain.handle('antumi:request-popup-open', (event, target: unknown) => {
+ipcMain.handle('antumi:request-popup-open', (event, named: unknown, target: unknown) => {
   if (!requestPopup.owns(event.sender)) return
   requestPopup.want(false)
-  revealMainWindow(target)
+  const host = backend.connected(named)
+  revealMainWindow(host ? { host, target } : undefined)
 })
 
 ipcMain.on('antumi:desktop-pet-supported', (event) => {

@@ -7,7 +7,7 @@ import { z } from 'zod'
 import { AgentKind, BookmarkFields, CoreEndpoint, type AgentPreviewRef, type PluginPageFiles } from '@antumi/protocol'
 import type { ActionableTarget, Notice } from './attention'
 import { ShortcutAction, type ShortcutSettings } from '../../shared/keyboard-shortcuts'
-import { BackendAccess, BackendLocation, BackendLocationState, ConnectedHost, HostStartup, SavedSshServer, type HostKey, type SaveBackendServer } from '../../shared/backend-location'
+import { BackendAccess, BackendLocation, BackendLocationState, ConnectedHost, HostStartup, SavedSshServer, HostKey, type SaveBackendServer } from '../../shared/backend-location'
 import { askServerFolder } from './server-folder-dialog'
 import type { PanelBrowserContext, PanelCommand, PanelDockPayload, PanelHandoff, PanelKind } from '../../shared/panel-window'
 import { NativeRuleTrashResult, type NativeRuleTrashRequest } from '../../shared/native-rule-trash'
@@ -80,11 +80,11 @@ declare global {
       pathForFile?(host: HostKey, file: File): string
       openWithApps?(host: HostKey): Promise<unknown>
       openWith?(host: HostKey, path: string, app: string): Promise<unknown>
-      notify?(notice: unknown): Promise<unknown>
+      notify?(host: HostKey | null, notice: unknown): Promise<unknown>
       watchedBackendEndpoint?(): Promise<unknown>
       takePendingOpen?(): Promise<unknown>
       setBadge?(count: number): Promise<unknown>
-      onNotificationClick?(listener: (target: unknown) => void): () => void
+      onNotificationClick?(listener: (click: unknown) => void): () => void
       onWatchedNotificationClick?(listener: (click: unknown) => void): () => void
       requestPopup?(wanted: boolean): Promise<unknown>
       requestPopupDefaultMode?(): Promise<unknown>
@@ -96,7 +96,7 @@ declare global {
       requestPopupLayout?(layout: { visible: boolean; height: number }): void
       requestPopupInteractive?(interactive: boolean): void
       requestPopupComposing?(composing: boolean): void
-      openFromRequestPopup?(target: unknown): Promise<unknown>
+      openFromRequestPopup?(host: HostKey, target: unknown): Promise<unknown>
       // The built-in browser's tab on show, a native view main places over the panel.
       browserShow?(tabId: string | null): Promise<unknown>
       browserHomepage?(): Promise<unknown>
@@ -436,10 +436,11 @@ export function canNotify(): boolean {
   return window.antumi?.notify !== undefined && window.antumi.setBadge !== undefined && window.antumi.onNotificationClick !== undefined
 }
 
-// A notice from the backend left behind carries its location, so its click goes through the switch
+// host: whose news it is, where a click then leads. A notice from the backend left behind is of none and
+// carries its location, so its click goes through the switch
 // confirmation rather than straight to a task this window cannot show.
-export function notify(notice: Notice & { watched?: BackendLocation }): void {
-  void window.antumi?.notify?.(notice).catch(() => {})
+export function notify(host: HostKey | null, notice: Notice & { watched?: BackendLocation }): void {
+  void window.antumi?.notify?.(host, notice).catch(() => {})
 }
 
 const WatchedEndpoint = z.object({ location: BackendLocation, endpoint: CoreEndpoint })
@@ -479,12 +480,14 @@ export async function takePendingOpen(): Promise<Notice['target'] | null> {
   return parsed.success ? parsed.data : null
 }
 
-// Main hands back the target the renderer gave it; only a well-formed one is acted on.
-export function onNotificationClick(listener: (target: Notice['target']) => void): () => void {
+const HostClick = z.object({ host: HostKey, target: Target })
+
+// Main hands back the host and the target the renderer gave it; only a well-formed one is acted on.
+export function onNotificationClick(listener: (host: HostKey, target: Notice['target']) => void): () => void {
   return (
-    window.antumi?.onNotificationClick?.((target) => {
-      const parsed = Target.safeParse(target)
-      if (parsed.success) listener(parsed.data)
+    window.antumi?.onNotificationClick?.((click) => {
+      const parsed = HostClick.safeParse(click)
+      if (parsed.success) listener(parsed.data.host, parsed.data.target)
     }) ?? (() => {})
   )
 }
@@ -570,8 +573,8 @@ export function setRequestPopupComposing(composing: boolean): void {
 }
 
 // Without a target, keep the main window on its current page.
-export function openFromRequestPopup(target?: ActionableTarget): void {
-  void window.antumi?.openFromRequestPopup?.(target).catch(() => {})
+export function openFromRequestPopup(host: HostKey, target?: ActionableTarget): void {
+  void window.antumi?.openFromRequestPopup?.(host, target).catch(() => {})
 }
 
 // Whether main shows browser tabs natively: in Electron, and one new enough.

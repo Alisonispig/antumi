@@ -65,7 +65,7 @@ function where(location: BackendLocation): string {
 
 function show(location: BackendLocation, notice: WatchedNotice): void {
   if (!usePreferences.getState().notifications) return
-  notify({ ...notice, body: `${notice.body}\n${t('WatchedNotifications.clickToSwitch')}`, watched: location })
+  notify(null, { ...notice, body: `${notice.body}\n${t('WatchedNotifications.clickToSwitch')}`, watched: location })
 }
 
 // Only the main window starts this: the request popup and the pet read core too, but must not

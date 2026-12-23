@@ -100,21 +100,21 @@ export function createWebBridge(api: GatewayApi, ui: WebPageUi, build: string | 
       return 'path' in answer ? answer : { error: await ui.dropProblem(answer.problem) }
     },
 
-    async notify(notice: unknown) {
+    async notify(host: HostKey | null, notice: unknown) {
       if (notificationAccess() !== 'granted' || !isNotice(notice)) return
       const { title, body, target } = notice
       // The same news in two tabs is one notification.
       const shown = new Notification(title, { body, tag: JSON.stringify([target, title, body]) })
       shown.onclick = () => {
         window.focus()
-        for (const listener of clicked) listener(target)
+        for (const listener of clicked) listener({ host, target })
         shown.close()
       }
     },
     async setBadge(count: number) {
       document.title = count > 0 ? `(${count}) Antumi` : 'Antumi'
     },
-    onNotificationClick(listener: (target: unknown) => void) {
+    onNotificationClick(listener: (click: unknown) => void) {
       clicked.add(listener)
       return () => clicked.delete(listener)
     }
