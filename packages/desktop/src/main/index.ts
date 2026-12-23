@@ -1220,7 +1220,9 @@ app.on('before-quit', (event) => {
   if (browserShuttingDown || !browserHost) return
   event.preventDefault()
   browserShuttingDown = true
-  void browserHost.shutdown().finally(() => app.quit())
+  // A host nothing had joined shuts down before this event is over, and Electron would then drop the
+  // second quit along with the one refused here.
+  void browserHost.shutdown().finally(() => setImmediate(() => app.quit()))
 })
 
 app.on('window-all-closed', () => {
