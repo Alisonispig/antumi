@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { randomUUID } from 'node:crypto'
 import { Worker } from 'node:worker_threads'
 import { z } from 'zod'
-import { UsageEvent, UsageScanStatus, forecastUsage, type AgentAccounts, type AgentUsage, type ChatItem, type ConversationStage,
+import { UsageEvent, UsageScanStatus, forecastUsage, type AgentAccounts, type AgentUsage, type ChatItem, type ConversationStage, type ModelPrice,
   type UsageFilter, type UsageHistory, type QuotaSample } from '@antumi/protocol'
 import { ScanCheckpoint, type ScanRequest, type ScanRoot } from './usage-scan'
 import { meteredModels, usageEvent, withoutPrice } from './usage-events'
@@ -24,6 +24,8 @@ export type UsageAnalyticsDeps = {
   projects?(): ProjectLookup
   // The agent sessions that ran on a model provider, for what was recorded before UsageEvent.unpriced.
   routed?(): Set<string>
+  // Prices for the models the bundled tables do not name.
+  prices?(): Promise<readonly ModelPrice[]>
 }
 
 export class UsageAnalytics {
@@ -227,9 +229,10 @@ export class UsageAnalytics {
 
   // Reads and adds up every record of the period, seconds of work on a long history, so it runs
   // beside core's main thread.
-  history(filter: UsageFilter): Promise<UsageHistory> {
+  async history(filter: UsageFilter): Promise<UsageHistory> {
+    const prices = await this.deps.prices?.() ?? []
     const lookup = this.deps.projects?.() ?? { sessionsDir: null, sessions: new Map(), known: [] }
-    const request: ReportRequest = { database: this.file, filter, now: this.now(), ...lookup, folders: this.folders, routed: this.deps.routed?.() ?? new Set() }
+    const request: ReportRequest = { database: this.file, filter, now: this.now(), ...lookup, folders: this.folders, routed: this.deps.routed?.() ?? new Set(), prices: [...prices] }
     return new Promise((resolve, reject) => {
       if (this.stopped) { reject(new Error('usage ledger closed')); return }
       const worker = new Worker(new URL(import.meta.url.endsWith('.ts') ? './usage-report-worker-dev.mjs' : './usage-report-worker.mjs', import.meta.url), { workerData: request })

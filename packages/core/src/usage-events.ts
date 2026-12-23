@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
-import { agentDescriptor, modelPrice, tokenCost, type AgentKind, type ModelMetering, type ModelTokens, type UsageEvent } from '@antumi/protocol'
+import { agentDescriptor, datedModel, modelPrice, tokenCost, type AgentKind, type ModelMetering, type ModelPrice, type ModelTokens, type UsageEvent } from '@antumi/protocol'
 
 export const Counts = z.looseObject({ input_tokens: z.number().int().nonnegative().optional(), output_tokens: z.number().int().nonnegative().optional(),
   cached_input_tokens: z.number().int().nonnegative().optional(), cache_write_input_tokens: z.number().int().nonnegative().optional(),
@@ -39,9 +39,13 @@ export function usageEvent(agent: AgentKind, id: string, at: number, state: Pick
 export const withoutPrice = (event: UsageEvent): UsageEvent => ({ ...event, costUsd: null, costKind: null, unpriced: true })
 
 // What the tokens come to at list prices, by the prices known now rather than when they were
-// recorded; null for a model without one.
-export function estimatedCost(event: UsageEvent): number | null {
-  const price = modelPrice(agentDescriptor(event.agent).prices, event.model, event.at)
+// recorded; null for a model without one. `listed` prices only a model the agent's own table does
+// not name, not one it names for other days.
+export function estimatedCost(event: UsageEvent, listed: readonly ModelPrice[] = []): number | null {
+  const { prices } = agentDescriptor(event.agent)
+  if (!prices || !event.model) return null
+  const { name } = datedModel(event.model)
+  const price = modelPrice(prices.some((entry) => entry.model === name) ? prices : listed, event.model, event.at)
   return price ? tokenCost(event, price) : null
 }
 

@@ -54,10 +54,16 @@ export const CURSOR_PRICES: readonly ModelPrice[] = [
   ...CLAUDE_PRICES, ...CODEX_PRICES, ...GEMINI_PRICES
 ]
 
+// A model's name without its trailing snapshot date, and that date's digits.
+export function datedModel(model: string): { name: string; date: string | null } {
+  const suffix = /-(?:\d{8}|\d{4}-\d{2}-\d{2})$/.exec(model)
+  return suffix ? { name: model.slice(0, suffix.index), date: suffix[0].replaceAll('-', '') } : { name: model, date: null }
+}
+
 // Only versioned names, including dated provider snapshots; unresolved aliases stay unknown.
 export function modelPrice(prices: readonly ModelPrice[] | undefined, model: string | null, at: number): ModelPrice | null {
   if (!model) return null
-  const name = model.replace(/-(?:\d{8}|\d{4}-\d{2}-\d{2})$/, '')
+  const { name } = datedModel(model)
   const date = new Date(at).toISOString().slice(0, 10)
   return prices?.find((entry) => entry.model === name && entry.validFrom <= date && (!entry.validUntil || entry.validUntil >= date)) ?? null
 }

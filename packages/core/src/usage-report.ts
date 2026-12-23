@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
-import { UsageEvent, type AgentKind, type UsageFilter, type UsageHistory, type UsageTotals } from '@antumi/protocol'
+import { UsageEvent, type AgentKind, type ModelPrice, type UsageFilter, type UsageHistory, type UsageTotals } from '@antumi/protocol'
 import { calendarDays } from './dashboard-stats'
 import { estimatedCost } from './usage-events'
 
@@ -16,19 +16,19 @@ export type CountedEvent = UsageEvent & { requests?: number }
 // A list price is worked out as the report is read, so a model priced since its use was recorded
 // is priced, and a corrected price holds for the days before the correction. `routed` names the
 // sessions on a model provider, whose rows from before UsageEvent.unpriced have no cost and no mark.
-function priced(event: UsageEvent, routed: ReadonlySet<string>): UsageEvent {
+function priced(event: UsageEvent, routed: ReadonlySet<string>, listed: readonly ModelPrice[]): UsageEvent {
   if (event.unpriced || (event.costKind === null && event.session !== null && routed.has(event.session))) return { ...event, costUsd: null, costKind: null, unpriced: true }
   if (event.costKind === 'reported') return event
-  const costUsd = estimatedCost(event)
+  const costUsd = estimatedCost(event, listed)
   return { ...event, costUsd, costKind: costUsd === null ? null : 'estimated' }
 }
 
 // The ledger's events since then, each counted once: a request several logs hold, and a live turn
 // whose native requests have been written since.
-export function usageEvents(db: DatabaseSync, since: number, routed: ReadonlySet<string> = new Set()): CountedEvent[] {
+export function usageEvents(db: DatabaseSync, since: number, routed: ReadonlySet<string> = new Set(), listed: readonly ModelPrice[] = []): CountedEvent[] {
   const canonical = new Map<string, UsageEvent>()
   for (const row of db.prepare('SELECT data FROM usage_records WHERE at >= ? ORDER BY file,id').all(since)) {
-    const event = priced(UsageEvent.parse(JSON.parse(String(row.data))), routed)
+    const event = priced(UsageEvent.parse(JSON.parse(String(row.data))), routed, listed)
     if (event.origin === 'live' && !event.ownTurn && TOTALS_AS_TURNS.has(event.agent)) continue
     const key = `${event.agent}/${event.id}`
     const previous = canonical.get(key)
