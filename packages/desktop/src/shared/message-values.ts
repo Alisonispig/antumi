@@ -2438,6 +2438,7 @@ export interface MessageValues {
   "SettingsPage.generalDescription": NoValues
   "SettingsPage.pauseBackgroundAnimations": NoValues
   "SettingsPage.pauseBackgroundAnimationsDescription": NoValues
+  "SettingsPage.awakeUnavailable": { host: unknown }
   "ChatActivityStep.done": NoValues
   "ChatActivityStep.awaiting": NoValues
   "AgentTemplates.chooseHint": NoValues
@@ -5375,6 +5376,7 @@ export interface MessageValues {
   "StatusBar.failedToStart": { failed: unknown }
   "StatusBar.uncommittedFiles": { count: number | string }
   "StatusBar.filesWithUncommitted": { count: number | string }
+  "StatusBar.awakeFailed": NoValues
   "StatusIcon.waitingForTasksToFinish": { waiting: number | string }
   "TaskActions.waitingFor": { value1: unknown }
   "TaskActions.waitingForTask": { title: unknown; until: string }

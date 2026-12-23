@@ -2556,7 +2556,8 @@
     "general": "Em geral",
     "generalDescription": "Gerencie o idioma da interface e as preferências Antumi diárias.",
     "pauseBackgroundAnimations": "Pausar animações de fundo",
-    "pauseBackgroundAnimationsDescription": "Pause as animações em loop quando a janela perder o foco ou estiver oculta para economizar recursos."
+    "pauseBackgroundAnimationsDescription": "Pause as animações em loop quando a janela perder o foco ou estiver oculta para economizar recursos.",
+    "awakeUnavailable": "Não disponível em {host}"
   },
   "ChatActivityStep": {
     "done": "Etapa concluída",
@@ -5839,7 +5840,8 @@
     "schedules": "{waiting} {waiting, plural, one {agendamento} other {agendamentos}}",
     "failedToStart": "· {failed} falha ao iniciar",
     "uncommittedFiles": "{count} {count, plural, one {arquivo não confirmado} other {arquivos não confirmados}}",
-    "filesWithUncommitted": "Arquivos, {count} não confirmados {count, plural, one {arquivo} other {arquivos}}"
+    "filesWithUncommitted": "Arquivos, {count} não confirmados {count, plural, one {arquivo} other {arquivos}}",
+    "awakeFailed": "Não foi possível manter este computador ativo"
   },
   "StatusIcon": {
     "waitingForTasksToFinish": "Esperando {waiting} {waiting, plural, one {tarefa} other {tarefas}} terminar"

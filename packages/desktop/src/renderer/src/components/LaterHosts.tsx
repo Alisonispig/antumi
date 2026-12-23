@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { HostKey } from '../../../shared/backend-location'
-import { setAwakeMode, useCore, useHostKey } from '../core-store'
+import { keepsAwake, setAwakeMode, useCore, useHostKey } from '../core-store'
 import { useInterruptedHosts } from '../host-links'
 import { HostScope, useHosts } from '../host-scope'
 import { t } from '../i18n'
@@ -40,11 +40,11 @@ export function LaterPermissions({ hosts, children }: { hosts: readonly HostKey[
   return told.map((host) => <HostScope key={host} host={host}><span className="later-permission"><HostMark />{children}</span></HostScope>)
 }
 
-// A computer that sleeps runs nothing: said of each that may, with the switch that keeps it awake.
+// A computer that sleeps runs nothing: said of the one that can be kept from it, with the switch that keeps it awake.
 export function AwakeNotice({ mode, children }: { mode: 'auto' | 'on'; children: (link: (text: ReactNode) => ReactNode) => ReactNode }) {
   const host = useHostKey()
   const awake = useCore((s) => s.awake)
   const interrupted = useInterruptedHosts()(host)
-  if (!awake || interrupted || (mode === 'on' ? awake.mode === 'on' : awake.mode !== 'off')) return null
+  if (!keepsAwake(host) || !awake || interrupted || (mode === 'on' ? awake.mode === 'on' : awake.mode !== 'off')) return null
   return <p className="routines-notice" role="note"><HostMark />{children((text) => <button type="button" className="link-button" onClick={() => void setAwakeMode(host, mode)}>{text}</button>)}</p>
 }

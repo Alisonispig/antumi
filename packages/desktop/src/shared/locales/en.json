@@ -2556,7 +2556,8 @@
     "general": "General",
     "generalDescription": "Manage the interface language and everyday Antumi preferences.",
     "pauseBackgroundAnimations": "Pause background animations",
-    "pauseBackgroundAnimationsDescription": "Pause looping animations when the window loses focus or is hidden to save resources."
+    "pauseBackgroundAnimationsDescription": "Pause looping animations when the window loses focus or is hidden to save resources.",
+    "awakeUnavailable": "Not available on {host}"
   },
   "ChatActivityStep": {
     "done": "Step finished",
@@ -5839,7 +5840,8 @@
     "schedules": "{waiting} {waiting, plural, one {schedule} other {schedules}}",
     "failedToStart": "· {failed} failed to start",
     "uncommittedFiles": "{count} uncommitted {count, plural, one {file} other {files}}",
-    "filesWithUncommitted": "Files, {count} uncommitted {count, plural, one {file} other {files}}"
+    "filesWithUncommitted": "Files, {count} uncommitted {count, plural, one {file} other {files}}",
+    "awakeFailed": "Couldn’t keep this computer awake"
   },
   "StatusIcon": {
     "waitingForTasksToFinish": "Waiting for {waiting} {waiting, plural, one {task} other {tasks}} to finish"

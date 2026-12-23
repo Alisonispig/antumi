@@ -670,6 +670,10 @@ export function useAwakeSupported(): boolean {
   return useCore((s) => s.rpc?.features.includes('keep-awake') ?? false)
 }
 
+// Only this computer is kept awake. A server's backend cannot say so itself: it takes the request,
+// reports it as held, and the assertion ends right after (awake-service.ts).
+export const keepsAwake = (host: HostKey): boolean => host === 'local'
+
 export function useBookmarksSupported(): boolean {
   return useCore((s) => s.rpc?.features.includes('bookmarks') ?? false)
 }

@@ -2556,7 +2556,8 @@
     "general": "通用",
     "generalDescription": "管理界面语言和 Antumi 的常用偏好。",
     "pauseBackgroundAnimations": "后台暂停循环动画",
-    "pauseBackgroundAnimationsDescription": "在窗口失去焦点或隐藏时暂停循环动画，减少资源占用。"
+    "pauseBackgroundAnimationsDescription": "在窗口失去焦点或隐藏时暂停循环动画，减少资源占用。",
+    "awakeUnavailable": "在 {host} 上不可用"
   },
   "ChatActivityStep": {
     "done": "步骤已结束",
@@ -5839,7 +5840,8 @@
     "schedules": "{waiting} 个预约",
     "failedToStart": "· {failed} 个没能开始",
     "uncommittedFiles": "{count} 个文件未提交",
-    "filesWithUncommitted": "文件，{count} 个文件未提交"
+    "filesWithUncommitted": "文件，{count} 个文件未提交",
+    "awakeFailed": "没能让这台电脑保持唤醒"
   },
   "StatusIcon": {
     "waitingForTasksToFinish": "等待 {waiting} 个任务完成"
