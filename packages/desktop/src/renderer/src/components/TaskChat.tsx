@@ -26,6 +26,7 @@ import { showSquadRun, useSquadRuns } from '../squads'
 import { TaskInspector } from './TaskInspector'
 import { TaskAlerts } from './TaskAlerts'
 import { TaskToolbar } from './TaskActions'
+import { HostMark } from './HostMark'
 import { OutOfReachNotice } from './OutOfReach'
 import { Spinner } from './Spinner'
 import { useTaskHandoff } from './TaskHandoff'
@@ -164,6 +165,7 @@ export function TaskChat({ taskId }: { taskId: string }) {
               {primaryProjectName(host, task.repos.map((repo) => repo.path))}
             </span>
           )}
+          <HostMark />
           <BranchStatus target={{ kind: 'task', id: task.id }} updatedAt={task.updatedAt} />
           {conversation && <ChatRulesChip conversation={conversation} onOpen={showTaskRules} />}
           <span className="status-pill" data-status={task.status}>

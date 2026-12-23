@@ -1,9 +1,10 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { create } from 'zustand'
 import type { ChatItem, RpcConnection } from '@antumi/protocol'
 import { dropChat, setChatPage, useChat, watchChatParams } from './chat-state'
 import type { HostKey } from '../../shared/backend-location'
 import { useHostKey } from './core-store'
+import { useSeveralHosts } from './host-links'
 import { coreOf } from './hosts'
 
 const NO_ITEMS: readonly ChatItem[] = []
@@ -47,6 +48,17 @@ export function holdChat(rpc: Pick<RpcConnection, 'call' | 'features'>, id: stri
   }
 }
 
+// Holds a chat for as long as it is on show. Beside other hosts, one out of reach keeps showing what
+// it last said, so its chat is let go of only once its core is back to hold it anew.
+export function useHeldChat(host: HostKey, id: string | null): void {
+  const rpc = coreOf(host)((s) => s.rpc)
+  const several = useSeveralHosts()
+  const last = useRef({ host, rpc })
+  if (rpc || last.current.host !== host) last.current = { host, rpc }
+  const holding = rpc ?? (several ? last.current.rpc : null)
+  useEffect(() => (holding && id ? holdChat(holding, id) : undefined), [holding, id])
+}
+
 // A chat's items while something shows a part of it (the island's card, a request panel), kept
 // current as the chat view keeps its own.
 export function useWatchedChat(conversationId: string | null): readonly ChatItem[] {
@@ -55,11 +67,6 @@ export function useWatchedChat(conversationId: string | null): readonly ChatItem
 
 // The same for what is drawn outside any host's scope, as the card that shows every host's requests.
 export function useWatchedChatOf(host: HostKey, conversationId: string | null): readonly ChatItem[] {
-  const useHostStore = coreOf(host)
-  const rpc = useHostStore((s) => s.rpc)
-  useEffect(() => {
-    if (!rpc || !conversationId) return
-    return holdChat(rpc, conversationId)
-  }, [rpc, conversationId])
+  useHeldChat(host, conversationId)
   return useChat((s) => (conversationId ? s[conversationId]?.items : undefined)) ?? NO_ITEMS
 }

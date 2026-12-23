@@ -35,7 +35,7 @@ import { usePreferences } from '../preferences'
 import { useProviderProbes } from '../provider-probes'
 import { labelValue } from '../text-punctuation'
 import type { CoreState } from '../host-store'
-import { HostScope, useHosts } from '../host-scope'
+import { HostScope, useHostKeys, useHosts } from '../host-scope'
 import { rememberConfigurationHost, useFrontHost } from '../front-host'
 import { useMerged } from '../merged-hosts'
 import { EachHost, FrontScope, ItemScope } from './HostScopes'
@@ -500,6 +500,9 @@ const TODO_OWNERS = localized(() => ([
 
 const reachedAndRead = (s: CoreState): boolean => s.connection === 'connected' && !s.attentionSummaryLoading && !s.attentionSummaryError && s.attentionSummaryMode !== null
 
+// Beside another that answers, one that never did has nothing here to be out of date: the bars tell of it.
+const neverAnswered = (s: CoreState): boolean => s.connection !== 'connected' && s.attentionSummaryMode === null
+
 // How current what a host has here is; nothing while it is.
 function HostReading({ empty }: { empty: boolean }) {
   const host = useHostKey()
@@ -507,6 +510,9 @@ function HostReading({ empty }: { empty: boolean }) {
   const loading = useCore((s) => s.attentionSummaryLoading)
   const mode = useCore((s) => s.attentionSummaryMode)
   const error = useCore((s) => s.attentionSummaryError)
+  const unheard = useCore(neverAnswered)
+  const others = useHostKeys().length > 1
+  if (unheard && others) return null
   return (
     <>
       {!connected && <p className="attention-notice muted" role="status"><HostMark />{tr('OverviewView.notConnectedToCoreItemsAreNotUp', { value1: !empty ? t('OverviewView.showingTheLatestReceivedInformation') : t('OverviewView.workOverviewAppearsAfterConnecting') })}</p>}
@@ -529,7 +535,9 @@ export function OverviewView() {
   const statsSupported = useHosts(keepsStats).find((each) => each.host === host)?.value ?? false
   const chosenPane = useWindow((s) => s.overviewView)
   const pane = statsSupported ? chosenPane : 'now'
-  const reached = useHosts(reachedAndRead).every(({ value }) => value)
+  const read = useHosts(reachedAndRead)
+  const unheard = useHosts(neverAnswered)
+  const reached = read.some(({ value }) => value) && read.every(({ value }, index) => value || unheard[index]?.value)
   const tasks = useMerged((s) => s.tasks)
   const conversations = useMerged((s) => s.conversations)
   const runs = useMerged((s) => s.squadRuns)

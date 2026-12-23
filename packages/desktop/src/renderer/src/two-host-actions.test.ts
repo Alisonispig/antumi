@@ -6,6 +6,7 @@ import { ChatImage, type ChatItem } from '@antumi/protocol'
 import type { HostKey } from '../../shared/backend-location'
 import { archiveConversations, deleteConversations } from './components/ConversationActions'
 import { ConversationView } from './components/ConversationView'
+import { OverviewView } from './components/OverviewView'
 import { RequestPopup, followRequestPopup } from './components/RequestPopup'
 import { SearchPalette } from './components/SearchPalette'
 import { TaskBoard } from './components/TaskBoard'
@@ -13,7 +14,7 @@ import { composerDraft, EMPTY_DRAFT, newConversationSlot, saveComposerDraft } fr
 import { useConfirmDialog } from './confirm-dialog'
 import { usePerform } from './core-store'
 import { HostScope, ScopeGuard, useHostKey } from './host-scope'
-import { coreOf, removeHost } from './hosts'
+import { coreOf, registerHost, removeHost } from './hosts'
 import { setLocale } from './i18n'
 import { startBadge } from './notifications'
 import { usePreferences } from './preferences'
@@ -188,6 +189,16 @@ it('shows a conversation out of reach to be read only, and takes it up again', (
   expect(usable()).toEqual({ notice: 1, inert: [true] })
   act(() => coreOf(BOX).setState({ rpc: fakeCore({}, FEATURES).rpc, connection: 'connected' }))
   expect(usable()).toEqual({ notice: 0, inert: [false] })
+})
+
+it('does not call the overview out of date for a computer that never answered', () => {
+  connected(HERE)
+  registerHost(BOX)
+  const notices = (under: FakeElement) => withClass(under, 'attention-notice').length
+  const page = draw(createElement(OverviewView))
+  expect(notices(page)).toBe(0)
+  act(() => coreOf(BOX).setState({ attentionSummaryMode: 'complete' }))
+  expect(texts(page, 'attention-notice').join()).toContain('box')
 })
 
 describe('a part of the window no host was named for', () => {

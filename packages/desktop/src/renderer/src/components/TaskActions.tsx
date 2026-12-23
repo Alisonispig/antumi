@@ -814,7 +814,7 @@ export function TaskToolbar({ task, view, chat = task.conversationId ? { id: tas
       {view === 'chat' && (outOfReach ? <span className="task-steps" inert><TaskSteps task={task} /></span> : <TaskSteps task={task} />)}
       {task.conversationId && (calls?.length || helperSupported || worktree || wire || todosShown || sourceUpdates || rulesVisible) ? <InspectorToggle view={view} conversationId={task.conversationId} /> : null}
       {task.conversationId && <ViewToggle view={view} />}
-      <MoreMenu task={task} chat={chat} />
+      {outOfReach ? <span className="task-steps" inert><MoreMenu task={task} chat={chat} /></span> : <MoreMenu task={task} chat={chat} />}
       <span className="toolbar-separator" aria-hidden="true" />
       <button type="button" className="tool-button" aria-label={t('BackdropPicker.close')} data-tooltip={t('BackdropPicker.close')} onClick={() => selectTask(null)}>
         <CloseIcon />

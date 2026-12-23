@@ -28,6 +28,7 @@
 
 :is(.attention-notice, .task-row-meta) .host-mark { margin-inline-end: 6px; }
 .task-row-meta[data-source] .host-mark { flex-shrink: 0; margin-inline-end: 0; }
+:is(.detail-header, .search-palette-list) .host-mark { flex-shrink: 0; color: var(--text-3); font-size: 12px; }
 .conversation-group-fold > .host-mark { flex-shrink: 0; color: var(--text-3); font-size: 12px; }
 
 /* What a host out of reach last said: it can be opened and read, but nothing of it is going on. */
@@ -40,7 +41,7 @@
   margin: 0;
   padding: 6px 16px;
   background: color-mix(in srgb, var(--warning) 10%, transparent);
-  color: var(--text-2);
+  color: var(--text-muted);
   font-size: 12px;
 }
 .out-of-reach-notice svg { flex: none; width: 14px; height: 14px; color: var(--warning); }
