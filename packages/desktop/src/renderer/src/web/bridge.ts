@@ -92,7 +92,7 @@ export function createWebBridge(api: GatewayApi, ui: WebPageUi, build: string | 
       dropped.set(key, file)
       return key
     },
-    async putDropped(key: string) {
+    async putDropped(_host, key: string) {
       const file = dropped.get(key)
       dropped.delete(key)
       const answer = file ? await api.drop(file) : { problem: 'failed' as const }

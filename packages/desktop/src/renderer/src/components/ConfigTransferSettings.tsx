@@ -140,7 +140,7 @@ export function ConfigTransferSettings() {
   const pick = async (path: ConfigTransferPreview['paths'][number]) => {
     if (busy) return
     setBusy('folder')
-    const picked = await pickFolder(undefined, t('ConfigTransfer.pathsTitle')).catch(() => null)
+    const picked = await pickFolder(host, undefined, t('ConfigTransfer.pathsTitle')).catch(() => null)
     setBusy(null)
     if (picked) setPaths((current) => ({ ...current, [path.path]: picked }))
   }

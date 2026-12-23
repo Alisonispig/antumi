@@ -116,7 +116,7 @@ export function PluginSettings() {
           label={t('PluginDev.load')}
           description={t('PluginDev.loadDescription')}
           control={() => <button type="button" className="button" disabled={busy} onClick={() => {
-            void pickPlugin('directory').then((path) => { if (path) void run((connection) => installDevAfterReview(connection, path), t('PluginDev.loaded')) })
+            void pickPlugin(host, 'directory').then((path) => { if (path) void run((connection) => installDevAfterReview(connection, path), t('PluginDev.loaded')) })
           }}>{t('PluginDev.loadButton')}</button>} />}
       </SettingsGroup>
       {checkError && <p className="update-error" role="status">{t('Updates.checkFailed')} · {checkError}</p>}

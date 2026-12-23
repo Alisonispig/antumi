@@ -423,7 +423,7 @@ export function AppPet() {
               onOpenMain={() => openOverview()}
               onNewConversation={(projectPath) => openConversationDraft(host, projectPath ? [projectPath] : undefined)}
               onPickProject={() => {
-                void pickFolder().then((picked) => { if (picked) openConversationDraft(host, [picked]) }).catch(() => {})
+                void pickFolder(host).then((picked) => { if (picked) openConversationDraft(host, [picked]) }).catch(() => {})
               }}
               onViewPending={openPendingRequests}
               onToggleHud={() => setHudMode((mode) => (mode === 'closed' ? 'pinned' : 'closed'))}

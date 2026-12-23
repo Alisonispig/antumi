@@ -1,7 +1,7 @@
 import { t, tr } from '../i18n'
 import { useCallback, useState, type FormEvent } from 'react'
 import { MAX_TASK_REPOS, type TaskRepo, type ProjectChoice } from '@antumi/protocol'
-import { useCore, usePerform } from '../core-store'
+import { useCore, useHostKey, usePerform } from '../core-store'
 import { canPickFolder, pickFolder } from '../desktop-bridge'
 import { ContextMenu, MenuItem, menuPoint, type MenuPoint } from './ContextMenu'
 import { Popover } from './Popover'
@@ -139,6 +139,7 @@ export function ProjectPicker({
   compact?: boolean
   dock?: { label: string; hint?: string }
 }) {
+  const host = useHostKey()
   const perform = usePerform()
   const [open, setOpen] = useState(false)
   if (dock && locked && open) setOpen(false)
@@ -164,7 +165,7 @@ export function ProjectPicker({
 
   const browse = async (recent: readonly ProjectChoice[]) => {
     setOpen(false)
-    const picked = await pickFolder(recent[0] ? parentDir(recent[0].source ?? recent[0].path) : undefined)
+    const picked = await pickFolder(host, recent[0] ? parentDir(recent[0].source ?? recent[0].path) : undefined)
     if (picked) {
       add(picked)
     }

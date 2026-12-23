@@ -300,7 +300,7 @@ function ConflictRow({ target, directory, file, disabled, resolve }: { target: G
   const resolved = { path: `${directory.replace(/[\\/]$/, '')}/${file}`, root: directory, relative: file, kind: 'file' as const }
   return <div className="git-conflict-row"><span className="mono" title={file}>{file}</span>
     {conversationId && <button className="button" onClick={() => showResolvedFile(host, { conversationId, roots: [directory] }, resolved, null)}>{t('chatTools.preview')}</button>}
-    <button className="button" onClick={() => void openResolvedFile(resolved)}>{t('ChatBrowserCard.open')}</button>
+    <button className="button" onClick={() => void openResolvedFile(host, resolved)}>{t('ChatBrowserCard.open')}</button>
     <button className="button" disabled={disabled} onClick={resolve}>{t('GitInspector.markResolved')}</button>
   </div>
 }

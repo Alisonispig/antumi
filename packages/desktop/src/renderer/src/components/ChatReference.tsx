@@ -89,7 +89,7 @@ export function useOpenReference(): (target: ChatReferenceTarget) => void {
     else if (target.kind === 'squad') selectSquad(target.id)
     else if (target.kind === 'agent') openAgentProfile(host, target.id)
     else if (target.kind === 'file' && scope) void showChatFile(host, scope, { path: target.path, line: null })
-    else void revealFile([target.path])
+    else void revealFile(host, [target.path])
   }
 }
 

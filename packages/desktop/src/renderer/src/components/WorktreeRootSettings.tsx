@@ -24,7 +24,7 @@ export function WorktreeRootSettings() {
     }
   }
   const browse = async () => {
-    const picked = await pickFolder(root ?? rpc.worktreesDefault, t('WorktreeRootSettings.choose'))
+    const picked = await pickFolder(host, root ?? rpc.worktreesDefault, t('WorktreeRootSettings.choose'))
     if (picked) await set(picked)
   }
   const shown = root ?? rpc.worktreesDefault

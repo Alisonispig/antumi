@@ -16,7 +16,7 @@ export async function sendWebFiles(host: HostKey, rpc: RpcConnection): Promise<v
   useWebFiles.of(host).setState({ sending: true, error: null })
   let error: string | null = null
   try {
-    const put = await putWebFiles()
+    const put = await putWebFiles(host)
     if (put && 'error' in put) error = put.error
     else if (put) await rpc.call('web.provideFiles', { path: put.path })
   } catch (failure) {

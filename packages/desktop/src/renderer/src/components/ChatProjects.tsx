@@ -1,7 +1,7 @@
 import { t } from '../i18n'
 import { useRef, useState } from 'react'
 import { canAddConversationProject, checkEditAdditionalProjects, checkSwitchBranch, MAX_TASK_REPOS, type Conversation, type ProjectChoice } from '@antumi/protocol'
-import { useCore, usePerform } from '../core-store'
+import { useCore, useHostKey, usePerform } from '../core-store'
 import { askConfirm } from '../confirm-dialog'
 import { canPickFolder, pickFolder } from '../desktop-bridge'
 import { reasonText } from '../labels'
@@ -60,6 +60,7 @@ function AddConversationProject({ conversation }: { conversation: Conversation }
 // began in; the others come and go from the menu, which restarts an idle agent on its session.
 // Ticks wait for the menu to close, so picking several restarts the agent once and the rows hold still.
 export function ChatProjects({ conversation }: { conversation: Conversation }) {
+  const host = useHostKey()
   const perform = usePerform()
   const supported = useCore((s) => s.rpc?.features.includes('conversation-projects') ?? false)
   const location = useProjectLocation()
@@ -109,7 +110,7 @@ export function ChatProjects({ conversation }: { conversation: Conversation }) {
   // The dialog takes the focus, which closes the menu anyway; its pick joins the ticks in one apply.
   const browse = async () => {
     const base = dismiss() ?? extras
-    const picked = await pickFolder(parentDir(primary))
+    const picked = await pickFolder(host, parentDir(primary))
     await apply(picked && !base.includes(picked) ? [...base, picked] : base)
   }
   // The agent is given its directories at launch.

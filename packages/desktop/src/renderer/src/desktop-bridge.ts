@@ -66,20 +66,20 @@ declare global {
       // A plugin page's files, served to its frame as antumi-plugin://<id>/<entry>; absent from an older main.
       pluginPageCreate?(files: PluginPageFiles): Promise<unknown>
       pluginPageRemove?(url: string): Promise<unknown>
-      pickPlugin?(kind: 'directory' | 'zip'): Promise<unknown>
-      pickPet?(kind: 'directory' | 'zip'): Promise<unknown>
+      pickPlugin?(host: HostKey, kind: 'directory' | 'zip'): Promise<unknown>
+      pickPet?(host: HostKey, kind: 'directory' | 'zip'): Promise<unknown>
       // title: the dialog's, where it is not a code repository being picked; a main older than the
       // renderer ignores it.
-      pickFolder(defaultPath?: string, title?: string): Promise<unknown>
+      pickFolder(host: HostKey, defaultPath?: string, title?: string): Promise<unknown>
       setTheme(theme: string): Promise<unknown>
       setLanguage?(locale: string): Promise<unknown>
       // Absent from a main older than the renderer.
-      revealFile?(candidates: string[]): Promise<unknown>
-      openFile?(path: string): Promise<unknown>
-      trashNativeRuleFile?(request: unknown): Promise<unknown>
-      pathForFile?(file: File): string
-      openWithApps?(): Promise<unknown>
-      openWith?(path: string, app: string): Promise<unknown>
+      revealFile?(host: HostKey, candidates: string[]): Promise<unknown>
+      openFile?(host: HostKey, path: string): Promise<unknown>
+      trashNativeRuleFile?(host: HostKey, request: unknown): Promise<unknown>
+      pathForFile?(host: HostKey, file: File): string
+      openWithApps?(host: HostKey): Promise<unknown>
+      openWith?(host: HostKey, path: string, app: string): Promise<unknown>
       notify?(notice: unknown): Promise<unknown>
       watchedBackendEndpoint?(): Promise<unknown>
       takePendingOpen?(): Promise<unknown>
@@ -148,10 +148,10 @@ declare global {
       onSshStartup?(listener: (startup: unknown) => void): () => void
       backendAccess?(host: HostKey): Promise<unknown>
       localPathForFile?(file: File): string
-      putDropped?(path: string): Promise<unknown>
+      putDropped?(host: HostKey, path: string): Promise<unknown>
       // Gives a backend elsewhere this app's interface files to serve to browsers; absent from a main
       // older than the renderer.
-      putWebFiles?(): Promise<unknown>
+      putWebFiles?(host: HostKey): Promise<unknown>
       setBackendLocation?(location: unknown, target?: unknown): Promise<unknown>
       setBackendServerSaved?(request: unknown): Promise<unknown>
       // Built-in voice input (main/voice); absent from a main older than the renderer.
@@ -288,13 +288,10 @@ export async function backendAccess(host: HostKey): Promise<BackendAccess> {
   return accessOf(host)
 }
 
-// The one host's, for the calls that do not name theirs yet.
-const onlyAccess = (): BackendAccess => [...knownAccess.values()][0] ?? HERE
-
-// Whether this machine reaches the backend's files by a path (here, or WSL's): false where they are
+// Whether this machine reaches a host's files by a path (here, or WSL's): false where they are
 // only reached through the backend (a server), which the folder dialog, Finder and drops follow.
-export function filesHere(): boolean {
-  return onlyAccess().filesHere
+export function filesHere(host: HostKey): boolean {
+  return accessOf(host).filesHere
 }
 
 const Dropped = z.union([z.object({ path: z.string() }), z.object({ error: z.string() })])
@@ -302,13 +299,13 @@ const Dropped = z.union([z.object({ path: z.string() }), z.object({ error: z.str
 // A file or folder dropped on the window, put where the backend runs when this machine has no path
 // to its files: its path there, or why not. Null where it is read where it is (this machine, or
 // WSL through /mnt).
-export function putDropped(file: File, directory = false): Promise<z.infer<typeof Dropped>> | null {
+export function putDropped(host: HostKey, file: File, directory = false): Promise<z.infer<typeof Dropped>> | null {
   // A browser gives a page a folder's name and none of what is in it.
   if (directory && window.antumi?.web) return Promise.resolve({ error: t('desktopBridge.folderNeedsDesktop') })
-  const local = filesHere() ? undefined : window.antumi?.localPathForFile?.(file)
+  const local = filesHere(host) ? undefined : window.antumi?.localPathForFile?.(file)
   const put = window.antumi?.putDropped
   if (!local || !put) return null
-  return put(local).then((answer) => {
+  return put(host, local).then((answer) => {
     const parsed = Dropped.safeParse(answer)
     return parsed.success ? parsed.data : { error: t('desktopBridge.putDroppedFailed') }
   }, () => ({ error: t('desktopBridge.putDroppedFailed') }))
@@ -316,8 +313,8 @@ export function putDropped(file: File, directory = false): Promise<z.infer<typeo
 
 // This app's interface files put where a backend elsewhere can serve them: their path there, or why
 // not. Null where there is nothing to put (a backend on this machine).
-export async function putWebFiles(): Promise<z.infer<typeof Dropped> | null> {
-  const parsed = Dropped.nullable().safeParse(await window.antumi?.putWebFiles?.().catch((error: unknown) => ({ error: String(error) })))
+export async function putWebFiles(host: HostKey): Promise<z.infer<typeof Dropped> | null> {
+  const parsed = Dropped.nullable().safeParse(await window.antumi?.putWebFiles?.(host).catch((error: unknown) => ({ error: String(error) })))
   return parsed.success ? parsed.data : null
 }
 
@@ -347,20 +344,20 @@ export function canPickFolder(): boolean {
 
 // The system's folder dialog where core reads this machine's files (or WSL's, which Windows
 // reaches), the server's folders listed through core where it runs on one. Paths are core's.
-export async function pickFolder(defaultPath?: string, title?: string): Promise<string | null> {
-  if (!filesHere()) return askServerFolder({ ...(title ? { title } : {}), ...(defaultPath ? { start: defaultPath } : {}) })
-  const picked = await window.antumi?.pickFolder(defaultPath, title)
+export async function pickFolder(host: HostKey, defaultPath?: string, title?: string): Promise<string | null> {
+  if (!(await backendAccess(host)).filesHere) return askServerFolder({ host, ...(title ? { title } : {}), ...(defaultPath ? { start: defaultPath } : {}) })
+  const picked = await window.antumi?.pickFolder(host, defaultPath, title)
   return typeof picked === 'string' && picked !== '' ? picked : null
 }
 
 // Whether a plugin folder or zip can be picked: with main's dialog, or in the backend's own folders.
-export function canPickPlugin(): boolean {
-  return window.antumi !== undefined && (window.antumi.pickPlugin !== undefined || !filesHere())
+export function canPickPlugin(host: HostKey): boolean {
+  return window.antumi !== undefined && (window.antumi.pickPlugin !== undefined || !filesHere(host))
 }
 
 // Whether a picture on the backend's disk can be shown: read by main, or through the web gateway.
-export function canShowFileImages(): boolean {
-  return canRevealFile() || window.antumi?.web !== undefined
+export function canShowFileImages(host: HostKey): boolean {
+  return canRevealFile(host) || window.antumi?.web !== undefined
 }
 
 // The pet lives with the desktop app.
@@ -369,8 +366,8 @@ export function canShowPet(): boolean {
 }
 
 // Files this machine has no path to are in no file manager here.
-export function canRevealFile(): boolean {
-  return window.antumi?.revealFile !== undefined && filesHere()
+export function canRevealFile(host: HostKey): boolean {
+  return window.antumi?.revealFile !== undefined && filesHere(host)
 }
 
 export function canOpenFile(): boolean {
@@ -379,14 +376,14 @@ export function canOpenFile(): boolean {
 
 // Trashing a native rule file uses the local OS Recycle Bin / Trash, so it is offered only when
 // core runs on this machine rather than over WSL or SSH.
-export function canTrashNativeRuleFile(): boolean {
-  return window.antumi?.trashNativeRuleFile !== undefined && onlyAccess().where === null
+export function canTrashNativeRuleFile(host: HostKey): boolean {
+  return window.antumi?.trashNativeRuleFile !== undefined && accessOf(host).where === null
 }
 
-export async function trashNativeRuleFile(request: NativeRuleTrashRequest): Promise<NativeRuleTrashResult> {
+export async function trashNativeRuleFile(host: HostKey, request: NativeRuleTrashRequest): Promise<NativeRuleTrashResult> {
   const trash = window.antumi?.trashNativeRuleFile
   if (!trash) return { ok: false, reason: 'trash-failed' }
-  const answer = await trash(request).catch(() => null)
+  const answer = await trash(host, request).catch(() => null)
   const parsed = NativeRuleTrashResult.safeParse(answer)
   return parsed.success ? parsed.data : { ok: false, reason: 'trash-failed' }
 }
@@ -397,12 +394,12 @@ export function canPathFiles(): boolean {
 
 // A dropped file's path on disk, or null in a plain browser, from a main older than the renderer,
 // or for something dragged from no file.
-export function pathForFile(file: File): string | null {
-  return window.antumi?.pathForFile?.(file) || null
+export function pathForFile(host: HostKey, file: File): string | null {
+  return window.antumi?.pathForFile?.(host, file) || null
 }
 
-export async function openFile(path: string): Promise<string | null> {
-  const error = await window.antumi?.openFile?.(path)
+export async function openFile(host: HostKey, path: string): Promise<string | null> {
+  const error = await window.antumi?.openFile?.(host, path)
   return typeof error === 'string' ? error || null : t('desktopBridge.thisClientCannotOpenFilesWithTheSystem')
 }
 
@@ -413,21 +410,24 @@ export function canOpenWith(): boolean {
   return window.antumi?.openWithApps !== undefined
 }
 
-// The editors and terminals installed here, asked of main once.
-let openWithApps: Promise<OpenWithApp[]> | null = null
-export function installedOpenWithApps(): Promise<OpenWithApp[]> {
-  openWithApps ??= (window.antumi?.openWithApps?.() ?? Promise.resolve([])).then((found) => z.array(OpenWithApp).catch([]).parse(found), () => [])
-  return openWithApps
+// The editors and terminals installed here that open a host's files, asked of main once for each.
+const openWithApps = new Map<HostKey, Promise<OpenWithApp[]>>()
+export function installedOpenWithApps(host: HostKey): Promise<OpenWithApp[]> {
+  const asked = openWithApps.get(host)
+  if (asked) return asked
+  const found = (window.antumi?.openWithApps?.(host) ?? Promise.resolve([])).then((apps) => z.array(OpenWithApp).catch([]).parse(apps), () => [])
+  openWithApps.set(host, found)
+  return found
 }
 
-export async function openWith(path: string, app: string): Promise<string | null> {
-  const error = await window.antumi?.openWith?.(path, app)
+export async function openWith(host: HostKey, path: string, app: string): Promise<string | null> {
+  const error = await window.antumi?.openWith?.(host, path, app)
   return typeof error === 'string' ? error || null : t('desktopBridge.thisClientCannotOpenFilesWithOtherApps')
 }
 
 // Shows the first of the paths that exists in the system's file manager; which one, or null.
-export async function revealFile(candidates: readonly string[]): Promise<string | null> {
-  const shown = await window.antumi?.revealFile?.([...candidates])
+export async function revealFile(host: HostKey, candidates: readonly string[]): Promise<string | null> {
+  const shown = await window.antumi?.revealFile?.(host, [...candidates])
   return typeof shown === 'string' ? shown : null
 }
 
@@ -677,9 +677,9 @@ export function setNativeTheme(theme: 'system' | 'light' | 'dark'): void {
   void window.antumi?.setTheme(theme).catch(() => {})
 }
 
-export async function pickPlugin(kind: 'directory' | 'zip'): Promise<string | null> {
-  if (!filesHere()) return askServerFolder(kind === 'zip' ? { files: ['zip'] } : {})
-  const picked = await window.antumi?.pickPlugin?.(kind)
+export async function pickPlugin(host: HostKey, kind: 'directory' | 'zip'): Promise<string | null> {
+  if (!(await backendAccess(host)).filesHere) return askServerFolder({ host, ...(kind === 'zip' ? { files: ['zip'] } : {}) })
+  const picked = await window.antumi?.pickPlugin?.(host, kind)
   return typeof picked === 'string' && picked ? picked : null
 }
 
@@ -687,9 +687,9 @@ export function canPickPet(): boolean {
   return window.antumi?.pickPet !== undefined || window.antumi?.pickPlugin !== undefined
 }
 
-export async function pickPet(kind: 'directory' | 'zip'): Promise<string | null> {
-  if (!filesHere()) return askServerFolder(kind === 'zip' ? { files: ['zip'] } : {})
-  const picked = await (window.antumi?.pickPet ?? window.antumi?.pickPlugin)?.(kind)
+export async function pickPet(host: HostKey, kind: 'directory' | 'zip'): Promise<string | null> {
+  if (!(await backendAccess(host)).filesHere) return askServerFolder({ host, ...(kind === 'zip' ? { files: ['zip'] } : {}) })
+  const picked = await (window.antumi?.pickPet ?? window.antumi?.pickPlugin)?.(host, kind)
   return typeof picked === 'string' && picked ? picked : null
 }
 

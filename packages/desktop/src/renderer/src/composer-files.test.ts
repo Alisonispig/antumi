@@ -10,7 +10,7 @@ import { seedConversation, testCore, renderToStaticMarkup } from './test-host'
 vi.mock('./desktop-bridge', async (load) => ({
   ...await load<typeof import('./desktop-bridge')>(),
   canPathFiles: () => true,
-  pathForFile: vi.fn((file: File) => '/repo/' + file.name),
+  pathForFile: vi.fn((_host: string, file: File) => '/repo/' + file.name),
   putDropped: () => null
 }))
 

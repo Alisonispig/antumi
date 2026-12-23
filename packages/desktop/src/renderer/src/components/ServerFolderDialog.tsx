@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { DirectoryEntry } from '@antumi/protocol'
 import { useOccludesBrowser } from '../browser-occlusion'
 import { useCore } from '../core-store'
+import { HostScope } from '../host-scope'
 import { t } from '../i18n'
 import { choosable, parentFolder, pathSteps, useServerFolderDialog } from '../server-folder-dialog'
 import { ArrowUpIcon, DocumentIcon, FolderIcon, PersonIcon } from './icons'
@@ -16,7 +17,7 @@ type Listing = { path: string; entries: DirectoryEntry[]; truncated: boolean } |
 
 export function ServerFolderDialog() {
   const asking = useServerFolderDialog((state) => state.asking)
-  return asking ? <ServerFolderForm key={`${asking.title ?? ''}${asking.start ?? ''}`} /> : null
+  return asking ? <HostScope host={asking.host}><ServerFolderForm key={`${asking.host} ${asking.title ?? ''}${asking.start ?? ''}`} /></HostScope> : null
 }
 
 function ServerFolderForm() {

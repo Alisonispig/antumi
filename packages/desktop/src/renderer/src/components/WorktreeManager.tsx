@@ -129,8 +129,8 @@ function Row({ row, now, checked, onToggle, cleaning, failure, locked }: { row: 
         <button type="button" className="tool-button" aria-label={t('WorktreeManager.openInTerminal')} data-tooltip={t('WorktreeManager.openInTerminal')} onClick={() => void openTerminal(host, worktree.path)}>
           <TerminalIcon />
         </button>
-        {canRevealFile() && (
-          <button type="button" className="tool-button" aria-label={t('ChatContextMenu.showInFileManager')} data-tooltip={t('ChatContextMenu.showInFileManager')} onClick={() => void revealFile([worktree.path])}>
+        {canRevealFile(host) && (
+          <button type="button" className="tool-button" aria-label={t('ChatContextMenu.showInFileManager')} data-tooltip={t('ChatContextMenu.showInFileManager')} onClick={() => void revealFile(host, [worktree.path])}>
             <FolderIcon />
           </button>
         )}

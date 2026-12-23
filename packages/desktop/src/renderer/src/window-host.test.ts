@@ -60,7 +60,7 @@ it('draws a server that is starting, and connects once it is up', async () => {
   main.push(host(SERVER, 'up'))
   await settled()
   expect(hostKeys()).toEqual([SERVER])
-  expect(filesHere()).toBe(false)
+  expect(filesHere(SERVER)).toBe(false)
   // Told again, as when it is given a name: it is not started over.
   main.push({ ...host(SERVER, 'up'), name: '生产机' })
   expect(started).toHaveBeenCalledExactlyOnceWith(SERVER)

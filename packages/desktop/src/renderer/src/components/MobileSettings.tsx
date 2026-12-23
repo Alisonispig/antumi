@@ -6,7 +6,7 @@ import {
   type MobileAccess, type MobileBridge, type MobileDevice, type MobilePairing, type MobileRelay, type MobileRelaySetup, type MobileStatus
 } from '@antumi/protocol'
 import { askConfirm } from '../confirm-dialog'
-import { useCore, usePerform } from '../core-store'
+import { useCore, useHostKey, usePerform } from '../core-store'
 import { openGuide, setSettingsOpen } from '../window-store'
 import { t } from '../i18n'
 import { canPickFolder, pickFolder } from '../desktop-bridge'
@@ -117,6 +117,7 @@ export function MobileSettings() {
 }
 
 export function AntumiMobileSettings({ status, onStatus }: { status: MobileStatus; onStatus: (status: MobileStatus | null) => void }) {
+  const host = useHostKey()
   const perform = usePerform()
   const webhooks = useCore((s) => s.rpc?.features.includes('webhook-notices'))
   return (
@@ -138,7 +139,7 @@ export function AntumiMobileSettings({ status, onStatus }: { status: MobileStatu
           description={<>{t('MobileSettings.projectRootDescription')}{status.projectRoot && <span className="worktree-root-path mono">{status.projectRoot}</span>}</>}
           control={() => <span className="worktree-root-actions">
             {canPickFolder() && <button type="button" className="button" onClick={async () => {
-              const path = await pickFolder(status.projectRoot ?? undefined)
+              const path = await pickFolder(host, status.projectRoot ?? undefined)
               if (path) onStatus(await perform((rpc) => rpc.call('mobile.setProjectRoot', { path })))
             }}>{t('WorktreeRootSettings.choose')}</button>}
             {status.projectRoot && <button type="button" className="button" onClick={() => void perform((rpc) => rpc.call('mobile.setProjectRoot', { path: null })).then(onStatus)}>{t('MobileSettings.stopSharing')}</button>}

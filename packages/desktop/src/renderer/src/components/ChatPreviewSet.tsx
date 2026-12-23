@@ -3,7 +3,7 @@ import { useContext, useRef, useState, type KeyboardEvent, type PointerEvent, ty
 import { isPreviewPage, previewLayout, previewRefused, type ChatImage, type ChatToolStatus, type PreviewFile, type PreviewLayout } from '@antumi/protocol'
 import { useImageUrl } from '../attachment-images'
 import { openFileInBrowser } from '../browser-state'
-import { useBrowserSupported } from '../core-store'
+import { useBrowserSupported, useHostKey } from '../core-store'
 import { canRevealFile, revealFile } from '../desktop-bridge'
 import { authorizePreview, useAgentPreviews, type PreviewAccess } from '../agent-preview'
 import { LocalImageViewer } from './ChatMarkdown'
@@ -121,6 +121,7 @@ export function ChatPreviewSet({ conversationId, name, status, title, files, lay
   files: readonly PreviewSetFile[]
   layout: PreviewLayout | null
 }) {
+  const host = useHostKey()
   const shorten = useContext(ChatPaths)
   const browserSupported = useBrowserSupported()
   const placed = previewLayout(files.map((file) => file.path), layout)
@@ -222,8 +223,8 @@ export function ChatPreviewSet({ conversationId, name, status, title, files, lay
           {page && !refused(page) && page.status !== 'running' && pageAccess?.status === 'ready' && !pageAccess.external && browserSupported && (
             <button type="button" className="link-button" data-tooltip={t('ChatPreviewCard.openAtFullSizeInTheBuiltIn')} data-tooltip-side="top-end" onClick={() => void openFileInBrowser(page.path, conversationId)}>{t('ChatPreviewCard.openInBrowser')}</button>
           )}
-          {canRevealFile() && (
-            <button type="button" className="link-button" onClick={() => void revealFile(view === 'tabs' && current ? [current.path] : files.map((file) => file.path))}>{t('ChatPreviewCard.showFile')}</button>
+          {canRevealFile(host) && (
+            <button type="button" className="link-button" onClick={() => void revealFile(host, view === 'tabs' && current ? [current.path] : files.map((file) => file.path))}>{t('ChatPreviewCard.showFile')}</button>
           )}
         </span>
       </div>

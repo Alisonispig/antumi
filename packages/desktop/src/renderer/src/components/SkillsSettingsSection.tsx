@@ -180,7 +180,7 @@ export function SkillsSettingsSection() {
     setInstalling(true)
     try {
       const saved = await perform(async (rpc) => {
-        const path = await pickFolder(undefined, t('SkillsSettingsSection.chooseSkillFolder'))
+        const path = await pickFolder(host, undefined, t('SkillsSettingsSection.chooseSkillFolder'))
         if (!path) return null
         return repos.find((repo) => repo.url === path) ?? rpc.call('skills.importFolder', { path })
       })

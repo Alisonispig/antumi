@@ -90,7 +90,7 @@ export function PetLocalImportPanel({ ecosystemSupported, onImported }: {
   const handlePick = async (kind: 'zip' | 'directory') => {
     setError(null)
     setNotice(null)
-    const chosen = await pickPet(kind).catch(() => null)
+    const chosen = await pickPet(host, kind).catch(() => null)
     if (!chosen) return
     await runImport(chosen, 'reject', 'local', kind)
   }

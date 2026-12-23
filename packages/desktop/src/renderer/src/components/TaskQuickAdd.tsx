@@ -142,7 +142,7 @@ function ProjectPick({ repos }: { repos: readonly string[] }) {
   }, [perform])
   const current = repos.join('\n')
   const browse = async () => {
-    const picked = await pickFolder(repos[0] ? parentDir(repos[0]) : undefined)
+    const picked = await pickFolder(host, repos[0] ? parentDir(repos[0]) : undefined)
     if (picked) useQuickAdd.of(host).setState({ repos: [picked] })
   }
   const folder = <FolderIcon />

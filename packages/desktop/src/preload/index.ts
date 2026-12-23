@@ -80,9 +80,9 @@ contextBridge.exposeInMainWorld('antumi', {
   visualizationRemove: (url: string): Promise<unknown> => ipcRenderer.invoke('antumi:visualization-remove', url),
   pluginPageCreate: (files: unknown): Promise<unknown> => ipcRenderer.invoke('antumi:plugin-page-create', files),
   pluginPageRemove: (url: string): Promise<unknown> => ipcRenderer.invoke('antumi:plugin-page-remove', url),
-  pickPlugin: (kind: 'directory' | 'zip'): Promise<unknown> => ipcRenderer.invoke('antumi:pick-plugin', kind),
-  pickPet: (kind: 'directory' | 'zip'): Promise<unknown> => ipcRenderer.invoke('antumi:pick-pet', kind),
-  pickFolder: (defaultPath?: string, title?: string): Promise<unknown> => ipcRenderer.invoke('antumi:pick-folder', defaultPath, title),
+  pickPlugin: (host: string, kind: 'directory' | 'zip'): Promise<unknown> => ipcRenderer.invoke('antumi:pick-plugin', host, kind),
+  pickPet: (host: string, kind: 'directory' | 'zip'): Promise<unknown> => ipcRenderer.invoke('antumi:pick-pet', host, kind),
+  pickFolder: (host: string, defaultPath?: string, title?: string): Promise<unknown> => ipcRenderer.invoke('antumi:pick-folder', host, defaultPath, title),
   getCloseBehavior: (): Promise<unknown> => ipcRenderer.invoke('antumi:close-behavior-get'),
   setCloseBehavior: (behavior: unknown): Promise<unknown> => ipcRenderer.invoke('antumi:close-behavior-set', behavior),
   getLoginItem: (): Promise<unknown> => ipcRenderer.invoke('antumi:login-item-get'),
@@ -102,21 +102,20 @@ contextBridge.exposeInMainWorld('antumi', {
     setLanguage: (locale: string): Promise<unknown> => ipcRenderer.invoke('antumi:set-language', locale)
   } : {}),
   setTheme: (theme: string): Promise<unknown> => ipcRenderer.invoke('antumi:set-theme', theme),
-  revealFile: (candidates: string[]): Promise<unknown> => ipcRenderer.invoke('antumi:reveal-file', candidates),
-  openFile: (path: string): Promise<unknown> => ipcRenderer.invoke('antumi:open-file', path),
-  trashNativeRuleFile: (request: unknown): Promise<unknown> => ipcRenderer.invoke('antumi:trash-native-rule-file', request),
+  revealFile: (host: string, candidates: string[]): Promise<unknown> => ipcRenderer.invoke('antumi:reveal-file', host, candidates),
+  openFile: (host: string, path: string): Promise<unknown> => ipcRenderer.invoke('antumi:open-file', host, path),
+  trashNativeRuleFile: (host: string, request: unknown): Promise<unknown> => ipcRenderer.invoke('antumi:trash-native-rule-file', host, request),
   // Where a file dropped on the window is on disk; empty for one that is not a file there.
-  // As core names it: a backend in a WSL distro reads this machine's files under /mnt, and main
-  // knows which backend this is.
-  pathForFile: (file: File): string => {
+  // As that host's core names it: a backend in a WSL distro reads this machine's files under /mnt.
+  pathForFile: (host: string, file: File): string => {
     const path = webUtils.getPathForFile(file)
-    const named: unknown = path ? ipcRenderer.sendSync('antumi:backend-path', path) : path
+    const named: unknown = path ? ipcRenderer.sendSync('antumi:backend-path', host, path) : path
     return typeof named === 'string' ? named : ''
   },
   // Where a dropped file is on this machine, for main to put on the server when core runs there.
   localPathForFile: (file: File): string => webUtils.getPathForFile(file),
-  putWebFiles: (): Promise<unknown> => ipcRenderer.invoke('antumi:web-files-put'),
-  putDropped: (path: string): Promise<unknown> => ipcRenderer.invoke('antumi:put-dropped', path),
+  putWebFiles: (host: string): Promise<unknown> => ipcRenderer.invoke('antumi:web-files-put', host),
+  putDropped: (host: string, path: string): Promise<unknown> => ipcRenderer.invoke('antumi:put-dropped', host, path),
   backendLocation: (): Promise<unknown> => ipcRenderer.invoke('antumi:backend-location'),
   sshStartup: (): Promise<unknown> => ipcRenderer.invoke('antumi:ssh-startup'),
   onSshStartup: (listener: (startup: unknown) => void): (() => void) => {
@@ -127,8 +126,8 @@ contextBridge.exposeInMainWorld('antumi', {
   backendAccess: (host: string): Promise<unknown> => ipcRenderer.invoke('antumi:backend-access', host),
   setBackendLocation: (location: unknown, target?: unknown): Promise<unknown> => ipcRenderer.invoke('antumi:backend-location-set', location, target),
   setBackendServerSaved: (request: unknown): Promise<unknown> => ipcRenderer.invoke('antumi:backend-server-saved', request),
-  openWithApps: (): Promise<unknown> => ipcRenderer.invoke('antumi:open-with-apps'),
-  openWith: (path: string, app: string): Promise<unknown> => ipcRenderer.invoke('antumi:open-with', path, app),
+  openWithApps: (host: string): Promise<unknown> => ipcRenderer.invoke('antumi:open-with-apps', host),
+  openWith: (host: string, path: string, app: string): Promise<unknown> => ipcRenderer.invoke('antumi:open-with', host, path, app),
   notify: (notice: unknown): Promise<unknown> => ipcRenderer.invoke('antumi:notify', notice),
   watchedBackendEndpoint: (): Promise<unknown> => ipcRenderer.invoke('antumi:watched-backend-endpoint'),
   takePendingOpen: (): Promise<unknown> => ipcRenderer.invoke('antumi:take-pending-open'),

@@ -3,6 +3,7 @@ import type { EditorView } from '@codemirror/view'
 import { ATTACHMENT_CHUNK_BYTES, IMAGE_MIME_TYPES, MAX_ATTACHMENT_BYTES, type PastedTextOrigin } from '@antumi/protocol'
 import { bytesToBase64 } from './base64'
 import { CLIPBOARD_TYPE, heldPastePath, isHeldPaste, pathTarget, placeTargets, type Mention, type MentionedText, type MentionTarget } from './chat-mentions'
+import { useHostKey } from './core-store'
 import { useWindow } from './window-store'
 import { canPathFiles, pathForFile, putDropped } from './desktop-bridge'
 import { t } from './i18n'
@@ -99,6 +100,7 @@ export function useComposerFiles({ conversationId, cwd, input, setValue, addImag
   pastes: boolean
   readOnly: boolean
 }) {
+  const host = useHostKey()
   const [pasting, setPasting] = useState(0)
   const caret = useRef<number | null>(null)
   useLayoutEffect(() => {
@@ -133,8 +135,8 @@ export function useComposerFiles({ conversationId, cwd, input, setValue, addImag
     for (const entry of mentions ? entries : []) {
       if (pictures.includes(entry.file)) continue
       const kind = entry.directory ? 'directory' : 'file'
-      const path = pathForFile(entry.file)
-      const put = path ? null : putDropped(entry.file, entry.directory)
+      const path = pathForFile(host, entry.file)
+      const put = path ? null : putDropped(host, entry.file, entry.directory)
       if (path) targets.push(pathTarget(path, kind, cwd))
       else if (put) puts.push(put.then((answer) => {
         if ('path' in answer) return pathTarget(answer.path, kind, cwd)

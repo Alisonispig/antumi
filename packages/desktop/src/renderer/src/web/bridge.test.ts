@@ -65,9 +65,9 @@ it('uploads a dropped file once, and refuses a folder in words', async () => {
   vi.stubGlobal('window', { antumi: bridge() })
   await backendAccess('local')
   answers = [Response.json({ path: '/drops/1/a.txt' }), new Response(null, { status: 413 })]
-  expect(await putDropped(new File(['a'], 'a.txt'))).toEqual({ path: '/drops/1/a.txt' })
-  expect(await putDropped(new File(['a'], 'a.txt'))).toEqual({ error: 'said too-large' })
-  expect(await putDropped(new File([], 'folder'), true)).toEqual({ error: expect.stringContaining('文件夹') })
+  expect(await putDropped('local', new File(['a'], 'a.txt'))).toEqual({ path: '/drops/1/a.txt' })
+  expect(await putDropped('local', new File(['a'], 'a.txt'))).toEqual({ error: 'said too-large' })
+  expect(await putDropped('local', new File([], 'folder'), true)).toEqual({ error: expect.stringContaining('文件夹') })
 })
 
 it('leaves out what needs the desktop, so the interface hides it', () => {

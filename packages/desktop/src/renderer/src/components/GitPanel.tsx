@@ -70,7 +70,7 @@ export function GitPanel({ windowed = false }: { windowed?: boolean }) {
   }, [rpc, selected, revision, focus, retry, opened, host])
   const choose = (project: string) => { setGitLocation(host, project, project) }
   const browse = async () => {
-    const folder = await pickFolder(selected || undefined)
+    const folder = await pickFolder(host, selected || undefined)
     if (folder) choose(folder)
   }
   const submit = (event: FormEvent) => { event.preventDefault(); if (path.trim()) choose(path.trim()) }

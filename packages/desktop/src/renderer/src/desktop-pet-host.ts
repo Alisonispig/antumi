@@ -88,7 +88,7 @@ export function startDesktopPetHost(host: HostKey): () => void {
         else openConversationTarget(action.target.id)
       } else if (action.kind === 'new-conversation') openConversationDraft(host, action.projectPath ? [action.projectPath] : undefined)
       else if (action.kind === 'pick-project-new-conversation') {
-        void pickFolder().then((picked) => { if (!stopped && picked) openConversationDraft(host, [picked]) }).catch(() => {})
+        void pickFolder(host).then((picked) => { if (!stopped && picked) openConversationDraft(host, [picked]) }).catch(() => {})
       } else if (action.kind === 'open-settings') setSettingsOpen(true, action.section)
     })
   ]

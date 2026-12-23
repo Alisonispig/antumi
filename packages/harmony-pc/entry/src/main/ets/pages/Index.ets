@@ -42,7 +42,7 @@ window.antumi = {
   appVersion: () => Promise.resolve(native.appVersion()),
   hosts: () => askJson('/antumi/backend-access').then((access) => [connectedHost(access)]),
   getCoreEndpoint: () => native.getCoreEndpoint(),
-  pickFolder: (p, t) => Promise.resolve(native.pickFolder(p, t)),
+  pickFolder: (host, p, t) => Promise.resolve(native.pickFolder(p, t)),
   setTheme: (t) => Promise.resolve(native.setTheme(t)),
   setLanguage: (l) => Promise.resolve(native.setLanguage(l)),
   onFullScreenChange: () => () => {},
