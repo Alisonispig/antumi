@@ -13,7 +13,6 @@ import { AgentMemoryReviews } from './agent-memory-review'
 import type { AgentCliMaintenance } from './agent-cli-maintenance'
 import { suggestForProject } from './project-config-suggest'
 import { hostName } from './host-identity'
-import { describeProjects } from './project-choices'
 import { EMPTY_BASELINE, type SmallModelStore } from './small-model-store'
 import { GitService } from './git-service'
 import type { GitFavoriteStore } from './git-favorite-store'
@@ -1566,8 +1565,11 @@ export function createRpcHandlers(
       return OK
     },
     'projects.recent': () => projects.recent(),
-    'projects.suggestions': () => projects.suggestions(),
-    'projects.describe': ({ paths }) => describeProjects(paths, (choice) => projects.rememberChoices([choice]), projects.suggestions().choices),
+    'projects.suggestions': () => {
+      void projects.refreshKeys().catch((error: unknown) => console.error('[antumi-core] reading project remotes failed:', error))
+      return projects.suggestions()
+    },
+    'projects.describe': ({ paths }) => projects.describe(paths),
     'worktrees.list': ({ conversationIds, external }) => worktrees.list(conversationIds, external),
     'worktrees.clean': ({ paths, deleteBranch }) => worktrees.clean(paths, deleteBranch),
     'projects.findFile': ({ roots, path }) => findFiles(roots, path),
