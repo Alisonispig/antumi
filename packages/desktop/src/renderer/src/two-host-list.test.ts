@@ -144,6 +144,17 @@ describe('one repository on two computers', () => {
     expect(marks()).toEqual(['', 'box', 'box'])
   })
 
+  it('keeps a worktree of it on this computer a group of its own', () => {
+    act(() => coreOf(HERE).setState({ conversations: byId(chat(1, 'Here old'), chat(5, 'In a worktree', { projectPaths: ['/wt/fix'] })) }))
+    act(() => {
+      useProjectKeys.of(HERE).setState({ '/code/app': KEY, '/wt/fix': { worktreeOf: KEY } })
+      useProjectKeys.of(BOX).setState({ '/srv/app': KEY })
+    })
+    draw()
+    expect(headings()).toEqual(['APapp2', 'FIfix1', 'OTotherbox1'])
+    expect(headingMark()).toEqual(['This computer, box'])
+  })
+
   it('folds on this computer, and goes by the first name given on either', () => {
     sameRepository()
     draw()
