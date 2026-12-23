@@ -614,6 +614,7 @@ export async function startBrowserHost(slot: WindowSlot, hostFile: string, parti
     await Promise.all(allTabs().map((tab) => tab.attachment.close()))
     await server?.close()
     if (machines.get('local')?.connected) await removeHostFile()
+    await partitions.close()
   }
 
   server = await startHostServer({

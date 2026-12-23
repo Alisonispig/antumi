@@ -133,3 +133,12 @@ it('does not stop the browser when the record cannot be written', async () => {
   expect(logged).toHaveBeenCalled()
   expect(existsSync(file)).toBe(false)
 })
+
+it('writes nothing once closed, and still answers', async () => {
+  const partitions = await start()
+  const before = await readFile(file, 'utf8')
+  await partitions.close()
+  expect(await partitions.resolve('ssh:a', says(ID), alone)).toBe(machinePartition('ssh:a', ID))
+  await partitions.close()
+  expect(await readFile(file, 'utf8')).toBe(before)
+})

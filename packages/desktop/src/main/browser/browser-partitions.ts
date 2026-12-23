@@ -33,6 +33,7 @@ export class BrowserPartitions {
   // What each machine has in this run: its tabs may be open in it, so another needs its own.
   private readonly held = new Map<string, string>()
   private writing: Promise<void> = Promise.resolve()
+  private closed = false
 
   private constructor(private readonly file: string, private readonly assignments: Assignment[], private readonly kept: boolean, private reservedFor: HostKey | null = null) {}
 
@@ -112,9 +113,16 @@ export class BrowserPartitions {
     return partition
   }
 
+  // Ends the record's writing as the browser ends: what is being written finishes, and an answer
+  // that arrives later (a core saying which machine it is) is not written into a home being left.
+  close(): Promise<void> {
+    this.closed = true
+    return this.writing
+  }
+
   // A record that cannot be written costs the next run its answer, not this one its browser.
   private save(): Promise<void> {
-    if (!this.kept) return Promise.resolve()
+    if (!this.kept || this.closed) return this.writing
     const text = JSON.stringify({ partitions: this.assignments.filter(({ partition }) => partition !== SHARED_PARTITION || this.reservedFor === null) }, null, 2)
     this.writing = this.writing.then(async () => {
       await mkdir(dirname(this.file), { recursive: true })
