@@ -34,7 +34,11 @@ export type AppBackendOptions = SessionOpenerOptions & {
 export type AppBackendParts = Partial<Pick<BackendSessionsParts, 'local' | 'open' | 'hostId'>> & {
   distros?: typeof listDistros
   wslSupported?: () => Promise<boolean>
+  endConnection?: (destination: string) => Promise<void>
 }
+
+// How long quitting waits for a step under way on a server.
+const LAST_STEP_MS = 500
 
 type BrowserAccess = Pick<BrowserHost, 'connect' | 'disconnect'>
 
@@ -54,6 +58,8 @@ export class AppBackend {
   private readonly lending = new Map<HostKey, Promise<void>>()
   // Why the browser could not be lent to a host, for its row to say.
   private readonly browserProblems = new Map<HostKey, string>()
+  // The servers connected to in this run, one switched off since too.
+  private readonly reached = new Set<string>()
   private told = ''
   private stopped = false
   private readonly opener: SessionOpener
@@ -64,7 +70,10 @@ export class AppBackend {
     this.opener = opener
     this.sessions = new BackendSessions({
       local: parts.local ?? new LocalSession((endpoint) => options.onCoreReady?.('local', endpoint)),
-      open: parts.open ?? ((location, reports) => opener.open(location, reports)),
+      open: (location, reports) => {
+        if (location.kind === 'ssh') this.reached.add(location.host)
+        return parts.open ? parts.open(location, reports) : opener.open(location, reports)
+      },
       onCoreReady: (host, endpoint) => options.onCoreReady?.(host, endpoint),
       onSshStartup: (host, progress) => options.onSshStartup?.({ host, progress }),
       onReconnect: (host) => { if (this.browserProblems.has(host)) this.lend(host) },
@@ -408,5 +417,19 @@ export class AppBackend {
   stop(): void {
     this.stopped = true
     this.sessions.stopAll()
+  }
+  // Once stopped, as the app quits: ends the ssh connections of this run, which would else stay up for
+  // minutes with nobody using them. One with a step still going on its server is left to finish it. Null
+  // where there is nothing to wait for.
+  endConnections(): Promise<void> | null {
+    if (this.reached.size === 0) return null
+    const end = this.parts.endConnection ?? ((destination) => this.opener.endConnection(destination))
+    return Promise.all([...this.reached].map(async (destination) => {
+      let timer: NodeJS.Timeout | undefined
+      const late = new Promise<boolean>((resolve) => { timer = setTimeout(() => resolve(false), LAST_STEP_MS) })
+      const over = await Promise.race([this.sessions.ended(`ssh:${destination}`).then(() => true), late])
+      clearTimeout(timer)
+      if (over) await end(destination)
+    })).then(() => {}, (error: unknown) => console.error('[antumi] an ssh connection was not ended', error))
   }
 }

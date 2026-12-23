@@ -6,7 +6,7 @@ import type { BackendElsewhere } from './linux-backend/backend-elsewhere'
 import { bundledRemoteBackend, REMOTE_PLATFORMS, type RemotePlatform } from './linux-backend/bundled-archive'
 import type { LinuxBackendArchive } from './linux-backend/linux-backend'
 import { fetchNodeInto } from './linux-backend/managed-node'
-import { nodeSshHost, sshExecutable, type SshHost } from './ssh/ssh-command'
+import { endSharedConnection, nodeSshHost, sshExecutable, type SshHost } from './ssh/ssh-command'
 import { SshSession } from './ssh/ssh-session'
 import { WslSession } from './wsl/wsl-session'
 
@@ -59,6 +59,11 @@ export class SessionOpener {
     const real = nodeSshHost(sshControlDir(antumiPaths().home))
     const config = this.options.packaged ? undefined : this.options.sshConfig
     return config ? { ...real, spawn: (file: string, args: string[], spawnOptions: SpawnOptions) => real.spawn(file, ['-F', config, ...args], spawnOptions) } : real
+  }
+
+  // Ends the connection to a server that its sessions share.
+  endConnection(destination: string): Promise<void> {
+    return endSharedConnection(this.sshHost(), destination)
   }
 
   // Not started. Null where this build cannot run a backend there; this machine's is no session

@@ -437,6 +437,13 @@ export class BackendSessions {
     entry.session?.stop()
   }
 
+  // Once a host let go of has nothing of its session's still running there.
+  async ended(host: HostKey): Promise<void> {
+    const entry = this.entries.get(host)
+    await Promise.allSettled([entry?.before, entry?.connecting])
+    await entry?.session?.ended?.()
+  }
+
   // One still connecting too, which would otherwise go on to install and start a backend.
   stopAll(): void {
     for (const host of this.entries.keys()) this.stop(host)

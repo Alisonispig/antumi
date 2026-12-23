@@ -75,6 +75,7 @@ async function app(left: Left = {}, { dir, distros = [], core = {} }: { dir?: st
   }
   const local = session('local', null)
   const told: ConnectedHost[][] = []
+  const ended: string[] = []
   // Which machine each host's core says it is on; one that is not here is too old to say.
   const machines = new Map<string, string>()
   const backend = new AppBackend({ ...inDir(home), onHostsChanged: (hosts) => told.push(hosts) }, {
@@ -82,7 +83,8 @@ async function app(left: Left = {}, { dir, distros = [], core = {} }: { dir?: st
     open: async (location, reports) => { opened.push(location); return session(hostKey(location), reports) },
     hostId: async (endpoint) => machines.get(endpoint.token) ?? null,
     wslSupported: async () => distros.length > 0,
-    distros: async () => ({ status: 'ok', distros })
+    distros: async () => ({ status: 'ok', distros }),
+    endConnection: async (destination) => { ended.push(destination) }
   })
   // The latest session opened for a host, once there is one.
   const at = (host: HostKey, nth = 0) => vi.waitFor(() => {
@@ -93,7 +95,7 @@ async function app(left: Left = {}, { dir, distros = [], core = {} }: { dir?: st
   const states = async () => Object.fromEntries((await backend.hosts()).map(({ key, state }) => [key, state]))
   const read = async (file: string): Promise<unknown> => JSON.parse(await readFile(join(home, file), 'utf8'))
   const recorded = async () => ({ hosts: await read('backend-hosts.json'), servers: await read('backend-servers.json').catch(() => null) })
-  return { backend, local, at, made, opened, told, states, recorded, home, machines }
+  return { backend, local, at, made, opened, told, states, recorded, home, machines, ended }
 }
 
 const three = { hosts: { on: ['local', A, B] }, servers: [{ host: 'dev@a', name: '生产机' }, { host: 'dev@b' }] }
@@ -288,6 +290,21 @@ describe('several hosts at once', () => {
     await expect(backend.replaceOldDaemon()).rejects.toThrow('busy')
     expect(a.replaceOldDaemon).toHaveBeenCalledOnce()
     expect(b.replaceOldDaemon).not.toHaveBeenCalled()
+  })
+
+  it('have their connections ended as the app quits, but for one with a step still going', async () => {
+    const { backend, local, at, ended } = await app(three)
+    expect(backend.endConnections()).toBeNull()
+    void backend.start()
+    local.settle(null)
+    ;(await at(A)).settle(null)
+    await at(B)
+    await backend.settled(A)
+    // One switched off before is still up for a while.
+    await backend.setOn(A, false)
+    backend.stop()
+    await backend.endConnections()
+    expect(ended).toEqual(['dev@a'])
   })
 
   it('are all let go of as the app quits, one still connecting too', async () => {
