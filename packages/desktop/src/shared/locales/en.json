@@ -8632,7 +8632,9 @@
     "copyPageAddress": "Copy Page Address",
     "openDownload": "Open",
     "openDownloadFrom": "Open “{file}”, downloaded in a tab of {host}?",
-    "openDownloadRisk": "It opens on this computer. Open it only if you trust where it came from."
+    "openDownloadRisk": "It opens on this computer. Open it only if you trust where it came from.",
+    "openCopyFrom": "Open “{file}” from {host}?",
+    "openCopyRisk": "Opening a file of this type can run it on this computer. Open it only if you trust it."
   },
   "Webhook": {
     "tab": "Webhook",

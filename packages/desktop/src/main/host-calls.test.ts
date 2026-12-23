@@ -87,6 +87,7 @@ async function setup() {
     trashItem: vi.fn(async () => {})
   }
   const openWith = vi.fn<HostCallsParts['openWith']>(async () => {})
+  const confirmOpen = vi.fn<HostCallsParts['confirmOpen']>(async () => false)
   const app = (id: string) => ({ id, name: id, kind: 'editor' as const, path: `/Applications/${id}.app` })
   const calls = new HostCalls({ sessions, connected, settled: async (host) => connected(host) }, {
     text: (key, ..._values) => key,
@@ -94,9 +95,10 @@ async function setup() {
     home: folder,
     temp: folder,
     apps: async () => [app('editor-a'), app('editor-b')],
-    openWith
+    openWith,
+    confirmOpen
   })
-  return { calls, a, b, here, shell, openWith }
+  return { calls, a, b, here, shell, openWith, confirmOpen }
 }
 
 it('answers with the core and the place of the host named', async () => {
@@ -187,6 +189,38 @@ it('opens nothing where the server answers with another type of file', async () 
   }
   expect(shell.openPath).not.toHaveBeenCalled()
   expect(await readdir(folder)).toEqual([])
+})
+
+it('asks before opening a server\'s file that may run, and leaves nothing here on a no', async () => {
+  const { calls, a, shell, confirmOpen } = await setup()
+  for (const path of ['/repo/run.command', '/repo/program']) {
+    expect(await calls.openFile(A, path)).toBe('')
+    expect(confirmOpen).toHaveBeenLastCalledWith(basename(path), A)
+  }
+  expect(shell.openPath).not.toHaveBeenCalled()
+  expect(await readdir(folder)).toEqual([])
+
+  confirmOpen.mockResolvedValueOnce(true)
+  expect(await calls.openFile(A, '/repo/run.command')).toBe('')
+  const [opened] = shell.openPath.mock.calls.map((call: unknown[]) => String(call[0]))
+  expect(basename(opened ?? '')).toBe('run.command')
+
+  // A missing one is said to be, not asked about.
+  confirmOpen.mockClear()
+  a.files.read.mockRejectedValueOnce(new Error('gone'))
+  expect(await calls.openFile(A, '/repo/run.command')).toBe('Native.cannotOpenFile')
+  expect(confirmOpen).not.toHaveBeenCalled()
+})
+
+it('asks nothing for a server\'s documents, an editor, or a file of this machine', async () => {
+  const { calls, shell, confirmOpen } = await setup()
+  for (const path of ['/repo/notes.md', '/repo/photo.png', '/repo/report.pdf']) expect(await calls.openFile(A, path)).toBe('')
+  expect(await calls.openWith(A, '/repo/run.command', 'editor-a')).toBe('')
+  const own = join(folder, 'run.command')
+  await writeFile(own, '')
+  expect(await calls.openFile('local', own)).toBe('')
+  expect(shell.openPath).toHaveBeenCalledTimes(4)
+  expect(confirmOpen).not.toHaveBeenCalled()
 })
 
 it('shows and opens a file of this machine only for a host whose files are here', async () => {

@@ -7934,6 +7934,8 @@ export interface MessageValues {
   "Native.openDownload": NoValues
   "Native.openDownloadFrom": { file: unknown; host: unknown }
   "Native.openDownloadRisk": NoValues
+  "Native.openCopyFrom": { file: unknown; host: unknown }
+  "Native.openCopyRisk": NoValues
   "Webhook.tab": NoValues
   "Webhook.add": NoValues
   "Webhook.editTitle": NoValues

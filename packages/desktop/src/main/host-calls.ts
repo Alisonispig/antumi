@@ -9,6 +9,7 @@ import type { BackendFileRead } from './linux-backend/backend-elsewhere'
 import { trashNativeRuleFile } from './native-rule-trash'
 import type { NativeArgs, NativeKey } from './native-text'
 import type { InstalledApp } from './open-with'
+import { mayRunWhenOpened } from './runnable-files'
 import { putWebFiles } from './web-files'
 
 // What a window asks of one host's backend and its files. It names the host first, and one the app is
@@ -38,6 +39,8 @@ export type HostCallsParts = {
   // The open-with apps installed on this machine, and one opening a file.
   apps(): Promise<InstalledApp[]>
   openWith(app: InstalledApp, file: string): Promise<void>
+  // Asks the user whether to open here a file of another machine's that may run.
+  confirmOpen(file: string, host: HostKey): Promise<boolean>
 }
 
 // A file or folder of this machine picked in a dialog: what it is called where the backend runs, or
@@ -167,12 +170,15 @@ export class HostCalls {
   // folder, as VS Code's remote windows open one, so the default app shows it. Changes stay here. The
   // folder is the host's: one path on two servers is two files. Its name, and so the app that opens it,
   // comes from the path the user chose, never from the server; a link to another type of file is refused.
+  // The copy has no mark of having come from elsewhere, which the system would ask about, so one that
+  // may run is asked about here, before there is a copy.
   private async openCopy(host: HostKey, path: string, read: Promise<BackendFileRead>): Promise<string> {
     const found = await read
     if (found.kind === 'not-a-file') return this.parts.text('Native.serverFolderCannotOpen')
     if (found.kind === 'too-large') return this.parts.text('Native.serverFileTooLarge')
     if (found.kind !== 'file') return this.parts.text('Native.cannotOpenFile', { file: path })
     if (extname(basename(path)).toLowerCase() !== extname(basename(found.real)).toLowerCase()) return this.parts.text('Native.serverFileOtherType', { file: path, real: found.real })
+    if (mayRunWhenOpened(basename(path), process.platform) && !await this.parts.confirmOpen(basename(path), host)) return ''
     const folder = join(this.parts.temp, 'antumi-server-files', createHash('sha256').update(JSON.stringify([host, path])).digest('hex').slice(0, 16))
     await mkdir(folder, { recursive: true })
     const copy = join(folder, basename(path))

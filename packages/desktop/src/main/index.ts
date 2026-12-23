@@ -752,8 +752,9 @@ function confirmLeavePage(): boolean {
   return (window && !window.isDestroyed() ? dialog.showMessageBoxSync(window, options) : dialog.showMessageBoxSync(options)) === 0
 }
 
-// Whether to open a file that came down in a tab of another machine's, at that machine's asking.
-async function confirmOpenDownload(path: string, host: HostKey): Promise<boolean> {
+// Whether to open here a file of another machine's: one that came down in a tab of its, at its asking, or
+// one the user opens from it that may run.
+async function confirmOpenFrom(host: HostKey, path: string, message: 'Native.openDownloadFrom' | 'Native.openCopyFrom', detail: 'Native.openDownloadRisk' | 'Native.openCopyRisk'): Promise<boolean> {
   const window = BrowserWindow.getFocusedWindow() ?? mainWindow
   // Marks that turn text around would show another extension than the file has.
   const file = basename(path).replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '')
@@ -762,8 +763,8 @@ async function confirmOpenDownload(path: string, host: HostKey): Promise<boolean
     buttons: [uiText('Native.openDownload'), uiText('Native.cancel')],
     defaultId: 1,
     cancelId: 1,
-    message: uiText('Native.openDownloadFrom', { file, host: await hostTitle(host) }),
-    detail: uiText('Native.openDownloadRisk')
+    message: uiText(message, { file, host: await hostTitle(host) }),
+    detail: uiText(detail)
   }
   const { response } = window && !window.isDestroyed() ? await dialog.showMessageBox(window, options) : await dialog.showMessageBox(options)
   return response === 0
@@ -835,7 +836,7 @@ let apps: Promise<InstalledApp[]> | null = null
 const exists = (path: string) => stat(path).then(() => true, () => false)
 const foundApps = () => (apps ??= installedApps(process.platform, homedir(), exists))
 
-const hostCalls = new HostCalls(backend, { text: uiText, shell, home: homedir(), temp: app.getPath('temp'), apps: foundApps, openWith })
+const hostCalls = new HostCalls(backend, { text: uiText, shell, home: homedir(), temp: app.getPath('temp'), apps: foundApps, openWith, confirmOpen: (file, host) => confirmOpenFrom(host, file, 'Native.openCopyFrom', 'Native.openCopyRisk') })
 
 // Each with its own icon, read from the app itself, so nothing of a brand is bundled here. As the
 // Finder shows it: getFileIcon goes by the extension on macOS, so every .app gets the same one.
@@ -1191,7 +1192,7 @@ void app.whenReady().then(async () => {
   // Beside the backends: each core is let in as it comes up.
   void (async () => {
     const partitions = await BrowserPartitions.load(join(app.getPath('userData'), 'browser-partitions.json'), await backend.browserOwner())
-    browserHost = await startBrowserHost(slot, antumiPaths().browserHostFile, partitions, confirmLeavePage, confirmOpenDownload, (key) => uiText(key))
+    browserHost = await startBrowserHost(slot, antumiPaths().browserHostFile, partitions, confirmLeavePage, (file, host) => confirmOpenFrom(host, file, 'Native.openDownloadFrom', 'Native.openDownloadRisk'), (key) => uiText(key))
     backend.useBrowser(browserHost)
   })().catch((error: unknown) => console.error('[antumi] the browser host did not start', error))
   // Left by a version that watched the backend it had switched away from.
