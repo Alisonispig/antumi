@@ -4,7 +4,7 @@ import { t } from '../i18n'
 import { labelValue } from '../text-punctuation'
 import { PickerShell } from './ChatPicker'
 import { MenuCheckboxItem } from './ContextMenu'
-import { hostColor } from './HostMark'
+import { hostColor } from '../host-colors'
 
 // What a filter comes to: every computer, the one it leaves, or how many of them.
 export function shownHostsText({ hosts, shown, narrowed }: ShownHosts): string {
