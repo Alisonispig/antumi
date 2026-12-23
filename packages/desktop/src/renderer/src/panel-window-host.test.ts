@@ -31,8 +31,8 @@ function emit(deliveries: PanelDelivery[], open: PanelWindowsMessage['open'] = [
 beforeEach(() => {
   testCore.setState(testCore.getInitialState(), true)
   useWindow.setState(useWindow.getInitialState(), true)
-  useBrowserTabs.setState({}, true)
-  importFileTabs({ tabs: {}, drafts: [] })
+  useBrowserTabs.of(TEST_HOST).setState({}, true)
+  importFileTabs(TEST_HOST, { tabs: {}, drafts: [] })
   takeComposerInsertions(conversation.id)
   takeComposerInsertions(null)
   receipt.mockClear()
@@ -93,7 +93,7 @@ it('restores files and selection when docking into a newly created main window',
       terminalId: null, browserTabId: null
     }
   } }])
-  expect(fileDraft('/project', '/project/a.ts')?.text).toBe('unsaved')
+  expect(fileDraft(TEST_HOST, '/project', '/project/a.ts')?.text).toBe('unsaved')
   expect(useWindow.getState()).toMatchObject({ filesPanelOpen: true, section: 'conversations', selectedConversationId: conversation.id, overviewOpen: false })
   expect(receipt).toHaveBeenCalledWith({ id: 1, accepted: true })
 })
@@ -101,10 +101,10 @@ it('restores files and selection when docking into a newly created main window',
 it('restores the docked panel and its files when creating the native window fails', async () => {
   vi.stubGlobal('window', { antumi: { openPanelWindow: vi.fn().mockRejectedValue(new Error('Window creation failed')) } })
   useWindow.setState({ filesPanelOpen: true, utilityPanelOrder: ['files'] })
-  const before = exportFileTabs()
+  const before = exportFileTabs(TEST_HOST)
   await detachPanel(TEST_HOST, 'files')
   expect(useWindow.getState()).toMatchObject({ filesPanelOpen: true, panelWindows: [], error: 'Window creation failed' })
-  expect(exportFileTabs()).toEqual(before)
+  expect(exportFileTabs(TEST_HOST)).toEqual(before)
 })
 
 it('moves the selected Git checkout into its window', async () => {
@@ -122,7 +122,7 @@ it('focuses the personal tab the dock falls back to when moving the browser into
   vi.stubGlobal('window', { antumi: { openPanelWindow: open } })
   const personal = BrowserTab.parse({ id: '66666666-6666-4666-8666-666666666666', conversationId: null, userOwned: true, url: 'http://localhost/login', title: 'Login', loading: false, active: true, createdAt: 1 })
   useWindow.setState({ section: 'conversations', selectedConversationId: conversation.id, browserPanelOpen: true, utilityPanelOrder: ['browser'] })
-  useBrowserTabs.setState({ [USER_TABS]: { tabs: [personal], selectedId: null } })
+  useBrowserTabs.of(TEST_HOST).setState({ [USER_TABS]: { tabs: [personal], selectedId: null } })
   await detachPanel(TEST_HOST, 'browser')
   expect(open).toHaveBeenCalledWith('browser', [{ type: 'context', ...panelContext(useWindow.getState()) }, { type: 'focus-tab', tabId: personal.id }])
 })

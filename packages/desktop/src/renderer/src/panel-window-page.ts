@@ -12,35 +12,35 @@ export function thisPanelKind(): PanelKind | null {
   return panelKindFromHash(location.hash)
 }
 
-function filesSnapshot(): PanelHandoff['files'] {
-  return FilesSnapshot.parse({ ...exportFileTabs(), filesFolders: useWindow.getState().filesFolders })
+function filesSnapshot(host: HostKey): PanelHandoff['files'] {
+  return FilesSnapshot.parse({ ...exportFileTabs(host), filesFolders: useWindow.getState().filesFolders })
 }
 
-function handoff(): PanelHandoff {
+function handoff(host: HostKey): PanelHandoff {
   const kind = thisPanelKind()
   return {
     context: panelContext(useWindow.getState()),
     ...(kind === 'git' ? { gitLocation: useWindow.getState().gitLocation } : {}),
-    files: kind === 'files' ? filesSnapshot() : null,
+    files: kind === 'files' ? filesSnapshot(host) : null,
     terminalId: kind === 'terminal' ? useWindow.getState().activeTerminalId : null,
-    browserTabId: kind === 'browser' ? useBrowserTabs.getState()[ALL_TABS]?.selectedId ?? null : null
+    browserTabId: kind === 'browser' ? useBrowserTabs.of(host).getState()[ALL_TABS]?.selectedId ?? null : null
   }
 }
 
 // The panel window asking to sit in the dock again, with the tabs and selection it holds.
-export function dockThisPanel(): void {
+export function dockThisPanel(host: HostKey): void {
   const kind = thisPanelKind()
   if (!kind) return
-  dockPanelWindow({ docked: kind, ...handoff() })
+  dockPanelWindow({ docked: kind, ...handoff(host) })
 }
 
 // Git actions that need the workspace bring their destination back with the panel.
-export function dockGitWithNavigation(gitNavigation: NonNullable<PanelHandoff['gitNavigation']>): void {
-  dockPanelWindow({ docked: 'git', ...handoff(), gitNavigation })
+export function dockGitWithNavigation(host: HostKey, gitNavigation: NonNullable<PanelHandoff['gitNavigation']>): void {
+  dockPanelWindow({ docked: 'git', ...handoff(host), gitNavigation })
 }
 
-export function hideThisPanel(): void {
-  hidePanelWindow(handoff())
+export function hideThisPanel(host: HostKey): void {
+  hidePanelWindow(handoff(host))
 }
 
 function focusAddress(): void {
@@ -96,11 +96,11 @@ function apply(host: HostKey, command: PanelCommand): void {
     return
   }
   if (command.type === 'reveal-folder') {
-    updateFileTabs(fileScopeKey(command.scope), (state) => revealedFolder({ ...state, tree: true }, command.scope.roots, command.folder))
+    updateFileTabs(host, fileScopeKey(command.scope), (state) => revealedFolder({ ...state, tree: true }, command.scope.roots, command.folder))
     showFilesPanel(host, command.scope)
     return
   }
-  importFileTabs(command.snapshot)
+  importFileTabs(host, command.snapshot)
   useWindow.setState({ filesFolders: command.snapshot.filesFolders })
 }
 
@@ -112,7 +112,7 @@ export function startPanelWindowPage(host: HostKey): void {
     const parsed = PanelCommand.safeParse(raw)
     if (parsed.success) apply(host, parsed.data)
   })
-  onPanelRequestClose(() => hideThisPanel())
+  onPanelRequestClose(() => hideThisPanel(host))
 }
 
 export function quoteFromPanel(conversationId: string, text: string, note?: string): Promise<boolean> {

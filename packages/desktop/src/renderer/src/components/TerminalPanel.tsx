@@ -146,7 +146,7 @@ export function TerminalPanel({ windowed = false }: { windowed?: boolean }) {
             {maximized ? <RestoreIcon /> : <MaximizeIcon />}
           </button>
         )}
-        <button type="button" className="tool-button" aria-label={t('TerminalPanel.hideTerminal')} data-tooltip={[t('TerminalPanel.hideTerminalKeepsRunning'), shortcut].filter(Boolean).join(' ')} onClick={windowed ? hideThisPanel : () => void toggleTerminalPanel(host)}>
+        <button type="button" className="tool-button" aria-label={t('TerminalPanel.hideTerminal')} data-tooltip={[t('TerminalPanel.hideTerminalKeepsRunning'), shortcut].filter(Boolean).join(' ')} onClick={windowed ? () => hideThisPanel(host) : () => void toggleTerminalPanel(host)}>
           <CloseIcon />
         </button>
       </header>

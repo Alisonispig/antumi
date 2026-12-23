@@ -114,14 +114,14 @@ export function PluginPageView({ plugin, page, visible = true, target = null, em
     }
     // Core delivers a frame's events only while it is on screen: hold on show, let go on hide.
     let subscription = idlePageSubscription(shown.current)
-    let hold: ReturnType<typeof pluginPageHub.hold> | null = null
+    let hold: ReturnType<ReturnType<typeof pluginPageHub>['hold']> | null = null
     const subscribe = (change: PageSubscriptionChange) => {
       const next = stepPageSubscription(subscription, change)
       subscription = next.state
       if (next.action?.kind === 'release') { hold?.release(); hold = null }
       else if (next.action?.kind === 'hold') {
         if (hold) hold.update(next.action.events)
-        else hold = pluginPageHub.hold(ref, next.action.events, {
+        else hold = pluginPageHub(host).hold(ref, next.action.events, {
           event: (event) => { if (ready && shown.current) post({ kind: 'event', event }) },
           subscribed: (granted, refused, unsupported) => { if (ready) post({ kind: 'subscribed', granted, refused, ...(unsupported ? { unsupported } : {}) }) }
         })

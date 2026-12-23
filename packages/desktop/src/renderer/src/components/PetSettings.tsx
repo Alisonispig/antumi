@@ -28,11 +28,12 @@ import { InstalledPetThumb } from './PetThumbnail'
 import { Resettable, Segmented, SettingsGroup, SettingsRow, Toggle } from './SettingsControls'
 import { BellIcon, BoltIcon, MonitorIcon, SlidersIcon, SparkIcon } from './icons'
 import './pet-settings.css'
+import type { HostKey } from '../../../shared/backend-location'
 
 type PetCenterTab = 'official' | 'mine' | 'community'
 
-export function petName(id: string): string {
-  const state = usePetLibraryStore.getState().state
+export function petName(host: HostKey, id: string): string {
+  const state = usePetLibraryStore.of(host).getState().state
   const entry = id === 'clay' ? BUILTIN_PET.manifest : state.catalog.find((p) => p.id === id) ?? state.installed.find((p) => p.id === id)
   return (entry && contentText(entry.name)) ?? id
 }
@@ -103,7 +104,7 @@ export function PetStylePicker({ labelId }: { labelId: string }) {
       setPreview((current) => nextPreviewAfterRemove(current, id))
     } catch {
       const message = t('Pet.removeFailed')
-      const installed = usePetLibraryStore.getState().state.installed.some((pet) => pet.id === id)
+      const installed = usePetLibraryStore.of(host).getState().state.installed.some((pet) => pet.id === id)
       // Core publishes the new list before cleaning up the files, which can still fail.
       if (target && (target.kind !== 'installed' || installed)) setModalError({ target, message })
       else setProblem(message)

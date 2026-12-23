@@ -13,7 +13,7 @@ import { useFeatureTour } from '../feature-tour-controller'
 import { SetupProgress } from '../setup-progress'
 import { SetupGuide } from './SetupGuide'
 import { ProviderPicker } from './ProviderPicker'
-import { testCore } from '../test-host'
+import { testCore, TEST_HOST } from '../test-host'
 
 vi.hoisted(() => {
   const matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} })
@@ -39,8 +39,8 @@ beforeEach(() => {
   testCore.setState({ ...testCore.getInitialState(), connection: 'connected', environment: env(false), sources: [] }, true)
   useWindow.setState(useWindow.getInitialState(), true)
   usePreferences.setState({ ...DEFAULT_PREFERENCES, petLevel: 'off', setup: SetupProgress.parse({ status: 'active' }) }, true)
-  useProviderProbes.setState({ probes: {} })
-  useExternalSessions.setState({ sessions: [], loading: false })
+  useProviderProbes.of(TEST_HOST).setState({ probes: {} })
+  useExternalSessions.of(TEST_HOST).setState({ sessions: [], loading: false })
   setLocale('zh-CN')
 })
 
@@ -122,9 +122,9 @@ describe('SetupGuide', () => {
   it('offers to go on with sessions run in a terminal once the agent is ready, and moves on when skipped', () => {
     const session: ExternalSession = { agent: 'codex', sessionId: 'a', cwd: '/work/shop', title: 'Fix the CSV export', firstPrompt: 'fix it', startedAt: 0, updatedAt: Date.now(), status: 'new', conversationId: null, problem: null }
     testCore.setState({ environment: env(true) })
-    useExternalSessions.setState({ sessions: null })
+    useExternalSessions.of(TEST_HOST).setState({ sessions: null })
     expect(render()).toContain('正在查找本机的外部会话')
-    useExternalSessions.setState({ sessions: [session, { ...session, sessionId: 'b', cwd: '/work/api' }] })
+    useExternalSessions.of(TEST_HOST).setState({ sessions: [session, { ...session, sessionId: 'b', cwd: '/work/api' }] })
     const html = render()
     expect(html).toContain('继续最近的会话')
     expect(html).toContain('找到 2 个会话')
@@ -143,7 +143,7 @@ describe('SetupGuide', () => {
     testCore.setState({ environment: { ...environment, checks: [...environment.checks, { tool: 'cursor', status: 'ok', signedIn: true, version: '1.0.0', path: '/bin/cursor' }] } })
     updateSetup({ agent: 'codex' })
     const older: ExternalSession = { agent: 'codex', sessionId: 'older', cwd: '/work/api', title: 'Older Codex conversation', firstPrompt: 'fix api', startedAt: 0, updatedAt: 1, status: 'new', conversationId: null, problem: null }
-    useExternalSessions.setState({ sessions: [older, { ...older, agent: 'cursor', sessionId: 'recent', cwd: '/work/shop', title: 'Recent Cursor conversation', updatedAt: 2 }] })
+    useExternalSessions.of(TEST_HOST).setState({ sessions: [older, { ...older, agent: 'cursor', sessionId: 'recent', cwd: '/work/shop', title: 'Recent Cursor conversation', updatedAt: 2 }] })
     const html = render()
     expect(html.indexOf('Recent Cursor conversation')).toBeLessThan(html.indexOf('Older Codex conversation'))
     expect(html).toContain('resumable-session-meta"><span>Cursor</span>')
@@ -196,11 +196,11 @@ describe('SetupGuide', () => {
   it('distinguishes configured providers from tested ones and ignores results from earlier edits', () => {
     testCore.setState({ modelProviders: [codexProvider] })
     expect(render()).toContain('尚未执行连接测试')
-    useProviderProbes.setState({ probes: { example: { revision: 2, result: { ok: false, checks: [], at: 0 } } } })
+    useProviderProbes.of(TEST_HOST).setState({ probes: { example: { revision: 2, result: { ok: false, checks: [], at: 0 } } } })
     expect(render()).toContain('连接测试未通过')
     updateSetup({ sourceChoice: 'skip' })
     expect(render()).not.toContain('完成检查')
-    useProviderProbes.setState({ probes: { example: { revision: 1, result: { ok: true, checks: [], at: 0 } } } })
+    useProviderProbes.of(TEST_HOST).setState({ probes: { example: { revision: 1, result: { ok: true, checks: [], at: 0 } } } })
     expect(render()).not.toContain('连接测试已通过')
   })
 

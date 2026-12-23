@@ -3,10 +3,10 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import type { StateCreator } from 'zustand'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRpcClient, type PluginInfo, type RpcConnection } from '@antumi/protocol'
-import { commandKey, usePluginCommandRuns } from '../plugin-command-run'
+import { runningKey, usePluginCommandRuns } from '../plugin-command-run'
 import { usePreferences } from '../preferences'
 import { PluginButtons } from './PluginButtons'
-import { testCore } from '../test-host'
+import { TEST_HOST, testCore } from '../test-host'
 
 vi.mock('zustand', async (load) => {
   const zustand = await load<typeof import('zustand')>()
@@ -52,7 +52,7 @@ describe('PluginButtons', () => {
   })
 
   it('shows a running command as busy', () => {
-    usePluginCommandRuns.setState({ running: { [commandKey('a', 'sync')]: 'sync' } })
+    usePluginCommandRuns.setState({ running: { [runningKey(TEST_HOST, 'a', 'sync')]: 'sync' } })
     const html = show([plugin('a', ['sync'])])
     expect(html).toContain('aria-busy="true"')
     expect(html).toContain('chat-spinner')

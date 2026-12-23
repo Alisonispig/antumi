@@ -12,7 +12,7 @@ import { TEST_HOST } from './test-host'
 
 afterEach(() => {
   vi.clearAllMocks()
-  useMaintenanceUpdates.setState({ checking: false, error: null })
+  useMaintenanceUpdates.of(TEST_HOST).setState({ checking: false, error: null })
   setPreference('ignoredAgentUpdates', {})
 })
 
@@ -53,10 +53,10 @@ it('checks both kinds, deduplicates in-flight requests and keeps errors local', 
   const first = checkMaintenanceUpdates(TEST_HOST)
   await checkMaintenanceUpdates(TEST_HOST)
   expect(call).toHaveBeenCalledTimes(2)
-  expect(useMaintenanceUpdates.getState().checking).toBe(true)
+  expect(useMaintenanceUpdates.of(TEST_HOST).getState().checking).toBe(true)
   fail(new Error('offline'))
   await first
-  expect(useMaintenanceUpdates.getState()).toEqual({ checking: false, error: 'offline' })
+  expect(useMaintenanceUpdates.of(TEST_HOST).getState()).toEqual({ checking: false, error: 'offline' })
   expect(core.setState).toHaveBeenCalledTimes(1)
   expect(core.receivePlugins).not.toHaveBeenCalled()
 })
@@ -74,5 +74,5 @@ it('discards replies from the previous backend without blocking a new backend ch
   finish([])
   await checking
   expect(core.receivePlugins).toHaveBeenCalledTimes(1)
-  expect(useMaintenanceUpdates.getState().checking).toBe(false)
+  expect(useMaintenanceUpdates.of(TEST_HOST).getState().checking).toBe(false)
 })

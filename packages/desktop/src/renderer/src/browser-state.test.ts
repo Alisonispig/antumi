@@ -10,8 +10,8 @@ const tab = (id: string, active = false): BrowserTab => ({ id, conversationId: '
 beforeEach(() => {
   testCore.setState(testCore.getInitialState(), true)
   useWindow.setState(useWindow.getInitialState(), true)
-  useBrowserTabs.setState({}, true)
-  useBrowserDetour.setState({ detour: null })
+  useBrowserTabs.of(TEST_HOST).setState({}, true)
+  useBrowserDetour.of(TEST_HOST).setState({ detour: null })
 })
 
 describe('selectAfter', () => {
@@ -30,18 +30,18 @@ describe('selectAfter', () => {
 describe('the scope of every tab', () => {
   it('keeps the user\'s own tabs and each conversation\'s apart, and all of them together', () => {
     receiveAllBrowserTabs(TEST_HOST, [{ ...tab('a'), conversationId: 'c1' }, { ...tab('u'), conversationId: null }])
-    expect(useBrowserTabs.getState()['c1']?.tabs.map((each) => each.id)).toEqual(['a'])
-    expect(useBrowserTabs.getState()[USER_TABS]?.tabs.map((each) => each.id)).toEqual(['u'])
-    expect(useBrowserTabs.getState()[ALL_TABS]?.tabs.map((each) => each.id)).toEqual(['a', 'u'])
+    expect(useBrowserTabs.of(TEST_HOST).getState()['c1']?.tabs.map((each) => each.id)).toEqual(['a'])
+    expect(useBrowserTabs.of(TEST_HOST).getState()[USER_TABS]?.tabs.map((each) => each.id)).toEqual(['u'])
+    expect(useBrowserTabs.of(TEST_HOST).getState()[ALL_TABS]?.tabs.map((each) => each.id)).toEqual(['a', 'u'])
     receiveBrowserTabs(TEST_HOST, 'c1', [])
-    expect(useBrowserTabs.getState()[ALL_TABS]?.tabs.map((each) => each.id)).toEqual(['u'])
-    expect(useBrowserTabs.getState()[ALL_TABS]?.selectedId).toBe('u')
+    expect(useBrowserTabs.of(TEST_HOST).getState()[ALL_TABS]?.tabs.map((each) => each.id)).toEqual(['u'])
+    expect(useBrowserTabs.of(TEST_HOST).getState()[ALL_TABS]?.selectedId).toBe('u')
   })
 })
 
 describe('the docked browser follows navigation', () => {
-  const selectedTab = () => useBrowserTabs.getState()[followedBrowserScope(TEST_HOST)]?.selectedId ?? null
-  const panelSelectedTab = () => dockTabs(useBrowserTabs.getState(), followedBrowserScope(TEST_HOST)).selectedId
+  const selectedTab = () => useBrowserTabs.of(TEST_HOST).getState()[followedBrowserScope(TEST_HOST)]?.selectedId ?? null
+  const panelSelectedTab = () => dockTabs(useBrowserTabs.of(TEST_HOST).getState(), followedBrowserScope(TEST_HOST)).selectedId
   const personalTab = { ...tab('personal', true), conversationId: null }
 
   it('restores the selected tab across conversation and development entries', () => {
@@ -51,7 +51,7 @@ describe('the docked browser follows navigation', () => {
     receiveAllBrowserTabs(TEST_HOST, tabs)
     selectConversation('c')
     expect(selectedTab()).toBe('first')
-    selectBrowserTab('c', 'second')
+    selectBrowserTab(TEST_HOST, 'c', 'second')
     selectTask(task.id)
     expect(selectedTab()).toBe('task-page')
     selectConversation('without-tabs')
@@ -95,7 +95,7 @@ describe('the docked browser follows navigation', () => {
       { ...tab('p2'), conversationId: null }
     ])
     selectConversation('c')
-    selectBrowserTab('c', 'p2')
+    selectBrowserTab(TEST_HOST, 'c', 'p2')
     selectConversation('other')
     expect(panelSelectedTab()).toBe('p2')
   })
@@ -107,7 +107,7 @@ describe('the docked browser follows navigation', () => {
     expect(panelSelectedTab()).toBe('personal')
     receiveBrowserTabs(TEST_HOST, 'c', [{ ...tab('agent', true), conversationId: 'c' }])
     expect(panelSelectedTab()).toBe('personal')
-    expect(dockTabs(useBrowserTabs.getState(), 'c').tabs.map((each) => each.id)).toEqual(['agent', 'personal'])
+    expect(dockTabs(useBrowserTabs.of(TEST_HOST).getState(), 'c').tabs.map((each) => each.id)).toEqual(['agent', 'personal'])
   })
 
   it('keeps the personal tab when the chat\'s first tab arrives after an empty list', () => {
@@ -126,7 +126,7 @@ describe('the docked browser follows navigation', () => {
     expect(panelSelectedTab()).toBe('p1')
     receiveBrowserTabs(TEST_HOST, 'c', [])
     selectConversation('other')
-    selectBrowserTab('other', 'p2')
+    selectBrowserTab(TEST_HOST, 'other', 'p2')
     selectConversation('c')
     expect(panelSelectedTab()).toBe('p2')
   })
@@ -139,8 +139,8 @@ describe('the docked browser follows navigation', () => {
       { ...tab('p2'), conversationId: null }
     ])
     selectConversation('c')
-    selectBrowserTab('c', 'p1')
-    selectBrowserTab('other', 'p2')
+    selectBrowserTab(TEST_HOST, 'c', 'p1')
+    selectBrowserTab(TEST_HOST, 'other', 'p2')
     receiveBrowserTabs(TEST_HOST, 'c', [])
     expect(panelSelectedTab()).toBe('p2')
   })
@@ -149,7 +149,7 @@ describe('the docked browser follows navigation', () => {
     receiveBrowserTabs(TEST_HOST, null, [{ ...tab('personal', true), conversationId: null }])
     selectConversation('c')
     receiveBrowserTabs(TEST_HOST, 'c', [{ ...tab('agent', true), conversationId: 'c' }])
-    selectBrowserTab('c', 'agent')
+    selectBrowserTab(TEST_HOST, 'c', 'agent')
     expect(panelSelectedTab()).toBe('agent')
     receiveBrowserTabs(TEST_HOST, 'c', [{ ...tab('agent', true), conversationId: 'c' }, { ...tab('agent-2', true), conversationId: 'c' }])
     expect(panelSelectedTab()).toBe('agent')
@@ -202,8 +202,8 @@ describe('the docked browser follows navigation', () => {
 
   it('shows the active tab among the user\'s own with no chat selected', () => {
     receiveBrowserTabs(TEST_HOST, null, [{ ...tab('p1'), conversationId: null }, { ...tab('p2', true), conversationId: null }])
-    expect(dockTabs(useBrowserTabs.getState(), USER_TABS).selectedId).toBe('p2')
-    expect(dockTabs(useBrowserTabs.getState(), USER_TABS).tabs.map((each) => each.id)).toEqual(['p1', 'p2'])
+    expect(dockTabs(useBrowserTabs.of(TEST_HOST).getState(), USER_TABS).selectedId).toBe('p2')
+    expect(dockTabs(useBrowserTabs.of(TEST_HOST).getState(), USER_TABS).tabs.map((each) => each.id)).toEqual(['p1', 'p2'])
   })
 
   it('follows a background chat\'s own first tab', () => {
@@ -211,7 +211,7 @@ describe('the docked browser follows navigation', () => {
     selectConversation('c')
     expect(panelSelectedTab()).toBe('personal')
     receiveBrowserTabs(TEST_HOST, 'other', [{ ...tab('agent-other', true), conversationId: 'other' }])
-    expect(useBrowserTabs.getState()['other']?.selectedId).toBe('agent-other')
+    expect(useBrowserTabs.of(TEST_HOST).getState()['other']?.selectedId).toBe('agent-other')
     selectConversation('other')
     expect(panelSelectedTab()).toBe('agent-other')
   })
@@ -231,15 +231,15 @@ describe('the docked browser follows navigation', () => {
       { ...tab('personal', true), conversationId: null }
     ])
     selectConversation('c')
-    selectBrowserTab('c', 'personal')
+    selectBrowserTab(TEST_HOST, 'c', 'personal')
     receiveBrowserTabs(TEST_HOST, 'c', [{ ...tab('own', true), conversationId: 'c' }, { ...tab('own-2', true), conversationId: 'c' }])
     expect(panelSelectedTab()).toBe('personal')
   })
 
   it('does not merge the user\'s tabs into their own or all scope', () => {
     receiveAllBrowserTabs(TEST_HOST, [{ ...tab('a'), conversationId: 'c1' }, { ...tab('u'), conversationId: null }])
-    expect(dockTabs(useBrowserTabs.getState(), USER_TABS).tabs.map((each) => each.id)).toEqual(['u'])
-    expect(dockTabs(useBrowserTabs.getState(), ALL_TABS).tabs.map((each) => each.id)).toEqual(['a', 'u'])
+    expect(dockTabs(useBrowserTabs.of(TEST_HOST).getState(), USER_TABS).tabs.map((each) => each.id)).toEqual(['u'])
+    expect(dockTabs(useBrowserTabs.of(TEST_HOST).getState(), ALL_TABS).tabs.map((each) => each.id)).toEqual(['a', 'u'])
   })
 
   it('applies a delayed tab selection to its owner even after the user switches away', () => {
@@ -266,11 +266,11 @@ describe('the docked browser follows navigation', () => {
     receiveAllBrowserTabs(TEST_HOST, [tab('mine'), { ...tab('theirs'), conversationId: 'x' }])
     selectConversation('c')
     focusBrowserTab(TEST_HOST, 'theirs')
-    expect(dockScope(useWindow.getState(), testCore.getState())).toBe('x')
-    expect(useBrowserTabs.getState()['x']?.selectedId).toBe('theirs')
+    expect(dockScope(useWindow.getState(), testCore.getState(), useBrowserDetour.of(TEST_HOST).getState().detour)).toBe('x')
+    expect(useBrowserTabs.of(TEST_HOST).getState()['x']?.selectedId).toBe('theirs')
     selectConversation('other')
     selectConversation('c')
-    expect(dockScope(useWindow.getState(), testCore.getState())).toBe('c')
+    expect(dockScope(useWindow.getState(), testCore.getState(), useBrowserDetour.of(TEST_HOST).getState().detour)).toBe('c')
     expect(selectedTab()).toBe('mine')
   })
 })

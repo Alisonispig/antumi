@@ -38,7 +38,7 @@ beforeEach(() => {
 })
 
 it('shows an agent being made as one form with its other settings folded, and a saved one with every section', () => {
-  editAgentProfile({ name: '新的', agent: 'claude' })
+  editAgentProfile(TEST_HOST, { name: '新的', agent: 'claude' })
   const made = page()
   expect(listed(made)).toEqual([])
   expect(made).toContain('更多设置')
@@ -106,7 +106,7 @@ it('keeps each permission with what it governs: the mode by the agent and model,
   expect(markup).not.toContain('恢复默认')
   // Saving to memory sits among its memory's switches, shown once they are read; an agent being
   // made sets it after its first save, with its memory.
-  editAgentProfile({ name: '新的', agent: 'claude' })
+  editAgentProfile(TEST_HOST, { name: '新的', agent: 'claude' })
   const made = page()
   expect(made).toContain('我不在时也可以找')
   expect(made).not.toContain('记下的直接生效')

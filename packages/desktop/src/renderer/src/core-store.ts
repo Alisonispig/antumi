@@ -122,7 +122,7 @@ export async function perform<T>(host: HostKey | null, action: (rpc: RpcConnecti
     return null
   }
   try {
-    return await withProjectTrust(rpc, action)
+    return await withProjectTrust(host, rpc, action)
   } catch (error) {
     if (error === DECLINED) return null
     const message =
@@ -148,7 +148,7 @@ export const DECLINED = Symbol('declined')
 
 // A start or submit refused until the user allows a project's setup and check is asked about and
 // tried again; each project is asked at most once. Declining ends it without an error (DECLINED).
-export async function withProjectTrust<T>(rpc: RpcConnection, action: (rpc: RpcConnection) => Promise<T>, skip?: () => Promise<T>): Promise<T> {
+export async function withProjectTrust<T>(host: HostKey | null, rpc: RpcConnection, action: (rpc: RpcConnection) => Promise<T>, skip?: () => Promise<T>): Promise<T> {
   const asked = new Set<string>()
   for (;;) {
     try {
@@ -159,7 +159,7 @@ export async function withProjectTrust<T>(rpc: RpcConnection, action: (rpc: RpcC
       const info = await rpc.call('projects.config', { path: error.message })
       if (!info) throw error
       if (!info.trusted) {
-        const answer = await askProjectTrust(info, Boolean(skip))
+        const answer = await askProjectTrust(host, info, Boolean(skip))
         if (answer === 'skip' && skip) return skip()
         if (answer !== true) throw DECLINED
         await rpc.call('projects.trustConfig', { path: info.path, hash: info.hash })
@@ -1633,7 +1633,7 @@ export function receivePlugins(host: HostKey, plugins: PluginInfo[]): void {
   if (pluginPage && !findPluginPage(plugins, pluginPage)) leavePluginPage()
   coreOf(host).setState({ plugins })
   // The themes and palettes they ship, which this window holds rather than core.
-  void syncPluginLooks(plugins, coreOf(host).getState().rpc)
+  void syncPluginLooks(host, plugins, coreOf(host).getState().rpc)
 }
 
 // With records core cannot read it lists no plugins at all, and the list of an earlier connection
@@ -1919,7 +1919,7 @@ export function startHostConnection(host: HostKey, scope: 'app' | 'requests' | '
           }
         })
         // The popup and the pet have no plugin list, only the palette the main window chose.
-        if (!full) followPluginPalette(rpc)
+        if (!full) followPluginPalette(host, rpc)
         let summariesLoaded = false
         let initialized = false
         const taskChanges = new Map<string, Task | null>()
@@ -2003,7 +2003,7 @@ export function startHostConnection(host: HostKey, scope: 'app' | 'requests' | '
         rpc.on('conversations.deleted', ({ id }) => {
           forgetSidebarOrder(id)
           if (full) forgetDiffCommentDrafts(id)
-          forgetFileTabs(fileScopeKey({ conversationId: id, roots: [] }))
+          forgetFileTabs(host, fileScopeKey({ conversationId: id, roots: [] }))
           // A column whose conversation went leaves the other on its own, in front where it was.
           const panes = savedPanes()
           const other = panes?.includes(id) ? closePane(panes, id) : null
@@ -2019,31 +2019,31 @@ export function startHostConnection(host: HostKey, scope: 'app' | 'requests' | '
         })
         if (full && rpc.features.includes('quota-alerts')) rpc.on('quota.alert', (alert) => receiveQuotaAlert(host, alert))
         if (full && rpc.features.includes('plugin-host')) rpc.on('plugins.notification', (pluginNotification) => coreOf(host).setState({ pluginNotification }))
-        if (full && rpc.features.includes('plugin-views')) rpc.on('plugins.viewChanged', emitPluginViewChanged)
-        if (full && rpc.features.includes('plugin-page-events')) rpc.on('plugins.pageEvents', emitPluginPageEvents)
+        if (full && rpc.features.includes('plugin-views')) rpc.on('plugins.viewChanged', (change) => emitPluginViewChanged(host, change))
+        if (full && rpc.features.includes('plugin-page-events')) rpc.on('plugins.pageEvents', (events) => emitPluginPageEvents(host, events))
         if (full && rpc.features.includes('plugin-badges')) {
           // What changes while the first listing is on its way is applied after it, not lost under it.
           let listed = false
           const early: PluginBadgesChange[] = []
-          rpc.on('plugins.badgesChanged', (change) => { if (listed) receiveBadgesChange(change); else early.push(change) })
+          rpc.on('plugins.badgesChanged', (change) => { if (listed) receiveBadgesChange(host, change); else early.push(change) })
           void rpc.call('plugins.badges', {}).then(({ badges }) => {
             // Not the store's rpc: that is set only once the lists below arrive, after this reply.
             if (disconnected) return
-            receiveBadges(badges)
-            for (const change of early) receiveBadgesChange(change)
+            receiveBadges(host, badges)
+            for (const change of early) receiveBadgesChange(host, change)
           }).catch(() => {}).finally(() => { listed = true })
         }
         if (full && rpc.features.includes(PLUGIN_QUOTAS_FEATURE)) {
           // Each carries them all, so a change heard before the first listing arrives is the newer.
           let heard = false
-          rpc.on('plugins.quotasChanged', ({ quotas }) => { heard = true; receivePluginQuotas(quotas) })
-          void rpc.call('plugins.quotas', {}).then(({ quotas }) => { if (!disconnected && !heard) receivePluginQuotas(quotas) }).catch(() => {})
-        } else if (full) receivePluginQuotas([])
+          rpc.on('plugins.quotasChanged', ({ quotas }) => { heard = true; receivePluginQuotas(host, quotas) })
+          void rpc.call('plugins.quotas', {}).then(({ quotas }) => { if (!disconnected && !heard) receivePluginQuotas(host, quotas) }).catch(() => {})
+        } else if (full) receivePluginQuotas(host, [])
         if (full && rpc.features.includes(PLUGIN_CHECKINS_FEATURE)) {
           let heard = false
-          rpc.on('plugins.checkinsChanged', ({ checkins }) => { heard = true; receivePluginCheckins(checkins) })
-          void rpc.call('plugins.checkins', {}).then(({ checkins }) => { if (!disconnected && !heard) receivePluginCheckins(checkins) }).catch(() => {})
-        } else if (full) receivePluginCheckins([])
+          rpc.on('plugins.checkinsChanged', ({ checkins }) => { heard = true; receivePluginCheckins(host, checkins) })
+          void rpc.call('plugins.checkins', {}).then(({ checkins }) => { if (!disconnected && !heard) receivePluginCheckins(host, checkins) }).catch(() => {})
+        } else if (full) receivePluginCheckins(host, [])
         if (withPetContext) rpc.on('conversations.workFailed', (workFailure) => coreOf(host).setState((s) => ({
           workFailure,
           workFailureAfterTurn: lastTurnKey(s.conversations[workFailure.conversationId])
@@ -2295,7 +2295,7 @@ export function startHostConnection(host: HostKey, scope: 'app' | 'requests' | '
         })
         initialized = true
         // A core with no plugins has no themes or palettes of theirs to keep.
-        if (!rpc.features.includes('plugins')) void syncPluginLooks([], null)
+        if (!rpc.features.includes('plugins')) void syncPluginLooks(host, [], null)
         await Promise.race([closed, superseded])
       } catch (error) {
         // A connection that failed while loading stays open otherwise, one more for every retry.
@@ -2315,7 +2315,7 @@ export function startHostConnection(host: HostKey, scope: 'app' | 'requests' | '
       }
       if (stopped) break
       // A sign-in belongs to the connection that started it; core has dropped it.
-      forgetBadges()
+      forgetBadges(host)
       coreOf(host).setState({ rpc: null, connection: 'connecting', login: null, environment: null, environmentLoadFailed: false, chatSettings: null, chatSettingsStatus: 'loading', codingRules: [], conversationRuleSnapshots: {} })
       if (readySeq !== attemptReadySeq) {
         retryMs = RETRY_MS

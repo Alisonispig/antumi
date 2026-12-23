@@ -259,7 +259,7 @@ export function GitRepository({ target, updatedAt = 0, refresh = 0 }: { target: 
         <div className="git-toolbar">
           <button className="button" onClick={async () => {
             const terminal = await openTerminal(host, status.directory)
-            if (terminal && thisPanelKind() === 'git') dockGitWithNavigation({ type: 'terminal', id: terminal.id })
+            if (terminal && thisPanelKind() === 'git') dockGitWithNavigation(host, { type: 'terminal', id: terminal.id })
           }}>{t('GitInspector.openTerminal')}</button>
           {status.conflicts.length > 0 && <button className="button" data-tooltip={t('GitHandoff.handOffHint')} onClick={() => void handGitProblemToAgent(host, { operation: status.rebase ? 'rebase' : status.picking ?? 'merge', message: null, conflicts: status.conflicts }, { directory: status.directory, branch: status.branch })}>{t('GitHandoff.handOff')}</button>}
           {(status.operation === 'merge' || status.rebase || status.picking) && <>

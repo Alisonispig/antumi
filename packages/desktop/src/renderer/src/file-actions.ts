@@ -34,7 +34,7 @@ export function showResolvedFile(host: HostKey, scope: FileScope, file: Resolved
     focusPanelWindow('files')
     return
   }
-  updateFileTabs(fileScopeKey(scope), (state) => openedFile(state, file, line))
+  updateFileTabs(host, fileScopeKey(scope), (state) => openedFile(state, file, line))
   showFilesPanel(host, scope)
 }
 
@@ -44,7 +44,7 @@ export function revealFilesFolder(host: HostKey, scope: FileScope, folder: strin
     focusPanelWindow('files')
     return
   }
-  updateFileTabs(fileScopeKey(scope), (state) => revealedFolder({ ...state, tree: true }, scope.roots, folder))
+  updateFileTabs(host, fileScopeKey(scope), (state) => revealedFolder({ ...state, tree: true }, scope.roots, folder))
   showFilesPanel(host, scope)
 }
 

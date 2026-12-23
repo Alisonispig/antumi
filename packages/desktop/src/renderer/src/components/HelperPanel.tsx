@@ -62,7 +62,7 @@ function HelperDraft({ parent }: { parent: Conversation }) {
     if (helper) {
       keepInitialMessage(helper.id, sent.length ? composeMessage(sent, text) : text.trim(), [])
       saveComposerDraft(draftKey, EMPTY_DRAFT)
-      void sendInitialMessage(helper.id, rpc)
+      void sendInitialMessage(host, helper.id, rpc)
     } else replaceQuotes(draftKey, sent)
     setBusy(false)
   }

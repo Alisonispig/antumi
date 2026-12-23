@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { ShortcutAction } from '../../shared/keyboard-shortcuts'
 import { FilesSnapshot, PanelWindowsMessage, panelKindFromHash, type PanelCommand, type PanelDelivery, type PanelKind } from '../../shared/panel-window'
-import { dockScope, dockTabs, focusBrowserTab, useBrowserTabs } from './browser-state'
+import { dockScope, dockTabs, focusBrowserTab, useBrowserDetour, useBrowserTabs } from './browser-state'
 import { addQuote } from './chat-quotes'
 import { focusPanelWindow, onPanelShortcut, onPanelWindows, openPanelWindow, panelHostReady, panelReceipt, sendPanelCommand } from './desktop-bridge'
 import { exportFileTabs, importFileTabs } from './file-tabs'
@@ -25,18 +25,18 @@ function selectionContext(state: WindowState): PanelCommand {
   return { type: 'context', ...panelContext(state) }
 }
 
-function filesSnapshot(): z.infer<typeof FilesSnapshot> {
-  return FilesSnapshot.parse({ ...exportFileTabs(), filesFolders: useWindow.getState().filesFolders })
+function filesSnapshot(host: HostKey): z.infer<typeof FilesSnapshot> {
+  return FilesSnapshot.parse({ ...exportFileTabs(host), filesFolders: useWindow.getState().filesFolders })
 }
 
 function commandsFor(host: HostKey, kind: PanelKind): PanelCommand[] {
   const state = useWindow.getState()
   const commands: PanelCommand[] = [selectionContext(state)]
   if (kind === 'git') commands.push({ type: 'show-git', location: state.gitLocation })
-  if (kind === 'files') commands.push({ type: 'files-state', snapshot: filesSnapshot() })
+  if (kind === 'files') commands.push({ type: 'files-state', snapshot: filesSnapshot(host) })
   if (kind === 'terminal') commands.push({ type: 'select-terminal', id: state.activeTerminalId })
   if (kind === 'browser') {
-    const tabId = dockTabs(useBrowserTabs.getState(), dockScope(state, coreOf(host).getState())).selectedId
+    const tabId = dockTabs(useBrowserTabs.of(host).getState(), dockScope(state, coreOf(host).getState(), useBrowserDetour.of(host).getState().detour)).selectedId
     if (tabId) commands.push({ type: 'focus-tab', tabId })
   }
   return commands
@@ -76,7 +76,7 @@ function applyDelivery(host: HostKey, action: PanelDelivery['action']): boolean 
   if (action.type === 'quote') return addQuote(action.conversationId, null, action.text, action.note) !== null
   if (action.type === 'browser-context') return insertBrowserContext(host, action.tab, action.text, action.images)
   const { handoff, kind, docked } = action
-  if (handoff.files) importFileTabs(handoff.files)
+  if (handoff.files) importFileTabs(host, handoff.files)
   useWindow.setState((state) => {
     const next = {
       ...state,

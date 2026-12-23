@@ -3,16 +3,17 @@ import { openTerminal } from './core-store'
 import { showError, showTerminal } from './window-store'
 import { runsAtOnce } from './code-commands'
 import { terminalReady, typeIntoTerminal } from './components/terminal-surface'
-import { coreOf } from './hosts'
+import { coreOf, perHost } from './hosts'
 import type { HostKey } from '../../shared/backend-location'
 
 // Where a conversation's code blocks run: its own shell tab, opened in its folder the first time,
 // so a `cd` in one block holds for the next. Kept while the window stays open.
 export type RunScope = { key: string; cwd: string }
 
-const tabs = new Map<string, string>()
+const tabsOf = perHost(() => new Map<string, string>())
 
 async function scopeTerminal(host: HostKey, scope: RunScope) {
+  const tabs = tabsOf(host)
   const kept = tabs.get(scope.key)
   const existing = coreOf(host).getState().terminals.find((terminal) => terminal.id === kept && !terminal.conversationId && !terminal.exited)
   if (existing) return existing

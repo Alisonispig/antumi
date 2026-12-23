@@ -27,6 +27,7 @@ import { availableFormats, chosenFormat, defaultRounds, DISCUSSION_FORMATS, FORM
 import { flowSteps, memberRole } from '../discussion-flow'
 import { useFormatSuggestion } from '../discussion-format-suggestion'
 import { debateStances } from '../discussion-requirements'
+import { perHost } from '../hosts'
 import { useVoiceInput } from '../voice/use-voice-input'
 import { VoiceErrorNotice, VoiceInputButton, VoicePreviewBar } from './VoiceInputButton'
 import './discussion-draft.css'
@@ -36,7 +37,7 @@ const PRESET_CHIPS = 3
 
 // What the page holds besides what is written, kept while the app runs so switching to one agent
 // and back finds the members as they were.
-let kept: DiscussionDraftSettings | null = null
+const keptOf = perHost((): { settings: DiscussionDraftSettings | null } => ({ settings: null }))
 
 function membersFor(installed: readonly AgentKind[], carry: DraftCarry | null): DiscussionMemberDraft[] {
   const first = carry?.agent ?? installed[0] ?? 'claude'
@@ -134,7 +135,7 @@ export function DiscussionDraft({ from, preset = null }: { from: Discussion | nu
   const [appliedPreset, setAppliedPreset] = useState<DiscussionPreset | null>(() => (from ? null : preset))
   // Going on from what a group chat produced, the format asked for comes along.
   const [settings] = useState<DiscussionDraftSettings>(() => {
-    const base = from ? settingsFrom(from) : preset ? discussionPresetDraftSettings(preset) : kept ?? {
+    const base = from ? settingsFrom(from) : preset ? discussionPresetDraftSettings(preset) : keptOf(host).settings ?? {
       choice: 'auto', members: membersFor(installed, providersSupported ? carry : carry && { ...carry, modelProvider: null }), chair: 0, rounds: null, anonymous: false, requirements: DEFAULT_DISCUSSION_REQUIREMENTS
     }
     return carry?.format ? { ...base, choice: carry.format, rounds: null } : base
@@ -157,7 +158,7 @@ export function DiscussionDraft({ from, preset = null }: { from: Discussion | nu
   const closeRequirements = useCallback(() => setRequirementsOpen(false), [])
   const [busy, setBusy] = useState(false)
   const voice = useVoiceInput({ textarea: topicInput, setText: setTopic, disabled: busy, resetKey: from?.id ?? 'new-discussion' })
-  useEffect(() => { if (!from && !appliedPreset) kept = { choice, members, chair, rounds: roundsPicked, anonymous, requirements } }, [from, appliedPreset, choice, members, chair, roundsPicked, anonymous, requirements])
+  useEffect(() => { if (!from && !appliedPreset) keptOf(host).settings = { choice, members, chair, rounds: roundsPicked, anonymous, requirements } }, [from, appliedPreset, choice, members, chair, roundsPicked, anonymous, requirements, host])
   const formatsSupported = useDiscussionFormatsSupported()
   const freeSupported = useDiscussionFreeSupported()
   const available = availableFormats({ formats: formatsSupported, free: freeSupported })
@@ -272,7 +273,7 @@ export function DiscussionDraft({ from, preset = null }: { from: Discussion | nu
     })
     setBusy(false)
     if (!created) return
-    kept = null
+    keptOf(host).settings = null
     void loadDiscussionPosts(created.id)
     selectDiscussion(created.id)
   }

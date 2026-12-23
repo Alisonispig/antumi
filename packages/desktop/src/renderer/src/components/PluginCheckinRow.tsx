@@ -62,10 +62,10 @@ export function PluginCheckinRow({ quota, checkin, place, actions = true, onMana
     const frame = requestAnimationFrame(() => {
       row.current?.scrollIntoView({ block: 'center' })
       row.current?.focus({ preventScroll: true })
-      usePluginCheckins.setState({ revealed: null })
+      usePluginCheckins.of(host).setState({ revealed: null })
     })
     return () => cancelAnimationFrame(frame)
-  }, [revealed])
+  }, [revealed, host])
   // The day ends while this is on screen, or ended before it was.
   useEffect(() => {
     if (!connected) return
@@ -97,7 +97,7 @@ export function PluginCheckinRow({ quota, checkin, place, actions = true, onMana
       {place === 'card' ? (
         <div className="plugin-checkin-line plugin-checkin-origin">
           <span>{t('PluginOriginPill.fromPlugin', { name: quota.pluginName })}</span>
-          {actions && <button type="button" className="link-button" onClick={() => { onManage?.(); usePluginCheckins.setState({ revealed: quota.key }); setSettingsOpen(true, 'usage') }}>{t('PluginCheckin.manage')}</button>}
+          {actions && <button type="button" className="link-button" onClick={() => { onManage?.(); usePluginCheckins.of(host).setState({ revealed: quota.key }); setSettingsOpen(true, 'usage') }}>{t('PluginCheckin.manage')}</button>}
         </div>
       ) : checkin.phase !== 'off' && (
         <button type="button" className="link-button plugin-checkin-off" disabled={!connected || working} onKeyDown={ignoreHeldKey} onClick={() => turn('off')}>{t('PluginCheckin.turnOff')}</button>
@@ -108,7 +108,7 @@ export function PluginCheckinRow({ quota, checkin, place, actions = true, onMana
 
 async function reload(host: HostKey): Promise<void> {
   const listed = await perform(host, (rpc) => rpc.call('plugins.checkins', {}), () => {})
-  if (listed) receivePluginCheckins(listed.checkins)
+  if (listed) receivePluginCheckins(host, listed.checkins)
 }
 
 export function useQuotaCheckin(quota: Pick<ShownPluginQuota, 'plugin' | 'id'> | undefined): PluginCheckin | undefined {

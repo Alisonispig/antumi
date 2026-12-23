@@ -9,6 +9,8 @@ import type { HostKey } from '../../shared/backend-location'
 
 export const PLUGIN_COMMANDS_FEATURE = 'plugin-commands'
 export const commandKey = (pluginId: string, command: string): string => `${pluginId}/${command}`
+// What `running` lists one by: each host runs its own.
+export const runningKey = (host: HostKey, pluginId: string, command: string): string => `${host}/${commandKey(pluginId, command)}`
 
 export function commandTitle(command: PluginCommand, language = getLanguage()): string {
   return translationFor(command.translations, language)?.title ?? command.title
@@ -37,7 +39,7 @@ export type CommandRef = { pluginId: string; command: string; title: string }
 // It returns what the plugin answered, for a caller that acts on more than the notice (a view's
 // action fetches the view again when it says refresh); null when nothing ran.
 export async function runPluginCommand(host: HostKey, ref: CommandRef, args?: PluginCommandArgs): Promise<PluginCommandResult | null> {
-  const key = commandKey(ref.pluginId, ref.command)
+  const key = runningKey(host, ref.pluginId, ref.command)
   if (usePluginCommandRuns.getState().running[key]) return null
   usePluginCommandRuns.setState((state) => ({ running: { ...state.running, [key]: ref.title }, notice: null }))
   const plugin = pluginOwnerName(coreOf(host).getState().plugins, ref.pluginId)

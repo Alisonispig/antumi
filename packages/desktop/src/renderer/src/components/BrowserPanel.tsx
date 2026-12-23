@@ -52,7 +52,7 @@ export function BrowserTabStrip({ scope, tabs, selectedId }: BrowserPanelTabs) {
         const profile = ownerProfile(each.conversationId)
         return (
         <div key={each.id} className="browser-tab" data-tab-id={each.id} data-active={each.id === selectedId || undefined} data-loading={each.loading || undefined}>
-          <button type="button" role="tab" aria-selected={each.id === selectedId} aria-label={owner ? t('BrowserPanel.tabOfConversation', { value1: tabName(each), value2: owner }) : undefined} title={owner ? t('BrowserPanel.tabOwnerTooltip', { value1: owner, value2: each.url }) : each.url} onClick={() => selectBrowserTab(scope, each.id)}>
+          <button type="button" role="tab" aria-selected={each.id === selectedId} aria-label={owner ? t('BrowserPanel.tabOfConversation', { value1: tabName(each), value2: owner }) : undefined} title={owner ? t('BrowserPanel.tabOwnerTooltip', { value1: owner, value2: each.url }) : each.url} onClick={() => selectBrowserTab(host, scope, each.id)}>
             <span className="browser-tab-icon" aria-hidden="true">{profile ? <ProfileAvatar profile={profile} /> : agent ? <AgentIcon agent={agent} /> : <GlobeIcon />}</span>
             <span className="browser-tab-name">{tabName(each)}</span>
           </button>

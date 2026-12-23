@@ -792,7 +792,7 @@ export function ModelProviderSettings() {
 
   if (!connected) return <SettingsEmptyState icon={<CloudIcon />} title={t('SettingsPage.providersDisconnected')}>{t('ChatCommandSettings.connectToAntumiCoreToView')}</SettingsEmptyState>
   if (importing && canImport) return <CcSwitchImportSettings onDone={() => setImporting(false)} />
-  if (draft) return <ProviderForm key={draft.id ?? 'new'} initial={draft} choosing={choosing} onDone={(saved, retest) => { setDraft(null); if (saved && retest) void probeProvider(host, saved.id); else if (saved) keepProbe(saved.id, saved.revision - 1, saved.revision) }} />
+  if (draft) return <ProviderForm key={draft.id ?? 'new'} initial={draft} choosing={choosing} onDone={(saved, retest) => { setDraft(null); if (saved && retest) void probeProvider(host, saved.id); else if (saved) keepProbe(host, saved.id, saved.revision - 1, saved.revision) }} />
   const importButton = canImport && (
     <button type="button" className="button" title={t('CcSwitchImport.entryHint')} onClick={() => setImporting(true)}>{t('CcSwitchImport.title')}</button>
   )

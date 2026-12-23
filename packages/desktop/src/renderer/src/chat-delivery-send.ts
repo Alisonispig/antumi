@@ -19,7 +19,7 @@ export function sendChatDelivery(id: string, ref: string, prepareSend: (stopped:
     if (!rpc.features.includes('deferred-conversation-start')) throw new Error(t('ChatDelivery.requiresNewerCore'))
     const conversation = conversations[id]
     const working = conversation?.chat && !conversation.chat.betweenTurns && (conversation.chat.turn === 'running' || conversation.chat.turn === 'awaiting')
-    await withProjectTrust(rpc, (connection) => {
+    await withProjectTrust(host, rpc, (connection) => {
       submitting()
       return connection.call('conversations.send', {
         id, ref, text: message.text,

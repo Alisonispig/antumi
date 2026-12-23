@@ -35,15 +35,15 @@ it('opens an exact Git checkout and retains it across main-window context update
 it('returns the selected checkout when docking or closing the Git window', () => {
   const gitLocation = { project: '/project', workspace: '/project/feature' }
   useWindow.setState({ gitLocation })
-  dockThisPanel()
+  dockThisPanel(TEST_HOST)
   expect(dock).toHaveBeenCalledWith(expect.objectContaining({ docked: 'git', gitLocation, files: null }))
-  hideThisPanel()
+  hideThisPanel(TEST_HOST)
   expect(hide).toHaveBeenCalledWith(expect.objectContaining({ gitLocation, files: null }))
 })
 
 it('hands a Git action back together with its checkout', () => {
   const gitLocation = { project: '/project', workspace: '/project/feature' }
   useWindow.setState({ gitLocation })
-  dockGitWithNavigation({ type: 'terminal', id: 'terminal' })
+  dockGitWithNavigation(TEST_HOST, { type: 'terminal', id: 'terminal' })
   expect(dock).toHaveBeenCalledWith(expect.objectContaining({ docked: 'git', gitLocation, gitNavigation: { type: 'terminal', id: 'terminal' } }))
 })

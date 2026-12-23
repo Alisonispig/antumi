@@ -13,6 +13,8 @@ async function start(status: WebAccessStatus) {
   call = vi.fn(async (method: string) => method === 'web.status' ? status : { ...status, state: 'running' })
   core.rpc = { features: ['web-access'], call, on: (_name: string, listener: (params: { status: WebAccessStatus }) => void) => { changed = (next) => listener({ status: next }) } } satisfies Partial<Record<keyof RpcConnection, unknown>>
   vi.stubGlobal('window', { antumi: { putWebFiles: put } })
+  const { registerHost } = await import('./hosts')
+  registerHost('local')
   const files = await import('./web-files')
   files.startWebFiles('local')
   await vi.waitFor(() => expect(call).toHaveBeenCalledWith('web.status', {}))
@@ -34,7 +36,7 @@ it('sends this app\'s files to a backend that has none', async () => {
 it('tries once, and says why it failed', async () => {
   put.mockResolvedValue({ error: 'No space left on device' })
   const { useWebFiles } = await start(missing)
-  await vi.waitFor(() => expect(useWebFiles.getState()).toEqual({ sending: false, error: 'No space left on device' }))
+  await vi.waitFor(() => expect(useWebFiles.of('local').getState()).toEqual({ sending: false, error: 'No space left on device' }))
   changed(missing)
   changed({ ...missing, port: 7841 })
   expect(put).toHaveBeenCalledOnce()

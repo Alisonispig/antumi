@@ -1,14 +1,14 @@
 import { useEffect } from 'react'
-import { create } from 'zustand'
-import type { AgentCliStatus, AgentKind } from '@antumi/protocol'
+import type { AgentCliStatus, AgentKind, RpcConnection } from '@antumi/protocol'
 import type { BackendLocationState, HostKey } from '../../shared/backend-location'
 import { mergeCliStatuses } from './agent-cli-state'
 import { receivePlugins, useCore, useHostKey } from './core-store'
 import { setPreference, usePreferences, type Preferences } from './preferences'
-import { coreOf } from './hosts'
+import { coreOf, perHost } from './hosts'
+import { createPerHostStore } from './per-host-store'
 
-export const useMaintenanceUpdates = create<{ checking: boolean; error: string | null }>(() => ({ checking: false, error: null }))
-let checkingRpc: ReturnType<typeof useCore.getState>['rpc'] = null
+export const useMaintenanceUpdates = createPerHostStore<{ checking: boolean; error: string | null }>(() => ({ checking: false, error: null }))
+const checkingOf = perHost((): { rpc: RpcConnection | null } => ({ rpc: null }))
 
 type IgnoredVersions = Preferences['ignoredAgentUpdates'][string]
 
@@ -32,9 +32,10 @@ export function ignoreAgentUpdate(scope: string, agent: AgentKind, version: stri
 
 export async function checkMaintenanceUpdates(host: HostKey, refresh = false): Promise<void> {
   const rpc = coreOf(host).getState().rpc
-  if (!rpc || checkingRpc === rpc) return
-  checkingRpc = rpc
-  useMaintenanceUpdates.setState({ checking: true, error: null })
+  const checking = checkingOf(host)
+  if (!rpc || checking.rpc === rpc) return
+  checking.rpc = rpc
+  useMaintenanceUpdates.of(host).setState({ checking: true, error: null })
   try {
     const results = await Promise.allSettled([
       rpc.features.includes('agent-cli-maintenance') ? rpc.call('system.agentCliStatus', { refresh }).then((statuses) => {
@@ -47,11 +48,11 @@ export async function checkMaintenanceUpdates(host: HostKey, refresh = false): P
     const failure = results.find((result) => result.status === 'rejected')
     if (failure?.status === 'rejected') throw failure.reason
   } catch (error) {
-    if (coreOf(host).getState().rpc === rpc) useMaintenanceUpdates.setState({ error: error instanceof Error ? error.message : String(error) })
+    if (coreOf(host).getState().rpc === rpc) useMaintenanceUpdates.of(host).setState({ error: error instanceof Error ? error.message : String(error) })
   } finally {
-    if (checkingRpc === rpc) {
-      checkingRpc = null
-      useMaintenanceUpdates.setState({ checking: false })
+    if (checking.rpc === rpc) {
+      checking.rpc = null
+      useMaintenanceUpdates.of(host).setState({ checking: false })
     }
   }
 }

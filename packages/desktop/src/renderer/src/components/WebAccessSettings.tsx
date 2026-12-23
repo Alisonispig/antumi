@@ -87,6 +87,7 @@ export function WebAccessPanel({ status, onStatus }: { status: WebAccessStatus; 
 }
 
 function StateRow({ status, elsewhere }: { status: WebAccessStatus; elsewhere: boolean }) {
+  const host = useHostKey()
   const rpc = useCore((s) => s.rpc)
   const { sending, error } = useWebFiles()
   const missing = lacksFiles(status)
@@ -98,7 +99,7 @@ function StateRow({ status, elsewhere }: { status: WebAccessStatus; elsewhere: b
       control={() => (
         <span className="mobile-device-controls">
           <span className={bad ? 'mobile-state-failed' : 'muted'} role="status">{webStateText(status, sending)}</span>
-          {missing && elsewhere && !sending && <button type="button" className="button small" onClick={() => { if (rpc) void sendWebFiles(rpc) }}>{t('WebAccess.sendFiles')}</button>}
+          {missing && elsewhere && !sending && <button type="button" className="button small" onClick={() => { if (rpc) void sendWebFiles(host, rpc) }}>{t('WebAccess.sendFiles')}</button>}
         </span>
       )}
     />

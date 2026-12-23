@@ -1,22 +1,23 @@
 import { t } from './i18n'
 import { useEffect } from 'react'
-import { create } from 'zustand'
 import type { Conversation, ListeningPort, PortList, RpcConnection, Task, Terminal } from '@antumi/protocol'
 import { followedBrowserScope } from './browser-state'
-import { perform, showBrowserTab, useCore } from './core-store'
+import { perform, showBrowserTab, useCore, useHostKey } from './core-store'
 import { showBrowserPanel, useWindow } from './window-store'
 import { coreOf } from './hosts'
 import type { HostKey } from '../../shared/backend-location'
+import { createPerHostStore } from './per-host-store'
 
-export const usePorts = create<{ list: PortList; loading: boolean }>()(() => ({ list: { ports: [], problem: null }, loading: true }))
+export const usePorts = createPerHostStore<{ list: PortList; loading: boolean }>(() => ({ list: { ports: [], problem: null }, loading: true }))
 
 // Poll only while the panel is visible, without overlapping OS scans or applying a disconnected reply.
 export function usePortPolling(): void {
+  const host = useHostKey()
   const rpc = useCore((s) => s.rpc)
   const open = useWindow((s) => s.portsPanelOpen)
   useEffect(() => {
     if (!rpc) {
-      usePorts.setState({ list: { ports: [], problem: null }, loading: true })
+      usePorts.of(host).setState({ list: { ports: [], problem: null }, loading: true })
       return
     }
     if (!open || !rpc.features.includes('ports')) return
@@ -25,16 +26,16 @@ export function usePortPolling(): void {
     const poll = async () => {
       try {
         const list = await rpc.call('ports.list', {})
-        if (live) usePorts.setState({ list, loading: false })
+        if (live) usePorts.of(host).setState({ list, loading: false })
       } catch (error) {
-        if (live) usePorts.setState({ list: { ports: [], problem: error instanceof Error ? error.message : String(error) }, loading: false })
+        if (live) usePorts.of(host).setState({ list: { ports: [], problem: error instanceof Error ? error.message : String(error) }, loading: false })
       }
       if (live) timer = setTimeout(() => { void poll() }, 2000)
     }
-    usePorts.setState({ loading: true })
+    usePorts.of(host).setState({ loading: true })
     void poll()
     return () => { live = false; clearTimeout(timer) }
-  }, [rpc, open])
+  }, [rpc, open, host])
 }
 
 export function portKey(port: Pick<ListeningPort, 'sessionId' | 'pid' | 'startedAt' | 'port' | 'address'>): string {
@@ -86,5 +87,5 @@ export async function stopPort(host: HostKey, port: ListeningPort): Promise<bool
 async function refreshPorts(host: HostKey, rpc: RpcConnection | null): Promise<void> {
   if (!rpc) return
   const list = await rpc.call('ports.list', {}).catch(() => null)
-  if (list && coreOf(host).getState().rpc === rpc) usePorts.setState({ list, loading: false })
+  if (list && coreOf(host).getState().rpc === rpc) usePorts.of(host).setState({ list, loading: false })
 }

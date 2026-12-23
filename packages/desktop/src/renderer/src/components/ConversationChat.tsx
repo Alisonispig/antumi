@@ -398,6 +398,7 @@ function UserMessage({ conversationId, item, pending = false }: { conversationId
 }
 
 function InitialMessageEntry({ id, agent, message, inHistory }: { id: string; agent: AgentKind; message: InitialMessage; inHistory: boolean }) {
+  const host = useHostKey()
   const perform = usePerform()
   const rpc = useCore((state) => state.rpc)
   return (
@@ -418,7 +419,7 @@ function InitialMessageEntry({ id, agent, message, inHistory }: { id: string; ag
                   <button type="button" className="button ghost" title={t('ChatDelivery.removeLocalHint')} onClick={() => forgetInitialMessage(id, message.ref)}>{t('ChatDelivery.removeLocal')}</button>
                 </>
               : <>
-                  <button type="button" className="button ghost" disabled={!rpc} onClick={() => { if (rpc) void sendInitialMessage(id, rpc) }}>{t('ChatContextMenu.retry')}</button>
+                  <button type="button" className="button ghost" disabled={!rpc} onClick={() => { if (rpc) void sendInitialMessage(host, id, rpc) }}>{t('ChatContextMenu.retry')}</button>
                   <button type="button" className="button ghost" onClick={() => {
                     const current = useInitialMessages.getState()[id]
                     if (current?.ref !== message.ref || current.phase !== 'failed' || current.uncertain || !editInComposer(id, current)) return

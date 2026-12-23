@@ -1,28 +1,28 @@
 import { useEffect } from 'react'
-import { create } from 'zustand'
 import type { ExternalSession } from '@antumi/protocol'
 import { perform, selectConversation, useCore, useHostKey } from './core-store'
 import { coreOf } from './hosts'
 import type { HostKey } from '../../shared/backend-location'
+import { createPerHostStore } from './per-host-store'
 
 type ExternalSessionsState = { sessions: ExternalSession[] | null; loading: boolean }
 // What the first visit offers to go on with; null until the first scan answers.
-export const useExternalSessions = create<ExternalSessionsState>()(() => ({ sessions: null, loading: false }))
+export const useExternalSessions = createPerHostStore<ExternalSessionsState>(() => ({ sessions: null, loading: false }))
 
 // Quietly: a first visit is no place for an error about a folder the user never opened here.
 export async function loadExternalSessions(host: HostKey): Promise<void> {
   const { rpc } = coreOf(host).getState()
-  if (!rpc || useExternalSessions.getState().loading) return
+  if (!rpc || useExternalSessions.of(host).getState().loading) return
   if (!rpc.features.includes('session-import')) {
-    useExternalSessions.setState({ sessions: [] })
+    useExternalSessions.of(host).setState({ sessions: [] })
     return
   }
-  useExternalSessions.setState({ loading: true })
+  useExternalSessions.of(host).setState({ loading: true })
   try {
     const { sessions } = await rpc.call('sessionImports.list', {})
-    useExternalSessions.setState({ sessions, loading: false })
+    useExternalSessions.of(host).setState({ sessions, loading: false })
   } catch {
-    useExternalSessions.setState((state) => ({ sessions: state.sessions ?? [], loading: false }))
+    useExternalSessions.of(host).setState((state) => ({ sessions: state.sessions ?? [], loading: false }))
   }
 }
 
@@ -38,7 +38,7 @@ export async function resumeSession(host: HostKey, session: ExternalSession): Pr
   const result = await perform(host, (rpc) => rpc.call('sessionImports.import', { sessions: [{ agent: session.agent, sessionId: session.sessionId }] }))
   const conversation = result?.conversations[0]
   if (!conversation) return false
-  useExternalSessions.setState(({ sessions }) => ({
+  useExternalSessions.of(host).setState(({ sessions }) => ({
     sessions: sessions?.map((each) => each.agent === session.agent && each.sessionId === session.sessionId ? { ...each, status: 'imported', conversationId: conversation.id } : each) ?? null
   }))
   selectConversation(conversation.id)

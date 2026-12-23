@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { create } from 'zustand'
 import {
   codexSpritesheetFile,
   isCodexPetResource,
@@ -23,10 +22,11 @@ import texture from './assets/pets/face-textures.webp'
 import typing from './assets/pets/clay-typing.webp'
 import typingBase from './assets/pets/clay-typing-base.webp'
 import { base64ToBytes } from './base64'
-import { useCore } from './core-store'
+import { useCore, useHostKey } from './core-store'
 import { PetResourceCache, type AntumiPetResource, type PetResource } from './pet-resource-cache'
 import { coreOf } from './hosts'
 import type { HostKey } from '../../shared/backend-location'
+import { createPerHostStore } from './per-host-store'
 
 export const BUILTIN_PET: AntumiPetResource = {
   format: 'antumi',
@@ -37,15 +37,15 @@ export const BUILTIN_PET: AntumiPetResource = {
   typing: { image: typing, base: typingBase }
 }
 const initial: PetLibraryState = { catalog: PetCatalog.parse(catalog).pets, installed: [], downloads: [] }
-export const usePetLibraryStore = create<{ state: PetLibraryState; ready: boolean }>(() => ({ state: initial, ready: false }))
+export const usePetLibraryStore = createPerHostStore<{ state: PetLibraryState; ready: boolean }>(() => ({ state: initial, ready: false }))
 const followers = new WeakMap<RpcConnection, { count: number; stop(): void }>()
-function follow(rpc: RpcConnection): () => void {
+function follow(host: HostKey, rpc: RpcConnection): () => void {
   let follower = followers.get(rpc)
   if (!follower) {
     let live = true
-    usePetLibraryStore.setState({ state: initial, ready: false })
-    const stop = rpc.on('pets.changed', (state) => { if (live) usePetLibraryStore.setState({ state }) })
-    void rpc.call('pets.list', {}).then((state) => { if (live) usePetLibraryStore.setState({ state, ready: true }) }).catch(() => {})
+    usePetLibraryStore.of(host).setState({ state: initial, ready: false })
+    const stop = rpc.on('pets.changed', (state) => { if (live) usePetLibraryStore.of(host).setState({ state }) })
+    void rpc.call('pets.list', {}).then((state) => { if (live) usePetLibraryStore.of(host).setState({ state, ready: true }) }).catch(() => {})
     follower = { count: 0, stop: () => { live = false; stop() } }; followers.set(rpc, follower)
   }
   follower.count++
@@ -54,10 +54,11 @@ function follow(rpc: RpcConnection): () => void {
 }
 
 export function usePetLibrary(): { state: PetLibraryState; ready: boolean; supported: boolean; ecosystemSupported: boolean } {
+  const host = useHostKey()
   const rpc = useCore((s) => s.rpc), state = usePetLibraryStore((s) => s.state), ready = usePetLibraryStore((s) => s.ready)
   const supported = rpc?.features.includes('pets') ?? false
   const ecosystemSupported = rpc?.features.includes('pets-ecosystem') ?? false
-  useEffect(() => rpc && supported ? follow(rpc) : undefined, [rpc, supported])
+  useEffect(() => rpc && supported ? follow(host, rpc) : undefined, [rpc, supported, host])
   return { state, ready: supported && ready, supported, ecosystemSupported }
 }
 
@@ -68,14 +69,14 @@ function connection(host: HostKey, feature: 'pets' | 'pets-ecosystem' = 'pets'):
 }
 
 export async function refreshPets(host: HostKey): Promise<void> {
-  const state = await connection(host).call('pets.list', { refresh: true }); usePetLibraryStore.setState({ state, ready: true })
+  const state = await connection(host).call('pets.list', { refresh: true }); usePetLibraryStore.of(host).setState({ state, ready: true })
 }
 export async function installPet(host: HostKey, id: string): Promise<void> {
-  const state = await connection(host).call('pets.install', { id }); usePetLibraryStore.setState({ state })
+  const state = await connection(host).call('pets.install', { id }); usePetLibraryStore.of(host).setState({ state })
 }
 export async function cancelPet(host: HostKey, id: string): Promise<void> { await connection(host).call('pets.cancel', { id }) }
 export function removePet(host: HostKey, id: string): Promise<void> {
-  return connection(host).call('pets.remove', { id }).then((state) => { usePetLibraryStore.setState({ state }) })
+  return connection(host).call('pets.remove', { id }).then((state) => { usePetLibraryStore.of(host).setState({ state }) })
 }
 
 let petSelectionIntent = 0
@@ -88,7 +89,7 @@ export async function importLocalPet(host: HostKey,
   source: 'local' | 'codex' = 'local'
 ): Promise<PetImportResult> {
   const result = await connection(host, 'pets-ecosystem').call('pets.importLocal', { path: sourcePath, conflict, source })
-  usePetLibraryStore.setState({ state: result.state, ready: true })
+  usePetLibraryStore.of(host).setState({ state: result.state, ready: true })
   return result
 }
 
@@ -106,7 +107,7 @@ export async function installCommunityPet(host: HostKey,
   conflict: PetConflictStrategy = 'reject'
 ): Promise<PetImportResult> {
   const result = await connection(host, 'pets-ecosystem').call('pets.communityInstall', { slug, ...(entry ? { entry } : {}), conflict })
-  usePetLibraryStore.setState({ state: result.state, ready: true })
+  usePetLibraryStore.of(host).setState({ state: result.state, ready: true })
   return result
 }
 

@@ -2,7 +2,6 @@ import { ProviderPicker } from './ProviderPicker'
 import { usePreferences } from '../preferences'
 import { t, tr } from '../i18n'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { create } from 'zustand'
 import type { AgentKind } from '@antumi/protocol'
 import { useCore, useHostKey, usePerform } from '../core-store'
 import { setNewTaskOpen } from '../window-store'
@@ -17,16 +16,17 @@ import { parentDir, projectName, projectNames } from './ProjectPicker'
 import { executorOptions, executorValue, pickedExecutor, useTaskProfiles } from './TaskExecutorPicker'
 import { coreOf } from '../hosts'
 import type { HostKey } from '../../../shared/backend-location'
+import { createPerHostStore } from '../per-host-store'
 
 // What is being written, kept while the board is away so a half-written title is still there.
 // Projects and agent are null until the first open, which takes them from the latest task; after
 // that they stay as picked, since a batch of tasks usually shares them.
 type QuickAdd = { open: boolean; title: string; repos: readonly string[] | null; agent: AgentKind | null | undefined; squadId: string | null; profileId: string | null }
-const useQuickAdd = create<QuickAdd>(() => ({ open: false, title: '', repos: null, agent: undefined, squadId: null, profileId: null }))
+const useQuickAdd = createPerHostStore<QuickAdd>(() => ({ open: false, title: '', repos: null, agent: undefined, squadId: null, profileId: null }))
 
 export function openQuickAdd(host: HostKey): void {
   const { tasks, conversations } = coreOf(host).getState()
-  useQuickAdd.setState((s) => ({
+  useQuickAdd.of(host).setState((s) => ({
     open: true,
     repos: s.repos ?? latestProjects(Object.values(tasks)),
     agent: s.agent === undefined ? defaultAgent(host, tasks, conversations) : s.agent
@@ -49,7 +49,7 @@ export function TaskQuickAdd({ onCreated }: { onCreated: (id: string) => void })
   const editor = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLTextAreaElement>(null)
   const [busy, setBusy] = useState(false)
-  const fold = useCallback(() => useQuickAdd.setState({ open: false }), [])
+  const fold = useCallback(() => useQuickAdd.of(host).setState({ open: false }), [host])
 
   // A click outside folds it, but not one in a menu it opened, which is portaled elsewhere.
   useEffect(() => {
@@ -86,7 +86,7 @@ export function TaskQuickAdd({ onCreated }: { onCreated: (id: string) => void })
     const task = await perform((rpc) => rpc.call('tasks.create', { title: draft.title, repos: [...draft.repos], agent: draft.agent, ...(draft.squadId ? { squadId: draft.squadId } : draft.profileId ? { profileId: draft.profileId } : providersSupported ? { launch: { modelProvider: providerId } } : {}) }))
     setBusy(false)
     if (!task) return
-    useQuickAdd.setState({ title: '' })
+    useQuickAdd.of(host).setState({ title: '' })
     onCreated(task.id)
     input.current?.focus()
   }
@@ -101,12 +101,12 @@ export function TaskQuickAdd({ onCreated }: { onCreated: (id: string) => void })
         placeholder={t('TaskQuickAdd.whatNeedsDoingOneSentenceIsEnough')}
         value={title}
         maxLength={200}
-        onChange={(event) => useQuickAdd.setState({ title: event.target.value.replace(/\n/g, ' ') })}
+        onChange={(event) => useQuickAdd.of(host).setState({ title: event.target.value.replace(/\n/g, ' ') })}
         onKeyDown={(event) => {
           if (event.nativeEvent.isComposing || event.repeat) return
           if (isShortcut('quick-add-expand', event.nativeEvent)) {
             event.preventDefault()
-            useQuickAdd.setState({ open: false, title: '' })
+            useQuickAdd.of(host).setState({ open: false, title: '' })
             setNewTaskOpen(true, draft)
           } else if (isShortcut('quick-add-submit', event.nativeEvent)) {
             event.preventDefault()
@@ -134,6 +134,7 @@ export function TaskQuickAdd({ onCreated }: { onCreated: (id: string) => void })
 // One project for the new task, from those used lately; several, or none, in the full dialog too.
 // What it has now stays a choice, even several at once, as the latest task may have left it.
 function ProjectPick({ repos }: { repos: readonly string[] }) {
+  const host = useHostKey()
   const perform = usePerform()
   const [recent, setRecent] = useState<readonly string[]>([])
   useEffect(() => {
@@ -142,7 +143,7 @@ function ProjectPick({ repos }: { repos: readonly string[] }) {
   const current = repos.join('\n')
   const browse = async () => {
     const picked = await pickFolder(repos[0] ? parentDir(repos[0]) : undefined)
-    if (picked) useQuickAdd.setState({ repos: [picked] })
+    if (picked) useQuickAdd.of(host).setState({ repos: [picked] })
   }
   const folder = <FolderIcon />
   const singles = [...new Set([...repos, ...recent])]
@@ -157,7 +158,7 @@ function ProjectPick({ repos }: { repos: readonly string[] }) {
         ...singles.map((each) => ({ value: each, label: projectName(each), description: each, icon: folder })),
         { value: '', label: t('TaskQuickAdd.noProjectChooseLater'), icon: folder }
       ]}
-      onChange={(value) => useQuickAdd.setState({ repos: value ? value.split('\n') : [] })}
+      onChange={(value) => useQuickAdd.of(host).setState({ repos: value ? value.split('\n') : [] })}
       footer={canPickFolder() ? (close) => (
         <button type="button" role="menuitem" className="menu-item" onClick={() => { close(); void browse() }}>{t('ChatProjects.chooseFolder')}</button>
       ) : undefined}
@@ -166,6 +167,7 @@ function ProjectPick({ repos }: { repos: readonly string[] }) {
 }
 
 function ExecutorPick({ agent, squadId, profileId }: { agent: AgentKind | null; squadId: string | null; profileId: string | null }) {
+  const host = useHostKey()
   const installed = useInstalledAgents()
   const squads = useCore((s) => s.squads)
   const profiles = useTaskProfiles()
@@ -179,10 +181,10 @@ function ExecutorPick({ agent, squadId, profileId }: { agent: AgentKind | null; 
       options={executorOptions(choices, squads, squadId, null, profiles, profileId)}
       onChange={(value) => {
         const picked = pickedExecutor(value)
-        if (picked.kind === 'squad') useQuickAdd.setState({ squadId: picked.id, profileId: null })
+        if (picked.kind === 'squad') useQuickAdd.of(host).setState({ squadId: picked.id, profileId: null })
         // A saved agent's external agent is its own, and the task's with it.
-        else if (picked.kind === 'profile') useQuickAdd.setState({ squadId: null, profileId: picked.id, agent: profiles.find((each) => each.id === picked.id)?.agent ?? agent })
-        else useQuickAdd.setState({ squadId: null, profileId: null, agent: choices.find((each) => each === picked.agent) ?? null })
+        else if (picked.kind === 'profile') useQuickAdd.of(host).setState({ squadId: null, profileId: picked.id, agent: profiles.find((each) => each.id === picked.id)?.agent ?? agent })
+        else useQuickAdd.of(host).setState({ squadId: null, profileId: null, agent: choices.find((each) => each === picked.agent) ?? null })
       }}
     />
   )

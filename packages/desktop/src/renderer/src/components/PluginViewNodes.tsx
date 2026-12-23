@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useId, useRef, useState, type Rea
 import type { PluginViewAction, PluginViewIcon, PluginViewShown, PluginViewShownNode, PluginViewTarget, PluginViewTone } from '@antumi/protocol'
 import { askConfirm } from '../confirm-dialog'
 import { t } from '../i18n'
-import { commandKey, runPluginCommand, usePluginCommandRuns } from '../plugin-command-run'
+import { runningKey, runPluginCommand, usePluginCommandRuns } from '../plugin-command-run'
 import { actionCommandArgs } from '../plugin-view-actions'
 import { chartLayout, tickLabel, type ChartSeries } from '../plugin-view-chart'
 import { formErrors, initialFormValues, type FormValues } from '../plugin-view-form'
@@ -52,7 +52,7 @@ function useAction() {
     if (result?.refresh) context.refresh?.()
     return result !== null
   }
-  const busy = (action: PluginViewAction) => Boolean(context && running[commandKey(context.plugin, action.command)])
+  const busy = (action: PluginViewAction) => Boolean(context && running[runningKey(host, context.plugin, action.command)])
   return { run, busy, disabled: context?.disabled ?? true }
 }
 

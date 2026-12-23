@@ -8,7 +8,7 @@ import { DEFAULT_PREFERENCES, usePreferences } from '../preferences'
 import { usePluginQuotas } from '../plugin-quotas'
 import { UsageBar } from './UsageBar'
 import { UsageSettings } from './UsageSettings'
-import { testCore } from '../test-host'
+import { testCore, TEST_HOST } from '../test-host'
 
 vi.hoisted(() => {
   vi.stubGlobal('window', { antumi: undefined, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }), addEventListener() {}, removeEventListener() {} })
@@ -40,7 +40,7 @@ const plugin: PluginInfo = {
 }
 
 beforeEach(() => {
-  usePluginQuotas.setState({ quotas: [] })
+  usePluginQuotas.of(TEST_HOST).setState({ quotas: [] })
   testCore.setState({ ...testCore.getInitialState(), usage: { claude: reading('claude'), codex: reading('codex') } }, true)
   useWindow.setState(useWindow.getInitialState(), true)
   usePreferences.setState({ ...DEFAULT_PREFERENCES, quotaAdvice: false }, true)
@@ -138,7 +138,7 @@ describe('status bar usage visibility', () => {
   it('shows the quotas plugins read, with their own mark or the plugin\'s, while the plugin is on', () => {
     usePreferences.setState({ hiddenUsageAgents: ['claude', 'codex'] })
     const odd = { ...session, kindFromLength: true as const }
-    usePluginQuotas.setState({ quotas: [
+    usePluginQuotas.of(TEST_HOST).setState({ quotas: [
       { plugin: 'demo.gateway', id: 'extra', usage: plan({ windows: [], plan: null, wallet: { balance: '$4.50', hasCredits: true, unlimited: false } }) },
       { plugin: 'demo.gateway', id: 'plan', usage: plan({ windows: [{ ...odd, usedPercent: 35 }, { ...odd, windowMinutes: 90, usedPercent: 60 }] }) }
     ] })

@@ -370,7 +370,7 @@ describe('core connection startup', () => {
     startHostConnection(TEST_HOST)
     await vi.advanceTimersByTimeAsync(0)
     expect(testCore.getState().connection).toBe('connected')
-    expect(usePluginBadges.getState().index['task:t1']).toEqual([badge])
+    expect(usePluginBadges.of(TEST_HOST).getState().index['task:t1']).toEqual([badge])
   })
 
   it('takes the plugin quotas core holds, and a change over an older listing', async () => {
@@ -386,7 +386,7 @@ describe('core connection startup', () => {
     notify(rpc, 'plugins.quotasChanged', { quotas: [quota('new')] })
     finish()
     await vi.advanceTimersByTimeAsync(0)
-    expect(usePluginQuotas.getState().quotas).toEqual([quota('new')])
+    expect(usePluginQuotas.of(TEST_HOST).getState().quotas).toEqual([quota('new')])
   })
 
   it('takes the check-ins core holds, a change over an older listing', async () => {
@@ -403,7 +403,7 @@ describe('core connection startup', () => {
     notify(rpc, 'plugins.checkinsChanged', { checkins: [checkin('available')] })
     finish()
     await vi.advanceTimersByTimeAsync(0)
-    expect(usePluginCheckins.getState().checkins).toEqual([checkin('available')])
+    expect(usePluginCheckins.of(TEST_HOST).getState().checkins).toEqual([checkin('available')])
   })
 
   it('keeps a provider change over a late startup snapshot', async () => {

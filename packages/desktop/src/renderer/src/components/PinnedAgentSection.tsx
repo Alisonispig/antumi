@@ -31,6 +31,7 @@ export function PinnedAgentSection({ agents, homes, searching, current, now, row
   now: number
   rows: (entry: PinnedAgentEntry) => ReactNode
 }) {
+  const host = useHostKey()
   const groups = usePreferences((p) => p.foldedConversationGroups)
   const foldedAgents = usePreferences((p) => p.foldedPinnedAgents)
   const draft = useWindow((s) => s.section === 'conversations' && s.conversationDraft ? s.draftProfileId : null)
@@ -57,7 +58,7 @@ export function PinnedAgentSection({ agents, homes, searching, current, now, row
         {folded && <ConversationGroupActivity items={everything} />}
         <ChevronDownIcon />
       </button>
-      <button type="button" className="icon-button conversation-group-new sidebar-add" aria-label={t('AgentProfiles.create')} title={t('AgentProfiles.create')} onClick={createAgentProfile}><PlusIcon /></button>
+      <button type="button" className="icon-button conversation-group-new sidebar-add" aria-label={t('AgentProfiles.create')} title={t('AgentProfiles.create')} onClick={() => createAgentProfile(host)}><PlusIcon /></button>
     </h3>
     {!folded && <ul>
       {agents.map((entry) => <PinnedAgentRow key={entry.profile.id} entry={entry} home={homes.get(entry.profile.id) ?? null} now={now}

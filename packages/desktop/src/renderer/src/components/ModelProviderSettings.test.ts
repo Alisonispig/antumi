@@ -350,7 +350,7 @@ describe('ModelProviderSettings rows', () => {
   beforeEach(() => {
     testCore.setState({ ...testCore.getInitialState(), connection: 'connected', rpc: makeRpc(['model-providers', 'cc-switch-import']) }, true)
     useWindow.setState(useWindow.getInitialState(), true)
-    useProviderProbes.setState({ probes: {} }, true)
+    useProviderProbes.of(TEST_HOST).setState({ probes: {} }, true)
   })
 
   // A row's always-visible part, and the part its chevron folds.
@@ -392,7 +392,7 @@ describe('ModelProviderSettings rows', () => {
   it('opens a failed row on what the provider answered and names the retry', () => {
     const provider = presetProvider()
     testCore.setState({ modelProviders: [provider] })
-    useProviderProbes.setState({ probes: { [provider.id]: { revision: provider.revision, result: { ok: false, checks: [check({ ok: false, status: 401, message: 'invalid key', latencyMs: null })], at: 1 } } } })
+    useProviderProbes.of(TEST_HOST).setState({ probes: { [provider.id]: { revision: provider.revision, result: { ok: false, checks: [check({ ok: false, status: 401, message: 'invalid key', latencyMs: null })], at: 1 } } } })
     const { main, body } = parts(renderSettings())
     expect(main).toContain('重新测试')
     expect(main).toContain('data-level="danger"')

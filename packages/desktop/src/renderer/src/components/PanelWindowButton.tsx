@@ -11,7 +11,7 @@ export function PanelWindowButton({ kind, windowed }: { kind: PanelKind; windowe
   const host = useHostKey()
   if (windowed) {
     return (
-      <button type="button" className="tool-button" aria-label={t('PanelWindow.returnToMain')} data-tooltip={t('PanelWindow.returnToMainHint')} onClick={dockThisPanel}>
+      <button type="button" className="tool-button" aria-label={t('PanelWindow.returnToMain')} data-tooltip={t('PanelWindow.returnToMainHint')} onClick={() => dockThisPanel(host)}>
         <PopInIcon />
       </button>
     )

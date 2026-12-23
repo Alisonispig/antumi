@@ -96,7 +96,7 @@ export async function handGitProblemToAgent(host: HostKey, problem: GitProblem, 
   }
   const text = gitProblemPrompt(problem, where, excerpts)
   if (thisPanelKind() === 'git') {
-    dockGitWithNavigation({ type: 'conversation-draft', project: where.directory, text })
+    dockGitWithNavigation(host, { type: 'conversation-draft', project: where.directory, text })
     return
   }
   openConversationDraft(host, [where.directory])

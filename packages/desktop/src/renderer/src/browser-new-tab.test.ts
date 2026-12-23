@@ -7,7 +7,7 @@ import { TEST_HOST, testCore } from './test-host'
 beforeEach(() => {
   testCore.setState(testCore.getInitialState(), true)
   useWindow.setState(useWindow.getInitialState(), true)
-  useBrowserTabs.setState({}, true)
+  useBrowserTabs.of(TEST_HOST).setState({}, true)
 })
 afterEach(() => vi.unstubAllGlobals())
 
@@ -33,7 +33,7 @@ describe('a new browser tab started by the user', () => {
     client.receive(JSON.stringify({ jsonrpc: '2.0', id: request.id, result: tab }))
     await operation
     receiveAllBrowserTabs(TEST_HOST, [tab])
-    expect(useBrowserTabs.getState()[USER_TABS]?.selectedId).toBe(tab.id)
+    expect(useBrowserTabs.of(TEST_HOST).getState()[USER_TABS]?.selectedId).toBe(tab.id)
     expect(useWindow.getState().error).toBeNull()
   })
 })
