@@ -22,6 +22,7 @@ import { ChatRoots } from './ChatMarkdown'
 import type { RequestItem } from './ChatRequestCards'
 import { ChatPaths } from './ChatToolCard'
 import { scheduleErrorToastDismiss } from './ErrorToast'
+import { RowHostMark } from './HostMark'
 import { AgentIcon, ChevronRightIcon, CloseIcon, DocumentIcon, HelpIcon, LockIcon, PopInIcon } from './icons'
 import { ProfileAvatar } from './AgentAvatar'
 import { AntHead, AntMoodMark, antMood } from './AntHead'
@@ -266,6 +267,7 @@ export function RequestPopup() {
               <span className="request-popup-label" role="img" aria-label={popupLabel(entry.request)} title={popupLabel(entry.request)}>{KIND_ICON[popupKind(entry.request)]}</span>
               <span className="request-popup-title" title={entry.title}>{entry.title}</span>
               <span className="request-popup-agent" role="img" aria-label={conversation.profile?.name ?? agentLabel(conversation.agent)} title={conversation.profile?.name ?? agentLabel(conversation.agent)}>{conversation.profile ? <ProfileAvatar profile={conversation.profile} /> : <AgentIcon agent={conversation.agent} />}</span>
+              <RowHostMark />
               <span className="request-popup-spacer" />
               {queue.length > 1 && (
                 <span className="request-popup-pager">

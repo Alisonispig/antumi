@@ -6,6 +6,8 @@ import { useWindow } from '../window-store'
 import { setLocale } from '../i18n'
 import { RequestPopup, followRequestPopup } from './RequestPopup'
 import { testCore, renderToStaticMarkup } from '../test-host'
+import { hostKeys, removeHost } from '../hosts'
+import { BOX, byId, chat, connected, HERE } from '../test-two-hosts'
 
 const bridge = vi.hoisted(() => ({
   wanted: (_wanted: boolean) => {}
@@ -103,5 +105,18 @@ describe('RequestPopup squad member queue', () => {
     expect(html).toContain('修复支付回调 · 后端开发')
     expect(html).toContain('1 / 2')
     expect(html).toContain('class="request-popup-open"')
+  })
+})
+
+describe('RequestPopup on several computers', () => {
+  it('says which computer asks, where it is not this one', () => {
+    const request = { requestId: 'r', kind: 'approval' as const, tool: 'Bash', title: 'rm -r build', decisions: ['allow' as const, 'deny' as const], open: 1 }
+    connected(HERE, { conversations: byId(chat(1, 'Here')) })
+    connected(BOX, { conversations: byId(chat(2, 'There', { sessionId: 's', chat: { turn: 'awaiting', request } })) })
+    expect(renderToStaticMarkup(createElement(RequestPopup))).toContain('<span class="host-mark-name">box</span>')
+    connected(HERE, { conversations: byId(chat(1, 'Here', { sessionId: 's', chat: { turn: 'awaiting', request } })) })
+    connected(BOX, { conversations: {} })
+    expect(renderToStaticMarkup(createElement(RequestPopup))).not.toContain('host-mark')
+    for (const host of hostKeys()) if (host !== HERE) removeHost(host)
   })
 })

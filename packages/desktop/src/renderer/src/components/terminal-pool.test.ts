@@ -170,6 +170,38 @@ describe('terminal-pool', () => {
     second.release()
   })
 
+  it('keeps following the output when a resize leaves the view short of the end', () => {
+    vi.useFakeTimers()
+    const resized: Array<() => void> = []
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(callback: () => void) { resized.push(callback) }
+      observe() {}
+      disconnect() {}
+    })
+    const { rpc } = fakeRpc()
+    const slot = makeElement(600, 400)
+    const acquired = acquirePooledTerminal(TEST_HOST, rpc, 'sess-1', slot)
+    const state = mocks.instances[0]!
+    const shrinkTo = (height: number, viewportY: number) => {
+      slot.children[0]!.clientHeight = height
+      resized[0]!()
+      vi.advanceTimersToNextTimer()
+      state.viewportY = viewportY
+      vi.runAllTimers()
+    }
+
+    state.viewportY = 50
+    shrinkTo(384, 48)
+    expect(state.viewportY).toBe(50)
+
+    // Scrolled up by the user: left where it is.
+    state.viewportY = 12
+    shrinkTo(368, 12)
+    expect(state.viewportY).toBe(12)
+    acquired.release()
+    vi.useRealTimers()
+  })
+
   it('disposes evicted terminals immediately when inactive and defers disposal until release when active', () => {
     const { rpc } = fakeRpc()
     const t1 = { id: '00000001-0000-4000-8000-000000000001', sessionId: 'sess-1', cwd: '/a', title: 'a', createdAt: 0 }

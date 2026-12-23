@@ -4,7 +4,7 @@ import { forgetTodos } from './conversation-todos'
 import { hostOf } from './hosts'
 import { usePreferences } from './preferences'
 import { isPluginPanel } from './utility-panel-order'
-import { leavePluginPage, openOverview, useWindow, utilityPanels } from './window-store'
+import { dropConversationDraft, leavePluginPage, useWindow, utilityPanels } from './window-store'
 
 // A host is switched off: nothing of it stays on screen. Its ids are still known when this runs
 // (onHostLeaving), which is how what is selected is told to be its own.
@@ -26,7 +26,7 @@ export function closeAllOf(host: HostKey): void {
   const pluginPanels = w.utilityPanelOrder.filter((kind) => isPluginPanel(kind) && w.pluginPanelHosts[kind] === host)
   if (pluginPanels.length > 0) useWindow.setState((s) => utilityPanels(s, s.utilityPanelOrder.filter((kind) => !pluginPanels.includes(kind)), true))
   if (w.pluginPage?.host === host) leavePluginPage()
-  if (w.conversationDraft && w.conversationDraftHost === host) openOverview()
+  if (w.conversationDraft && w.conversationDraftHost === host) dropConversationDraft()
 
   useWindow.setState((s) => {
     const beside = panes && s.selectedConversationId && its(s.selectedConversationId) && panes.includes(s.selectedConversationId) ? closePane(panes, s.selectedConversationId) : null
