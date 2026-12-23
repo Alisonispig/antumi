@@ -506,8 +506,6 @@ export interface MessageValues {
   "labels.semicolonSeparator": NoValues
   "labels.parenthesized": { text: unknown }
   "labels.holdsOtherWorktrees": NoValues
-  "AgentCoordinator.workMode": NoValues
-  "AgentCoordinator.hands": NoValues
   "AgentCoordinator.coordinates": NoValues
   "AgentCoordinator.coordinatesHint": NoValues
   "AgentCoordinator.unattendedHint": NoValues
@@ -807,10 +805,10 @@ export interface MessageValues {
   "ProfileEditor.navigation": NoValues
   "ProfileEditor.notEnabled": NoValues
   "ProfileEditor.connectionCount": { count: number | string }
-  "ProfileEditor.localAvailable": NoValues
   "ProfileEditor.platformOnly": NoValues
   "ProfileEditor.unsaved": NoValues
   "ProfileEditor.rerollAvatar": NoValues
+  "ProfileEditor.rerollFace": NoValues
   "ProfileEditor.rerollAvatarHint": NoValues
   "ProfileEditor.saved": NoValues
   "ProfileEditor.savedConfiguration": NoValues
@@ -848,9 +846,6 @@ export interface MessageValues {
   "ProfileEditor.defaultModel": NoValues
   "ProfileEditor.askFollows": NoValues
   "ProfileEditor.askMode": { mode: unknown }
-  "ProfileEditor.groupRunner": NoValues
-  "ProfileEditor.groupOthers": NoValues
-  "ProfileEditor.groupRules": NoValues
   "ProfileEditor.engineRoute": NoValues
   "ProfileEditor.engineRouteHint": NoValues
   "ProfileEditor.route": NoValues
@@ -859,15 +854,21 @@ export interface MessageValues {
   "ProfileEditor.workModeHint": NoValues
   "ProfileEditor.dispatchOnly": NoValues
   "ProfileEditor.dispatchNobody": NoValues
-  "ProfileEditor.pickCallable": NoValues
   "ProfileEditor.when": NoValues
   "ProfileEditor.whenHint": NoValues
+  "ProfileEditor.help": NoValues
+  "ProfileEditor.helpHint": NoValues
+  "ProfileEditor.helpNone": NoValues
+  "ProfileEditor.helpSet": { who: unknown }
+  "ProfileEditor.helpAgents": { count: number | string }
+  "ProfileEditor.helpTeams": { count: number | string }
+  "ProfileEditor.helpNobody": NoValues
+  "ProfileEditor.helpAway": NoValues
+  "ProfileEditor.rulesOff": NoValues
   "ProfileEditor.unattended": NoValues
   "ProfileEditor.unattendedHint": NoValues
   "ProfileEditor.callable": NoValues
-  "ProfileEditor.callableHint": NoValues
   "ProfileEditor.callableTeams": NoValues
-  "ProfileEditor.callableTeamsHint": NoValues
   "ProfileEditor.codingRulesHint": NoValues
   "ProfileEditor.skillsHint": NoValues
   "ProfileEditor.mcpHint": NoValues
@@ -1014,7 +1015,6 @@ export interface MessageValues {
   "AgentProfiles.role": NoValues
   "AgentProfiles.speed": NoValues
   "AgentProfiles.defaultSpeed": NoValues
-  "AgentProfiles.configure": NoValues
   "AgentProfiles.create": NoValues
   "AgentProfiles.noArchived": NoValues
   "AgentProfiles.chat": NoValues
