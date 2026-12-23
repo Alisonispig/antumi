@@ -8769,7 +8769,9 @@
     "allComputers": "All computers",
     "showAllComputers": "Show every computer",
     "gaveUp": "Antumi couldn’t reconnect to {host}. This is what it last said; see why and try again in Runtime location.",
-    "outOfReach": "{host} can't be reached. This is what it last said; you can go on once it is back."
+    "outOfReach": "{host} can't be reached. This is what it last said; you can go on once it is back.",
+    "outOfReachBlank": "{host} can't be reached, and what is here had not been loaded yet. It shows once {host} is back.",
+    "gaveUpBlank": "Antumi couldn’t reconnect to {host}, and what is here had not been loaded yet. It shows once {host} is back; see why and try again in Runtime location."
   },
   "HostFilter": {
     "some": "{shown} of {total} computers"

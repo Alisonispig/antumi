@@ -8769,7 +8769,9 @@
     "allComputers": "Todos os computadores",
     "showAllComputers": "Mostrar todos os computadores",
     "gaveUp": "O Antumi não conseguiu se reconectar a {host}. Isto é o que ele informou por último; veja o motivo e tente novamente em Localização do tempo de execução.",
-    "outOfReach": "{host} está fora de alcance. Isto é o último estado conhecido; continue quando a conexão voltar."
+    "outOfReach": "{host} está fora de alcance. Isto é o último estado conhecido; continue quando a conexão voltar.",
+    "outOfReachBlank": "{host} está fora de alcance, e o conteúdo daqui ainda não tinha sido carregado. Ele aparecerá quando a conexão voltar.",
+    "gaveUpBlank": "O Antumi não conseguiu se reconectar a {host}, e o conteúdo daqui ainda não tinha sido carregado. Ele aparecerá quando a conexão voltar; veja o motivo e tente novamente em Localização do tempo de execução."
   },
   "HostFilter": {
     "some": "{shown} de {total} computadores"

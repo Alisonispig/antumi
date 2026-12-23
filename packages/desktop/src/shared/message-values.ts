@@ -8063,6 +8063,8 @@ export interface MessageValues {
   "HostMark.showAllComputers": NoValues
   "HostMark.gaveUp": { host: unknown }
   "HostMark.outOfReach": { host: unknown }
+  "HostMark.outOfReachBlank": { host: unknown }
+  "HostMark.gaveUpBlank": { host: unknown }
   "HostFilter.some": { shown: unknown; total: unknown }
   "LaterHosts.groupByComputer": NoValues
   "HostChoice.thisComputersOwn": NoValues

@@ -1,15 +1,17 @@
 import { container, elements, handler, type FakeElement } from './test-dom'
-import { act, createElement } from 'react'
+import { act, createElement, type ReactElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ChatImage, type ChatItem } from '@antumi/protocol'
 import type { HostKey } from '../../shared/backend-location'
 import { archiveConversations, deleteConversations } from './components/ConversationActions'
 import { ConversationView } from './components/ConversationView'
+import { DiscussionView } from './components/DiscussionView'
 import { OverviewView } from './components/OverviewView'
 import { RequestPopup, followRequestPopup } from './components/RequestPopup'
 import { SearchPalette } from './components/SearchPalette'
 import { TaskBoard } from './components/TaskBoard'
+import { useChat } from './chat-state'
 import { composerDraft, EMPTY_DRAFT, newConversationSlot, saveComposerDraft } from './composer-drafts'
 import { useConfirmDialog } from './confirm-dialog'
 import { usePerform } from './core-store'
@@ -19,7 +21,7 @@ import { setLocale } from './i18n'
 import { startBadge } from './notifications'
 import { setPreference, usePreferences } from './preferences'
 import { useProjectKeys } from './project-keys'
-import { BOX, byId, chat, connected, fakeCore, HERE, outOfReach, task, uuid } from './test-two-hosts'
+import { BOX, byId, chat, connected, discussion, fakeCore, HERE, outOfReach, task, uuid } from './test-two-hosts'
 import { useWindow } from './window-store'
 
 const bridge = vi.hoisted((): { wanted: (wanted: boolean) => void; badge: number[]; items: ChatItem[] } => ({ wanted: () => {}, badge: [], items: [] }))
@@ -207,6 +209,24 @@ it('shows a conversation out of reach to be read only, and takes it up again', (
   expect(usable()).toEqual({ notice: 1, inert: [true] })
   act(() => coreOf(BOX).setState({ rpc: fakeCore({}, FEATURES).rpc, connection: 'connected' }))
   expect(usable()).toEqual({ notice: 0, inert: [false] })
+})
+
+it('says of a chat not loaded before its computer went that it shows once that is back, not that this is it', () => {
+  connected(HERE)
+  connected(BOX, { conversations: byId(chat(3, 'Read'), chat(4, 'Never opened')), discussions: byId(discussion(5, 'Group')) })
+  useChat.setState({ [uuid(3)]: { items: [], before: null } })
+  const notice = (view: ReactElement) => {
+    const page = draw(createElement(HostScope, { host: BOX }, view))
+    expect(texts(page, 'out-of-reach-notice')).toEqual([])
+    act(() => outOfReach(BOX))
+    const [text] = texts(page, 'out-of-reach-notice')
+    act(() => coreOf(BOX).setState({ rpc: fakeCore({}, FEATURES).rpc, connection: 'connected' }))
+    return text
+  }
+  expect(notice(createElement(ConversationView, { id: uuid(3) }))).toContain('This is what it last said')
+  expect(notice(createElement(ConversationView, { id: uuid(4) }))).toBe("box can't be reached, and what is here had not been loaded yet. It shows once box is back.")
+  expect(notice(createElement(DiscussionView, { id: uuid(5) }))).toContain('had not been loaded yet')
+  act(() => useChat.setState({}, true))
 })
 
 it('does not call the overview out of date for a computer that never answered', () => {

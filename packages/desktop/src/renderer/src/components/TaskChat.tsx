@@ -27,7 +27,7 @@ import { TaskInspector } from './TaskInspector'
 import { TaskAlerts } from './TaskAlerts'
 import { TaskToolbar } from './TaskActions'
 import { RowHostMark } from './HostMark'
-import { OutOfReachNotice } from './OutOfReach'
+import { OutOfReachNotice, useChatBlank } from './OutOfReach'
 import { Spinner } from './Spinner'
 import { useTaskHandoff } from './TaskHandoff'
 import { useTodosShown } from '../conversation-todos'
@@ -112,6 +112,7 @@ export function TaskChat({ taskId }: { taskId: string }) {
   const memberConversation = useCore((state) => memberChatId ? state.conversations[memberChatId] : undefined)
   const conversationId = task?.conversationId ?? null
   const conversation = useCore((s) => (conversationId ? s.conversations[conversationId] : undefined))
+  const blank = useChatBlank(memberChatId ?? conversationId)
   const delegationSupported = useAgentCallsSupported(conversation)
   const helperSupported = useHelperSupported(conversation)
   const inspectorOpen = useWindow((s) => s.inspectorOpen)
@@ -185,7 +186,7 @@ export function TaskChat({ taskId }: { taskId: string }) {
         )}
         <TaskToolbar task={task} view="chat" chat={memberChatId ? memberConversation ?? null : undefined} />
       </header>
-      <OutOfReachNotice />
+      <OutOfReachNotice blank={blank} />
       {memberChatId && <div className="squad-member-nav"><button type="button" className="button ghost" onClick={() => setMemberChatId(null)}>{t('TaskChat.backToLeader')}</button><span>{memberConversation?.title ?? t('TaskChat.loadingMemberConversation')}</span></div>}
       <div className="terminal-body">
         {memberChatId ? (
