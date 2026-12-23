@@ -202,6 +202,8 @@ export const useWindow = create<WindowState>()(() => ({
   error: null
 }))
 
+// --- Pages, and what is selected on them ---
+
 // A page replacing the chat should get the whole workspace. Tools can still be opened there
 // explicitly, for example the terminal while installing an agent from settings.
 function nonChatPage(s: WindowState): string | null {
@@ -338,6 +340,8 @@ export function useTaskBoardOpen(): boolean {
     && !s.routinesOpen && !s.overviewOpen && !s.settingsOpen)
 }
 
+// --- Inspectors ---
+
 export function setTaskInspectorTab(tab: InspectorTab): void {
   useWindow.setState({ taskInspectorTab: tab })
 }
@@ -406,6 +410,8 @@ export function showSourceUpdates(target: SourceUpdateTarget): void {
     ? { inspectorOpen: true, taskInspectorTab: 'source' }
     : { conversationInspectorOpen: true, conversationInspectorTab: 'source' })
 }
+
+// --- The dock's panels ---
 
 type UtilityPanelState = Pick<WindowState, 'utilityPanelOrder' | 'pluginPanelMaximized' | 'browserPanelOpen' | 'terminalPanelOpen' | 'portsPanelOpen' | 'filesPanelOpen' | 'browserMaximized' | 'terminalMaximized' | 'portsMaximized' | 'filesMaximized' | 'gitPanelOpen' | 'gitMaximized'>
 
@@ -560,6 +566,8 @@ export function setGitLocation(project: string, workspace: string): void {
   useWindow.setState({ gitLocation: { project, workspace } })
 }
 
+// --- The new-conversation page ---
+
 // An issue as the new-conversation page shows it: which inbox it is in, and what to call it.
 export type DraftIssue = { provider: string; instance: string; key: string; title: string; url: string; source: string }
 
@@ -575,6 +583,8 @@ export function switchDraftMode(mode: DraftMode, carry: DraftCarry): void {
 export function conversationDraftKey(draftProfileId: string | null, from: WindowState['conversationDraftFrom']): string {
   return from ? `${from.key}:${draftProfileId ?? ''}` : draftProfileId ?? 'blank'
 }
+
+// --- Dialogs, search, the overview and messages ---
 
 export type NewTaskDraft = { title: string; details?: string; repos: readonly string[]; agent: AgentKind | null; squadId?: string | null; profileId?: string | null; sourceDraft?: { conversationId: string; source: TaskSource; draft: SourceTaskDraft } }
 
