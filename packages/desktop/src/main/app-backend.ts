@@ -179,6 +179,7 @@ export class AppBackend {
     const on = this.isOn(key)
     const core = on ? this.sessions.core(key) : null
     const sameAs = on ? this.sessions.sameAs(key) : null
+    const interruption = on ? this.sessions.interruption(key) : null
     const browserProblem = on ? this.browserProblems.get(key) : undefined
     const distro = location.kind === 'wsl' ? this.distros.find(({ name }) => name === location.distro) : undefined
     return {
@@ -194,6 +195,7 @@ export class AppBackend {
       newer: key !== 'local' && core?.version !== undefined && compareVersions(core.version, this.options.version) > 0,
       mismatch: !core || core.protocolVersion === PROTOCOL_VERSION ? null : core.protocolVersion > PROTOCOL_VERSION ? 'app' : 'backend',
       distro: distro ? { version: distro.version, isDefault: distro.isDefault } : null,
+      ...(interruption ? { interruption } : {}),
       ...(sameAs ? { sameAs } : {}),
       ...(browserProblem === undefined ? {} : { browserProblem })
     }

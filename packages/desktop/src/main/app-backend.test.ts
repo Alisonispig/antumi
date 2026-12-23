@@ -254,6 +254,28 @@ describe('several hosts at once', () => {
     expect(await states()).toEqual({ local: 'up', [A]: 'up', [B]: 'interrupted' })
   })
 
+  it('says why one stays out of reach, and tries one that failed so anew when asked', async () => {
+    const { backend, local, at } = await app({ hosts: { on: ['local', A] }, servers: [{ host: 'dev@a' }] })
+    const started = backend.start()
+    local.settle(null)
+    const a = await at(A)
+    a.settle(null)
+    await started
+    const row = async () => (await backend.hosts()).find(({ key }) => key === A)
+    a.reports?.link(false)
+    a.reports?.lost(NO_ROUTE)
+    expect(await row()).toMatchObject({ state: 'interrupted', problem: null, interruption: 'no route' })
+    const denied = { kind: 'ssh-auth' as const, detail: 'Permission denied (publickey).' }
+    a.reports?.lost(denied)
+    expect(await row()).toMatchObject({ on: true, state: 'failed', problem: denied, version: '1.0.0' })
+    expect(await row()).not.toHaveProperty('interruption')
+    expect(backend.connected(A)).toBeNull()
+
+    expect(await backend.setOn(A, true)).toBe('done')
+    ;(await at(A, 1)).settle(null)
+    await vi.waitFor(async () => expect(await row()).toMatchObject({ state: 'up', problem: null }))
+  })
+
   it('looks after the old daemon of each that is connected, whichever fails', async () => {
     const { backend, local, at } = await app(three)
     const started = backend.start()

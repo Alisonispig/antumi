@@ -67,7 +67,7 @@ export class SessionOpener {
     if (location.kind === 'local') return null
     if (location.kind === 'wsl') {
       const archive = await this.wslArchive()
-      return archive && new WslSession({ distro: location.distro, version: this.options.version, archive, fetchNode: fetchNodeInto(this.options.nodeCache), reportLink: reports.link })
+      return archive && new WslSession({ distro: location.distro, version: this.options.version, archive, fetchNode: fetchNodeInto(this.options.nodeCache), reportLink: reports.link, reportLost: reports.lost })
     }
     return new SshSession({
       destination: location.host,
@@ -79,7 +79,8 @@ export class SessionOpener {
       report: (stage) => reports.stage(location.host, stage),
       reportProblem: reports.problem,
       reportTunnelError: reports.tunnelError,
-      reportLink: reports.link
+      reportLink: reports.link,
+      reportLost: reports.lost
     })
   }
 }

@@ -10,11 +10,11 @@ import { linuxPathForBackend, windowsPathForLinux, wslUncPath } from './wsl-path
 // The app's side of a backend in a WSL distro: a backend session whose Linux paths are told from
 // this machine's, which reaches the distro's files and network itself.
 
-export type WslSessionOptions = { distro: string; version: string; archive: WslBackendArchive; fetchNode?: FetchNode | null; log?: (line: string) => void; reportLink?: (up: boolean) => void }
+export type WslSessionOptions = { distro: string; version: string; archive: WslBackendArchive; fetchNode?: FetchNode | null; log?: (line: string) => void; reportLink?: (up: boolean) => void; reportLost?: (problem: WslBackendProblem) => void }
 
 export type WslSessionParts = BackendSessionParts<WslSessionOptions, WslBackendPlace, WslBackendProblem>
 
-const realParts = ({ reportLink }: WslSessionOptions): WslSessionParts => ({
+const realParts = ({ reportLink, reportLost }: WslSessionOptions): WslSessionParts => ({
   ensure: (options, stop) => ensureWslBackend({ ...options, stop }),
   coreEndpoint: (place) => wslCoreEndpoint(place),
   // A check on a timer must not start a distro the user stopped: only one that runs is asked.
@@ -22,6 +22,7 @@ const realParts = ({ reportLink }: WslSessionOptions): WslSessionParts => ({
     if ((await isDistroRunning(place.distro)) === 'running') await replaceOldWslDaemon(place, version)
   },
   link: (place, log) => new WslLink(place, { ...(log ? { log } : {}), ...(reportLink ? { onLink: reportLink } : {}) }),
+  ...(reportLost ? { lost: reportLost } : {}),
   now: () => Date.now()
 })
 

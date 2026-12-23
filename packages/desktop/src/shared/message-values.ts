@@ -6769,6 +6769,7 @@ export interface MessageValues {
   "HostNotice.sameComputerDetails": { host: unknown }
   "HostNotice.noBrowser": NoValues
   "HostNotice.noBrowserDetails": { detail: unknown }
+  "HostNotice.stillOutOfReach": NoValues
   "BackendLocation.title": NoValues
   "BackendLocation.description": NoValues
   "BackendLocation.local": NoValues

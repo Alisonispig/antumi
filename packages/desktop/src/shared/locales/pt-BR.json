@@ -7403,7 +7403,8 @@
     "sameComputer": "O mesmo computador que {host}",
     "sameComputerDetails": "Este é o mesmo computador que {host}, que já está conectado, por isso não é conectado outra vez. Desligue um dos dois. Se for uma cópia daquele computador, como uma máquina virtual clonada, exclua ~/.antumi/host-id na cópia, reinicie o backend dela e depois desligue e ligue-o aqui.",
     "noBrowser": "Conectado, sem o navegador integrado",
-    "noBrowserDetails": "Os agentes neste computador não podem usar o navegador integrado ({detail}). Uma nova tentativa é feita quando o computador se reconecta ou quando você o desliga e liga aqui."
+    "noBrowserDetails": "Os agentes neste computador não podem usar o navegador integrado ({detail}). Uma nova tentativa é feita quando o computador se reconecta ou quando você o desliga e liga aqui.",
+    "stillOutOfReach": "Ainda não foi possível acessar este computador. Tentando de novo; a última tentativa disse:"
   },
   "BackendLocation": {
     "title": "Localização do tempo de execução",

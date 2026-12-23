@@ -16,6 +16,8 @@ export type BackendSessionParts<O, P, E> = {
   coreEndpoint(place: P): Promise<CoreEndpoint | null>
   replaceDaemon(place: P, version: string): Promise<void>
   link(place: P, log?: (line: string) => void): { connect(ends: BackendLinkEnds): Promise<boolean>; corePort(): number | null; socksPort?(): Promise<number | null>; stop(): void }
+  // A backend that was up could not be brought back, and why; tried again unless the session is stopped.
+  lost?(problem: E): void
   now(): number
 }
 
@@ -84,13 +86,21 @@ export class BackendSession<O extends BackendSessionOptions, P extends LinuxBack
     let endpoint = this.known && now - this.known.at < ENDPOINT_FRESH_MS ? this.known.endpoint : await this.parts.coreEndpoint(place)
     if (!endpoint) {
       this.known = null
-      if (now - this.startedAt >= RESTART_EVERY_MS) void this.start()
+      if (now - this.startedAt >= RESTART_EVERY_MS) this.bringBack()
       return null
     }
     if (!this.known || this.known.endpoint !== endpoint) this.known = { endpoint, at: now }
     if (!(await this.join(endpoint))) return null
     const port = this.link?.corePort() ?? null
     return port === null ? null : { ...endpoint, port }
+  }
+
+  private bringBack(): void {
+    if (this.starting) return
+    this.start().then(
+      (problem) => { if (problem && !this.stopped) this.parts.lost?.(problem) },
+      (error: unknown) => console.error('[antumi] the backend was not brought back', error)
+    )
   }
 
   // The browser host once it listens here, which core then reaches through the tunnel.

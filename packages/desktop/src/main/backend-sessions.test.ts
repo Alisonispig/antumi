@@ -311,6 +311,65 @@ describe('one host', () => {
   })
 })
 
+describe('a host that was up and does not come back', () => {
+  const KEY_CHANGED: BackendProblem = { kind: 'ssh-host-key', detail: 'Host key verification failed.' }
+
+  async function lost() {
+    const made = setup()
+    made.a.starting.resolve(null)
+    await made.sessions.start(at('a'))
+    made.reportsOf('a').link(false)
+    return made
+  }
+
+  it('has failed over what the user must see to, and is reached for no more until started anew', async () => {
+    const { a, b, open, reportsOf, sessions } = await lost()
+    reportsOf('a').lost(KEY_CHANGED)
+    expect(sessions.state('ssh:a')).toBe('failed')
+    expect(sessions.problem('ssh:a')).toEqual(KEY_CHANGED)
+    expect(a.session.stop).toHaveBeenCalledOnce()
+    expect(sessions.connected('ssh:a')).toBe(false)
+    a.session.endpoint.mockClear()
+    expect(await sessions.endpoint('ssh:a')).toBeNull()
+    expect(a.session.endpoint).not.toHaveBeenCalled()
+    // What the session still had to say.
+    reportsOf('a').link(true)
+    expect(sessions.state('ssh:a')).toBe('failed')
+
+    sessions.stop('ssh:a')
+    open.mockResolvedValueOnce(b.session)
+    b.starting.resolve(null)
+    expect(await sessions.start(at('a'))).toBeNull()
+    expect(sessions.state('ssh:a')).toBe('up')
+  })
+
+  it('stays interrupted over what may pass, with the last reason until it is back', async () => {
+    const { a, reportsOf, sessions } = await lost()
+    expect(sessions.interruption('ssh:a')).toBeNull()
+    reportsOf('a').lost({ kind: 'ssh-unreachable', detail: 'no route\n' })
+    reportsOf('a').lost({ kind: 'ssh-unreachable', detail: 'timed out\n' })
+    expect([sessions.state('ssh:a'), sessions.interruption('ssh:a')]).toEqual(['interrupted', 'timed out'])
+    expect(a.session.stop).not.toHaveBeenCalled()
+    reportsOf('a').link(true)
+    expect([sessions.state('ssh:a'), sessions.interruption('ssh:a')]).toEqual(['up', null])
+    // Said of an attempt that has since been overtaken.
+    reportsOf('a').lost(KEY_CHANGED)
+    expect(sessions.state('ssh:a')).toBe('up')
+  })
+
+  it('is not brought back by an answer that was on its way as it failed', async () => {
+    const { a, reportsOf, sessions } = await lost()
+    const answer = deferred<CoreEndpoint | null>()
+    a.session.endpoint.mockReturnValueOnce(answer.promise)
+    const asked = sessions.endpoint('ssh:a')
+    await vi.waitFor(() => expect(a.session.endpoint).toHaveBeenCalledTimes(2))
+    reportsOf('a').lost(KEY_CHANGED)
+    answer.resolve(endpointAt(10))
+    expect(await asked).toBeNull()
+    expect(sessions.state('ssh:a')).toBe('failed')
+  })
+})
+
 describe('this machine', () => {
   it('answers before it is started, and not once let go of', async () => {
     const { here, sessions } = setup()

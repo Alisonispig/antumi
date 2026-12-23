@@ -79,6 +79,24 @@ describe('WslSession', () => {
     expect(seen.ensured).toBe(2)
   })
 
+  it('says why the backend was not brought back, and not of one stopped in the meantime', async () => {
+    const lost: unknown[] = []
+    const { made, state } = parts({ lost: (problem) => lost.push(problem) })
+    const session = new WslSession(OPTIONS, made)
+    await session.start()
+    state.running = null
+    state.start = { ok: false, problem: { kind: 'distro-missing', distro: 'Ubuntu' } }
+    state.now += 25_000
+    await session.endpoint()
+    await new Promise((resolve) => setImmediate(resolve))
+    expect(lost).toEqual([{ kind: 'distro-missing', distro: 'Ubuntu' }])
+    state.now += 25_000
+    await session.endpoint()
+    session.stop()
+    await new Promise((resolve) => setImmediate(resolve))
+    expect(lost).toHaveLength(1)
+  })
+
   it('has no endpoint while the tunnel is down', async () => {
     const { made, state } = parts()
     const session = new WslSession(OPTIONS, made)
