@@ -7,6 +7,7 @@ import { useHostPlace } from '../host-place'
 import { t } from '../i18n'
 import { pullRequestBlockerText } from '../labels'
 import { openPullRequest, receivePullRequests } from '../pull-requests'
+import { NamedTitle } from './HostPicker'
 import { projectName } from './ProjectPicker'
 import { ChatPicker } from './ChatPicker'
 import { MenuItem } from './ContextMenu'
@@ -108,7 +109,7 @@ export function CreatePullRequestDialog({ task, close }: { task: Task; close: ()
 
   return <dialog ref={dialog} className="modal branch-dialog git-dialog pr-dialog" onCancel={(event) => { event.preventDefault(); if (!busy) close() }}>
     <form className="modal-body" onSubmit={(event) => { event.preventDefault(); if (enabled) void create() }}>
-      <h2>{createLabel}</h2>
+      <NamedTitle>{createLabel}</NamedTitle>
       <p className="muted">{task.title}</p>
       {sections === null ? <p className="muted">{t('PullRequest.checking')}</p> : sections.map(({ eligibility, draft, branches, branchesFailed }) => {
         const blocked = eligibility.blocker !== null && eligibility.blocker !== 'base-missing'

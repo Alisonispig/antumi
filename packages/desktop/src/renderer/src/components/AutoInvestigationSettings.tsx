@@ -12,6 +12,7 @@ import { agentDefaultModelChoice, resolveEffectiveModelChoice, resolveModel, use
 import { AgentRoutePicker } from './AgentRoutePicker'
 import { effortLabel, modeLabel, modeOptions, modeTone, startModes, useAgentBackend } from './ChatOptionsBar'
 import { ChatPicker } from './ChatPicker'
+import { NamedTitle } from './HostPicker'
 import { ProjectPicker } from './ProjectPicker'
 import { setHostPreference, useHostPreferences } from '../host-preferences'
 import { SettingsRow, Toggle } from './SettingsControls'
@@ -186,7 +187,7 @@ function CoordinatorDialog({ choice, installed, profiles, squads, catalog, restr
       dialog.current?.close()
       onApply()
     }}>
-      <header className="modal-header"><h2 id={titleId}>{t('SourceAutomation.configureCoordinator')}</h2><button type="button" className="icon-button modal-close" aria-label={t('BackdropPicker.close')} onClick={close}><CloseIcon /></button></header>
+      <header className="modal-header"><NamedTitle id={titleId}>{t('SourceAutomation.configureCoordinator')}</NamedTitle><button type="button" className="icon-button modal-close" aria-label={t('BackdropPicker.close')} onClick={close}><CloseIcon /></button></header>
       <div className="source-coordinator-fields">
         <div className="modal-field">
           <span className="modal-label">{t('SourceFix.coordinator')}</span>
@@ -303,7 +304,7 @@ function FilterDialog({ filter, onApply, onClose }: { filter: AutoInvestigationF
       dialog.current?.close()
       onApply(draft)
     }}>
-      <header className="modal-header"><h2 id={titleId}>{t('SourceAutomation.filterConfigure')}</h2><button type="button" className="icon-button modal-close" aria-label={t('BackdropPicker.close')} onClick={close}><CloseIcon /></button></header>
+      <header className="modal-header"><NamedTitle id={titleId}>{t('SourceAutomation.filterConfigure')}</NamedTitle><button type="button" className="icon-button modal-close" aria-label={t('BackdropPicker.close')} onClick={close}><CloseIcon /></button></header>
       <p className="settings-field-hint">{t('SourceAutomation.filterHint')}</p>
       <div className="source-filter-fields">
         {FILTER_FIELDS.map(({ key, label, placeholder }) => <FilterWords key={key} label={t(label)} placeholder={t(placeholder)} words={draft[key]} onChange={(words) => setDraft((known) => ({ ...known, [key]: words }))} />)}

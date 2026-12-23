@@ -6,6 +6,7 @@ import { t } from '../i18n'
 import { agentLabel } from '../labels'
 import { pluginOwnerName } from '../plugin-owner-name'
 import { CloseIcon } from './icons'
+import { NamedTitle } from './HostPicker'
 import { Segmented, SettingsRow } from './SettingsControls'
 
 const takers = AGENT_KINDS.filter((kind) => agentDescriptor(kind).capabilities.skills)
@@ -33,7 +34,7 @@ export function SkillActivationDialog({ repo, repos, fallback, onClose, onManage
   }
   return <dialog ref={dialog} className="modal skill-activation-dialog" aria-labelledby={titleId} onCancel={(event) => { event.preventDefault(); if (!saving) onClose() }}>
     <form className="modal-body" onSubmit={(event) => { event.preventDefault(); void save() }}>
-      <header className="modal-header"><h2 id={titleId}>{repo.plugin?.name ?? repo.id}</h2><button type="button" className="icon-button modal-close" aria-label={t('BackdropPicker.close')} disabled={saving} onClick={onClose}><CloseIcon /></button></header>
+      <header className="modal-header"><NamedTitle id={titleId}>{repo.plugin?.name ?? repo.id}</NamedTitle><button type="button" className="icon-button modal-close" aria-label={t('BackdropPicker.close')} disabled={saving} onClick={onClose}><CloseIcon /></button></header>
       <p className="settings-note skill-repo-url">{owner === null ? repo.url : t('SkillsSettingsSection.fromPlugin', { name: owner })}</p>
       <fieldset className="skill-activation-fields" disabled={saving}>
         <SettingsRow label={t('SkillsSettingsSection.activationMode')} control={(labelId) => <Segmented labelId={labelId} value={draft.mode} options={[{ value: 'all', label: t('SkillsSettingsSection.enableAll') }, { value: 'selected', label: t('SkillsSettingsSection.selectSkills') }]} onChange={(mode) => setDraft((current) => ({ ...current, mode, skills: mode === 'selected' && current.mode === 'all' ? usable.map((skill) => skill.name) : current.skills }))} />}/>

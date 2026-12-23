@@ -6,6 +6,7 @@ import { getLanguage, t } from '../i18n'
 import { pluginName } from '../plugin-name'
 import { errorField, initialForm, localizedField, settingsChange, settingsDirty, settingsErrors, type PluginSettingsParts, type SettingsForm } from '../plugin-settings-form'
 import { CloseIcon } from './icons'
+import { NamedTitle } from './HostPicker'
 import { PluginFieldRow } from './PluginFieldRow'
 import { PluginPageView } from './PluginPageView'
 
@@ -107,7 +108,7 @@ export function PluginSettingsDialog({ plugin, parts, onClose }: { plugin: Plugi
 
   return <dialog ref={dialog} className="modal plugin-settings-dialog" data-page={parts.page ? '' : undefined} aria-labelledby={`${ids}-title`} onCancel={(event) => { event.preventDefault(); if (!saving) onClose() }}>
     <form className="modal-body" noValidate onSubmit={(event) => { event.preventDefault(); void save() }}>
-      <header className="modal-header"><h2 id={`${ids}-title`}>{t('PluginSettingsForm.title', { name: pluginName(plugin) })}</h2><button type="button" className="icon-button modal-close" aria-label={t('BackdropPicker.close')} disabled={saving} onClick={onClose}><CloseIcon /></button></header>
+      <header className="modal-header"><NamedTitle id={`${ids}-title`}>{t('PluginSettingsForm.title', { name: pluginName(plugin) })}</NamedTitle><button type="button" className="icon-button modal-close" aria-label={t('BackdropPicker.close')} disabled={saving} onClick={onClose}><CloseIcon /></button></header>
       {parts.fields && !state && <p className="muted" role="status">{failed ? t('PluginSettingsForm.loadFailed') : t('PluginSettingsForm.loading')}</p>}
       {state && fields.map(control)}
       {formError && <p className="settings-status" role="alert">{formError}</p>}

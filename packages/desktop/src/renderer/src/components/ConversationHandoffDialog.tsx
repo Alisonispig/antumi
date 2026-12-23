@@ -6,6 +6,7 @@ import { selectTask, usePerform } from '../core-store'
 import { useWindow } from '../window-store'
 import { useChat } from '../chat-state'
 import { isShortcut, useShortcutLabel } from '../keyboard-shortcuts'
+import { NamedTitle } from './HostPicker'
 import { Segmented } from './SettingsControls'
 import { HandoffTargetPicker, handoffIsTeam, HANDOFF_START_OPTIONS } from './HandoffTargetPicker'
 import { PROFILE, SQUAD } from '../routine-draft'
@@ -136,7 +137,7 @@ export function ConversationHandoffDialog({ conversation, routine, onClose }: {
     >
       <div className="modal-body">
         <header className="modal-header">
-          <h2 id={`${ids}-heading`}>{t('ConversationHandoff.handoff')}</h2>
+          <NamedTitle id={`${ids}-heading`}>{t('ConversationHandoff.handoff')}</NamedTitle>
           <button type="button" className="icon-button modal-close" aria-label={t('BackdropPicker.close')} onClick={onClose}>×</button>
         </header>
 
