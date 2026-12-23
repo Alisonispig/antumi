@@ -52,6 +52,8 @@ export class AppBackend {
   private changing: Promise<unknown> = Promise.resolve()
   private browser: BrowserAccess | null = null
   private readonly lending = new Map<HostKey, Promise<void>>()
+  // Why the browser could not be lent to a host, for its row to say.
+  private readonly browserProblems = new Map<HostKey, string>()
   private told = ''
   private stopped = false
   private readonly opener: SessionOpener
@@ -65,6 +67,7 @@ export class AppBackend {
       open: parts.open ?? ((location, reports) => opener.open(location, reports)),
       onCoreReady: (host, endpoint) => options.onCoreReady?.(host, endpoint),
       onSshStartup: (host, progress) => options.onSshStartup?.({ host, progress }),
+      onReconnect: (host) => { if (this.browserProblems.has(host)) this.lend(host) },
       onChange: () => this.tell()
     })
   }
@@ -157,6 +160,7 @@ export class AppBackend {
     const location = this.locationOf(key)
     const on = this.isOn(key)
     const core = on ? this.sessions.core(key) : null
+    const browserProblem = on ? this.browserProblems.get(key) : undefined
     const distro = location.kind === 'wsl' ? this.distros.find(({ name }) => name === location.distro) : undefined
     return {
       key,
@@ -170,7 +174,8 @@ export class AppBackend {
       // This machine's is kept to this build.
       newer: key !== 'local' && core?.version !== undefined && compareVersions(core.version, this.options.version) > 0,
       mismatch: !core || core.protocolVersion === PROTOCOL_VERSION ? null : core.protocolVersion > PROTOCOL_VERSION ? 'app' : 'backend',
-      distro: distro ? { version: distro.version, isDefault: distro.isDefault } : null
+      distro: distro ? { version: distro.version, isDefault: distro.isDefault } : null,
+      ...(browserProblem === undefined ? {} : { browserProblem })
     }
   }
 
@@ -263,6 +268,7 @@ export class AppBackend {
 
   private letGo(host: HostKey): void {
     this.sessions.stop(host)
+    this.browserProblems.delete(host)
     this.queueLending(host, async (browser) => browser.disconnect(host))
   }
 
@@ -328,7 +334,16 @@ export class AppBackend {
 
   private lend(host: HostKey): void {
     this.queueLending(host, async (browser) => {
-      if (this.connected(host)) await this.sessions.joinBrowser(host, browser)
+      if (!this.connected(host)) return
+      try {
+        await this.sessions.joinBrowser(host, browser)
+        this.browserProblems.delete(host)
+      } catch (error) {
+        if (this.connected(host)) this.browserProblems.set(host, error instanceof Error ? error.message : String(error))
+        throw error
+      } finally {
+        this.tell()
+      }
     })
   }
 

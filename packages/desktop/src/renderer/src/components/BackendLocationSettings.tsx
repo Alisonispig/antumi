@@ -90,7 +90,7 @@ function HostRow({ host, last, distrosKnown }: { host: ConnectedHost; last: bool
     : location.kind === 'wsl'
       ? missing ? t('BackendLocation.distroMissing') : distro?.version === 1 ? t('BackendLocation.distroWsl1') : distro?.isDefault ? t('BackendLocation.distroDefault') : null
       : null
-  const foldable = location.kind === 'ssh' || host.problem !== null || host.mismatch !== null || (location.kind === 'wsl' && host.on)
+  const foldable = location.kind === 'ssh' || host.problem !== null || host.mismatch !== null || host.browserProblem !== undefined || (location.kind === 'wsl' && host.on)
   const open = foldable && (asked || (expanded ?? host.state === 'failed'))
   const toggle = () => {
     if (!foldable) return
@@ -171,6 +171,7 @@ function HostDetails({ host, last, run }: { host: ConnectedHost; last: boolean; 
       {host.mismatch ? (
         <Warning text={host.mismatch === 'app' ? t('BackendLocation.mismatchApp') : t('BackendLocation.mismatchBackend')} />
       ) : host.newer && host.version && <Warning text={t('BackendLocation.newerBackend', { version: host.version })} />}
+      {host.browserProblem !== undefined && <Warning text={t('HostNotice.noBrowserDetails', { detail: host.browserProblem })} />}
       {location.kind === 'ssh' && <ServerName key={host.name} host={host} run={run} />}
       {/* Asked of only once a server has reported it, so the others are not asked about it up front. */}
       {shares && (

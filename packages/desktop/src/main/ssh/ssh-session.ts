@@ -69,6 +69,13 @@ export class SshSession extends BackendSession<SshSessionOptions, SshBackendPlac
     return undefined
   }
 
+  // Nothing here reaches the server's network but through this.
+  override async socksPort(): Promise<number> {
+    const port = await super.socksPort()
+    if (port === null) throw new Error('the tunnel to the server has no proxy')
+    return port
+  }
+
   files(): BackendFiles {
     return this.serverFiles
   }

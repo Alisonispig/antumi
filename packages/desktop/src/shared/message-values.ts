@@ -6763,6 +6763,8 @@ export interface MessageValues {
   "BackendAutostart.notLingering": NoValues
   "BackendAutostart.turnedOff": NoValues
   "BackendAutostart.failed": NoValues
+  "HostNotice.noBrowser": NoValues
+  "HostNotice.noBrowserDetails": { detail: unknown }
   "BackendLocation.title": NoValues
   "BackendLocation.description": NoValues
   "BackendLocation.local": NoValues

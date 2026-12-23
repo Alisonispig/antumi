@@ -40,6 +40,8 @@ export type BackendSessionsParts = {
   // Core on a host elsewhere answered for the first time. This machine's session tells of its own.
   onCoreReady?(host: HostKey, endpoint: CoreEndpoint): void
   onSshStartup?(host: HostKey, progress: SshStartupProgress): void
+  // The way to a host elsewhere is there again after it went.
+  onReconnect?(host: HostKey): void
   // What state(), problem() or core() answers for a host may have changed.
   onChange?(host: HostKey): void
   // Asks a core which machine it is on; tests answer for it.
@@ -143,7 +145,11 @@ export class BackendSessions {
       problem: (problem) => entry.startup.failed(problem),
       tunnelError: (detail) => entry.startup.tunnelError(detail),
       // Up says nothing of a core not heard from yet.
-      link: (up) => { if (entry.up) this.changed(host, entry, { lost: !up || !entry.core }) }
+      link: (up) => {
+        if (!entry.up || entry.stopped) return
+        this.changed(host, entry, { lost: !up || !entry.core })
+        if (up) this.parts.onReconnect?.(host)
+      }
     })
     // Stopped while it opened: nothing is installed or started for a host no longer wanted.
     if (entry.stopped) return null
@@ -280,9 +286,11 @@ export class BackendSessions {
 
   // Lets that host's core use the built-in browser, its tabs going out through its machine and
   // their downloads put there, and tells it where to find it. This machine's core reads the host
-  // file, which the browser writes; for a host that is connected.
+  // file, which the browser writes; for a host that is connected. Rejects, the browser not joined, where
+  // the way out through the host's machine did not open: its agents have no browser then, rather than
+  // one that reaches this machine's ports for the host's.
   async joinBrowser(host: HostKey, browser: { connect(machine: BrowserMachine): Promise<BrowserEntry> }): Promise<void> {
-    const port = await this.socksPort(host).catch(() => null)
+    const port = await this.socksPort(host)
     const entry = await browser.connect({
       host,
       hostId: () => this.hostId(host),
@@ -331,7 +339,9 @@ export class BackendSessions {
   }
 
   async socksPort(host: HostKey): Promise<number | null> {
-    return (await this.entries.get(host)?.session?.socksPort()) ?? null
+    const session = this.entries.get(host)?.session
+    if (!session) throw new Error(`there is no session at ${host}`)
+    return session.socksPort()
   }
 
   // Lets go of a host: of the tunnel, for one elsewhere. Its daemon and core run on, and starting it

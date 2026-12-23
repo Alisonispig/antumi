@@ -7397,6 +7397,10 @@
     "turnedOff": "Off. Antumi's service is removed. Your account may still run services while logged out; to withdraw that, run this on the server. It can stop a backend that is running and the agents in it.",
     "failed": "Could not change this setting."
   },
+  "HostNotice": {
+    "noBrowser": "Connected, without the built-in browser",
+    "noBrowserDetails": "Agents on this computer cannot use the built-in browser ({detail}). It is tried again when the computer reconnects, or once you switch it off and on."
+  },
   "BackendLocation": {
     "title": "Runtime location",
     "description": "Antumi can be connected to several places at once: this machine, WSL distros and servers. Each has its own projects, tasks and conversations.",

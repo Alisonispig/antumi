@@ -7397,6 +7397,10 @@
     "turnedOff": "Desativado. O serviço do Antumi foi removido. Sua conta ainda pode executar serviços sem estar conectada; para retirar isso, execute este comando no servidor. Ele pode parar um back-end em execução e os Agents nele.",
     "failed": "Não foi possível alterar esta configuração."
   },
+  "HostNotice": {
+    "noBrowser": "Conectado, sem o navegador integrado",
+    "noBrowserDetails": "Os agentes neste computador não podem usar o navegador integrado ({detail}). Uma nova tentativa é feita quando o computador se reconecta ou quando você o desliga e liga aqui."
+  },
   "BackendLocation": {
     "title": "Localização do tempo de execução",
     "description": "O Antumi pode se conectar a vários locais ao mesmo tempo: esta máquina, distros WSL e servidores. Cada um tem seus próprios projetos, tarefas e conversas.",

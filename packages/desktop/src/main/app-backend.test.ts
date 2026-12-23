@@ -67,7 +67,7 @@ async function app(left: Left = {}, { dir, distros = [], core = {} }: { dir?: st
       fromBackendPath: (path: string) => path,
       dialogStart: () => undefined,
       files: () => host === 'local' ? null : files,
-      socksPort: async () => host === 'local' ? null : 1080
+      socksPort: vi.fn(async () => host === 'local' ? null : 1080)
     } satisfies HostSession
     const all = { ...parts, at, reports, settle }
     made.set(host, [...made.get(host) ?? [], all])
@@ -464,6 +464,30 @@ describe('the browser', () => {
     await started
     await vi.waitFor(() => expect(new Set(lent.calls)).toEqual(new Set(['+local', `+${A}`, `+${B}`])))
     expect(b.setBrowserHost).toHaveBeenCalledWith({ port: 9, token: B })
+  })
+
+  it('is not lent where the way out through the server did not open, which its row says, until it reconnects', async () => {
+    const { backend, local, at } = await app({ hosts: { on: ['local', A] }, servers: [{ host: 'dev@a' }] })
+    const lent = browser()
+    const started = backend.start()
+    local.settle(null)
+    const a = await at(A)
+    a.socksPort.mockRejectedValueOnce(new Error('listen EMFILE'))
+    a.settle(null)
+    await started
+    backend.useBrowser(lent)
+    await vi.waitFor(async () => expect(await backend.hosts()).toMatchObject([{ key: 'local' }, { key: A, state: 'up', browserProblem: 'listen EMFILE' }]))
+    expect(lent.calls).toEqual(['+local'])
+    expect(a.setBrowserHost).not.toHaveBeenCalled()
+    expect(console.error).toHaveBeenCalled()
+    a.reports?.link(false)
+    a.reports?.link(true)
+    await vi.waitFor(() => expect(lent.calls).toEqual(['+local', `+${A}`]))
+    await vi.waitFor(async () => expect((await backend.hosts())[1]).not.toHaveProperty('browserProblem'))
+    // One lent already is not lent again at every reconnect.
+    a.reports?.link(true)
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    expect(lent.calls).toHaveLength(2)
   })
 
   it('is taken back from the one let go of, its tabs left open, and lent again when it is back', async () => {

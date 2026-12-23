@@ -7397,6 +7397,10 @@
     "turnedOff": "已关闭，Antumi 的服务已删除。你的账号仍可以在没登录时运行服务；要收回，在服务器上执行下面的命令，正在运行的后端和其中的 Agent 可能会被停掉。",
     "failed": "没能更改这项设置。"
   },
+  "HostNotice": {
+    "noBrowser": "已连接，内置浏览器不可用",
+    "noBrowserDetails": "这台电脑上的 Agent 用不了内置浏览器（{detail}）。重新连上时会再试，也可以把开关关掉再打开。"
+  },
   "BackendLocation": {
     "title": "运行位置",
     "description": "Antumi 可以同时连接几处：本机、WSL 发行版和服务器。每一处有自己的项目、任务和会话。",

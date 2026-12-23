@@ -23,7 +23,7 @@ export function hostStatus(host: ConnectedHost): string {
   switch (host.state) {
     case 'off': return t('BackendLocation.stateOff')
     case 'starting': return t('BackendLocation.stateStarting')
-    case 'up': return t('BackendLocation.stateUp')
+    case 'up': return host.browserProblem === undefined ? t('BackendLocation.stateUp') : t('HostNotice.noBrowser')
     case 'interrupted': return t('BackendLocation.stateInterrupted')
     case 'failed': return t('BackendLocation.stateFailed')
   }
@@ -33,7 +33,7 @@ export function hostLevel(host: ConnectedHost): StatusLevel {
   switch (host.state) {
     case 'off': return 'muted'
     case 'starting': return 'progress'
-    case 'up': return host.mismatch ? 'warning' : 'ok'
+    case 'up': return host.mismatch || host.browserProblem !== undefined ? 'warning' : 'ok'
     case 'interrupted': return 'warning'
     case 'failed': return 'danger'
   }

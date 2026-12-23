@@ -42,7 +42,8 @@ export interface BackendElsewhere {
   // Null where this machine opens the backend's files by a path of its own.
   files(): BackendFiles | null
   // The proxy port here whose connections are made from there, for the built-in browser; null
-  // where this machine reaches the backend's network itself.
+  // where this machine reaches the backend's network itself. Rejects where there should be one and it
+  // is not there: taken for null, the browser would go out from this machine in its place.
   socksPort(): Promise<number | null>
 }
 
