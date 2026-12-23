@@ -12,6 +12,7 @@ import { agentDescriptor, agentMode, AgentKind, checkRoutineProfile, HOURLY_EVER
 import type { RoutineTemplate } from '../routine-templates'
 import { useChatOptionsSupported, useCore, useHostKey } from '../core-store'
 import { useHostsToChoose } from '../host-choice'
+import { inShort, useHostPlace } from '../host-place'
 import { useHosts } from '../host-scope'
 import { dismissError, showError, useWindow } from '../window-store'
 import { useInstalledAgents } from '../installed-agents'
@@ -129,6 +130,7 @@ export function RoutineEditor({ routine, seed = null, template = null, moved = n
   const [handoffAutoStart, setHandoffAutoStart] = useState(start.handoffAutoStart)
   const [handoffInstruction, setHandoffInstruction] = useState(start.handoffInstruction)
   const [busy, setBusy] = useState(false)
+  const at = useHostPlace()
   const attached = useComposerImages(start.images)
   const submitting = useRef(false)
   const shown = useRef(false)
@@ -257,7 +259,7 @@ export function RoutineEditor({ routine, seed = null, template = null, moved = n
   const chooses = useHostsToChoose().filter(({ key }) => !lacking.includes(key)).length > 1 && !routine && onMove !== undefined
   const providers = useCore((s) => s.modelProviders)
   const modelLabel = (id: string | null) => id && (catalog?.models.find((each) => each.id === id)?.label ?? id)
-  const runner = profile?.name ?? (agent === 'auto' ? AUTO_AGENT_LABEL() : [agentLabel(agent), providers.find(({ id }) => id === modelProvider)?.name, modelLabel(chosenModel), chosenEffort && effortLabel(chosenEffort)].filter(Boolean).join(' · '))
+  const runnerWith = (own: string | null) => profile?.name ?? (agent === 'auto' ? AUTO_AGENT_LABEL() : [agentLabel(agent), providers.find(({ id }) => id === modelProvider)?.name ?? own, modelLabel(chosenModel), chosenEffort && effortLabel(chosenEffort)].filter(Boolean).join(' · '))
   async function setHost(next: HostKey) {
     if (busy || attached.uploading > 0 || !onMove) return
     setBusy(true)
@@ -266,7 +268,7 @@ export function RoutineEditor({ routine, seed = null, template = null, moved = n
         title, text, images: attached.images, conversationMode, profileId, readOnly, into, agent, projectPaths, modelProvider, model: chosenModel, effort: chosenEffort,
         kind, time, days, every, minute, expression, handoffOn, handoffTarget, handoffAutoStart, handoffInstruction
       }
-      const there = await moveRoutine(host, next, draft, runner, (missing) => projectNames(host, missing))
+      const there = await moveRoutine(host, next, draft, runnerWith(null), (missing) => projectNames(host, missing))
       if (!shown.current) return
       if (there) onMove(next, there)
       else showError(t('HostChoice.imagesNotMoved', { host: hostName(next) }))
@@ -277,7 +279,7 @@ export function RoutineEditor({ routine, seed = null, template = null, moved = n
     }
   }
   const runnerNow = !moved || !told.runner ? null
-    : moved.runner.changed ? runner
+    : moved.runner.changed ? runnerWith(t('ProviderPicker.ownAccount', inShort(at)))
       : gone ? t('AgentModelPicker.agentDefaultModel')
         : effort !== null && effort === moved.draft.effort && catalog && chosenEffort === null ? t('HostChoice.defaultEffort') : null
 

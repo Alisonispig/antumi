@@ -241,7 +241,9 @@ export function acquirePooledTerminal(hostKey: HostKey, rpc: RpcConnection, sess
     endFrame = requestAnimationFrame(() => {
       endFrame = requestAnimationFrame(() => {
         endFrame = null
-        current.term.scrollToBottom()
+        // Not when it is there: with the scrollback full, xterm's scrollbar may still be a row short
+        // of an end whose number did not change, and being sent there would move the view up to it.
+        if (!atEnd()) current.term.scrollToBottom()
       })
     })
   }

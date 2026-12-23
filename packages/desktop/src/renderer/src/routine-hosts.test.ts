@@ -92,3 +92,8 @@ it('says what the change of computer lost', async () => {
   const moved = await move({ agent: 'codex', projectPaths: ['/code/app'] })
   expect(moved && editor({ moved }).match(/class="host-changed"/g)).toHaveLength(2)
 })
+
+it('says the configuration a run falls back on when its provider is not there', async () => {
+  const moved = await move({ agent: 'claude', modelProvider: 'only-here' })
+  expect(moved && editor({ moved })).toContain('Changed to Claude Code · box’s configuration')
+})

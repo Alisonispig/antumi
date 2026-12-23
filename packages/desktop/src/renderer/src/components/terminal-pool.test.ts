@@ -194,6 +194,11 @@ describe('terminal-pool', () => {
     shrinkTo(384, 48)
     expect(state.viewportY).toBe(50)
 
+    // Still at the end: left alone.
+    const calls = state.scrollToBottomCalls
+    shrinkTo(376, 50)
+    expect(state.scrollToBottomCalls).toBe(calls)
+
     // Scrolled up by the user: left where it is.
     state.viewportY = 12
     shrinkTo(368, 12)

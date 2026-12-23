@@ -12,6 +12,7 @@ import { projectName } from '../project-names'
 import { popupKind, popupLabel, type PopupEntry, type PopupKind } from '../request-popup'
 import { ChatSurfaceContext, type ChatSurface } from './chat-surface'
 import { hasUnfinishedDependencies } from './task-plan-actions'
+import { RowHostMark } from './HostMark'
 import { ItemScope } from './HostScopes'
 import { PendingRequests } from './ChatDock'
 import { ChatRoots } from './ChatMarkdown'
@@ -154,6 +155,7 @@ function PermissionCard({
                 <span className="pet-permission-project" title={projectPath}>{projectName(host, projectPath)}</span>
               </>
             )}
+            <RowHostMark />
           </div>
         </div>
         {queue.length > 1 && (

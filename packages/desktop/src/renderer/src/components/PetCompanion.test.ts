@@ -11,7 +11,9 @@ import { PetEventToast } from './PetEventToast'
 import { PetHud } from './PetHud'
 import { PetSettings } from './PetSettings'
 import { PetStatusBadge } from './PetStatusBadge'
+import { hostKeys, removeHost } from '../hosts'
 import { renderToStaticMarkup } from '../test-host'
+import { BOX, byId, chat, connected, HERE } from '../test-two-hosts'
 
 const baseSummary = (patch: Partial<CompanionSummary> = {}): CompanionSummary => ({
   state: 'idle',
@@ -71,6 +73,32 @@ describe('PetStatusBadge', () => {
     expect(html).toContain('data-tone="running"')
     expect(html).toContain('×3')
     expect(html).not.toContain('data-animated="true"')
+  })
+})
+
+describe('The pet with several computers', () => {
+  it('says which computer what it lists and tells is on, where it is not this one', () => {
+    const here = chat(1, 'Here')
+    const there = chat(2, 'There')
+    connected(HERE, { conversations: byId(here) })
+    connected(BOX, { conversations: byId(there) })
+    const row = ({ id, title }: typeof here) => ({
+      conversationId: id, title, target: { kind: 'conversation' as const, id }, agent: 'claude' as const, agentName: 'Claude Code', profileId: null, projectPath: '/code/app', projectName: 'app',
+      isTask: false, isSquad: false, squadName: null, state: 'idle' as const, activityText: null, toolName: null, pendingCount: 0, updatedAt: 1, unread: false
+    })
+    const ignore = () => {}
+    const hud = (of: typeof here) => renderToStaticMarkup(createElement(PetHud, {
+      summary: baseSummary({ sessions: [row(of)] }), mode: 'in-app', dnd: false, miniEdge: null, onOpenTarget: ignore, onOpenPermission: ignore,
+      onOpenMain: ignore, onNewConversation: ignore, onToggleDnd: ignore, onToggleMini: ignore, onOpenSettings: ignore, onClose: ignore
+    }))
+    const toast = ({ id, title }: typeof here) => renderToStaticMarkup(createElement(PetEventToast, {
+      event: { id: 'e', dedupeKey: 'e', kind: 'completed', title, body: 'Done', target: { kind: 'conversation', id }, conversationId: id, createdAt: 1 }, onOpen: ignore, onDismiss: ignore
+    }))
+    for (const drawn of [hud, toast]) {
+      expect(drawn(there)).toContain('<span class="host-mark-name">box</span>')
+      expect(drawn(here)).not.toContain('host-mark')
+    }
+    for (const host of hostKeys()) if (host !== HERE) removeHost(host)
   })
 })
 

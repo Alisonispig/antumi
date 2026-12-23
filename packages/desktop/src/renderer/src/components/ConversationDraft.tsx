@@ -56,7 +56,7 @@ import type { HostKey } from '../../../shared/backend-location'
 import { moveDraft, moveProjects, routeThere, swapDrafts, type MovedPicks } from '../host-change'
 import { hostName } from '../host-links'
 import { createdOn } from '../new-work-host'
-import { useHostPlace } from '../host-place'
+import { inShort, useHostPlace } from '../host-place'
 import { ChangedHint, leftNote, ProjectsHint } from './ChangedHint'
 import { HostPicker } from './HostPicker'
 import { hostsReady } from '../host-ready'
@@ -639,7 +639,7 @@ export function ConversationDraft() {
   // What the route picker is now of what it was on the host left, once this one's models are in.
   const wanted = told.route ? moved?.route : null
   const routeNow = wanted && agent ? [
-    ...(wanted.changed ? [agentLabel(agent), provider?.name ?? null] : []),
+    ...(wanted.changed ? [agentLabel(agent), provider?.name ?? t('ProviderPicker.ownAccount', inShort(at))] : []),
     ...(wanted.account ? [t('HostChoice.defaultAccount')] : []),
     ...(catalog && wanted.model !== null && modelId !== wanted.model ? [modelLabel(modelId)] : []),
     ...(catalog && wanted.effort !== null && effort !== wanted.effort ? [effort ? effortLabel(effort) : t('HostChoice.defaultEffort')] : []),
