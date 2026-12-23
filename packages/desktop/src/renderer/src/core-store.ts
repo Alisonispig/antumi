@@ -2267,8 +2267,10 @@ export function startHostConnection(host: HostKey, scope: 'app' | 'requests' | '
             if (!inboxes) return
             const currentInboxes = { ...Object.fromEntries(inboxes.map((inbox) => [inboxKey(inbox), inbox])), ...changes }
             if (coreOf(host).getState().rpc !== rpc) return
-            if (useWindow.getState().inboxOpen && !Object.values(currentInboxes).some((inbox) => inbox.active)) openOverview()
             coreOf(host).setState({ inboxes: currentInboxes })
+            // The page shows every host's: it closes only once none has a tracker.
+            const tracked = hostKeys().some((each) => Object.values(coreOf(each).getState().inboxes).some((inbox) => inbox.active))
+            if (useWindow.getState().inboxOpen && !tracked) openOverview()
           })
         }
         const [sourceUpdates, pullRequestLinks, terminalCommands, schedules, routines, discussionPresets, agentGroups] = await Promise.all([
@@ -2280,8 +2282,8 @@ export function startHostConnection(host: HostKey, scope: 'app' | 'requests' | '
           full && rpc.features.includes('discussion-presets') ? optionalStartupRead(rpc.call('discussionPresets.list', {})) : undefined,
           full && rpc.features.includes('agent-groups') ? optionalStartupRead(rpc.call('agentGroups.list', {})) : undefined
         ])
-        // A core without pages (an older one, after a restart) has none to show.
-        if (coreOf(host).getState().rpc === rpc && useWindow.getState().section === 'plugin' && !rpc.features.includes('plugin-pages')) leavePluginPage()
+        // A core without pages (an older one, after a restart) has none to show; another host's stays.
+        if (coreOf(host).getState().rpc === rpc && useWindow.getState().pluginPage?.host === host && !rpc.features.includes('plugin-pages')) leavePluginPage()
         const pullRequests: Record<string, PullRequestLink[]> = {}
         for (const link of pullRequestLinks ?? []) (pullRequests[link.taskId] ??= []).push(link)
         coreOf(host).setState((s) => {

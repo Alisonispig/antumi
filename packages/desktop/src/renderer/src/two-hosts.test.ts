@@ -15,7 +15,7 @@ import { openFileInBrowser } from './browser-state'
 import { renameConversation } from './components/ConversationActions'
 import { moveTask } from './components/TaskActions'
 import { useConfirmDialog } from './confirm-dialog'
-import { closeTerminal, perform, receivePlugins, setChatSettings, startHostConnection } from './core-store'
+import { closeTerminal, perform, receivePlugins, setChatSettings, setInboxOpen, startHostConnection } from './core-store'
 import { renameDiscussion } from './discussions'
 import { exportFileTabs, hasUnsavedFiles, markedDirty, openedFile, updateFileTabs } from './file-tabs'
 import { HostScope, readHosts, useCore, useHostKey } from './host-scope'
@@ -243,6 +243,34 @@ describe('two connections', () => {
     await expect(perform(HERE, (rpc) => rpc.call('conversations.list', {}))).resolves.toHaveLength(1)
     stopHere()
     expect(here.rpc.close).toHaveBeenCalledOnce()
+  })
+
+  it('leaves the inbox open while another host has what it shows, and closes it once none does', async () => {
+    const tracker = { provider: 'demo', instance: 'default', active: true, items: [], dismissed: [], refreshedAt: null, refreshing: false, problem: null }
+    const here = fakeCore({ 'sources.inbox': [tracker] })
+    const stops = [await connect(HERE, here)]
+    setInboxOpen(true)
+    stops.push(await connect(SERVER, fakeCore({ 'sources.inbox': [{ ...tracker, active: false }] })))
+    expect(useWindow.getState()).toMatchObject({ inboxOpen: true, overviewOpen: false })
+    // This computer's core restarts without its tracker: nothing is left to show.
+    vi.mocked(connectRpc).mockResolvedValueOnce(fakeCore({ 'sources.inbox': [] }).rpc)
+    here.rpc.close()
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(useWindow.getState()).toMatchObject({ inboxOpen: false, overviewOpen: true })
+    stops.forEach((stop) => stop())
+  })
+
+  it('leaves a plugin page open when a host other than its own connects without pages', async () => {
+    const here = fakeCore({}, ['plugin-pages'])
+    const stops = [await connect(HERE, here)]
+    openPluginPage(HERE, 'a.one', 'page')
+    stops.push(await connect(SERVER, fakeCore()))
+    expect(useWindow.getState()).toMatchObject({ section: 'plugin', pluginPage: { host: HERE } })
+    vi.mocked(connectRpc).mockResolvedValueOnce(fakeCore().rpc)
+    here.rpc.close()
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(useWindow.getState()).toMatchObject({ section: 'conversations', pluginPage: null })
+    stops.forEach((stop) => stop())
   })
 })
 
