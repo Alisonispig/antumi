@@ -56,6 +56,7 @@ import type { HostKey } from '../../../shared/backend-location'
 import { moveDraft, moveProjects, routeThere, swapDrafts, type MovedPicks } from '../host-change'
 import { hostName } from '../host-links'
 import { createdOn } from '../new-work-host'
+import { useHostPlace } from '../host-place'
 import { ChangedHint, leftNote, ProjectsHint } from './ChangedHint'
 import { HostPicker } from './HostPicker'
 
@@ -175,6 +176,7 @@ export function resolveDraftPermissionMode(input: {
 // Opened on an inbox issue, it looks into that issue: the agent reads it first, in a mode that only
 // reads and plans unless another is picked, and the message is what the user adds, if anything.
 export function ConversationDraft() {
+  const at = useHostPlace()
   const host = useHostKey()
   const perform = usePerform()
   const [carry] = useState(() => useWindow.getState().conversationDraftCarry)
@@ -615,14 +617,14 @@ export function ConversationDraft() {
     }
   })
   const accountChoice = agent && !providerId && rpc?.features.includes('conversation-accounts') && accounts && accountsSupported(agent)
-    ? accountPickerOptions(accounts, agent, pickedAccount) : null
+    ? accountPickerOptions(accounts, agent, pickedAccount, at) : null
   const served = agent ? servingProviders(providers, agent) : []
   const takesProviders = Boolean(agent && agentDescriptor(agent).capabilities.modelProviders.length > 0 && (served.length > 0 || providerId))
   const missingProvider = Boolean(providerId && !served.some((each) => each.id === providerId))
   // A profile's provider shows but stays its own; with none, only its agent's accounts are picked here.
   const routeProviders = !agent ? []
-    : profile ? (providerId ? providerOptions(agent, served, providerId) : accountChoice ? providerOptions(agent, [], null) : [])
-      : takesProviders || accountChoice ? providerOptions(agent, takesProviders ? served : [], providerId) : []
+    : profile ? (providerId ? providerOptions(agent, served, providerId, at) : accountChoice ? providerOptions(agent, [], null, at) : [])
+      : takesProviders || accountChoice ? providerOptions(agent, takesProviders ? served : [], providerId, at) : []
   const routeModels = optionsSupported && catalog ? [
     ...(unlistedModel ? [{ value: unlistedModel, label: unlistedModel, description: t('AgentModelPicker.unlisted'), efforts: effort ? [{ value: effort, label: effortLabel(effort) }] : [] }] : []),
     ...catalog.models.map((each) => {
@@ -661,6 +663,7 @@ export function ConversationDraft() {
       // A saved agent brings its own model; only what was picked over it is looked for there.
       const chosenHere = profile && to.profile ? pickKey ? picks[pickKey] : undefined : { model: modelId ?? undefined, effort: effort ?? undefined, serviceTier: serviceTier ?? undefined }
       const sameAgent = to.agent === agent
+      const selected = mentionMenu.inputProps.input.current?.state.selection.main
       useWindow.setState({
         conversationDraftHost: next, conversationDraftProjects: null, conversationDraftFrom: null, draftProfileId: to.profile?.id ?? null,
         conversationDraftCarry: {
@@ -670,7 +673,7 @@ export function ConversationDraft() {
             projects: projects.missing.length > 0 ? projectNames(host, projects.missing) : null,
             route: { was: routeText, agent, changed: to.changed, model: sameAgent ? chosenHere?.model ?? null : null, effort: sameAgent ? chosenHere?.effort ?? null : null, tier: sameAgent ? chosenHere?.serviceTier ?? null : null, account: sameAgent && pickedAccount !== null && to.provider === null },
             mode: profile && to.profile ? (agent && modes[agent]) ?? null : mode,
-            rules: codingRulesSelection.disabled ? 'off' : codingRulesSelection.ruleIds !== null ? 'picked' : null, worktree, branch: startBranch, left: text.left, ...(own !== null ? { slot: own } : {})
+            rules: codingRulesSelection.disabled ? 'off' : codingRulesSelection.ruleIds !== null ? 'picked' : null, worktree, branch: startBranch, left: text.left, ...(own !== null ? { slot: own } : {}), ...(selected ? { selection: { anchor: selected.anchor, head: selected.head } } : {})
           }
         }
       })
@@ -789,7 +792,7 @@ export function ConversationDraft() {
           </div>
           <div className="chat-dock">
             <div className="chat-dock-header chat-draft-projects">
-              <HostPicker value={host} onChange={(next) => { if (next) void setHost(next) }} label={t('BackendLocation.title')} upOnly placement="above" disabled={busy || Boolean(issue)} title={issue ? t('HostChoice.fixedByIssue') : undefined} />
+              <HostPicker value={host} onChange={(next) => { if (next) void setHost(next) }} label={t('BackendLocation.title')} upOnly placement="above" disabled={busy || Boolean(issue)} title={issue ? t('HostChoice.fixedByIssue', { host: hostName(host) }) : undefined} />
               <ProjectPicker projects={projectPaths.map((path) => ({ path, worktreePath: null }))} onChange={(paths) => { touch('projects'); setProjectPaths(paths) }} locked={busy} />
               {moved?.projects && told.projects && <ProjectsHint was={moved.projects} all={projectPaths.length === 0} />}
               {branches.options?.git && (
@@ -841,6 +844,7 @@ export function ConversationDraft() {
                 {...commandMenu.inputProps}
                 {...mentionMenu.inputProps}
                 autoFocus
+                selection={moved?.selection}
                 readOnly={busy}
                 aria-label={t('ConversationDraft.firstMessage')}
                 placeholder={helpDraft ? t('ProductHelp.placeholder') : !agent ? t('ConversationDraft.chooseAnAgentBelowFirst') : issue ? t('ConversationDraft.additionalInstructionsOptionalEnterToInvestigate', { send: sendHint }) : t('ConversationDraft.sendTheFirstMessageToEnterToSend', { value1: profile?.name ?? agentLabel(agent), send: sendHint })}
@@ -916,10 +920,10 @@ export function ConversationDraft() {
               <p className="chat-draft-permission-note" role="status">
                 {environmentLoadFailed ? (
                   <>
-                    {t('ConversationDraft.permissionBackendFailed')}{' '}
+                    {t('ConversationDraft.permissionBackendFailed', at)}{' '}
                     <button type="button" className="link-button" onClick={() => retryEnvironment(host)}>{t('ConversationDraft.retryPermissionSettings')}</button>
                   </>
-                ) : t('ConversationDraft.permissionBackendLoading')}
+                ) : t('ConversationDraft.permissionBackendLoading', at)}
               </p>
             )}
             {catalogFailed && (

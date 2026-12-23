@@ -21,6 +21,7 @@ import { sourceRunStopText } from '../source-run-stop'
 import { AgentIcon, BoltIcon, ChevronRightIcon, CloseIcon, SquadIcon } from './icons'
 import { AgentAvatar } from './AgentAvatar'
 import { bareHubRunMode, hubChoices, hubRunMode, withCoordinator, type CoordinatorChoice } from '../source-hub'
+import { useHostPlace } from '../host-place'
 
 const FILTER_FIELDS = [
   { key: 'types', label: 'SourceAutomation.filterTypes', placeholder: 'SourceAutomation.filterTypesHint' },
@@ -317,6 +318,7 @@ function FilterDialog({ filter, onApply, onClose }: { filter: AutoInvestigationF
 }
 
 export function AutoInvestigationSettings({ provider, instance, info, connected }: { provider: string; instance: string; info: AutoInvestigationInfo | undefined; connected: boolean }) {
+  const at = useHostPlace()
   const perform = usePerform()
   const id = useId()
   const rpc = useCore((s) => s.rpc)
@@ -370,7 +372,7 @@ export function AutoInvestigationSettings({ provider, instance, info, connected 
     hub && (hubMode ? modeLabel(draft.agent, hubMode) : t('AutoInvestigation.readsAnalysis'))
   ].filter(Boolean).join(' · ') : draft.agent && coordinator ? [
     agentLabel(draft.agent),
-    coordinator.capabilities.modelProviders.length > 0 && (draft.modelProvider ? providerName ?? t('ProviderPicker.unavailable') : t('ProviderPicker.ownAccount')),
+    coordinator.capabilities.modelProviders.length > 0 && (draft.modelProvider ? providerName ?? t('ProviderPicker.unavailable') : t('ProviderPicker.ownAccount', at)),
     model.model?.label ?? draft.model,
     model.effort && effortLabel(model.effort),
     mode ? modeLabel(draft.agent, mode) : configuredPermissions && t('AutoInvestigation.readsAnalysis')

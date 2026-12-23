@@ -20,10 +20,12 @@ import { ResumableSessionList } from './ResumableSessions'
 import { usePetSkin } from './PetSprite'
 import { settingsSectionOf } from '../source-settings-route'
 import { canShowPet } from '../desktop-bridge'
+import { useHostPlace } from '../host-place'
 import { AgentIcon } from './icons'
 import './setup-guide.css'
 
 export function SetupGuide() {
+  const at = useHostPlace()
   const host = useHostKey()
   useLocale((state) => state.language)
   const progress = usePreferences((state) => state.setup)
@@ -80,7 +82,7 @@ export function SetupGuide() {
   const probe = provider && probes[provider.id]?.revision === provider.revision ? probes[provider.id]?.result : null
   const problem = Object.values(inboxes).find((inbox) => inbox.problem && configured.some((entry) => entry.provider === inbox.provider))?.problem
   const text = step === 'waiting' ? t(connected ? 'SetupGuide.waiting' : 'SetupGuide.disconnected')
-    : step === 'agent' ? readiness ? agentReadinessText(readiness, agent ?? undefined) : t('SetupGuide.noSupportedAgent')
+    : step === 'agent' ? readiness ? agentReadinessText(readiness, agent ?? undefined, at) : t('SetupGuide.noSupportedAgent')
     : step === 'sessions' ? t('ResumableSessions.title')
     : step === 'sources' ? t('SetupGuide.sourceQuestion')
     : t('SetupGuide.done')
@@ -93,7 +95,7 @@ export function SetupGuide() {
           <PetSpeech text={<span className="setup-guide-heading">
               {step === 'agent' && agent && <ChatPicker
                 label={t('SetupGuide.chooseAgent')} value={agent} placeholder={t('SetupGuide.chooseAgent')} placement="above"
-                options={AGENT_KINDS.filter((kind) => environment?.checks.some((entry) => entry.tool === kind)).map((kind) => ({ value: kind, label: agentLabel(kind), icon: <AgentIcon agent={kind} />, description: agentReadinessText(agentReadiness(kind, environment, disabled, providers, probes), kind) }))}
+                options={AGENT_KINDS.filter((kind) => environment?.checks.some((entry) => entry.tool === kind)).map((kind) => ({ value: kind, label: agentLabel(kind), icon: <AgentIcon agent={kind} />, description: agentReadinessText(agentReadiness(kind, environment, disabled, providers, probes), kind, at) }))}
                 onChange={(value) => { if (isAgentKind(value)) updateSetup({ agent: value, confirmed: null }) }}
               />}
               <span role="status">{text}</span>
@@ -106,7 +108,7 @@ export function SetupGuide() {
               {step === 'agent' && readiness?.state === 'provider-failed' && readiness.message && <p>{readiness.message}</p>}
               {step !== 'agent' && step !== 'waiting' && step !== 'sessions' && readiness?.state === 'authorize-on-use' && <p>{t('SetupGuide.deferredAuth')}</p>}
               {step !== 'waiting' && step !== 'sessions' && provider && <p>{t('SetupGuide.providerConfigured', { name: provider.name })} {t(probe === 'running' ? 'SetupGuide.providerTesting' : probe ? probe.ok ? 'SetupGuide.providerPassed' : 'SetupGuide.providerFailed' : 'SetupGuide.providerUntested')}</p>}
-              {step === 'sessions' && <p>{sessions === null ? t('SetupGuide.findingSessions') : t('SetupGuide.sessionsFound', { count: resumable.count })}</p>}
+              {step === 'sessions' && <p>{sessions === null ? t('SetupGuide.findingSessions', at) : t('SetupGuide.sessionsFound', { count: resumable.count })}</p>}
               {step === 'sessions' && resumable.shown.length > 0 && <ResumableSessionList sessions={resumable.shown} onResumed={() => updateSetup({ sessionChoice: 'resumed' })} />}
               {step === 'sources' && progress.sourceChoice === 'configure' && <>
                 <p>{t('SetupGuide.sourceConfiguration')}</p>

@@ -1,3 +1,4 @@
+import { selectAgain, selectionOf, type TextSelection } from '../field-selection'
 import { SupportActions } from './ContactAuthor'
 import { ProviderPicker } from './ProviderPicker'
 import { useHostPreferences } from '../host-preferences'
@@ -29,6 +30,7 @@ import { executorThere, moveProjects, moveTaskImages, routeThere } from '../host
 import { hostName } from '../host-links'
 import { agentLabel } from '../labels'
 import { createdOn } from '../new-work-host'
+import { inShort, useHostPlace } from '../host-place'
 import { ChangedHint, ProjectsHint } from './ChangedHint'
 import { HostPicker } from './HostPicker'
 
@@ -41,6 +43,7 @@ function PaperclipIcon() {
 }
 
 export function NewTaskDialog() {
+  const at = useHostPlace()
   const host = useHostKey()
   const perform = usePerform()
   const submitKey = useShortcutLabel('submit-form')
@@ -51,6 +54,8 @@ export function NewTaskDialog() {
   const dialog = useRef<HTMLDialogElement>(null)
   const titleInput = useRef<HTMLInputElement>(null)
   const imageInput = useRef<HTMLInputElement>(null)
+  // Selected in the details while they are what was last written in; null for the title.
+  const inDetails = useRef<TextSelection | null>(null)
   const ids = useId()
   // Opened on a task already begun (the board's quick add), it goes on from there.
   const [draft] = useState(() => useWindow.getState().newTaskDraft)
@@ -115,7 +120,9 @@ export function NewTaskDialog() {
     }
     // showModal focuses the first focusable element (the close button); React's
     // autoFocus never sets the attribute it would honor instead.
-    titleInput.current?.focus()
+    if (moved?.selection?.field === 'details') element?.querySelector<HTMLElement>('.new-task-details .cm-content')?.focus()
+    else titleInput.current?.focus()
+    if (moved?.selection?.field === 'title') selectAgain(titleInput.current, moved.selection)
     dismissError()
     return () => element?.close()
   }, [])
@@ -134,6 +141,7 @@ export function NewTaskDialog() {
       const to = executorThere(host, next, { agent, squadId, profileId }, defaultAgent(next, there.tasks, there.conversations))
       const route = routeThere(host, next, { agent: to.agent, profile: null, provider: agent === to.agent ? providerId : null }, () => false, null)
       const providerShown = providersSupported && agent && !squadId && !profileId && agent === to.agent
+      const inTitle = inDetails.current ? undefined : selectionOf(titleInput.current)
       openNewTask(next, {
         title, details, repos: projects.paths, agent: to.agent, squadId: to.squadId, profileId: to.profileId,
         moved: {
@@ -141,7 +149,8 @@ export function NewTaskDialog() {
           projects: projects.missing.length > 0 ? projectNames(host, projects.missing) : null,
           executor: to.was,
           providerWas: providerShown && route.changed ? coreOf(host).getState().modelProviders.find(({ id }) => id === providerId)?.name ?? '' : null,
-          dependencies: dependsOn.length > 0
+          dependencies: dependsOn.length > 0,
+          ...(inDetails.current ? { selection: { field: 'details', ...inDetails.current } } : inTitle ? { selection: { field: 'title', ...inTitle } } : {})
         }
       })
     } catch (failure) {
@@ -261,6 +270,7 @@ export function NewTaskDialog() {
             className="new-task-title"
             aria-label={t('NewTaskDialog.taskTitle')}
             value={title}
+            onFocus={() => { inDetails.current = null }}
             onChange={(e) => setTitle(e.target.value)}
             onKeyDown={(e) => {
               // ⌘↵ is handled by the dialog; composing Enter only commits the IME input.
@@ -278,6 +288,8 @@ export function NewTaskDialog() {
             value={details}
             onChange={setDetails}
             onSubmit={() => void submit()}
+            selection={moved?.selection?.field === 'details' ? moved.selection : undefined}
+            onSelection={(selection) => { inDetails.current = selection }}
             label={t('NewTaskDialog.taskDetails')}
             hint={t('NewTaskDialog.addDetailsMarkdownSupported')}
           />
@@ -295,7 +307,7 @@ export function NewTaskDialog() {
         )}
 
         <div className="new-task-properties">
-          <HostPicker value={host} onChange={(next) => { if (next) void setHost(next) }} label={t('BackendLocation.title')} upOnly size="large" disabled={busy || uploading > 0 || Boolean(sourceDraft)} title={sourceDraft ? t('HostChoice.fixedByIssue') : undefined} />
+          <HostPicker value={host} onChange={(next) => { if (next) void setHost(next) }} label={t('BackendLocation.title')} upOnly size="large" disabled={busy || uploading > 0 || Boolean(sourceDraft)} title={sourceDraft ? t('HostChoice.fixedByIssue', { host: hostName(host) }) : undefined} />
           <ProjectPicker
             projects={repos.map((repoPath) => ({ path: repoPath, worktreePath: null }))}
             onChange={(paths) => { touch('projects'); setRepos(paths) }}
@@ -329,7 +341,7 @@ export function NewTaskDialog() {
             touch('provider')
             if (sourceDraft || moved) setProviderOverrides((known) => ({ ...known, [agent]: provider }))
           }} size="large" placement="below" />}
-          {moved && moved.providerWas !== null && told.provider && agent && !squadId && !profileId && <ChangedHint now={providers.find(({ id }) => id === providerId)?.name ?? t('ProviderPicker.ownAccount')} was={moved.providerWas} />}
+          {moved && moved.providerWas !== null && told.provider && agent && !squadId && !profileId && <ChangedHint now={providers.find(({ id }) => id === providerId)?.name ?? t('ProviderPicker.ownAccount', inShort(at))} was={moved.providerWas} />}
           <span className="menu-anchor">
             <button type="button" className="new-task-property-chip" aria-label={t('NewTaskDialog.moreOptions')} aria-haspopup="dialog" aria-expanded={moreOpen} onClick={() => setMoreOpen((open) => !open)}>
               <MoreIcon />

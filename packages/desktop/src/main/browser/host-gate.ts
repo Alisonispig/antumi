@@ -2,11 +2,13 @@ import { randomUUID } from 'node:crypto'
 import type { CallbackResponse, WebRequestFilter } from 'electron'
 import { BROWSER_HOST_DECISION_WAIT_MS, isLocalHost, type BrowserNavigationOutcome } from '@antumi/protocol'
 import type { HostKey } from '../../shared/backend-location'
+import { refusedFromElsewhere } from './own-network'
 import type { Tab } from './tabs'
 
 export type HostCheck = { checkId: string; tabId: string; conversationId: string | null; host: string; url: string }
 // A popup's page belongs to its tab at the gate, but no tab reports what was blocked in it.
 type GatedTab = Pick<Tab, 'id' | 'conversationId' | 'host'> & { popup?: boolean }
+export type GateOutcome = BrowserNavigationOutcome | 'refused'
 
 type GatedRequest = { url: string; resourceType: string; webContentsId?: number }
 export type GatedSession = {
@@ -36,7 +38,7 @@ export function gatedHost(request: Pick<GatedRequest, 'url' | 'resourceType'>): 
 export class HostGate {
   private readonly pending = new Map<string, { host: HostKey; resolve: (allow: boolean) => void; timer: NodeJS.Timeout }>()
   // Why the tab's last navigation was stopped, for the navigate call to report.
-  private readonly blocked = new Map<string, BrowserNavigationOutcome>()
+  private readonly blocked = new Map<string, GateOutcome>()
   private readonly sessions = new WeakSet<GatedSession>()
 
   constructor(
@@ -45,10 +47,18 @@ export class HostGate {
   ) {}
 
   // Once per session: a session takes a single listener, and every tab in it shares this one.
-  install(session: GatedSession): void {
+  // fromElsewhere: its tabs are another machine's and yet go out from this computer, whose own
+  // addresses they are kept from, in a frame as well: a snapshot reads what is in one.
+  install(session: GatedSession, fromElsewhere = false): void {
     if (this.sessions.has(session)) return
     this.sessions.add(session)
-    session.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*'], types: ['mainFrame'] }, (request, callback) => {
+    session.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*'], types: fromElsewhere ? ['mainFrame', 'subFrame'] : ['mainFrame'] }, (request, callback) => {
+      if (fromElsewhere && refusedFromElsewhere(request.url)) {
+        const tab = request.resourceType === 'mainFrame' && request.webContentsId !== undefined ? this.tabOf(request.webContentsId) : null
+        if (tab && !tab.popup) this.blocked.set(tab.id, 'refused')
+        callback({ cancel: true })
+        return
+      }
       const host = gatedHost(request)
       const tab = host && request.webContentsId !== undefined ? this.tabOf(request.webContentsId) : null
       if (!host || !tab) {
@@ -92,7 +102,7 @@ export class HostGate {
   }
 
   // The outcome of the tab's last blocked navigation, once; done when nothing was blocked.
-  takeOutcome(tabId: string): BrowserNavigationOutcome {
+  takeOutcome(tabId: string): GateOutcome {
     const outcome = this.blocked.get(tabId) ?? 'done'
     this.blocked.delete(tabId)
     return outcome

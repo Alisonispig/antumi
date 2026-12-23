@@ -1,3 +1,5 @@
+import { useEffect, useRef } from 'react'
+import { create } from 'zustand'
 import type { ConnectedHost } from '../../../shared/backend-location'
 import { hostLevel, hostStatus, useHostOf } from '../backend-location-labels'
 import { useBackendLocation } from '../backend-location-state'
@@ -6,6 +8,7 @@ import { hostName } from '../host-links'
 import { useCore, useHostKey } from '../host-scope'
 import { t } from '../i18n'
 import { setSettingsOpen } from '../window-store'
+import { WarningIcon } from './icons'
 import { StatusDot } from './RowStatus'
 import { SettingsRow } from './SettingsControls'
 
@@ -13,7 +16,8 @@ import { SettingsRow } from './SettingsControls'
 // one host, whose own notices say so.
 export function useHostAway(): ConnectedHost | null {
   const host = useHostOf(useHostKey())
-  const connected = useCore((s) => s.connection === 'connected')
+  // The connection goes before the store says it is being made again.
+  const connected = useCore((s) => s.connection === 'connected' && s.rpc !== null)
   return useChoosesHost() && host && !(connected && answers(host)) ? host : null
 }
 
@@ -25,6 +29,8 @@ export function HostAway() {
   const text = host.mismatch ? t('HostChoice.awayMismatch', { host: name })
     : host.state === 'starting' || host.state === 'up' ? t('HostChoice.awayStarting', { host: name })
     : t('HostChoice.away', { host: name })
+  // Up as a computer, with its Antumi not answering this window yet: still connecting, to the user.
+  const stands: ConnectedHost = host.state === 'up' && !host.mismatch ? { ...host, state: 'starting' } : host
   const show = () => {
     useBackendLocation.setState({ open: host.key })
     setSettingsOpen(true, 'backend-location')
@@ -34,8 +40,35 @@ export function HostAway() {
       <SettingsRow
         label={name}
         description={text}
-        control={() => <><StatusDot status={{ text: hostStatus(host), level: hostLevel(host) }} /><button type="button" className="button" onClick={show}>{t('BackendLocation.see')}</button></>}
+        control={() => <><StatusDot status={{ text: hostStatus(stands), level: hostLevel(stands) }} /><button type="button" className="button" onClick={show}>{t('BackendLocation.see')}</button></>}
       />
     </div>
   )
+}
+
+// In an editor of something kept on a host that went out of reach while it was open: what is typed
+// stays, and is saved once the host is back.
+export function EditorAway() {
+  const host = useHostAway()
+  return host && <p className="out-of-reach-notice editor-away" role="status"><WarningIcon />{t('HostChoice.editorAway', { host: hostName(host.key) })}</p>
+}
+
+// What a host last said while it could be asked, so an editor open on it keeps its parts, and what is
+// typed in them, while it is away.
+export function useLastReached<T>(value: T): T {
+  const away = useHostAway() !== null
+  const last = useRef(value)
+  if (!away) last.current = value
+  return last.current
+}
+
+// How many editors are open on the settings page, which leaves one in view while its host is away
+// rather than put how the host stands in its place.
+const useOpenEditors = create<number>()(() => 0)
+export const useEditorOpen = (): boolean => useOpenEditors((open) => open > 0)
+export function useKeepsInView(): void {
+  useEffect(() => {
+    useOpenEditors.setState((open) => open + 1, true)
+    return () => useOpenEditors.setState((open) => open - 1, true)
+  }, [])
 }

@@ -23,14 +23,16 @@ import { ChangedHint, ProjectsHint } from './ChangedHint'
 import { HostPicker } from './HostPicker'
 import type { HostKey } from '../../../shared/backend-location'
 import { createPerHostStore } from '../per-host-store'
+import { selectAgain, selectionOf, type TextSelection } from '../field-selection'
 
 // What is being written, kept while the board is away so a half-written title is still there.
 // Projects and agent are null until the first open, which takes them from the latest task; after
 // that they stay as picked, since a batch of tasks usually shares them.
-// moved: what the host it was set to does not have, by name, until touched.
-type QuickAdd = { moved: { projects: string | null; executor: string | null }; open: boolean; title: string; repos: readonly string[] | null; agent: AgentKind | null | undefined; squadId: string | null; profileId: string | null }
+// moved: what the host it was set to does not have, by name, until touched. selection: in the title it
+// was set to that host with, for the field there.
+type QuickAdd = { moved: { projects: string | null; executor: string | null }; open: boolean; title: string; selection: TextSelection | null; repos: readonly string[] | null; agent: AgentKind | null | undefined; squadId: string | null; profileId: string | null }
 const NOTHING_MOVED: QuickAdd['moved'] = { projects: null, executor: null }
-const useQuickAdd = createPerHostStore<QuickAdd>(() => ({ moved: NOTHING_MOVED, open: false, title: '', repos: null, agent: undefined, squadId: null, profileId: null }))
+const useQuickAdd = createPerHostStore<QuickAdd>(() => ({ moved: NOTHING_MOVED, open: false, title: '', selection: null, repos: null, agent: undefined, squadId: null, profileId: null }))
 
 // The host picked in the field, for as long as the board would start a task on the same other one.
 const usePickedHost = create<{ instead: HostKey | null; host: HostKey | null }>()(() => ({ instead: null, host: null }))
@@ -41,7 +43,7 @@ export function useQuickAddHost(wanted: HostKey): HostKey {
 
 // The field set to another host: what is chosen is looked up there. The title waiting there, if any,
 // comes back here in its place.
-async function moveQuickAdd(from: HostKey, to: HostKey, instead: HostKey): Promise<void> {
+async function moveQuickAdd(from: HostKey, to: HostKey, instead: HostKey, selected: () => TextSelection | undefined): Promise<void> {
   const { repos, title } = useQuickAdd.of(from).getState()
   const projects = await moveProjects(from, to, repos ?? [])
   const { agent, squadId, profileId, title: now, open } = useQuickAdd.of(from).getState()
@@ -50,7 +52,7 @@ async function moveQuickAdd(from: HostKey, to: HostKey, instead: HostKey): Promi
   const executor = executorThere(from, to, { agent: agent ?? null, squadId, profileId }, defaultAgent(to, there.tasks, there.conversations))
   const waiting = useQuickAdd.of(to).getState().title
   useQuickAdd.of(to).setState({
-    open: true, title: now || title, repos: projects.paths, agent: executor.agent, squadId: executor.squadId, profileId: executor.profileId,
+    open: true, title: now || title, selection: selected() ?? null, repos: projects.paths, agent: executor.agent, squadId: executor.squadId, profileId: executor.profileId,
     moved: { projects: projects.missing.length > 0 ? projectNames(from, projects.missing) : null, executor: executor.was }
   })
   useQuickAdd.of(from).setState({ open: false, title: waiting })
@@ -103,8 +105,13 @@ export function TaskQuickAdd({ onCreated, instead }: { onCreated: (id: string) =
   }, [title, open])
 
   useEffect(() => {
-    if (open) input.current?.focus()
-  }, [open])
+    if (!open) return
+    input.current?.focus()
+    const { selection } = useQuickAdd.of(host).getState()
+    if (!selection) return
+    selectAgain(input.current, selection)
+    useQuickAdd.of(host).setState({ selection: null })
+  }, [open, host])
 
   if (!open) {
     return (
@@ -140,8 +147,9 @@ export function TaskQuickAdd({ onCreated, instead }: { onCreated: (id: string) =
           if (event.nativeEvent.isComposing || event.repeat) return
           if (isShortcut('quick-add-expand', event.nativeEvent)) {
             event.preventDefault()
-            useQuickAdd.of(host).setState({ open: false, title: '' })
-            openNewTask(host, draft)
+            useQuickAdd.of(host).setState({ open: false, title: '', moved: NOTHING_MOVED })
+            const told = moved.projects !== null || moved.executor !== null
+            openNewTask(host, told ? { ...draft, moved: { images: [], provider: providerId, expanded: false, createMore: false, ...moved, providerWas: null, dependencies: false } } : draft)
           } else if (isShortcut('quick-add-submit', event.nativeEvent)) {
             event.preventDefault()
             void createTask()
@@ -152,7 +160,7 @@ export function TaskQuickAdd({ onCreated, instead }: { onCreated: (id: string) =
         }}
       />
       <div className="task-quick-add-picks">
-        <HostPicker value={host} onChange={(next) => { if (next) void moveQuickAdd(host, next, instead ?? host) }} label={t('BackendLocation.title')} upOnly disabled={busy} />
+        <HostPicker value={host} onChange={(next) => { if (next) void moveQuickAdd(host, next, instead ?? host, () => selectionOf(input.current)) }} label={t('BackendLocation.title')} upOnly disabled={busy} />
         <ProjectPick repos={draft.repos} />
         {moved.projects && <ProjectsHint was={moved.projects} all={draft.repos.length === 0} />}
         <ExecutorPick agent={draft.agent} squadId={squadId} profileId={profileId} />

@@ -17,6 +17,7 @@ import { defaultStartMode, effortOption, serviceTierOptions, startModes, useAgen
 import { startOptions } from './ConversationActions'
 import type { RouteModel } from './ModelRoutePicker'
 import { askConfirm } from '../confirm-dialog'
+import { useHostPlace } from '../host-place'
 
 // The route of the agent taking over, as the composer's route menu takes it: its providers and own
 // accounts, its models, effort and speed, each pick going into the pending handoff.
@@ -112,6 +113,7 @@ export function handoffModelChoice(next: Pick<ChatModel, 'id' | 'efforts' | 'ser
 // The route of the agent picked to take over, read from its catalog on the provider or account it
 // would run on. supported: what the core takes with a handoff.
 function useHandoffRoute(conversation: Conversation, picked: PendingHandoff | null, supported: { models: boolean; provider: boolean; route: boolean }) {
+  const at = useHostPlace()
   const host = useHostKey()
   const { id } = conversation
   const providers = useCore((s) => s.modelProviders)
@@ -127,7 +129,7 @@ function useHandoffRoute(conversation: Conversation, picked: PendingHandoff | nu
   const reported = conversation.agentChoices !== undefined
   const kept = agent ? conversation.agentChoices?.[agent] : undefined
   const ownAccounts = agent && supported.route && accountsOn && accounts && accountsSupported(agent) && !providerId
-    ? (value: string | null) => accountPickerOptions(accounts, agent, value) : null
+    ? (value: string | null) => accountPickerOptions(accounts, agent, value, at) : null
   const account = handoffKept(picked?.account, kept?.account, reported, (value) => ownAccounts?.(value)?.picked ?? null)
   const accountChoice = ownAccounts?.(account.shown) ?? null
   const { catalog, refreshing, refreshFailed, refresh } = useAgentCatalogState(agent, supported.models, targetProvider, providerId, reported ? account.shown : picked?.account)
@@ -147,7 +149,7 @@ function useHandoffRoute(conversation: Conversation, picked: PendingHandoff | nu
   const takesProviders = supported.provider && agentDescriptor(picked.agent).capabilities.modelProviders.length > 0 && (served.length > 0 || providerId !== null)
   const keep = { ...(picked.model ? { model: picked.model } : {}), ...(picked.effort ? { effort: picked.effort } : {}) }
   const route: HandoffRoute = {
-    providers: takesProviders || accountChoice ? providerOptions(picked.agent, served, providerId) : [],
+    providers: takesProviders || accountChoice ? providerOptions(picked.agent, served, providerId, at) : [],
     provider: providerId ?? '',
     onProvider: (value) => chooseHandoffProvider(id, value || null),
     accounts: accountChoice?.options ?? [],

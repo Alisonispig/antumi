@@ -8,12 +8,13 @@ import { AgentIcon } from './icons'
 import { projectName } from './ProjectPicker'
 import './resumable-sessions.css'
 import { useHostKey } from '../core-store'
+import type { HostPlace } from '../host-place'
 
-export function resumableSummary(count: number, agents: readonly AgentKind[]): string {
+export function resumableSummary(count: number, agents: readonly AgentKind[], at: HostPlace): string {
   const labels = agents.map((agent) => agentLabel(agent))
   // Chinese puts spaces around 和 between Latin names; Intl.ListFormat does not.
   const names = getLanguage().startsWith('zh') && labels.length > 1 ? `${labels.slice(0, -1).join(t('labels.listSeparator'))} 和 ${labels.at(-1)}` : new Intl.ListFormat(getLanguage(), { type: 'conjunction' }).format(labels)
-  return t('ResumableSessions.found', { count, agents: names })
+  return t('ResumableSessions.found', { ...at, count, agents: names })
 }
 
 // Sessions run in a terminal, each one click from going on as a conversation here.

@@ -9,6 +9,7 @@ import * as actions from './actions'
 import { withinDeadline } from './action-deadline'
 import { HostError } from './host-error'
 import { HostGate } from './host-gate'
+import { refusedFromElsewhere } from './own-network'
 import { startHostServer, type HostServer } from './host-server'
 import { startTabProxy } from './tab-cdp-proxy'
 import { TabRegistry, type Tab } from './tabs'
@@ -19,7 +20,7 @@ import { bindBrowserShortcuts } from './browser-shortcuts'
 import { browserContextMenuTemplate, type BrowserContextMenuLabels } from './browser-context-menu'
 import { BrowserCapture } from './browser-capture'
 import { BrowserDownloads } from './browser-downloads'
-import type { BrowserEntry, BrowserMachine } from './browser-machine'
+import { PLUGIN_PARTITION, pluginPartition, type BrowserEntry, type BrowserMachine } from './browser-machine'
 import type { BrowserPartitions } from './browser-partitions'
 import { UserInputs } from './user-input'
 import { pluginSessionRequest } from './plugin-session-request'
@@ -27,6 +28,7 @@ import { opensAsWindow, popupWindowOptions, POPUPS_PER_TAB } from './popup-windo
 
 // Longer than the gate's wait, so a navigation held for the user is not a timeout.
 const NAVIGATION_TIMEOUT_MS = 35_000
+const REFUSED_ADDRESS = '其他电脑上的插件不能打开这台电脑或本地网络的地址'
 const READY: BrowserStatus = { state: 'ready', running: true }
 
 type Navigation = BrowserHostResult<'navigate'>
@@ -114,6 +116,7 @@ type MachineTabs = {
   downloads: BrowserDownloads
   // Decided before the first tab opens and kept, so it never changes under an open one.
   partition: string | null
+  deciding: Promise<string> | null
   ready: Promise<string> | null
   // The proxy its session has now.
   proxy: string | null
@@ -126,13 +129,17 @@ type MachineTabs = {
 // hostFile: where this machine's core looks for the host.
 // partitions: the session each machine's tabs live in.
 // confirmLeave: asks the user, there and then, whether to leave a page that asks before it is left.
-export async function startBrowserHost(slot: WindowSlot, hostFile: string, partitions: BrowserPartitions, confirmLeave: () => boolean, label: BrowserContextMenuLabels): Promise<BrowserHost> {
+// confirmOpen: asks the user whether to open here a file another machine's tab downloaded.
+export async function startBrowserHost(slot: WindowSlot, hostFile: string, partitions: BrowserPartitions, confirmLeave: () => boolean, confirmOpen: (file: string, host: HostKey) => Promise<boolean>, label: BrowserContextMenuLabels): Promise<BrowserHost> {
   const machines = new Map<HostKey, MachineTabs>()
   const views = new Map<string, WebContentsView>()
   const captures = new Map<string, BrowserCapture>()
   // The session each tab is in: its machine's, or a plugin's.
   const partitionOfTab = new Map<string, string>()
+  // By the plugin's session, which is one machine's.
   const pluginRequests = new Map<string, Set<AbortController>>()
+  // Machines whose file the user is being asked about: one question at a time from each.
+  const askingToOpen = new Set<HostKey>()
   type ViewportScaleState = { applied: number; desired: number; seq: number; syncing: boolean; changing: boolean }
   const viewportScales = new Map<string, ViewportScaleState>()
   // Windows the user opened from a page (a sign-in's popup), by the tab that opened them. They are
@@ -174,12 +181,17 @@ export async function startBrowserHost(slot: WindowSlot, hostFile: string, parti
     await session.fromPartition(partition).setProxy(proxy ? { proxyRules: proxy, proxyBypassRules: '<-loopback>' } : { mode: 'system' })
     machine.proxy = proxy
   }
+  // Asked by its tabs and its plugins' sign-ins, whichever comes first, and answered once.
+  const decide = (machine: MachineTabs): Promise<string> => {
+    const connected = (host: string) => [...machines.values()].some((other) => other.connected && other.at.host === host)
+    machine.deciding ??= partitions.resolve(machine.at.host, () => machine.at.hostId(), connected).then((partition) => machine.partition = partition).catch((error: unknown) => {
+      machine.deciding = null
+      throw error
+    })
+    return machine.deciding
+  }
   const prepare = async (machine: MachineTabs): Promise<string> => {
-    if (!machine.partition) {
-      const connected = (host: string) => [...machines.values()].some((other) => other.connected && other.at.host === host)
-      machine.partition = await partitions.resolve(machine.at.host, () => machine.at.hostId(), connected)
-    }
-    const { partition } = machine
+    const partition = await decide(machine)
     await applyProxy(machine, partition)
     const target = session.fromPartition(partition)
     siteUserAgents(target)
@@ -194,6 +206,10 @@ export async function startBrowserHost(slot: WindowSlot, hostFile: string, parti
     })
     return machine.ready
   }
+
+  // A plugin's tab goes out from this computer whichever machine the plugin is on, so another's is
+  // kept from what only this computer reaches.
+  const fromElsewhere = (host: HostKey, partition: string | undefined): boolean => host !== 'local' && partition?.startsWith(PLUGIN_PARTITION) === true
 
   const gate = new HostGate((webContentsId) => {
     const tab = tabOf(webContentsId)
@@ -347,7 +363,7 @@ export async function startBrowserHost(slot: WindowSlot, hostFile: string, parti
     const view = new WebContentsView({ webPreferences: { partition, sandbox: true, contextIsolation: true, nodeIntegration: false } })
     view.setBounds({ x: 0, y: 0, ...BROWSER_VIEWPORT })
     const contents = view.webContents
-    gate.install(contents.session)
+    gate.install(contents.session, fromElsewhere(machine.at.host, partition))
     followSiteUserAgent(contents, () => deviceOf(tabOf(contents.id)?.viewport ?? null) !== 'desktop')
     await contents.loadURL('about:blank')
     const scaleState: ViewportScaleState = { applied: 1, desired: 1, seq: 0, syncing: false, changing: false }
@@ -498,6 +514,7 @@ export async function startBrowserHost(slot: WindowSlot, hostFile: string, parti
   const goto = async (tab: Tab, to: BrowserNavigateTo): Promise<Navigation> => {
     const { page } = tab
     const registry = registryOf(tab)
+    if ('url' in to && fromElsewhere(tab.host, partitionOfTab.get(tab.id)) && refusedFromElsewhere(normalizeBrowserUrl(to.url))) throw new HostError('plugin-site-denied', REFUSED_ADDRESS)
     try {
       if ('url' in to) await page.goto(normalizeBrowserUrl(to.url), { waitUntil: 'load', timeout: NAVIGATION_TIMEOUT_MS })
       else if (to.history === 'back') await page.goBack({ waitUntil: 'load', timeout: NAVIGATION_TIMEOUT_MS })
@@ -505,6 +522,7 @@ export async function startBrowserHost(slot: WindowSlot, hostFile: string, parti
       else await page.reload({ waitUntil: 'load', timeout: NAVIGATION_TIMEOUT_MS })
     } catch (error) {
       const outcome = gate.takeOutcome(tab.id)
+      if (outcome === 'refused') throw new HostError('plugin-site-denied', REFUSED_ADDRESS)
       if (outcome !== 'done') return { tab: registry.describe(tab), outcome, snapshot: null }
       const message = error instanceof Error ? error.message : String(error)
       // A slow page still shows what it has; anything else is a failure the agent should know,
@@ -567,6 +585,7 @@ export async function startBrowserHost(slot: WindowSlot, hostFile: string, parti
       tabs: new TabRegistry(host, () => emit(host, { event: 'tabs', tabs: machineOf(host).tabs.list() })),
       downloads: new BrowserDownloads(path.join(app.getPath('downloads'), 'Antumi'), (downloads) => emit(host, { event: 'downloads', downloads }), at.mirror),
       partition: null,
+      deciding: null,
       ready: null,
       proxy: null
     }
@@ -620,18 +639,21 @@ export async function startBrowserHost(slot: WindowSlot, hostFile: string, parti
   server = await startHostServer({
     'plugin.session': async ({ key, site, request }, host) => {
       const machine = machineOf(host)
-      const partition = `persist:antumi-plugin-${key}`
+      const partition = pluginPartition(key, await decide(machine))
       const current = session.fromPartition(partition)
       siteUserAgents(current)
-      // A plugin's sign-in is this app's, not a machine's: signing out ends every request on it, but
-      // a tab another machine's core has there is that core's to close.
       const pluginTabs = () => machine.tabs.all().filter((tab) => partitionOfTab.get(tab.id) === partition)
       if (request.action === 'disconnect') {
-        for (const controller of pluginRequests.get(key) ?? []) controller.abort()
+        for (const controller of pluginRequests.get(partition) ?? []) controller.abort()
         await Promise.all(pluginTabs().map((tab) => tab.attachment.close()))
         await current.clearStorageData()
         await current.clearCache()
         return { connected: false }
+      }
+      // Said here, as a sign-in page opens after the answer is out.
+      if (host !== 'local' && (request.action === 'open' || request.action === 'request')) {
+        const target = request.action === 'request' ? request.origin ?? site.origin : site.origin
+        if (refusedFromElsewhere(target)) throw new HostError('plugin-site-denied', REFUSED_ADDRESS)
       }
       if (request.action === 'open') {
         const existing = pluginTabs()[0]
@@ -647,8 +669,8 @@ export async function startBrowserHost(slot: WindowSlot, hostFile: string, parti
       if (request.action === 'status') return { connected }
       if (!connected) throw new HostError('plugin-login-required', '请先在浏览器登录')
       const controller = new AbortController()
-      const requests = pluginRequests.get(key) ?? new Set<AbortController>()
-      pluginRequests.set(key, requests)
+      const requests = pluginRequests.get(partition) ?? new Set<AbortController>()
+      pluginRequests.set(partition, requests)
       requests.add(controller)
       try {
         const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(request.timeoutMs ?? 12_000)])
@@ -656,7 +678,7 @@ export async function startBrowserHost(slot: WindowSlot, hostFile: string, parti
         return { connected: true, response }
       } finally {
         requests.delete(controller)
-        if (!requests.size) pluginRequests.delete(key)
+        if (!requests.size) pluginRequests.delete(partition)
       }
     },
     status: () => READY,
@@ -727,8 +749,20 @@ export async function startBrowserHost(slot: WindowSlot, hostFile: string, parti
       if (action === 'cancel') downloads.cancel(id)
       else {
         const file = await downloads.completedPath(id)
-        if (action === 'reveal') shell.showItemInFolder(file)
-        else { const error = await shell.openPath(file); if (error) throw new HostError('browser-download-open-failed', error) }
+        if (action === 'reveal') {
+          shell.showItemInFolder(file)
+          return { ok: true }
+        }
+        // What asks is that machine's core, which picked the file too: opening may run it here, so
+        // the user says so to this app itself.
+        if (host !== 'local') {
+          if (askingToOpen.has(host)) return { ok: true }
+          askingToOpen.add(host)
+          const agreed = await confirmOpen(file, host).finally(() => askingToOpen.delete(host))
+          if (!agreed) return { ok: true }
+        }
+        const error = await shell.openPath(file)
+        if (error) throw new HostError('browser-download-open-failed', error)
       }
       return { ok: true }
     },

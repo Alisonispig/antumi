@@ -17,6 +17,7 @@ import { ContextUsage } from './ContextUsage'
 import { ModelRoutePicker } from './ModelRoutePicker'
 import { RouteBadge, routeText } from './RouteBadge'
 import { agentLabel } from '../labels'
+import { useHostPlace } from '../host-place'
 import { AgentIcon, LockIcon, ShieldCheckIcon, ShieldEllipsisIcon, ShieldIcon, ShieldOffIcon, ShieldPlusIcon, ShieldXIcon } from './icons'
 
 export type StateItem = Extract<ChatItem, { kind: 'state' }>
@@ -170,6 +171,7 @@ export function squadMemberModeSwitchable(conversation: Pick<Conversation, 'squa
 // as a handoff stops it. handoffDisabled: a handoff or start under way holds the whole menu.
 // optionsSupported: off, an older core takes no options, and the route shows for the handoff alone.
 export function ChatOptionsBar({ conversation, state, compact = false, repairPermission, permissionOnly = false, handoff, handoffDisabled = false, optionsSupported = true }: { conversation: Conversation; state: StateItem | null; compact?: boolean; repairPermission?: RepairPermission; permissionOnly?: boolean; handoff?: ComposerHandoff; handoffDisabled?: boolean; optionsSupported?: boolean }) {
+  const at = useHostPlace()
   const host = useHostKey()
   const perform = usePerform()
   const { id, agent, chatOptions: next } = conversation
@@ -270,14 +272,14 @@ export function ChatOptionsBar({ conversation, state, compact = false, repairPer
   const fixedHint = t(conversation.profile ? 'AgentProfiles.fixedConfig' : 'ChatOptionsBar.useThisSquadSConfiguration')
   // The agent's own accounts list under its own entry, which then shows even with no provider to pick.
   const accountChoice = accountsOn && accounts && accountsSupported(agent) && !conversation.modelProvider && !isHelper(conversation)
-    ? accountPickerOptions(accounts, agent, next?.account ?? null) : null
+    ? accountPickerOptions(accounts, agent, next?.account ?? null, at) : null
   const served = providerSwitchable ? servingProviders(providers, agent) : []
   // A provider set by a role, team or group chat shows in its column, locked, with what it means.
-  const fixedRoute = providerSwitchable ? null : routeText(conversation)
+  const fixedRoute = providerSwitchable ? null : routeText(conversation, at)
   const routeProviders = fixedRoute
-    ? [...providerOptions(agent, [], null), { value: FIXED_ROUTE, label: fixedRoute.short, description: fixedRoute.title }]
+    ? [...providerOptions(agent, [], null, at), { value: FIXED_ROUTE, label: fixedRoute.short, description: fixedRoute.title }]
     : (providerSwitchable && (served.length > 0 || conversation.modelProvider)) || accountChoice
-      ? providerOptions(agent, served, conversation.modelProvider ?? null) : []
+      ? providerOptions(agent, served, conversation.modelProvider ?? null, at) : []
   const routeLocked = managed || switchingProvider || switchingPermission || !idle
   const ownLocked = !optionsSupported || routeLocked || (models.length === 0 && routeProviders.length === 0)
   const defaultModelId = effectiveModelId ?? availableModels.find((each) => each.isDefault)?.id ?? null

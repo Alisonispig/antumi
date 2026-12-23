@@ -3,13 +3,14 @@ import type { ConnectedHost, HostKey } from '../../../shared/backend-location'
 import { hostLabel, hostLevel, hostStatus } from '../backend-location-labels'
 import { chooseConfigurationHost } from '../front-host'
 import { answers, useChoosesHost, useHostsToChoose } from '../host-choice'
-import { hostName, useHostLinks } from '../host-links'
+import { hostName, useHostLinks, useInterruptedHosts } from '../host-links'
 import { useHostKey, useHosts } from '../host-scope'
 import { t } from '../i18n'
 import { findPluginPage } from '../plugin-pages'
 import { labelValue } from '../text-punctuation'
 import { openPluginPage } from '../window-store'
 import { PickerShell, type PickerSize } from './ChatPicker'
+import { Mark } from './HostMark'
 import { CheckIcon, CloudIcon, LaptopIcon } from './icons'
 import './host-picker.css'
 
@@ -109,6 +110,22 @@ export function ConfigurationHostPicker({ onChoose, align, size }: { onChoose?: 
       }} />
     </span>
   )
+}
+
+// Whose the settings or the editor under a title are, this computer's named too: there it must not be
+// guessed. By the same rule as the choice, so it is there while the others are still connecting.
+export function ConfigurationHostMark({ id }: { id?: string }) {
+  const host = useHostKey()
+  const interrupted = useInterruptedHosts()(host)
+  if (!useChoosesHost()) return null
+  return <span id={id} className="configuration-mark"><span className="visually-hidden">{t('HostMark.computer')} </span><Mark host={host} interrupted={interrupted} /></span>
+}
+
+// The title of an editor, which is of one host and offers no other.
+export function NamedTitle({ id, children }: { id?: string; children: ReactNode }) {
+  const several = useChoosesHost()
+  const title = <h2 id={id}>{children}</h2>
+  return several ? <div className="hosted-title">{title}<ConfigurationHostMark /></div> : title
 }
 
 // A page's title with the choice of host beside it.

@@ -6,6 +6,7 @@ import { t } from '../i18n'
 import { checkMaintenanceUpdates, useMaintenanceUpdates } from '../maintenance-updates'
 import { installedRows, showInstalledSearch, updatesAvailable } from '../plugin-installed-view'
 import { usePetLibrary } from '../pet-library'
+import { useHostPlace } from '../host-place'
 import { IntegrationHelp } from './IntegrationHelp'
 import { installDevAfterReview, installFromMarket } from './PluginAccessConfirm'
 import { PluginInstalledRow } from './PluginInstalledRow'
@@ -20,6 +21,7 @@ type StatusAt = 'top' | 'market' | { pluginId: string }
 type Browsing = 'market' | 'recommended' | 'install' | null
 
 export function PluginSettings() {
+  const at = useHostPlace()
   const host = useHostKey()
   const perform = usePerform()
   const checking = useMaintenanceUpdates((s) => s.checking)
@@ -94,7 +96,7 @@ export function PluginSettings() {
 
   return (
     <div className="plugin-settings">
-      <p className="settings-note">{t('PluginSettings.notAgentPlugins')}</p>
+      <p className="settings-note">{t('PluginSettings.notAgentPlugins', at)}</p>
       <SettingsGroup>
         {hasListing && <SettingsRow
           label={marketOn ? t('PluginMarket.title') : t('PluginSettings.recommended')}

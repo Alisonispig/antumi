@@ -5,6 +5,7 @@ import { draftAskers, draftFailure } from './agent-profile-drafting'
 import { mentionLabel, type Mention, type MentionedText } from './chat-mentions'
 import type { ChatQuote } from './chat-quotes'
 import { useCore, useHostKey } from './core-store'
+import { hostPlace } from './host-place'
 import { t } from './i18n'
 import { useInstalledAgents } from './installed-agents'
 import { useHostPreferences } from './host-preferences'
@@ -143,7 +144,7 @@ export function usePromptEnhance({ value, setValue, input, agent, modelProvider,
     } catch (error) {
       if (mine !== attempt.current) return
       const failure = draftFailure(error)
-      setNotice({ tone: 'warning', text: failure.unsupported ? t('PromptEnhance.unsupported') : t('PromptEnhance.failed', { detail: failure.detail }) })
+      setNotice({ tone: 'warning', text: failure.unsupported ? t('PromptEnhance.unsupported', hostPlace(host)) : t('PromptEnhance.failed', { detail: failure.detail }) })
     }
     setAsked(null)
   }

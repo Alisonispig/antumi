@@ -37,6 +37,7 @@ import { createdOn } from '../new-work-host'
 import { ChangedHint, ProjectsHint } from './ChangedHint'
 import { HostPicker } from './HostPicker'
 import { useVoiceInput } from '../voice/use-voice-input'
+import { selectAgain, selectionOf } from '../field-selection'
 import { VoiceErrorNotice, VoiceInputButton, VoicePreviewBar } from './VoiceInputButton'
 import './discussion-draft.css'
 
@@ -175,6 +176,7 @@ export function DiscussionDraft({ from, preset = null }: { from: Discussion | nu
   const touchMember = (key: string) => setChanged(({ [key]: _touched, ...rest }) => rest)
   const shown = useRef(false)
   useEffect(() => { shown.current = true; return () => { shown.current = false } }, [])
+  useEffect(() => selectAgain(topicInput.current, moved?.selection), [moved])
   const voice = useVoiceInput({ textarea: topicInput, setText: setTopic, disabled: busy, resetKey: from?.id ?? 'new-discussion' })
   useEffect(() => { if (!from && !appliedPreset) keptOf(host).settings = { choice, members, chair, rounds: roundsPicked, anonymous, requirements } }, [from, appliedPreset, choice, members, chair, roundsPicked, anonymous, requirements, host])
   const formatsSupported = useDiscussionFormatsSupported()
@@ -275,7 +277,7 @@ export function DiscussionDraft({ from, preset = null }: { from: Discussion | nu
         conversationDraftHost: next, conversationDraftProjects: null, discussionDraftFrom: null, discussionDraftPreset: null,
         conversationDraftCarry: {
           text: topic, projects: projects.paths, agent: null, model: null,
-          movedGroup: { settings, changed: there.changed, projects: projects.missing.length > 0 ? projectNames(host, projects.missing) : null, attachments: attached }
+          movedGroup: { settings, changed: there.changed, projects: projects.missing.length > 0 ? projectNames(host, projects.missing) : null, attachments: attached, selection: selectionOf(topicInput.current) }
         }
       })
     } catch (error) {

@@ -7,6 +7,7 @@ import { accountName, accountsOf } from '../agent-accounts'
 import { filesHere } from '../desktop-bridge'
 import { useHostPreferences } from '../host-preferences'
 import { agentLabel } from '../labels'
+import { useHostPlace } from '../host-place'
 import { SettingsQuotaReadout } from './SettingsQuotaReadout'
 import { AccountCheckinRow, NativeAccountCheckinRow } from './AccountCheckin'
 import { accountDetail } from './AccountPicker'
@@ -63,6 +64,7 @@ function KeyForm({ agent, withLabel, edition: initial, submit, onCancel }: {
 
 // The token and user id a credits-reading account is given, sent once and never shown again.
 function CreditsForm({ submit, onCancel }: { submit: (credits: AccountCredits) => Promise<boolean>; onCancel: () => void }) {
+  const at = useHostPlace()
   const [token, setToken] = useState('')
   const [userId, setUserId] = useState('')
   const [busy, setBusy] = useState(false)
@@ -82,7 +84,7 @@ function CreditsForm({ submit, onCancel }: { submit: (credits: AccountCredits) =
       <input className="input mono" autoComplete="off" spellCheck={false} aria-label={t('AgentAccounts.creditsUserId')} placeholder={t('AgentAccounts.creditsUserId')} value={userId} onChange={(event) => setUserId(event.target.value)} />
       <button type="button" className="button ghost" onClick={onCancel}>{t('ChatCommandSettings.cancel')}</button>
       <button type="submit" className="button primary" disabled={busy || !token.trim() || !userId.trim()}>{t('FileEditor.save')}</button>
-      <p className="settings-row-description">{t('AgentAccounts.creditsHint')}</p>
+      <p className="settings-row-description">{t('AgentAccounts.creditsHint', at)}</p>
     </form>
   )
 }
@@ -127,6 +129,7 @@ function BrowserSignIn({ agent, id, onClose }: { agent: AgentKind; id: string; o
 }
 
 function AccountRow({ account, active, checkinEnabled }: { account: AgentAccount; active: boolean; checkinEnabled: boolean }) {
+  const at = useHostPlace()
   const host = useHostKey()
   const [renaming, setRenaming] = useState<string | null>(null)
   const [removing, setRemoving] = useState(false)
@@ -184,7 +187,7 @@ function AccountRow({ account, active, checkinEnabled }: { account: AgentAccount
       <div className="account-entry-main">
         <div className="settings-row-text">
           <div className="agent-row-head">
-            <span className="settings-row-label">{accountName(account)}</span>
+            <span className="settings-row-label">{accountName(account, at)}</span>
             {active && <span className="agent-row-pill">{t('AgentAccounts.active')}</span>}
             <span className="environment-pill" data-level={authState === 'signed-in' ? 'ok' : checking ? 'muted' : 'warning'}>
               {t(authState === 'signed-in' ? 'InstalledAgentsSettings.signedIn' : checking ? 'InstalledAgentsSettings.signInChecking' : checkFailed ? 'InstalledAgentsSettings.signInCheckFailed' : 'InstalledAgentsSettings.notSignedIn')}
@@ -197,11 +200,11 @@ function AccountRow({ account, active, checkinEnabled }: { account: AgentAccount
           {checking ? null
             : !account.signedIn ? (own && credits ? null : <button type="button" className="button" disabled={busy} onClick={signIn}>{inBrowser ? t('AgentAccounts.browserSignIn') : keyed ? t('AgentAccounts.changeKey') : t('AgentAccounts.signIn')}</button>)
             : !active && <button type="button" className="button" disabled={busy} onClick={() => void act(() => activateAccount(host, account.agent, account.id))}>{t('AgentAccounts.makeActive')}</button>}
-          <button type="button" className="icon-button" ref={trigger} disabled={busy} aria-label={t('SettingsPage.manageNamedAccount', { name: accountName(account) })} aria-haspopup="menu" aria-expanded={menu !== null} onClick={(event) => {
+          <button type="button" className="icon-button" ref={trigger} disabled={busy} aria-label={t('SettingsPage.manageNamedAccount', { name: accountName(account, at) })} aria-haspopup="menu" aria-expanded={menu !== null} onClick={(event) => {
             const box = event.currentTarget.getBoundingClientRect()
             setMenu(menu ? null : { x: box.right, y: box.bottom + 4 })
           }}><MoreIcon /></button>
-          {menu && <ContextMenu at={menu} align="end" trigger={trigger.current} label={t('SettingsPage.manageNamedAccount', { name: accountName(account) })} onClose={closeMenu}>
+          {menu && <ContextMenu at={menu} align="end" trigger={trigger.current} label={t('SettingsPage.manageNamedAccount', { name: accountName(account, at) })} onClose={closeMenu}>
             {account.signedIn && <button type="button" role="menuitem" className="menu-item" onClick={() => { closeMenu(); signIn() }}>{inBrowser ? t('AgentAccounts.browserSignInAgain') : keyed ? t('AgentAccounts.changeKey') : t('AgentAccounts.signInAgain')}</button>}
             <button type="button" role="menuitem" className="menu-item" onClick={() => { closeMenu(); setRenaming(account.label ?? '') }}>{t('AgentAccounts.rename')}</button>
             {inBrowser && <button type="button" role="menuitem" className="menu-item" onClick={() => { closeMenu(); setRekeying(true) }}>{t('AgentAccounts.changeKey')}</button>}
@@ -239,9 +242,9 @@ function AccountRow({ account, active, checkinEnabled }: { account: AgentAccount
         <button type="button" className="button" disabled={busy} onClick={() => void act(signOut)}>{t('AgentAccounts.signOutConfirm')}</button>
         <button type="button" className="button ghost" disabled={busy} onClick={() => setSigningOut(false)}>{t('ChatCommandSettings.cancel')}</button>
       </div>}
-      {otherSignIn && account.signedIn && <p className="settings-note" role="status">{t('AgentAccounts.signOutOtherSignIn', { cli: agentDescriptor(account.agent).cli })}</p>}
+      {otherSignIn && account.signedIn && <p className="settings-note" role="status">{t('AgentAccounts.signOutOtherSignIn', { ...at, cli: agentDescriptor(account.agent).cli })}</p>}
       {removing && <div className="account-remove-confirm">
-        <p>{t('AgentAccounts.removeWarning')}</p>
+        <p>{t('AgentAccounts.removeWarning', at)}</p>
         <button type="button" className="button" disabled={busy} onClick={() => void act(() => removeAccount(host, account.agent, account.id))}>{t('McpSettingsSection.confirmDeletion')}</button>
         <button type="button" className="button ghost" disabled={busy} onClick={() => setRemoving(false)}>{t('ChatCommandSettings.cancel')}</button>
       </div>}
@@ -373,6 +376,7 @@ function SignInLink({ agent, id, onGone }: { agent: AgentKind; id: string; onGon
 }
 
 function NativeAccount({ agent, signedIn, account }: { agent: AgentKind; signedIn: boolean | null; account?: AgentAccount }) {
+  const at = useHostPlace()
   const host = useHostKey()
   const [starting, setStarting] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -394,7 +398,7 @@ function NativeAccount({ agent, signedIn, account }: { agent: AgentKind; signedI
   const authState = account && accountAuthState(account)
   const effectiveSignedIn = !account || authState === 'checking' || authState === 'failed' ? signedIn : account.signedIn
   const summaryAccount: AgentAccount = account ?? { id: DEFAULT_ACCOUNT, agent, label: null, email: null, plan: null, signedIn: effectiveSignedIn === true, createdAt: 0 }
-  const displayName = account ? accountName(account) : t('AgentAccounts.own')
+  const displayName = account ? accountName(account, at) : t('AgentAccounts.own', at)
   const hasMenu = Boolean(account) || (effectiveSignedIn === true && !signingIn)
   const login = async () => {
     setStarting(true)
@@ -527,6 +531,7 @@ function TerminalAccount({ agent }: { agent: AgentKind }) {
 
 // Each agent's accounts, the one its next process starts on, and whether a usage limit moves it on.
 export function AgentAccountSettings() {
+  const at = useHostPlace()
   const host = useHostKey()
   const connected = useCore((s) => s.connection === 'connected')
   const accounts = useCore((s) => s.accounts)
@@ -607,7 +612,7 @@ export function AgentAccountSettings() {
       ))}
       {pointsAccount}
       {hiddenNote}
-      {agents.length > 0 && <details className="settings-disclosure"><summary>{t('SettingsPage.accountSwitchingHelp')}</summary><p>{t('AgentAccounts.intro')}</p></details>}
+      {agents.length > 0 && <details className="settings-disclosure"><summary>{t('SettingsPage.accountSwitchingHelp')}</summary><p>{t('AgentAccounts.intro', at)}</p></details>}
     </div>
   )
 }

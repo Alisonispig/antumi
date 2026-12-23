@@ -5,6 +5,7 @@ import { useAgentGroupsSupported, useCore, useHostKey, usePerform } from '../cor
 import { t } from '../i18n'
 import { saveAgentGroup } from './AgentGroups'
 import { coreOf } from '../hosts'
+import { useHostPlace } from '../host-place'
 
 export type BatchImportResult = { count: number; groupId: string | null }
 
@@ -28,6 +29,7 @@ export function AgentMarkdownBatch({ source, onBack, onFinished, onClose }: {
   onFinished: (result: BatchImportResult) => void
   onClose: () => void
 }) {
+  const at = useHostPlace()
   const host = useHostKey()
   const perform = usePerform()
   const profiles = useCore((state) => state.agentProfiles)
@@ -118,7 +120,7 @@ export function AgentMarkdownBatch({ source, onBack, onFinished, onClose }: {
                 {isExistingName(existing, row.name) && <span className="squad-card-member">{t('AgentMarkdown.batchExists')}</span>}
               </span>
               {row.description && <span className="agent-batch-description muted">{row.description}</span>}
-              {row.skippedResources && <span className="agent-batch-note muted">{t('AgentMarkdown.batchSkippedResources')}</span>}
+              {row.skippedResources && <span className="agent-batch-note muted">{t('AgentMarkdown.batchSkippedResources', at)}</span>}
             </span>
           </label>
         </li>)}</ul>}

@@ -15,6 +15,7 @@ import { BoltIcon } from './icons'
 import { GitInstallHint } from './GitInstallHint'
 import { useWorkbuddyPluginsTab, WORKBUDDY_PLUGINS_TAB, WorkbuddyPlugins } from './WorkbuddyPlugins'
 import { useGitMissing } from '../git-requirement'
+import { useHostPlace } from '../host-place'
 
 // Available installation routes, after the installed library.
 export type SkillAddTab = 'recommended' | 'search' | 'url' | 'folder'
@@ -133,6 +134,7 @@ function SearchMarket({ repos, canManage, blocked, onManage }: { repos: readonly
 // Agent Skills Antumi installs for its agents, a card each: what is installed and pinned where,
 // what Antumi suggests that is not installed yet, and any other repository by its address.
 export function SkillsSettingsSection() {
+  const at = useHostPlace()
   const host = useHostKey()
   const perform = usePerform()
   const connected = useCore((s) => s.connection === 'connected')
@@ -213,7 +215,7 @@ export function SkillsSettingsSection() {
     <div className="skills-library">
       <div className="settings-skill-tabs">
         <span id={tabLabelId} hidden>{t('SkillsSettingsSection.skills')}</span>
-        <Segmented<SkillTab> labelId={tabLabelId} value={active} options={[{ value: 'installed', label: installedLabel }, ...(localSupported ? [{ value: 'local' as const, label: t('SkillsSettingsSection.localTab') }] : []), ...tabOptions, ...(workbuddyPlugins ? [{ value: WORKBUDDY_PLUGINS_TAB, label: t('WorkbuddyPlugins.title') }] : [])]} onChange={setTab} />
+        <Segmented<SkillTab> labelId={tabLabelId} value={active} options={[{ value: 'installed', label: installedLabel }, ...(localSupported ? [{ value: 'local' as const, label: t('SkillsSettingsSection.localTab', at) }] : []), ...tabOptions, ...(workbuddyPlugins ? [{ value: WORKBUDDY_PLUGINS_TAB, label: t('WorkbuddyPlugins.title') }] : [])]} onChange={setTab} />
       </div>
       <div hidden={active !== 'installed'}>
       {productHelpEnabled !== undefined && (

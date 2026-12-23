@@ -24,7 +24,7 @@ const fake = await vi.hoisted(async () => {
   class FakeSession extends EventEmitter {
     gate: GateListener | null = null
     setProxy = vi.fn(async (_config: unknown) => {})
-    cookies = { get: async () => [] }
+    cookies: { get: () => Promise<unknown[]> } = { get: async () => [] }
     clearStorageData = vi.fn(async () => {})
     clearCache = async () => {}
     webRequest = {
@@ -105,11 +105,16 @@ const fake = await vi.hoisted(async () => {
     if (!contents) throw new Error('no such page')
     return new FakePage(contents)
   }
-  return { downloads, sessions, fromPartition, allContents, WebContentsView, BrowserWindow, pageOf }
+  type Sent = { on: () => void; end: () => void; abort: () => void }
+  const request = vi.fn<(options: { session: FakeSession }) => Sent>()
+  const shell = { openPath: vi.fn(async (_file: string) => ''), showItemInFolder: vi.fn() }
+  return { downloads, shell, request, sessions, fromPartition, allContents, WebContentsView, BrowserWindow, pageOf }
 })
 
 vi.mock('electron', () => ({
   app: { getPath: () => fake.downloads.dir },
+  net: { request: fake.request },
+  shell: fake.shell,
   session: { fromPartition: fake.fromPartition },
   screen: { getDisplayMatching: () => ({ workArea: { x: 0, y: 0, width: 1000, height: 800 } }) },
   WebContentsView: fake.WebContentsView,
@@ -133,11 +138,12 @@ let dir: string
 let hostFile: string
 let host: BrowserHost
 let links: HostLink[]
+const confirmOpen = vi.fn<(file: string, host: HostKey) => Promise<boolean>>()
 
 // The host as the app starts it, on whichever machine it is on; again for a restart.
 async function start(owner: HostKey = 'local') {
   const partitions = await BrowserPartitions.load(path.join(dir, 'browser-partitions.json'), owner)
-  return startBrowserHost(new WindowSlot(false), hostFile, partitions, () => true, (key) => key)
+  return startBrowserHost(new WindowSlot(false), hostFile, partitions, () => true, confirmOpen, (key) => key)
 }
 async function restart(owner?: HostKey) {
   await host.shutdown()
@@ -183,6 +189,9 @@ beforeEach(async () => {
   fake.downloads.dir = dir
   fake.sessions.clear()
   fake.allContents.length = 0
+  fake.shell.openPath.mockClear()
+  fake.shell.showItemInFolder.mockClear()
+  confirmOpen.mockReset()
   links = []
   host = await start()
 })
@@ -265,20 +274,52 @@ describe('a machine\'s own tabs', () => {
     await expect(b.link.request('downloads.action', { id: download?.id ?? '', action: 'reveal' })).rejects.toMatchObject({ reason: 'browser-download-not-found' })
     expect(b.events.some((event) => event.event === 'downloads')).toBe(false)
   })
+})
 
-  it('leaves another machine\'s tab on a plugin\'s site open when one signs out', async () => {
-    const a = await join(serverA())
-    const b = await join(serverB())
-    const site = { id: 'forum', origin: 'https://forum.test', loginPath: '/login' }
-    const session = { key: 'a'.repeat(64), site }
-    const first = await a.link.request('plugin.session', { ...session, request: { action: 'open', site: 'forum' } })
-    const second = await b.link.request('plugin.session', { ...session, request: { action: 'open', site: 'forum' } })
-    expect(second.tabId).not.toBe(first.tabId)
-    // It goes out from this machine, whoever asks.
-    expect(sessionOf(`persist:antumi-plugin-${session.key}`).setProxy).not.toHaveBeenCalled()
-    await a.link.request('plugin.session', { ...session, request: { action: 'disconnect', site: 'forum' } })
-    expect((await a.link.request('tabs.list', {})).tabs).toEqual([])
-    expect((await b.link.request('tabs.list', {})).tabs.map((tab) => tab.id)).toEqual([second.tabId])
+describe('opening a download here', () => {
+  const downloaded = async (at: BrowserMachine) => {
+    const { link } = await join(at)
+    const contents = contentsOf((await link.request('tabs.open', {})).tab.id)
+    let file = ''
+    const item = Object.assign(new EventEmitter(), {
+      getFilename: () => 'run.command', getURL: () => 'https://example.com/run.command', getReceivedBytes: () => 1, getTotalBytes: () => 1,
+      isPaused: () => false, setSavePath: (to: string) => { file = to }, cancel: () => {}
+    })
+    contents.session.emit('will-download', {}, item, contents)
+    item.emit('done', {}, 'completed')
+    const id = await vi.waitFor(async () => {
+      const [download] = await link.request('downloads.list', {})
+      if (download?.state !== 'completed') throw new Error('not down yet')
+      return download.id
+    })
+    return { file, act: (action: 'open' | 'reveal') => link.request('downloads.action', { id, action }) }
+  }
+
+  it('waits for the user where another machine asks, once at a time, and does nothing on a no', async () => {
+    const { file, act } = await downloaded(serverA())
+    let answer: (agreed: boolean) => void = () => {}
+    confirmOpen.mockImplementation(() => new Promise((resolve) => { answer = resolve }))
+    const opening = act('open')
+    await vi.waitFor(() => expect(confirmOpen).toHaveBeenCalledWith(file, 'ssh:a'))
+    await act('open')
+    expect(confirmOpen).toHaveBeenCalledOnce()
+    answer(false)
+    await opening
+    expect(fake.shell.openPath).not.toHaveBeenCalled()
+
+    confirmOpen.mockResolvedValue(true)
+    await act('open')
+    expect(fake.shell.openPath).toHaveBeenCalledExactlyOnceWith(file)
+  })
+
+  it('asks nothing for this machine\'s own, nor to show where a file is', async () => {
+    const own = await downloaded(machine('local'))
+    await own.act('open')
+    expect(fake.shell.openPath).toHaveBeenCalledExactlyOnceWith(own.file)
+    const other = await downloaded(serverA())
+    await other.act('reveal')
+    expect(fake.shell.showItemInFolder).toHaveBeenCalledExactlyOnceWith(other.file)
+    expect(confirmOpen).not.toHaveBeenCalled()
   })
 })
 
@@ -364,6 +405,135 @@ describe('a machine\'s session over restarts', () => {
     await vi.waitFor(async () => expect(await readFile(path.join(dir, 'browser-partitions.json'), 'utf8')).toContain(ID_A))
     await restart()
     expect(await partitionIn(machine('ssh:renamed', { hostId: async () => ID_A }))).toBe(before)
+  })
+})
+
+describe('a plugin\'s sign-in', () => {
+  const KEY = 'a'.repeat(64)
+  const OWN = `persist:antumi-plugin-${KEY}`
+  const session = { key: KEY, site: { id: 'forum', origin: 'https://forum.example', loginPath: '/login' } }
+  type Core = Awaited<ReturnType<typeof join>>
+  const ask = ({ link }: Core, action: 'open' | 'status' | 'disconnect') => link.request('plugin.session', { ...session, request: { action, site: 'forum' } })
+  const signedIn = async (at: BrowserMachine) => {
+    const tabId = (await ask(await join(at), 'open')).tabId
+    return contentsOf(tabId ?? '').session.partition
+  }
+
+  it('is each machine\'s own for a plugin at the same path, and goes out from this one', async () => {
+    const partitions = [await signedIn(machine('local')), await signedIn(serverA()), await signedIn(serverB())]
+    // This machine has the shared partition, so its plugins stay signed in over the upgrade.
+    expect(partitions).toEqual([OWN, `${OWN}-${ID_A}`, `${OWN}-${ID_B}`])
+    for (const partition of partitions) expect(sessionOf(partition).setProxy).not.toHaveBeenCalled()
+  })
+
+  it('stays the server\'s the app was on before there were several', async () => {
+    rmSync(path.join(dir, 'browser-partitions.json'), { force: true })
+    await restart('ssh:a')
+    expect(await signedIn(machine('local', { hostId: async () => ID_B }))).toBe(`${OWN}-${ID_B}`)
+    expect(await signedIn(serverA())).toBe(OWN)
+  })
+
+  it('stays when the machine starts giving an id', async () => {
+    const before = await signedIn(machine('ssh:a'))
+    expect(before).toMatch(/-at-[0-9a-f]{32}$/)
+    await restart()
+    expect(await signedIn(serverA())).toBe(before)
+    await vi.waitFor(async () => expect(await readFile(path.join(dir, 'browser-partitions.json'), 'utf8')).toContain(ID_A))
+    await restart()
+    expect(await signedIn(serverA())).toBe(before)
+  })
+
+  it('is of the partition its tabs are in, asked for at once', async () => {
+    const a = await join({ ...machine('ssh:a'), hostId: async () => ID_A })
+    const [plugin, tab] = await Promise.all([ask(a, 'open'), a.link.request('tabs.open', {})])
+    expect(contentsOf(plugin.tabId ?? '').session.partition).toBe(`${OWN}-${ID_A}`)
+    expect(contentsOf(tab.tab.id).session.partition).toBe(`${LOCAL}-${ID_A}`)
+  })
+
+  it('ends on one machine with its session, its tab and its requests, and no other\'s', async () => {
+    const a = await join(serverA())
+    const b = await join(serverB())
+    await ask(a, 'open')
+    const other = (await ask(b, 'open')).tabId
+    const sent = new Map<string, ReturnType<typeof vi.fn>>()
+    fake.request.mockImplementation(({ session: { partition } }) => {
+      const abort = vi.fn()
+      sent.set(partition, abort)
+      return { on: () => {}, end: () => {}, abort }
+    })
+    for (const partition of [`${OWN}-${ID_A}`, `${OWN}-${ID_B}`]) sessionOf(partition).cookies.get = async () => [{}]
+    const request = { action: 'request' as const, site: 'forum', path: '/private' }
+    const ended = a.link.request('plugin.session', { ...session, request }).catch((error: unknown) => error)
+    void b.link.request('plugin.session', { ...session, request }).catch(() => {})
+    await vi.waitFor(() => expect(sent.size).toBe(2))
+
+    await ask(a, 'disconnect')
+    expect(await ended).toMatchObject({ reason: 'plugin-request-cancelled' })
+    expect(sent.get(`${OWN}-${ID_A}`)).toHaveBeenCalledOnce()
+    expect(sent.get(`${OWN}-${ID_B}`)).not.toHaveBeenCalled()
+    expect(sessionOf(`${OWN}-${ID_A}`).clearStorageData).toHaveBeenCalledOnce()
+    expect(sessionOf(`${OWN}-${ID_B}`).clearStorageData).not.toHaveBeenCalled()
+    expect((await a.link.request('tabs.list', {})).tabs).toEqual([])
+    expect((await b.link.request('tabs.list', {})).tabs.map((tab) => tab.id)).toEqual([other])
+  })
+})
+
+describe('a plugin\'s tab of another machine', () => {
+  const KEY = 'a'.repeat(64)
+  const refused = { reason: 'plugin-site-denied' }
+  const open = async ({ link }: Awaited<ReturnType<typeof join>>, origin = 'https://forum.example') =>
+    (await link.request('plugin.session', { key: KEY, site: { id: 'forum', origin, loginPath: '/login' }, request: { action: 'open', site: 'forum' } })).tabId ?? ''
+  const load = (tabId: string, url: string, resourceType = 'mainFrame') => new Promise<CallbackResponse>((resolve) => {
+    const contents = contentsOf(tabId)
+    contents.session.gate?.({ url, resourceType, webContentsId: contents.id }, resolve)
+  })
+
+  it('is kept from this computer and its network, where this computer\'s own goes as ever', async () => {
+    const a = await join(serverA())
+    const here = await join(machine('local'))
+    const theirs = await open(a)
+    const own = await open(here)
+    for (const url of ['http://localhost:3000/', 'http://192.168.1.1/', 'http://[::ffff:127.0.0.1]:8080/', 'file:///etc/hosts']) {
+      await expect(a.link.request('navigate', { tabId: theirs, to: { url } }), url).rejects.toMatchObject(refused)
+    }
+    expect((await here.link.request('navigate', { tabId: own, to: { url: 'http://localhost:3000/' } })).outcome).toBe('done')
+    // Where a page sends itself, a redirect or a frame of it.
+    expect(await load(theirs, 'http://127.0.0.1:8080/')).toEqual({ cancel: true })
+    expect(await load(theirs, 'http://127.0.0.1:8080/', 'subFrame')).toEqual({ cancel: true })
+    expect(await load(theirs, 'https://cdn.example.com/', 'subFrame')).toEqual({})
+    expect(await load(own, 'http://127.0.0.1:8080/')).toEqual({})
+  })
+
+  it('says why, where a redirect took it there', async () => {
+    const a = await join(serverA())
+    const tabId = await open(a)
+    const { session } = contentsOf(tabId)
+    const gate = session.gate
+    session.gate = (details, callback) => gate?.({ ...details, url: 'http://10.0.0.1/admin' }, callback)
+    await expect(a.link.request('navigate', { tabId, to: { url: 'https://forum.example/go' } })).rejects.toMatchObject(refused)
+  })
+
+  it('has no sign-in at such an address, nor a request to one', async () => {
+    const a = await join(serverA())
+    await expect(open(a, 'https://127.0.0.1:8443')).rejects.toMatchObject(refused)
+    const site = { id: 'forum', origin: 'https://forum.example', requestOrigins: ['https://192.168.1.1'], loginPath: '/login' }
+    sessionOf((contentsOf(await open(a))).session.partition).cookies.get = async () => [{}]
+    fake.request.mockClear()
+    await expect(a.link.request('plugin.session', { key: KEY, site, request: { action: 'request', site: 'forum', origin: 'https://192.168.1.1', path: '/' } })).rejects.toMatchObject(refused)
+    expect(fake.request).not.toHaveBeenCalled()
+  })
+
+  it('leaves its other tabs their way: they go out through that machine', async () => {
+    const a = await join(serverA())
+    expect((await a.link.request('tabs.open', { url: 'http://localhost:3000/' })).outcome).toBe('done')
+  })
+
+  it('cannot be asked for by a key that names another machine', async () => {
+    const a = await join(serverA())
+    const request = { action: 'status' as const, site: 'forum' }
+    const site = { id: 'forum', origin: 'https://forum.example', loginPath: '/login' }
+    for (const key of [`${KEY}-${ID_B}`, `${KEY.slice(0, 27)}-${ID_B}`, '', '../x']) await expect(a.link.request('plugin.session', { key, site, request }), key).rejects.toThrow()
+    expect([...fake.sessions.keys()].filter((partition) => partition.includes(ID_B))).toEqual([])
   })
 })
 

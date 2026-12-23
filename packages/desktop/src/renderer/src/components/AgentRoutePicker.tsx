@@ -11,6 +11,7 @@ import { modelMeta } from './ChatPicker'
 import { ModelRoutePicker, type RouteModel } from './ModelRoutePicker'
 import { providerOptions } from './ProviderPicker'
 import { agentLabel } from '../labels'
+import { useHostPlace } from '../host-place'
 import { AgentIcon, RefreshIcon } from './icons'
 
 // Settings' one field for where an agent runs: provider, model, reasoning effort and speed, for the
@@ -54,6 +55,7 @@ export function AgentRoutePicker({ agent, agents, onAgent, agentBlocker, catalog
   refreshing?: boolean
   refreshFailed?: boolean
 }) {
+  const at = useHostPlace()
   const host = useHostKey()
   const providers = servingProviders(useCore((s) => s.modelProviders), agent)
   // With only the agent's own account to pick, the column would list one entry: left out, as the composer does.
@@ -93,7 +95,7 @@ export function AgentRoutePicker({ agent, agents, onAgent, agentBlocker, catalog
       agents={agentOptions}
       agent={agent}
       onAgent={(next) => { const picked = offered.find((each) => each === next); if (picked) onAgent?.(picked) }}
-      providers={takesProviders ? providerOptions(agent, providers, modelProvider) : []}
+      providers={takesProviders ? providerOptions(agent, providers, modelProvider, at) : []}
       provider={modelProvider ?? ''}
       onProvider={(next) => {
         const provider = next || null

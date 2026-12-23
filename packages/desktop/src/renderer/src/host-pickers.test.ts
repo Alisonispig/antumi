@@ -62,7 +62,9 @@ it.each(['profiles', 'squads'] as const)('has the choice beside the title of the
   expect(on(BOX, createElement(AgentsView))).toMatch(/<h2>[^<]*<\/h2><span class="configuration-host"><button[^>]*aria-label="Computer: box/)
   // Making or changing one is of the computer it was begun on.
   useWindow.setState({ agentProfilesTab: 'squads', squadDraft: true })
-  expect(on(BOX, createElement(AgentsView))).not.toContain('configuration-host')
+  const editor = on(BOX, createElement(AgentsView))
+  expect(editor).not.toContain('configuration-host')
+  expect(editor).toMatch(/<\/h2><span class="configuration-mark">.*?box/)
 })
 
 it('keeps the choice on the agents page of one out of reach, and says how it stands', () => {
@@ -76,6 +78,14 @@ it('keeps the choice on the agents page of one out of reach, and says how it sta
 
 it('has the choice on the worktrees page', () => {
   expect(on(BOX, createElement(WorktreeManager))).toContain('<h2>Worktree</h2><span class="configuration-host">')
+})
+
+it('counts and loads no worktrees of a computer that cannot be asked', () => {
+  expect(on(BOX, createElement(WorktreeManager))).toContain('Loading')
+  outOfReach(BOX)
+  const page = on(BOX, createElement(WorktreeManager))
+  expect(page).toContain('host-away')
+  expect(page).not.toMatch(/Loading|0 total/)
 })
 
 it('offers a plugin page only of the computers that have the plugin', () => {

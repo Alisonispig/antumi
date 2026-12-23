@@ -2,7 +2,7 @@ import { SupportActions } from './ContactAuthor'
 import { getLanguage, localized, t, tr } from '../i18n'
 import { useEffect, useMemo, useState } from 'react'
 import { openTerminal, selectConversation, selectTask, useCore, useHostKey } from '../core-store'
-import { HostAway } from './HostAway'
+import { HostAway, useHostAway } from './HostAway'
 import { HostedTitle } from './HostPicker'
 import { setWorktreesOpen, showError } from '../window-store'
 import { timeAgo } from '../conversation-state'
@@ -147,6 +147,8 @@ export function WorktreeManager() {
   const host = useHostKey()
   const list = useWorktrees((s) => s.list)
   const external = useWorktrees((s) => s.external)
+  // Its computer is out of reach before it told of any: how it stands is all there is to say.
+  const untold = useHostAway() !== null && list === null
   const tasks = useCore((s) => s.tasks)
   const conversations = useCore((s) => s.conversations)
   const live = useMemo(() => (list ? worktreeRows([...list, ...external], tasks, conversations) : []), [list, external, tasks, conversations, getLanguage()])
@@ -206,7 +208,7 @@ export function WorktreeManager() {
       <header className="worktrees-header">
         <div className="worktrees-heading">
           <HostedTitle>Worktree</HostedTitle>
-          <p className="muted">{tr('WorktreeManager.totalUsedCleanable', { value1: summary.count, value2: formatBytes(summary.bytes), counting: summary.counting ? 'yes' : 'no', value4: summary.cleanable })}</p>
+          {!untold && <p className="muted">{tr('WorktreeManager.totalUsedCleanable', { value1: summary.count, value2: formatBytes(summary.bytes), counting: summary.counting ? 'yes' : 'no', value4: summary.cleanable })}</p>}
           {others.count > 0 && <p className="muted">{t('WorktreeManager.othersTotal', { count: others.count, size: formatBytes(others.bytes), counting: others.counting ? 'yes' : 'no' })}</p>}
           <p className="muted">{tr('WorktreeManager.cleanupDeletesOnlyWorktreeDirectories', { CLEAN_NOTE: CLEAN_NOTE() })}</p>
         </div>
@@ -234,7 +236,7 @@ export function WorktreeManager() {
           </ul>
         </section>
       )}
-      {list === null ? (
+      {list === null ? !untold && (
         <p className="worktrees-empty muted">{t('DashboardPanel.loading')}</p>
       ) : rows.length === 0 ? (
         <p className="worktrees-empty muted">{t('WorktreeManager.noAntumiWorktrees')}</p>

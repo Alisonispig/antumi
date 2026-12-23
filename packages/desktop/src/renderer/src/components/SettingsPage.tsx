@@ -91,9 +91,10 @@ import { StorageSettings, useAttachmentSweepSupported } from './StorageSettings'
 import { BackendLocationSettings } from './BackendLocationSettings'
 import { useBackendLocationShown } from '../backend-location-state'
 import { useChoosesHost } from '../host-choice'
+import { useHostPlace, type HostPlace } from '../host-place'
 import { HostScope, useHostKeys } from '../host-scope'
-import { ConfigurationHostPicker } from './HostPicker'
-import { HostAway, useHostAway } from './HostAway'
+import { ConfigurationHostMark, ConfigurationHostPicker } from './HostPicker'
+import { HostAway, useEditorOpen, useHostAway } from './HostAway'
 import { SupportSettings } from './SupportSettings'
 import { ProjectConfigDialog, projectConfigSummary } from './ProjectConfigDialog'
 import { useOccludesBrowser } from '../browser-occlusion'
@@ -204,6 +205,7 @@ function GeneralAndStorageSettings() {
 // The model one agent does small jobs with: its cheapest by default, which the first option names, or
 // one the user picked from its catalog.
 function QuickModelPicker({ agent }: { agent: AgentKind }) {
+  const at = useHostPlace()
   const host = useHostKey()
   const perform = usePerform()
   const [providerId, setProviderId] = useState<string | null>(null)
@@ -244,7 +246,7 @@ function QuickModelPicker({ agent }: { agent: AgentKind }) {
       <AgentIcon agent={agent} />
       <span className="quick-model-agent">{agentLabel(agent)}</span>
       <ModelRoutePicker
-        providers={hasProviders ? providerOptions(agent, providers, providerId) : []}
+        providers={hasProviders ? providerOptions(agent, providers, providerId, at) : []}
         provider={providerId ?? ''}
         onProvider={(next) => setProviderId(next || null)}
         onManage={hasProviders ? () => setSettingsOpen(true, 'model-providers') : undefined}
@@ -839,6 +841,8 @@ type SettingsPanel = {
   id: string
   title: string
   description?: string
+  // In its place where the settings shown are another computer's, for one that says where it is.
+  descriptionThere?: (host: string) => string
   keywords?: readonly string[]
   Body: (props: { selectedId: string; onSelect: (id: string) => void }) => ReactElement
   grouped?: true
@@ -1100,6 +1104,7 @@ const BACKEND_SECTION: Section = localized(() => ({
   group: t('ChatFontPicker.other'),
   title: t('HostChoice.backend'),
   description: t('HostChoice.backendDescription'),
+  descriptionThere: (host) => t('HostChoice.backendDescriptionThere', { host }),
   keywords: ['core', 'git', t('SettingsPage.connection'), t('SettingsPage.environment')],
   Icon: PlugIcon,
   Body: BackendRows
@@ -1261,6 +1266,7 @@ const SESSION_IMPORT_PANEL: NonNullable<Section['action']> = localized(() => ({
   id: 'session-import',
   title: t('SettingsPage.sessionImport'),
   description: t('SettingsPage.sessionImportDescription'),
+  descriptionThere: (host) => t('SettingsPage.sessionImportDescriptionThere', { host }),
   keywords: [t('SettingsPage.sessionImport'), t('SettingsPage.import'), t('BrowserPanel.conversation'), t('SettingsPage.terminal'), 'import', 'session', 'resume', 'terminal', 'cli', ...AGENT_KINDS],
   back: t('SettingsPage.backToConversations'),
   Body: SessionImportSettings
@@ -1352,6 +1358,7 @@ const MOBILE_SECTION: Section = localized(() => ({
   group: t('SettingsPage.integrations'),
   title: t('MobileSettings.title'),
   description: t('MobileSettings.description'),
+  descriptionThere: (host) => t('MobileSettings.descriptionThere', { host }),
   keywords: ['微信', 'WeChat', 'iLink', 'phone', 'mobile', 'android', '鸿蒙', 'HarmonyOS', 'iPhone', 'Tailscale', 'WireGuard', 'Wi-Fi', 'ntfy', '手机', '配对', '二维码', '推送', '中转', '服务器', t('MobileSettings.addPhone'), t('MobileSettings.push'), t('MobileSettings.port'), t('MobileSettings.ways'), t('MobileSettings.extraHosts')],
   Icon: PhoneIcon,
   Body: MobileSettings,
@@ -1365,6 +1372,7 @@ const WEB_ACCESS_SECTION: Section = localized(() => ({
   group: t('SettingsPage.integrations'),
   title: t('WebAccess.title'),
   description: t('WebAccess.description'),
+  descriptionThere: (host) => t('WebAccess.descriptionThere', { host }),
   keywords: ['web', 'browser', 'remote', 'https', 'Tailscale', 'SSH', 'Caddy', 'nginx', 'proxy', '网页', '浏览器', '远程', '反向代理', '登录', t('WebAccess.origins'), t('WebAccess.createLink'), t('WebAccess.browsers')],
   Icon: GlobeIcon,
   Body: WebAccessSettings,
@@ -1406,7 +1414,10 @@ function sourcesSection(sources: readonly SourceDescriptor[], away: boolean): Se
   }]
 }
 
+const descriptionAt = (panel: SettingsPanel | undefined, { place, host }: HostPlace) => (place === 'there' ? panel?.descriptionThere?.(host) : undefined) ?? panel?.description
+
 export function SettingsPage() {
+  const at = useHostPlace()
   useOccludesBrowser()
   const language = useLocale((state) => state.language)
   const sidebarWidth = usePreferences((p) => p.sidebarWidth)
@@ -1554,7 +1565,11 @@ export function SettingsPage() {
   const reached = useRef<string | null>(null)
   const unreached = away && active?.place === 'host'
   if (!unreached) reached.current = panel?.id ?? null
-  const body = !several ? own : unreached ? reached.current === panel?.id ? <div hidden>{own}</div> : null : <div>{own}</div>
+  const kept = unreached && reached.current === panel?.id
+  // One being edited stays in view, and says itself that its host is away.
+  const editing = useEditorOpen() && kept
+  const body = !several ? own : unreached && !kept ? null : <div hidden={unreached && !editing}>{own}</div>
+  const marked = several && active?.place === 'host'
   const [footerVersion, setFooterVersion] = useState(packageJson.version)
   useEffect(() => {
     void appVersion().then((running) => { if (running) setFooterVersion(running) })
@@ -1608,10 +1623,11 @@ export function SettingsPage() {
                   {listed('computer').map(item)}
                 </div>
               )}
-              <div className="settings-place">
+              {/* A search that finds none of these leaves nothing to choose a computer for. */}
+              {listed('host').length > 0 && <div className="settings-place">
                 <p className="settings-group-title">{t('HostChoice.eachComputers')}</p>
                 <ConfigurationHostPicker size="field" onChoose={() => useWindow.setState({ settingsSection: selectedId ?? null, settingsCodingRulesProject: null })} />
-              </div>
+              </div>}
               {grouped(listed('host'))}
             </>
           ) : grouped(visible)}
@@ -1623,17 +1639,19 @@ export function SettingsPage() {
         <div className="titlebar-drag" aria-hidden="true" />
         <div className="settings-inner" data-section={panel?.id}>
           {active ? (
-            <section aria-labelledby={`settings-${active.id}`}>
+            <section aria-labelledby={marked ? `settings-${active.id} settings-host` : `settings-${active.id}`}>
               <header className="settings-section-header">
                 <div className="settings-heading">
-                  <h2 id={`settings-${active.id}`}>{actionOpen ? panel?.title : active.title}</h2>
+                  {marked
+                    ? <div className="hosted-title"><h2 id={`settings-${active.id}`}>{actionOpen ? panel?.title : active.title}</h2><ConfigurationHostMark id="settings-host" /></div>
+                    : <h2 id={`settings-${active.id}`}>{actionOpen ? panel?.title : active.title}</h2>}
                   {action && (
                     <button type="button" className="button" onClick={() => select(actionOpen ? active.id : action.id)}>
                       {actionOpen ? action.back : action.title}
                     </button>
                   )}
                 </div>
-                <p>{danmakuSelected ? t('Danmaku.description') : panel?.description ?? active.description}</p>
+                <p>{danmakuSelected ? t('Danmaku.description') : descriptionAt(panel, at) ?? descriptionAt(active, at)}</p>
               </header>
               {!actionOpen && active.tabs && active.tabs.length > 1 && selectedId && (
                 <div className="settings-panel-tabs">
@@ -1641,9 +1659,9 @@ export function SettingsPage() {
                   <Segmented labelId={tabsLabel} value={selectedId} options={active.tabs.map(({ id, title }) => ({ value: id, label: title }))} onChange={select} />
                 </div>
               )}
-              {unreached && <HostAway />}
-              {panel?.grouped || unreached ? body : (
-                <div className="settings-card">
+              {unreached && !editing && <HostAway />}
+              {panel?.grouped || !body ? body : (
+                <div className="settings-card" hidden={unreached && !editing}>
                   {body}
                 </div>
               )}
