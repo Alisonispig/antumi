@@ -4,7 +4,8 @@ import { setAwakeMode, useCore, useHostKey } from '../core-store'
 import { useInterruptedHosts } from '../host-links'
 import { HostScope, useHosts } from '../host-scope'
 import { t } from '../i18n'
-import { useLaterView, type useLaterHosts } from '../later-list'
+import type { useLaterHosts } from '../later-list'
+import { setPreference } from '../preferences'
 import { HostFilterPicker } from './HostFilterPicker'
 import { HostMark, Mark } from './HostMark'
 import './later-hosts.css'
@@ -12,11 +13,11 @@ import './later-hosts.css'
 type LaterHosts = ReturnType<typeof useLaterHosts>
 
 // Which computers' routines and reservations are listed, and how; nothing where there is one.
-export function LaterHostTools({ of: { several, hosts, kept, byHost } }: { of: LaterHosts }) {
+export function LaterHostTools({ of: { several, byHost } }: { of: LaterHosts }) {
   if (!several) return null
   return <div className="later-tools">
-    <HostFilterPicker hosts={hosts} value={kept} onChange={(host) => useLaterView.setState({ host })} />
-    <button type="button" className="task-board-chip" aria-pressed={byHost} onClick={() => useLaterView.setState({ byHost: !byHost })}>{t('LaterHosts.groupByComputer')}</button>
+    <HostFilterPicker filter="laterHiddenHosts" />
+    <button type="button" className="task-board-chip" aria-pressed={byHost} onClick={() => setPreference('laterByHost', !byHost)}>{t('LaterHosts.groupByComputer')}</button>
   </div>
 }
 

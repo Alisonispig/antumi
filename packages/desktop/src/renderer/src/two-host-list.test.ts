@@ -82,7 +82,7 @@ describe('the conversation list of two computers', () => {
     act(() => setPreference('conversationGroup', 'host'))
     draw()
     expect(headings()).toEqual(['This computer2', 'box2'])
-    act(() => { setPreference('conversationGroup', 'none'); setPreference('conversationHost', BOX) })
+    act(() => { setPreference('conversationGroup', 'none'); setPreference('conversationHiddenHosts', [HERE]) })
     expect(titles()).toEqual(['Box newest', 'Box middle'])
     // The one it is kept to is gone: what there is shows.
     act(() => removeHost(BOX))

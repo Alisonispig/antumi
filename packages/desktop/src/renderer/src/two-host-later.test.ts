@@ -7,7 +7,8 @@ import { RoutinesView } from './components/RoutinesView'
 import { useHostKey } from './host-scope'
 import { coreOf, removeHost } from './hosts'
 import { setLocale } from './i18n'
-import { listsOf, mergedRoutines, mergedSchedules, useLaterView } from './later-list'
+import { setPreference, usePreferences } from './preferences'
+import { listsOf, mergedRoutines, mergedSchedules } from './later-list'
 import { BOX, connected, fakeCore, HERE, outOfReach, uuid } from './test-two-hosts'
 import { setRoutinesOpen, useWindow } from './window-store'
 
@@ -50,7 +51,7 @@ beforeEach(() => {
   connected(HERE, { rpc: here.rpc, routines: [routine(1, 'Here first'), routine(5, 'Here last')], schedules: [run(11, 'Here run'), run(12, 'Here done', { status: 'started', settledAt: 40 })] })
   connected(BOX, { rpc: box.rpc, routines: [routine(3, 'Box middle')], schedules: [run(21, 'Box run'), run(22, 'Box next'), run(23, 'Box done', { status: 'started', settledAt: 50 })] })
   useWindow.setState(useWindow.getInitialState(), true)
-  useLaterView.setState(useLaterView.getInitialState(), true)
+  usePreferences.setState(usePreferences.getInitialState(), true)
   edited.length = 0
   const made = container()
   page = made.node
@@ -80,7 +81,7 @@ describe('the routines of two computers', () => {
     press('Group by computer')
     expect(withClass('later-host-heading').map((each) => each.textContent)).toEqual(['This computer2', 'box1'])
     expect(rowMarks()).toEqual(['', '', ''])
-    act(() => useLaterView.setState({ host: BOX, byHost: false }))
+    act(() => { setPreference('laterHiddenHosts', [HERE]); setPreference('laterByHost', false) })
     expect(titles()).toEqual(['Box middle'])
   })
 
@@ -89,7 +90,7 @@ describe('the routines of two computers', () => {
     draw()
     press('New routine')
     expect(edited.at(-1)).toEqual({ host: BOX, routine: null })
-    act(() => useLaterView.setState({ host: HERE }))
+    act(() => setPreference('laterHiddenHosts', [BOX]))
     press('New routine')
     expect(edited.at(-1)).toEqual({ host: HERE, routine: null })
   })
