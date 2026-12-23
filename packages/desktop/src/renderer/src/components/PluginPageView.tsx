@@ -6,7 +6,7 @@ import { leavePluginPage } from '../window-store'
 import { getLanguage, getLocale, t, useLocale } from '../i18n'
 import { usePreferences } from '../preferences'
 import { useChatTypeface } from '../chat-typeface'
-import { findFramedSurface, pluginPageStateKey, type PluginPageRef } from '../plugin-pages'
+import { findFramedSurface, readPluginPageState, savePluginPageState, type PluginPageRef } from '../plugin-pages'
 import { pluginPageFiles } from '../plugin-page-files'
 import { pluginPageHub } from '../plugin-page-hub'
 import { HeldCalls } from '../plugin-page-held-calls'
@@ -24,10 +24,6 @@ const KEY_SPACING_MS = 150
 
 function webAddress(url: string): boolean {
   try { return ['http:', 'https:'].includes(new URL(url).protocol) } catch { return false }
-}
-
-function restored(key: string): unknown {
-  try { return pluginPageState(JSON.parse(localStorage.getItem(key) ?? 'null')) } catch { return null }
 }
 
 type Outgoing<M = PluginPageHostMessage> = M extends unknown ? Omit<M, 'antumiPluginPage'> : never
@@ -77,7 +73,6 @@ export function PluginPageView({ plugin, page, visible = true, target = null, em
   useEffect(() => {
     if (!rpc || !version || !supported) return
     const ref = { plugin, page }
-    const stateKey = pluginPageStateKey(ref)
     let canceled = false
     let ready = false
     let pageUrl: string | null = null
@@ -147,7 +142,7 @@ export function PluginPageView({ plugin, page, visible = true, target = null, em
         const current = theme()
         if (!current) return
         ready = true
-        post({ kind: 'init', theme: current, state: restored(stateKey), locale: getLocale(), language: getLanguage() })
+        post({ kind: 'init', theme: current, state: readPluginPageState(host, ref), locale: getLocale(), language: getLanguage() })
         if (!shown.current) post({ kind: 'visibility', visible: false })
       } else if (message.kind === 'call') {
         if (shown.current) call(message)
@@ -165,7 +160,7 @@ export function PluginPageView({ plugin, page, visible = true, target = null, em
       } else if (message.kind === 'state') {
         const state = pluginPageState(message.value)
         if (message.value !== null && state === null) return
-        try { localStorage.setItem(stateKey, JSON.stringify(state)) } catch { /* full storage: the page starts afresh next time */ }
+        savePluginPageState(host, ref, state)
       } else if (message.kind === 'key') {
         const now = Date.now()
         if (now - keyed < KEY_SPACING_MS) return
