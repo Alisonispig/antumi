@@ -1,9 +1,9 @@
 import { compareVersions, type CoreEndpoint } from '@antumi/protocol'
-import { antumiPaths } from '@antumi/protocol/node'
 import { hostKey, type BackendAccess, type BackendLocation, type BackendLocationState, type HostKey, type SaveBackendServer, type SavedSshServer, type SshStartupProgress } from '../shared/backend-location'
 import { readBackendLocation, writeBackendLocation } from './backend-location'
 import { readSavedServers, SAVED_SERVER_LIMIT, writeSavedServers } from './backend-servers'
 import { BackendSessions, type BackendSessionsParts } from './backend-sessions'
+import type { CurrentHost } from './browser/browser-partitions'
 import { backendAccess, type BackendFiles } from './linux-backend/backend-elsewhere'
 import { LocalSession } from './local-session'
 import { SessionOpener, type SessionOpenerOptions } from './session-opener'
@@ -20,8 +20,6 @@ export type AppBackendOptions = SessionOpenerOptions & {
   locationFile: string
   // The servers kept for the location picker, beside the choice.
   serversFile: string
-  // The browser host's file when core is not on this machine to read the usual one.
-  privateHostFile: string
   onSshStartup?: (progress: SshStartupProgress) => void
   onCoreReady?: (endpoint: CoreEndpoint) => void
 }
@@ -97,14 +95,17 @@ export class AppBackend {
     await this.sessions.replaceOldDaemon(this.host)
   }
 
-  // Where the browser host says it listens. Core elsewhere is told through the tunnel instead, and
-  // a core of this machine, left running from before, must not find the host as its own.
-  browserHostFile(): string {
-    return this.access().where ? this.options.privateHostFile : antumiPaths().browserHostFile
+  // Whose the browser's shared session is, when that is not on record yet.
+  async currentHost(): Promise<CurrentHost> {
+    await this.decide()
+    return { host: this.host, settled: this.host === this.wanted }
   }
 
-  browserHostStarted(host: { port: number; token: string }): void {
-    this.sessions.setBrowserHost(this.host, host)
+  // Lets core use the built-in browser. Only the host the app is on: a core of this machine, left
+  // running from before, must not find the browser as its own while the app is on a server.
+  async joinBrowser(browser: Parameters<BackendSessions['joinBrowser']>[1]): Promise<void> {
+    await this.decide()
+    await this.sessions.joinBrowser(this.host, browser)
   }
 
   // Where the backend runs, and whether this machine reaches its files, for the renderer.
@@ -132,14 +133,6 @@ export class AppBackend {
   // there; null where it opens them by path (this machine, WSL).
   files(): BackendFiles | null {
     return this.sessions.files(this.host)
-  }
-
-  // The proxy the built-in browser goes out through, so a page reaches what the backend's machine
-  // does (a dev server on its localhost); null where it goes out from here.
-  async browserProxy(): Promise<string | null> {
-    await this.decide()
-    const port = await this.sessions.socksPort(this.host)
-    return port === null ? null : `socks5://127.0.0.1:${port}`
   }
 
   async state(): Promise<BackendLocationState> {

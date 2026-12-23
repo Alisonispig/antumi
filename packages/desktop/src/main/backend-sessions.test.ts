@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CoreEndpoint } from '@antumi/protocol'
 import type { BackendLocation, BackendProblem, HostKey, SshStartupProgress } from '../shared/backend-location'
+import type { BrowserMachine } from './browser/browser-machine'
 import { BackendSessions, type HostSession, type StartupReports } from './backend-sessions'
 
 const endpointAt = (port: number): CoreEndpoint => ({ port, token: `t${port}`, pid: port, protocolVersion: 1, version: `1.0.${port}` })
@@ -74,6 +75,7 @@ function setup() {
   const sessions = new BackendSessions({
     local: here,
     open,
+    hostId: async (endpoint) => `id-${endpoint.port}`,
     onCoreReady: (host, endpoint) => ready.push([host, endpoint.port]),
     onSshStartup: (host, said) => progress.push([host, said])
   })
@@ -174,6 +176,26 @@ describe('several hosts at once', () => {
     expect(a.session.replaceOldDaemon).not.toHaveBeenCalled()
     expect(b.session.replaceOldDaemon).toHaveBeenCalledOnce()
     expect(here.replaceOldDaemon).not.toHaveBeenCalled()
+  })
+
+  it('lets several hosts into the browser at once, each with its own token, way out, id and files', async () => {
+    const { a, b, here, sessions } = setup()
+    a.starting.resolve(null)
+    b.starting.resolve(null)
+    await Promise.all([sessions.start(at('a')), sessions.start(at('b'))])
+    const joined = new Map<HostKey, BrowserMachine>()
+    const browser = { connect: async (machine: BrowserMachine) => { joined.set(machine.host, machine); return { port: 9, token: machine.host } } }
+    await Promise.all([sessions.joinBrowser('local', browser), sessions.joinBrowser('ssh:a', browser), sessions.joinBrowser('ssh:b', browser)])
+    expect(joined.get('local')).toMatchObject({ proxy: null, mirror: null })
+    expect(joined.get('ssh:a')?.proxy).toBe('socks5://127.0.0.1:11')
+    expect(joined.get('ssh:b')?.proxy).toBe('socks5://127.0.0.1:21')
+    expect(await joined.get('ssh:a')?.mirror?.('/f')).toBe('/a/f')
+    expect(await joined.get('ssh:b')?.mirror?.('/f')).toBe('/b/f')
+    expect(await joined.get('ssh:a')?.hostId()).toBe('id-10')
+    expect(await joined.get('ssh:b')?.hostId()).toBe('id-20')
+    expect(here.setBrowserHost).toHaveBeenCalledWith({ port: 9, token: 'local' })
+    expect(a.session.setBrowserHost).toHaveBeenCalledWith({ port: 9, token: 'ssh:a' })
+    expect(b.session.setBrowserHost).toHaveBeenCalledWith({ port: 9, token: 'ssh:b' })
   })
 
   it('keeps each server\'s startup progress', async () => {
