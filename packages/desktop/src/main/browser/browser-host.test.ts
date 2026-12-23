@@ -624,6 +624,55 @@ describe('letting go of a machine', () => {
   })
 })
 
+describe('one computer under two names', () => {
+  const alias = () => machine('ssh:b', { hostId: async () => ID_A, proxy: 'socks5://127.0.0.1:1002' })
+  const downloads = (partition: string) => sessionOf(partition).listenerCount('will-download')
+  const open = async ({ link }: Awaited<ReturnType<typeof join>>) => {
+    const { tab } = await link.request('tabs.open', {})
+    return { id: tab.id, partition: contentsOf(tab.id).session.partition }
+  }
+
+  it('keeps its sign-ins when the second takes over, with the second\'s way out', async () => {
+    const a = await join(serverA())
+    const first = await open(a)
+    await a.link.request('tabs.close', { tabId: first.id })
+    await host.disconnect('ssh:a')
+    const b = await join(alias())
+    expect((await open(b)).partition).toBe(first.partition)
+    expect(sessionOf(first.partition).setProxy).toHaveBeenLastCalledWith({ proxyRules: 'socks5://127.0.0.1:1002', proxyBypassRules: '<-loopback>' })
+    expect(downloads(first.partition)).toBe(1)
+  })
+
+  it('never has the partition moved from under an open tab, nor from one still opening', async () => {
+    const a = await join(serverA())
+    const kept = await open(a)
+    await host.disconnect('ssh:a')
+    const b = await join(alias())
+    const own = await open(b)
+    expect(own.partition).not.toBe(kept.partition)
+    expect(sessionOf(kept.partition).setProxy).toHaveBeenLastCalledWith({ proxyRules: 'socks5://127.0.0.1:1001', proxyBypassRules: '<-loopback>' })
+    // The first's last tab goes while the second has one open: that one stays where it is.
+    contentsOf(kept.id).close()
+    await vi.waitFor(() => expect(host.viewOf(kept.id)).toBeNull())
+    expect((await open(b)).partition).toBe(own.partition)
+  })
+
+  it('takes a server\'s proxy off a session that this computer has next, and lets its tabs open files', async () => {
+    rmSync(path.join(dir, 'browser-partitions.json'), { force: true })
+    await restart('ssh:a')
+    const a = await join(serverA())
+    const first = await open(a)
+    expect(first.partition).toBe(LOCAL)
+    await a.link.request('tabs.close', { tabId: first.id })
+    await host.disconnect('ssh:a')
+    const here = await join(machine('local', { hostId: async () => ID_A }))
+    const tab = await open(here)
+    expect(tab.partition).toBe(LOCAL)
+    expect(sessionOf(LOCAL).setProxy).toHaveBeenLastCalledWith({ mode: 'system' })
+    expect((await here.link.request('navigate', { tabId: tab.id, to: { url: 'file:///etc/hosts' } })).outcome).toBe('done')
+  })
+})
+
 describe('the host file', () => {
   it('carries this machine\'s token while its core is let in, beside others', async () => {
     const a = await host.connect(serverA())

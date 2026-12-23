@@ -64,11 +64,16 @@ export class BrowserPartitions {
   // reached at, else by its id (a renamed ssh alias), else a new one; whichever it is, recorded.
   async resolve(host: HostKey, hostId: () => Promise<string | null>, connected: (host: string) => boolean): Promise<string> {
     const known = this.assignments.find((each) => each.hosts.includes(host))
-    if (known && !this.inUse(known, host, connected)) return this.hold(host, known.partition)
+    const knownUser = known && this.userOf(known, host, connected)
+    if (known && !knownUser) return this.hold(host, known.partition)
     const id = known ? null : validHostId(await hostId())
     const same = id ? this.assignments.find((each) => each.hostId === id) : undefined
+    const user = knownUser ?? (same && this.userOf(same, host, connected))
+    // The same computer under its other name, let go of with tabs still open: they keep the partition,
+    // and this one has another for this run, which is not recorded, so the next finds the first.
+    if (user && !connected(user)) return this.hold(host, this.unused(machinePartition(host, null)))
     let partition: string
-    if (same && !this.inUse(same, host, connected)) {
+    if (same && !user) {
       same.hosts.push(host)
       partition = same.partition
     } else {
@@ -93,12 +98,18 @@ export class BrowserPartitions {
     await this.save()
   }
 
-  // Whether another machine has the partition in this run, or was given it earlier and is connected
+  // The other machine that has the partition in this run, or was given it earlier and is connected
   // now: it may only not have opened a tab yet.
-  private inUse(assignment: Assignment, host: HostKey, connected: (host: string) => boolean): boolean {
-    for (const [other, partition] of this.held) if (other !== host && partition === assignment.partition) return true
+  private userOf(assignment: Assignment, host: HostKey, connected: (host: string) => boolean): string | undefined {
+    for (const [other, partition] of this.held) if (other !== host && partition === assignment.partition) return other
     const at = assignment.hosts.indexOf(host)
-    return assignment.hosts.slice(0, at === -1 ? undefined : at).some((other) => connected(other))
+    return assignment.hosts.slice(0, at === -1 ? undefined : at).find((other) => connected(other))
+  }
+
+  // A machine let go of, with nothing open in its partition any more: the same computer under another
+  // name may have it now.
+  release(host: HostKey): void {
+    this.held.delete(host)
   }
 
   private hold(host: HostKey, partition: string): string {

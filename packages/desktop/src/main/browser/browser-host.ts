@@ -116,12 +116,13 @@ type MachineTabs = {
   closed: boolean
   tabs: TabRegistry
   downloads: BrowserDownloads
-  // Decided before the first tab opens and kept, so it never changes under an open one.
+  // Decided before the first tab opens and kept while the machine is connected or has a tab, so it
+  // never changes under an open one.
   partition: string | null
   deciding: Promise<string> | null
   ready: Promise<string> | null
-  // The proxy its session has now.
-  proxy: string | null
+  // What is being done in its partition that no tab shows yet.
+  busy: number
 }
 
 // The browser host, in the app: tabs are WebContentsViews, driven for the agent through Playwright
@@ -138,6 +139,9 @@ export async function startBrowserHost(slot: WindowSlot, hostFile: string, parti
   const captures = new Map<string, BrowserCapture>()
   // The session each tab is in: its machine's, or a plugin's.
   const partitionOfTab = new Map<string, string>()
+  // The proxy each session has now, for one that has had any: it goes with the session to the machine
+  // that has it next.
+  const proxies = new Map<string, string | null>()
   // By the plugin's session, which is one machine's.
   const pluginRequests = new Map<string, Set<AbortController>>()
   // Machines whose file the user is being asked about: one question at a time from each.
@@ -178,10 +182,27 @@ export async function startBrowserHost(slot: WindowSlot, hostFile: string, parti
 
   const applyProxy = async (machine: MachineTabs, partition: string) => {
     const { proxy } = machine.at
-    if (machine.proxy === proxy) return
+    if ((proxies.get(partition) ?? null) === proxy) return
     // Chromium sends loopback addresses past any proxy unless told not to.
     await session.fromPartition(partition).setProxy(proxy ? { proxyRules: proxy, proxyBypassRules: '<-loopback>' } : { mode: 'system' })
-    machine.proxy = proxy
+    proxies.set(partition, proxy)
+  }
+  // Gives up the partition of a machine let go of once nothing is open in it: the same computer under
+  // another name then finds its sign-ins there.
+  const release = (machine: MachineTabs) => {
+    if (machine.connected || machine.busy > 0 || machine.tabs.size > 0) return
+    if (machine.partition && machine.ready) session.fromPartition(machine.partition).removeListener('will-download', onDownload)
+    partitions.release(machine.at.host)
+    machine.partition = machine.deciding = machine.ready = null
+  }
+  const inPartition = async <T>(machine: MachineTabs, run: () => Promise<T>): Promise<T> => {
+    machine.busy += 1
+    try {
+      return await run()
+    } finally {
+      machine.busy -= 1
+      release(machine)
+    }
   }
   // Asked by its tabs and its plugins' sign-ins, whichever comes first, and answered once.
   const decide = (machine: MachineTabs): Promise<string> => {
@@ -357,7 +378,10 @@ export async function startBrowserHost(slot: WindowSlot, hostFile: string, parti
     return { action: 'deny' }
   }
 
-  const open = async (machine: MachineTabs, conversationId: string | null, viewport: BrowserViewport | null, userOwned = conversationId === null, within?: string): Promise<Tab> => {
+  const open = (machine: MachineTabs, conversationId: string | null, viewport: BrowserViewport | null, userOwned = conversationId === null, within?: string): Promise<Tab> =>
+    inPartition(machine, () => openTab(machine, conversationId, viewport, userOwned, within))
+
+  const openTab = async (machine: MachineTabs, conversationId: string | null, viewport: BrowserViewport | null, userOwned: boolean, within?: string): Promise<Tab> => {
     const registry = machine.tabs
     const partition = within ?? await partitionOf(machine)
     // Off the panel a tab rests as a hidden page does (see WindowSlot), its frames and timers held
@@ -437,6 +461,7 @@ export async function startBrowserHost(slot: WindowSlot, hostFile: string, parti
       await browser.close().catch(() => {})
       proxy.close()
       if (!contents.isDestroyed()) contents.close()
+      release(machine)
     }
     tab = registry.add(conversationId, page, {
       close,
@@ -596,7 +621,7 @@ export async function startBrowserHost(slot: WindowSlot, hostFile: string, parti
       partition: null,
       deciding: null,
       ready: null,
-      proxy: null
+      busy: 0
     }
     machine.at = at
     machine.connected = true
@@ -624,6 +649,7 @@ export async function startBrowserHost(slot: WindowSlot, hostFile: string, parti
       gate.cancel(host)
       await Promise.all(machine.tabs.all().map((tab) => tab.attachment.close()))
     }
+    release(machine)
     if (host === 'local') await removeHostFile()
   }
 
@@ -646,7 +672,7 @@ export async function startBrowserHost(slot: WindowSlot, hostFile: string, parti
   }
 
   server = await startHostServer({
-    'plugin.session': async ({ key, site, request }, host) => {
+    'plugin.session': ({ key, site, request }, host) => inPartition(machineOf(host), async () => {
       const machine = machineOf(host)
       const partition = pluginPartition(key, await decide(machine))
       const current = session.fromPartition(partition)
@@ -689,7 +715,7 @@ export async function startBrowserHost(slot: WindowSlot, hostFile: string, parti
         requests.delete(controller)
         if (!requests.size) pluginRequests.delete(partition)
       }
-    },
+    }),
     status: () => READY,
     'tabs.list': (_params, host) => ({ tabs: machineOf(host).tabs.list() }),
     'tabs.open': async ({ conversationId, url, viewport }, host) => {

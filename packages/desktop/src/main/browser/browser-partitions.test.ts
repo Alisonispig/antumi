@@ -86,7 +86,8 @@ describe('a machine\'s partition', () => {
 
   it('is its own for a second place giving the same id at once, for good, without the id', async () => {
     const partitions = await start()
-    const [first, second] = await Promise.all([partitions.resolve('ssh:a', says(ID), alone), partitions.resolve('ssh:copy', says(ID), alone)])
+    const both = (host: string) => host === 'ssh:a' || host === 'ssh:copy'
+    const [first, second] = await Promise.all([partitions.resolve('ssh:a', says(ID), both), partitions.resolve('ssh:copy', says(ID), both)])
     expect(first).toBe(machinePartition('ssh:a', ID))
     expect(second).toBe(machinePartition('ssh:copy', null))
     await partitions.joined('ssh:copy', says(ID))
@@ -109,6 +110,37 @@ describe('a machine\'s partition', () => {
     expect(own).not.toBe(first)
     expect(await both.resolve('ssh:a', says(ID), connected)).toBe(first)
     expect(await (await start()).resolve('ssh:copy', says(ID), alone)).toBe(own)
+  })
+})
+
+describe('one computer under two names', () => {
+  const only = (host: string) => (each: string) => each === host
+
+  it('has one partition, whichever name is connected, once the first has let go of it', async () => {
+    const partitions = await start()
+    const first = await partitions.resolve('ssh:a', says(ID), only('ssh:a'))
+    partitions.release('ssh:a')
+    expect(await partitions.resolve('ssh:b', says(ID), only('ssh:b'))).toBe(first)
+    partitions.release('ssh:b')
+    expect(await partitions.resolve('ssh:a', says(ID), only('ssh:a'))).toBe(first)
+  })
+
+  it('leaves it to the tabs the first still has open, for this run alone', async () => {
+    const partitions = await start()
+    const first = await partitions.resolve('ssh:a', says(ID), only('ssh:a'))
+    const before = await recorded()
+    const own = await partitions.resolve('ssh:b', says(ID), only('ssh:b'))
+    expect(own).not.toBe(first)
+    // Its tabs may be open in that by the time the first's are gone.
+    partitions.release('ssh:a')
+    expect(await recorded()).toEqual(before)
+    const next = await start()
+    expect(await next.resolve('ssh:b', says(ID), only('ssh:b'))).toBe(first)
+    // The same for a name already on record beside the first.
+    const again = await start()
+    await again.resolve('ssh:a', says(ID), only('ssh:a'))
+    expect(await again.resolve('ssh:b', says(ID), only('ssh:b'))).toBe(own)
+    expect(await (await start()).resolve('ssh:b', says(ID), only('ssh:b'))).toBe(first)
   })
 })
 
