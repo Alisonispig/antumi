@@ -31,6 +31,7 @@ import { onHostLeaving } from './hosts'
 import { startNotifications, startWindowNotifications } from './notifications'
 import { startDisabledAgentsMirror } from './installed-agents'
 import { startUnattendedWidenedNotice } from './unattended-widened'
+import { startHostFilters } from './host-filter'
 import { startProjectKeys } from './project-keys'
 import { startProjectColorsMirror } from './project-colors'
 import { followHostPreferences } from './host-preferences'
@@ -64,6 +65,7 @@ followDismissedPetFailures()
 
 onHostLeaving(closeAllOf)
 startHostLinks()
+startHostFilters()
 
 // Everything that is of a host starts once that host is up: at once on this machine, and on a server
 // when the connection to it is, before which there is nothing to show of it.

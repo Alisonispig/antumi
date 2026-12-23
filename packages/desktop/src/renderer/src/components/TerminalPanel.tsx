@@ -5,6 +5,7 @@ import { addQuote } from '../chat-quotes'
 import { closeTerminal, openTerminal, toggleTerminalPanel, useCore, useWindowAndCore, useTerminalCommandsSupported, type CoreState, useHostKey } from '../core-store'
 import { selectTerminal, setTerminalMaximized, useWindow, type WindowState } from '../window-store'
 import { hideThisPanel, quoteFromPanel, thisPanelKind } from '../panel-window-page'
+import { RowHostMark } from './HostMark'
 import { ProfileAvatar } from './AgentAvatar'
 import { AgentIcon, CloseIcon, MaximizeIcon, PlusIcon, QuoteIcon, RestoreIcon } from './icons'
 import { PanelWindowButton } from './PanelWindowButton'
@@ -123,6 +124,7 @@ export function TerminalPanel({ windowed = false }: { windowed?: boolean }) {
   return (
     <aside className="side-panel terminal-panel" aria-label={t('SettingsPage.terminal')} data-maximized={maximized || undefined}>
       <header className="terminal-panel-header">
+        <RowHostMark />
         <div className="terminal-tab-strip">
           <div className="terminal-tabs" role="tablist" aria-label={t('SettingsPage.terminal')}>
             {terminals.map((terminal) => (

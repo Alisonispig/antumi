@@ -374,9 +374,10 @@ export function MenuSubmenu({ label, icon, value, disabled, open, onOpen, onClos
 }
 
 // A setting turned on and off from the menu; the menu stays open, so the change shows behind it.
-export function MenuCheckboxItem({ label, checked, onSelect }: { label: string; checked: boolean; onSelect: () => void }) {
+export function MenuCheckboxItem({ label, icon, checked, disabled, onSelect }: { label: string; icon?: ReactNode; checked: boolean; disabled?: boolean; onSelect: () => void }) {
   return (
-    <button type="button" role="menuitemcheckbox" aria-checked={checked} className="menu-item" onClick={onSelect}>
+    <button type="button" role="menuitemcheckbox" aria-checked={checked} className="menu-item" disabled={disabled} onClick={onSelect}>
+      {icon && <span className="menu-item-icon">{icon}</span>}
       <span className="menu-item-title">{label}</span>
       {checked && (
         <span className="menu-check">

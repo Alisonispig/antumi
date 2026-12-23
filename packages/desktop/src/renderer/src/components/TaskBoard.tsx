@@ -8,6 +8,7 @@ import type { HostKey } from '../../../shared/backend-location'
 import { selectTask, useCore, useHostKey } from '../core-store'
 import { useHostForNew } from '../front-host'
 import { hostName, onHost, useInterruptedHosts, useOutOfReach, useSeveralHosts } from '../host-links'
+import { useShownHosts } from '../host-filter'
 import { useHostPreferences } from '../host-preferences'
 import { HostScope, useHosts, useWorkedOut, type OfHost } from '../host-scope'
 import type { CoreState } from '../host-store'
@@ -16,7 +17,7 @@ import { mergedRecords } from '../merged-hosts'
 import { useHostMarks, type RowMark } from '../host-marks'
 import { useMergedProjects, type MergedProjects, type ProjectPlace } from '../merged-projects'
 import { placesName } from '../project-names'
-import { Mark } from './HostMark'
+import { Mark, SpokenMark } from './HostMark'
 import { HostFilterPicker } from './HostFilterPicker'
 import { ItemScope } from './HostScopes'
 import { OutOfReachMenu } from './OutOfReach'
@@ -60,21 +61,21 @@ export function BoardCrumb() {
 const SORT_LABEL: Record<TaskSort, string> = localized(() => ({ recent: t('TaskBoard.byRecentActivity'), created: t('TaskBoard.byCreationTime'), title: t('TaskBoard.byTitle') }))
 
 // Kept while a task is open, so going back finds the board as it was left.
-// `host`: the one computer it is kept to; `projectHost`: the one the project picked is on.
-type HostFilter = { host: HostKey | null; projectHost: HostKey | null }
-const useBoardFilter = create<BoardFilter & HostFilter & { allDone: boolean }>(() => ({ query: '', project: null, agent: null, profile: null, host: null, projectHost: null, allDone: false }))
+// `projectHost`: the computer the project picked is on.
+const useBoardFilter = create<BoardFilter & { projectHost: HostKey | null; allDone: boolean }>(() => ({ query: '', project: null, agent: null, profile: null, projectHost: null, allDone: false }))
 
 const hostTasks = (s: CoreState) => s.tasks
 
 // The tasks of every computer.
-
 export function TaskBoard() {
   const newTaskKey = useShortcutLabel('new-task')
   const several = useSeveralHosts()
   const interrupted = useInterruptedHosts()
   const marksOf = useHostMarks()
   const flat = marksOf('none', null)
-  const each = useHosts(hostTasks)
+  const every = useHosts(hostTasks)
+  const { shown, narrowed: someHosts } = useShownHosts('boardHiddenHosts')
+  const each = useMemo(() => someHosts ? every.filter(({ host }) => shown.includes(host)) : every, [every, shown, someHosts])
   const tasks = useMemo(() => mergedRecords(each), [each])
   const drawnAt = useWorkedOut(each, [], () => Date.now())
   const filter = useBoardFilter()
@@ -84,25 +85,24 @@ export function TaskBoard() {
   const list = useMemo(() => each.flatMap(({ value }) => Object.values(value)), [each, getLanguage()])
   // A computer that is gone narrows nothing.
   const kept = (host: HostKey | null) => several && each.some((its) => its.host === host) ? host : null
-  const shownHost = kept(filter.host)
   const projectHost = filter.project === null ? null : kept(filter.projectHost)
   const projects = useMergedProjects()
   const { columns, rows, hidden } = useMemo(() => {
     const options = { abandoned, allDone: filter.allDone }
-    if (!projectHost || filter.project === null) return boardTasks(shownHost ? Object.values(each.find(({ host }) => host === shownHost)?.value ?? {}) : list, filter, sort, options)
+    if (!projectHost || filter.project === null) return boardTasks(list, filter, sort, options)
     // Each computer has it at a path of its own.
-    const its = projects.places(projectHost, filter.project).filter(({ host }) => !shownHost || host === shownHost).flatMap(({ host, project }) =>
+    const its = projects.places(projectHost, filter.project).flatMap(({ host, project }) =>
       Object.values(each.find((of) => of.host === host)?.value ?? {}).filter((task) => task.repos.some((repo) => repo.path === project)))
     return boardTasks(its, { ...filter, project: null }, sort, options)
-  }, [each, list, filter, shownHost, projectHost, projects, sort, abandoned, getLanguage()])
+  }, [each, list, filter, projectHost, projects, sort, abandoned, getLanguage()])
   const wantedHost = useHostForNew()
-  const boardHost = shownHost ?? wantedHost
+  const boardHost = shown.includes(wantedHost) ? wantedHost : shown[0] ?? wantedHost
   const newHost = useQuickAddHost(boardHost)
   const [menu, setMenu] = useState<{ id: string; at: MenuPoint } | null>(null)
   const closeMenu = useCallback(() => setMenu(null), [])
   const [renamingId, setRenamingId] = useState<string | null>(null)
   const menuTask = menu ? tasks[menu.id] : undefined
-  const narrowed = filter.query.trim() !== '' || filter.project !== null || filter.agent !== null || filter.profile != null || shownHost !== null
+  const narrowed = filter.query.trim() !== '' || filter.project !== null || filter.agent !== null || filter.profile != null || someHosts
   // The task just written down, lit for a moment where it lands.
   const [freshId, setFreshId] = useState<string | null>(null)
   const [dragId, setDragId] = useState<string | null>(null)
@@ -259,7 +259,7 @@ export function TaskBoard() {
           value={filter.query}
           onChange={(event) => useBoardFilter.setState({ query: event.target.value })}
         />
-        {several && <HostFilterPicker hosts={each.map(({ host }) => host)} value={shownHost} onChange={(host) => useBoardFilter.setState({ host, project: null, projectHost: null })} />}
+        <HostFilterPicker filter="boardHiddenHosts" onChange={() => useBoardFilter.setState({ project: null, projectHost: null })} />
         <ProjectFilter each={each} several={several} merged={projects} value={filter.project} valueHost={projectHost} />
         <AgentFilter tasks={list} agent={filter.agent} profile={filter.profile ?? null} />
         <span className="task-board-spacer" />
@@ -397,6 +397,7 @@ function Card({ mark, view, task, tasks, now, fresh, renaming, menuOpen, draggab
         <button type="button" className="task-card-title" title={task.title}>
           {task.title}
           {dependencies.length > 0 && <span className="visually-hidden">{t('TaskBoard.dependencies', { titles: dependencies.map((dependency) => dependency.title).join(t('labels.listSeparator')) })}</span>}
+          <SpokenMark mark={mark} interrupted={outOfReach !== null} />
         </button>
       )}
       {(planning || task.source || pullRequests.length > 0 || waitingOn(task, tasks) > 0 || hasBadges) && (
@@ -435,7 +436,7 @@ function Card({ mark, view, task, tasks, now, fresh, renaming, menuOpen, draggab
       <tr {...attributes}>
         <td><div className="task-card-summary">{summary}</div></td>
         <td><span className="status-pill" data-status={task.status}><StatusIcon status={task.status} decorative />{STATUS_LABEL[task.status]}</span></td>
-        <td title={projects}>{projects}<Mark mark={mark} interrupted={outOfReach !== null} /></td>
+        <td title={projects}>{mark ? <span className="task-card-place"><span className="task-card-project">{projects}</span><Mark mark={mark} interrupted={outOfReach !== null} /></span> : projects}</td>
         <td>
           {task.squadId || profile || task.agent
             ? <span className="task-card-meta" title={assignee}>{assigneeIcon}<span className="task-card-assignee">{assignee}</span></span>

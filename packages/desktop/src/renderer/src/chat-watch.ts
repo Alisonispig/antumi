@@ -13,12 +13,29 @@ const NO_ITEMS: readonly ChatItem[] = []
 // group chat member's, a delegation's) may show the same one at once. The first watches it and
 // fetches its latest page; the last to let go drops it, so none pulls it from under another, and a
 // second holder leaves the earlier pages the chat view loaded alone.
-const holders = new Map<string, { count: number }>()
+const holders = new Map<string, { count: number; letGo: () => void }>()
 export const useFailedChatWatches = create<ReadonlySet<string>>()(() => new Set())
 
+// How many keep what a chat last showed, for longer than one watch of it: a core that is back is
+// watched anew, and what the last one said stays until the new one has answered.
+const keepers = new Map<string, number>()
+
+function keepChat(id: string): () => void {
+  keepers.set(id, (keepers.get(id) ?? 0) + 1)
+  return () => {
+    const left = (keepers.get(id) ?? 1) - 1
+    if (left > 0) keepers.set(id, left)
+    else {
+      keepers.delete(id)
+      dropChat(id)
+    }
+  }
+}
+
 export function holdChat(rpc: Pick<RpcConnection, 'call' | 'features'>, id: string): () => void {
-  const held = holders.get(id) ?? { count: 0 }
+  const held = holders.get(id) ?? { count: 0, letGo: () => {} }
   holders.set(id, held)
+  if (held.count === 0) held.letGo = keepChat(id)
   held.count++
   // The page arrives for whoever holds the chat by then, which may be a later holder.
   if (held.count === 1) {
@@ -43,19 +60,21 @@ export function holdChat(rpc: Pick<RpcConnection, 'call' | 'features'>, id: stri
       failed.delete(id)
       useFailedChatWatches.setState(failed, true)
     }
-    dropChat(id)
+    held.letGo()
     void rpc.call('conversations.unwatchChat', { id }).catch(() => {})
   }
 }
 
 // Holds a chat for as long as it is on show. Beside other hosts, one out of reach keeps showing what
-// it last said, so its chat is let go of only once its core is back to hold it anew.
+// it last said, until its core is back and has answered anew.
 export function useHeldChat(host: HostKey, id: string | null): void {
   const rpc = coreOf(host)((s) => s.rpc)
   const several = useSeveralHosts()
   const last = useRef({ host, rpc })
   if (rpc || last.current.host !== host) last.current = { host, rpc }
   const holding = rpc ?? (several ? last.current.rpc : null)
+  const kept = holding ? id : null
+  useEffect(() => (kept ? keepChat(kept) : undefined), [kept])
   useEffect(() => (holding && id ? holdChat(holding, id) : undefined), [holding, id])
 }
 

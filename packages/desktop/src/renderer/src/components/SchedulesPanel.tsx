@@ -10,7 +10,7 @@ import { agentLabel } from '../labels'
 import { cancelSchedule, clearSchedules, reorderSchedules, rescheduleRun, runAction, runScheduleNow, scheduleState, TARGET_LABEL, UNATTENDED_LABEL, waitingForRunDependencies } from '../schedules'
 import { AgentIcon, ArrowDownIcon, ArrowUpIcon, ClockIcon, CloseIcon, PlayIcon } from './icons'
 import { AgentsPageHeader } from './AgentsPageHeader'
-import { Mark } from './HostMark'
+import { Mark, SpokenMark } from './HostMark'
 import { AwakeNotice, LaterHostHeading, LaterHostTools, LaterPermissions } from './LaterHosts'
 import { SchedulePicker, useSettingsLink } from './SchedulePicker'
 import { coreOf } from '../hosts'
@@ -73,7 +73,7 @@ function OpenRow({ run, mark, index, count, now, onMove }: { run: ScheduledRun; 
     <li className="schedule-row" data-interrupted={away || undefined}>
       <span className="schedule-index">{index + 1}</span>
       <span className="schedule-main">
-        <button type="button" className="schedule-title" onClick={() => openTarget(host, run)}>{run.title}</button>
+        <button type="button" className="schedule-title" onClick={() => openTarget(host, run)}>{run.title}<SpokenMark mark={mark} interrupted={away} /></button>
         <span className="schedule-meta" title={runAction(run)}><Mark mark={mark} interrupted={away} /><ScheduleAgent run={run} />{TARGET_LABEL[run.target.kind]} · {runAction(run)}</span>
       </span>
       <span className="schedule-state">{scheduleState(run, now, tasks)}</span>
@@ -110,7 +110,7 @@ function SettledRow({ run, mark, now }: { run: ScheduledRun; mark: RowMark; now:
     <li className="schedule-row" data-status={run.status} data-interrupted={away || undefined}>
       <span className="schedule-index" />
       <span className="schedule-main">
-        <button type="button" className="schedule-title" onClick={() => openTarget(host, run)}>{run.title}</button>
+        <button type="button" className="schedule-title" onClick={() => openTarget(host, run)}>{run.title}<SpokenMark mark={mark} interrupted={away} /></button>
         <span className="schedule-meta" title={runAction(run)}><Mark mark={mark} interrupted={away} /><ScheduleAgent run={run} />{TARGET_LABEL[run.target.kind]} · {runAction(run)}</span>
       </span>
       <span className="schedule-state" data-warn={run.status === 'failed' || undefined}>{scheduleState(run, now)}</span>
