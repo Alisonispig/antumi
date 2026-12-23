@@ -2,7 +2,8 @@ import { t } from './i18n'
 import { RpcError, type TranslateLanguage, type Translation } from '@antumi/protocol'
 import { create } from 'zustand'
 import { reasonText } from './labels'
-import { coreOf, hostOf } from './hosts'
+import { coreOf } from './hosts'
+import type { HostKey } from '../../shared/backend-location'
 
 // What a reply is mostly written in, by its letters: Han characters, Japanese kana, Hangul, or Latin
 // words. Code, paths and links say nothing of the language, so they are left out.
@@ -53,8 +54,8 @@ export function translationKey(conversationId: string, itemKey: string, to: Tran
   return `${conversationId}\n${itemKey}\n${to}\n${model}`
 }
 
-export async function translate(conversationId: string, key: string, text: string, to: TranslateLanguage, model: string): Promise<void> {
-  const host = hostOf(conversationId)
+// The host comes from the caller: a conversation read in a chat platform's record is in no host's list.
+export async function translate(host: HostKey, conversationId: string, key: string, text: string, to: TranslateLanguage, model: string): Promise<void> {
   const current = useTranslations.getState().results[key]
   if (current?.state === 'pending' || current?.state === 'done') return
   const set = (state: TranslationState) => useTranslations.setState((all) => ({ results: { ...all.results, [key]: state } }))
