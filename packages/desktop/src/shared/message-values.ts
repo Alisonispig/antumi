@@ -3353,19 +3353,6 @@ export interface MessageValues {
   "attention.credentialsInvalid": NoValues
   "attention.teamDeliveredForReview": NoValues
   "attention.agentFinishedThisTurn": NoValues
-  "WatchedNotifications.needsAttention": { name: unknown }
-  "WatchedNotifications.finishedAsking": { name: unknown }
-  "WatchedNotifications.finished": { name: unknown }
-  "WatchedNotifications.exited": { name: unknown; code: unknown }
-  "WatchedNotifications.unknownCode": NoValues
-  "WatchedNotifications.deliveredForReview": { name: unknown }
-  "WatchedNotifications.failure": { name: unknown; what: unknown; why: unknown }
-  "WatchedNotifications.memberFailed": NoValues
-  "WatchedNotifications.agentFailed": NoValues
-  "WatchedNotifications.modelUnavailable": NoValues
-  "WatchedNotifications.credentialsInvalid": NoValues
-  "WatchedNotifications.untitled": NoValues
-  "WatchedNotifications.clickToSwitch": NoValues
   "browserActivity.openingPage": NoValues
   "browserActivity.readingPage": NoValues
   "browserActivity.interactingWithPage": NoValues
@@ -6768,8 +6755,6 @@ export interface MessageValues {
   "SshConnection.connect": NoValues
   "SshConnection.reconnecting": NoValues
   "SshConnection.failed": NoValues
-  "SshConnection.fellBack": NoValues
-  "SshConnection.localTasks": NoValues
   "SshConnection.elapsed": { seconds: unknown }
   "BackendAutostart.label": NoValues
   "BackendAutostart.description": NoValues
@@ -6780,34 +6765,17 @@ export interface MessageValues {
   "BackendAutostart.failed": NoValues
   "BackendLocation.title": NoValues
   "BackendLocation.description": NoValues
-  "BackendLocation.choose": NoValues
-  "BackendLocation.manageServers": NoValues
-  "BackendLocation.chooseDescription": NoValues
   "BackendLocation.local": NoValues
-  "BackendLocation.localDescription": NoValues
   "BackendLocation.wsl": { distro: unknown }
   "BackendLocation.distroDefault": NoValues
   "BackendLocation.distroWsl1": NoValues
   "BackendLocation.distroMissing": NoValues
-  "BackendLocation.running": NoValues
-  "BackendLocation.fellBack": { distro: unknown }
   "BackendLocation.unlisted": NoValues
   "BackendLocation.noDistros": NoValues
   "BackendLocation.recheck": NoValues
   "BackendLocation.rechecking": NoValues
-  "BackendLocation.confirmLocal": NoValues
-  "BackendLocation.confirmWsl": { distro: unknown }
-  "BackendLocation.doNotAskAgain": NoValues
-  "BackendLocation.confirmBody": NoValues
-  "BackendLocation.confirmAction": NoValues
-  "BackendLocation.restarting": NoValues
-  "BackendLocation.switchingOverlay": NoValues
-  "BackendLocation.switchFailed": NoValues
   "BackendLocation.notYet": NoValues
-  "BackendLocation.restart": NoValues
   "BackendLocation.newerBackend": { version: unknown }
-  "BackendLocation.notice": { distro: unknown }
-  "BackendLocation.dismiss": NoValues
   "BackendLocation.problemWslUnavailable": NoValues
   "BackendLocation.problemWslUnavailableFix": NoValues
   "BackendLocation.problemWslUnknown": { distro: unknown }
@@ -6835,19 +6803,11 @@ export interface MessageValues {
   "BackendLocation.problemPtyLoadFix": NoValues
   "BackendLocation.problemStart": { distro: unknown }
   "BackendLocation.problemStartFix": { log: unknown }
-  "BackendLocation.chooseDescriptionSsh": NoValues
   "BackendLocation.ssh": { host: unknown }
-  "BackendLocation.sshOption": NoValues
-  "BackendLocation.sshOptionDescription": NoValues
   "BackendLocation.sshHost": NoValues
   "BackendLocation.sshHostDescription": NoValues
   "BackendLocation.sshHostInvalid": NoValues
-  "BackendLocation.sshConnect": NoValues
   "BackendLocation.cancel": NoValues
-  "BackendLocation.confirmSsh": { host: unknown }
-  "BackendLocation.fellBackSsh": { host: unknown }
-  "BackendLocation.noticeSsh": { host: unknown }
-  "BackendLocation.notYetSsh": NoValues
   "BackendLocation.problemSshUnavailable": NoValues
   "BackendLocation.problemSshUnavailableFix": NoValues
   "BackendLocation.problemSshHostKey": { host: unknown }
@@ -6859,28 +6819,12 @@ export interface MessageValues {
   "BackendLocation.problemSshSharedStorage": { host: unknown; filesystem: unknown }
   "BackendLocation.problemSshSharedStorageFix": NoValues
   "BackendLocation.acceptSharedStorage": NoValues
-  "BackendLocation.saveServer": NoValues
-  "BackendLocation.saveServerDescription": NoValues
   "BackendLocation.serverName": NoValues
   "BackendLocation.serverNameDescription": NoValues
-  "BackendLocation.saveServerFailed": NoValues
-  "BackendLocation.savedServer": NoValues
-  "BackendLocation.unsavedServer": NoValues
-  "BackendLocation.deleteServerLabel": { host: unknown }
-  "BackendLocation.confirmDeleteServer": { host: unknown }
-  "BackendLocation.deleteServer": NoValues
-  "BackendLocation.deleteServerFailed": NoValues
   "BackendLocation.save": NoValues
-  "BackendLocation.saveCurrentServerDescription": NoValues
-  "BackendLocation.renameServerLabel": { host: unknown }
-  "BackendLocation.renameServerFailed": NoValues
-  "BackendLocation.switchConfirmOff": NoValues
-  "BackendLocation.switchConfirmOffDescription": NoValues
-  "BackendLocation.restoreSwitchConfirm": NoValues
   "BackendLocation.allowSharedStorage": NoValues
   "BackendLocation.allowSharedStorageDescription": { host: unknown }
   "BackendLocation.confirmSharedStorage": { host: unknown }
-  "BackendLocation.confirmSharedStorageAction": NoValues
   "BackendLocation.problemOs": { host: unknown; os: unknown }
   "BackendLocation.problemArchSsh": { host: unknown; arch: unknown }
   "BackendLocation.problemLinger": { host: unknown }
@@ -6896,6 +6840,33 @@ export interface MessageValues {
   "BackendLocation.problemPtyLoadSsh": { host: unknown }
   "BackendLocation.problemStartSsh": { host: unknown }
   "BackendLocation.problemStartSshFix": { log: unknown }
+  "BackendLocation.manage": NoValues
+  "BackendLocation.requirementsWsl": NoValues
+  "BackendLocation.requirementsSsh": NoValues
+  "BackendLocation.stateOff": NoValues
+  "BackendLocation.stateStarting": NoValues
+  "BackendLocation.stateUp": NoValues
+  "BackendLocation.stateInterrupted": NoValues
+  "BackendLocation.stateFailed": NoValues
+  "BackendLocation.stateMismatch": NoValues
+  "BackendLocation.connectedCount": { up: unknown; on: unknown }
+  "BackendLocation.details": { host: unknown }
+  "BackendLocation.keepOneOn": NoValues
+  "BackendLocation.serversFull": NoValues
+  "BackendLocation.unavailable": NoValues
+  "BackendLocation.changeFailed": NoValues
+  "BackendLocation.retry": NoValues
+  "BackendLocation.see": NoValues
+  "BackendLocation.waiting": NoValues
+  "BackendLocation.noneUp": NoValues
+  "BackendLocation.addServer": NoValues
+  "BackendLocation.connect": NoValues
+  "BackendLocation.removeServer": NoValues
+  "BackendLocation.confirmRemoveServer": { host: unknown }
+  "BackendLocation.mismatchApp": NoValues
+  "BackendLocation.mismatchBackend": NoValues
+  "BackendLocation.problemStartLocal": NoValues
+  "BackendLocation.problemStartLocalFix": { log: unknown }
   "StaleDaemon.notice": { bundle: unknown }
   "StaleDaemon.noticeVersion": { version: unknown; current: unknown }
   "StaleDaemon.noticeUnknown": NoValues

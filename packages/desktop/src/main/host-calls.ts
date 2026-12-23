@@ -12,15 +12,15 @@ import type { InstalledApp } from './open-with'
 import { putWebFiles } from './web-files'
 
 // What a window asks of one host's backend and its files. It names the host first, and one the app is
-// not on is refused before anything is read or opened: a path is only ever tried on the machine it is
+// not connected to is refused before anything is read or opened: a path is only ever tried on the machine it is
 // of. Each is behind an IPC channel of its own (index.ts).
 
-// Which hosts the app is on (AppBackend), and their sessions.
+// Which hosts the app is connected to (AppBackend), and their sessions.
 export type Hosts = {
   readonly sessions: BackendSessions
-  // The host a window named, or null where the app is not on it.
+  // The host a window named, or null where the app is not connected to it.
   connected(host: unknown): HostKey | null
-  // The same, once it is known which hosts the app is on.
+  // The same, once that host is no longer on its way.
   settled(host: unknown): Promise<HostKey | null>
 }
 

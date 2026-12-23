@@ -13,7 +13,7 @@ import { Preferences } from './preferences'
 // HostPreferences instead.
 const THIS_COMPUTERS = [
   'archivedConversationSort', 'archivedConversationsOpen', 'autoTranslate', 'backdropBlur', 'backdropFit', 'backdropGlassBlur', 'backdropMode',
-  'backdropOpacity', 'backdropPreset', 'backdropScope', 'backdropSurfaceOpacity', 'backendSwitchConfirm', 'browserCaptureStyles',
+  'backdropOpacity', 'backdropPreset', 'backdropScope', 'backdropSurfaceOpacity', 'browserCaptureStyles',
   'browserHistoryAgents', 'changedFilesView', 'chatCjkFontFamily', 'chatFont', 'chatFontFamily', 'chatFontSize', 'chatLineHeight',
   'chatParagraphSpacing', 'chatWidth', 'codeCjkFontFamily', 'codeFontFamily', 'colorPrompt', 'conversationDensity', 'conversationGroup',
   'conversationKinds', 'conversationListWidth', 'conversationSort', 'diffLayout', 'discussionSideBySide', 'fileTreeWidth', 'foldTurns',

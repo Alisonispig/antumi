@@ -20,7 +20,6 @@ const session = (over: Partial<HostSession> = {}): HostSession => ({
   dialogStart: () => undefined,
   files: () => null,
   socksPort: async () => null,
-  coreVersion: () => null,
   ...over
 })
 

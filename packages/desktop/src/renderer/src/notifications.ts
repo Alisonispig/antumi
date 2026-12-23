@@ -6,9 +6,7 @@ import { openConversationTarget, selectTask, setInboxOpen, type CoreState } from
 import { openUsageCard, setInboxTab, setInspectorOpen, setRoutinesOpen, setSettingsOpen, setTaskInspectorTab } from './window-store'
 import { pluginNotice } from './plugin-notification'
 import { prNoticesBetween } from './pr-notices'
-import { canNotify, canShowDesktopPet, canShowIsland, canShowRequestPopup, notify, onNotificationClick, onWatchedNotificationClick, setBackendLocation, setBadge, setRequestPopupMode, takePendingOpen, tellRequestPopupAttention, wantRequestPopup } from './desktop-bridge'
-import { useBackendLocation } from './backend-location-state'
-import { confirmSwitch } from './components/BackendLocationSettings'
+import { canNotify, canShowDesktopPet, canShowIsland, canShowRequestPopup, notify, onNotificationClick, setBadge, setRequestPopupMode, tellRequestPopupAttention, wantRequestPopup } from './desktop-bridge'
 import { inboxNoticesBetween } from './inbox-news'
 import { currentInstalledAgents } from './installed-agents'
 import { setHostPreference, useHostPreferences } from './host-preferences'
@@ -29,11 +27,10 @@ import type { HostKey } from '../../shared/backend-location'
 // outside React, so a change is told of once however many views show it.
 export function startNotifications(host: HostKey): void {
   startRequestPopup(host)
-  // Where a notification click leads. A notification from a backend this window was not on hands
-  // its target over when the window gets there, so the same opening serves both.
+  // Where a notification click leads.
   const openTarget = (target: Notice['target']): void => {
     if (target.kind === 'none') return
-    // A task from a backend the window was not on may have gone by the time it gets there.
+    // A task may have gone since.
     if (target.kind === 'task' && !coreOf(host).getState().tasks[target.id]) return
     if (target.kind === 'task') selectTask(target.id)
     else if (target.kind === 'pullRequest') { selectTask(target.taskId); setInspectorOpen(true); setTaskInspectorTab('pullRequest') }
@@ -45,13 +42,6 @@ export function startNotifications(host: HostKey): void {
       setInboxTab(host, target.key)
     } else setRoutinesOpen(true, 'routines')
   }
-  // The switch already restarted the app; the target is waiting in main once core answers.
-  let pendingTaken = false
-  coreOf(host).subscribe((next) => {
-    if (pendingTaken || next.connection !== 'connected') return
-    pendingTaken = true
-    void takePendingOpen().then((target) => { if (target) openTarget(target) })
-  })
   if (!canNotify()) return
   const tell = (notice: Notice) => notify(host, notice)
   const toldTurns = new Set<string>()
@@ -131,14 +121,6 @@ export function startNotifications(host: HostKey): void {
     prev = next
   })
   onNotificationClick((clicked, target) => { if (clicked === host) openTarget(target) })
-  // A notification from the backend left behind: bring the window there only once the user agrees,
-  // as a switch from the picker does. The target rides the restart that follows.
-  onWatchedNotificationClick(({ location, target }) => {
-    void (async () => {
-      if (!await confirmSwitch(location, useBackendLocation.getState().state ?? undefined)) return
-      await setBackendLocation(location, target)
-    })()
-  })
 }
 
 // The quota advice already told of, kept across restarts so a relaunch does not tell it again.

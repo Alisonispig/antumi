@@ -27,20 +27,22 @@ import { Splash } from '../ui/Splash';
 // backend's routes go over the page's own origin, so the settings pages work unchanged from the
 // desktop's IPC bridge (desktop-bridge.ts).
 // The page names a host in each call about a backend (ConnectedHost in backend-location.ts); there is
-// one here, up by the time the page loads, so the calls below leave the name aside.
+// one connected here, up by the time the page loads, so the calls about it leave the name aside.
 const BOOTSTRAP = `const askJson = (path, init) => fetch(path, init).then((response) => (response.ok ? response.json() : null));
-const connectedHost = (access) => {
-  const server = access === null ? null : access.where;
-  return {
-    key: server === null ? 'local' : 'ssh:' + server.host,
-    location: server === null ? { kind: 'local' } : { kind: 'ssh', host: server.host },
-    name: null, access: access, state: 'up', problem: null
-  };
-};
+const change = (path, asked) => askJson(path, {
+  method: 'POST',
+  headers: { 'content-type': 'application/json' },
+  body: JSON.stringify(asked)
+});
 window.antumi = {
   platform: 'ohos',
   appVersion: () => Promise.resolve(native.appVersion()),
-  hosts: () => askJson('/antumi/backend-access').then((access) => [connectedHost(access)]),
+  hosts: () => askJson('/antumi/hosts'),
+  hostPlaces: () => askJson('/antumi/host-places'),
+  setHostOn: (host, on) => change('/antumi/host-on', { host: host, on: on }),
+  addServer: (server) => change('/antumi/server-add', server),
+  editServer: (edit) => change('/antumi/server-edit', edit),
+  removeServer: (host) => change('/antumi/server-remove', host),
   getCoreEndpoint: () => native.getCoreEndpoint(),
   pickFolder: (host, p, t) => Promise.resolve(native.pickFolder(p, t)),
   setTheme: (t) => Promise.resolve(native.setTheme(t)),
@@ -49,18 +51,7 @@ window.antumi = {
   browserShow: (id) => Promise.resolve(native.browserShow(id === null || id === undefined ? '' : id)),
   browserBounds: (rect) => Promise.resolve(native.browserBounds(JSON.stringify(rect))),
   browserOccluded: (flag) => Promise.resolve(native.browserOccluded(flag)),
-  backendAccess: () => askJson('/antumi/backend-access'),
-  backendLocation: () => askJson('/antumi/backend-location'),
-  setBackendLocation: (location) => fetch('/antumi/backend-location', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(location)
-  }).then((response) => (response.ok ? response.json() : null)).then((done) => done === true),
-  setBackendServerSaved: (request) => askJson('/antumi/backend-servers', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(request)
-  })
+  backendAccess: () => askJson('/antumi/backend-access')
 }`;
 
 const LAUNCHER_COMMAND = `sh ~/.antumi/bin/${LAUNCHER_NAME}`;

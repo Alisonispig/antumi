@@ -14,9 +14,3 @@ it('refuses one of a host the app is not on', () => {
   for (const host of ['ssh:b', '', null, undefined, {}]) expect(readNotice(host, { ...said, target }, connected)).toBeNull()
   expect(readNotice('local', { title: 1 }, connected)).toBeNull()
 })
-
-it('keeps the backend left behind by its place, on no host', () => {
-  const watched = { kind: 'ssh', host: 'b' }
-  expect(readNotice(null, { ...said, target, watched }, connected)).toEqual({ ...said, click: { location: watched, target } })
-  expect(readNotice(null, { ...said, target: { kind: 'inbox', key: 'k' }, watched }, connected)).toEqual({ ...said, click: null })
-})

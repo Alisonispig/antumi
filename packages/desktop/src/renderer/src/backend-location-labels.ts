@@ -1,16 +1,29 @@
-import type { BackendLocationState } from '../../shared/backend-location'
+import type { ConnectedHost, HostKey } from '../../shared/backend-location'
+import { useBackendLocation } from './backend-location-state'
 import { t } from './i18n'
 
-// The name the user gave a kept server, in place of its ssh destination.
-export function serverName(state: BackendLocationState, host: string): string | undefined {
-  return state.servers?.find((server) => server.host === host)?.name || undefined
+// What a host is called: the name the user gave it, else its place.
+export function hostLabel(host: Pick<ConnectedHost, 'name' | 'location'>): string {
+  if (host.name) return host.name
+  switch (host.location.kind) {
+    case 'local': return t('BackendLocation.local')
+    case 'wsl': return t('BackendLocation.wsl', { distro: host.location.distro })
+    case 'ssh': return t('BackendLocation.ssh', { host: host.location.host })
+  }
 }
 
-export function serverLabel(state: BackendLocationState, host: string): string {
-  return serverName(state, host) ?? t('BackendLocation.ssh', { host })
+export function useHostOf(key: HostKey): ConnectedHost | null {
+  return useBackendLocation(({ hosts }) => hosts.find((host) => host.key === key) ?? null)
 }
 
-// For a sentence that already calls it a server: the name, or the ssh destination.
-export function serverNameOrHost(state: BackendLocationState, host: string): string {
-  return serverName(state, host) ?? host
+// How a host fares, in a word or two; one that cannot talk to this app says that before anything else.
+export function hostStatus(host: ConnectedHost): string {
+  if (host.mismatch && (host.state === 'up' || host.state === 'interrupted')) return t('BackendLocation.stateMismatch')
+  switch (host.state) {
+    case 'off': return t('BackendLocation.stateOff')
+    case 'starting': return t('BackendLocation.stateStarting')
+    case 'up': return t('BackendLocation.stateUp')
+    case 'interrupted': return t('BackendLocation.stateInterrupted')
+    case 'failed': return t('BackendLocation.stateFailed')
+  }
 }

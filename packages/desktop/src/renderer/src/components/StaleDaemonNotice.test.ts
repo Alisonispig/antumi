@@ -25,18 +25,18 @@ const leftover = {
   blockers: [{ sessionId: 'cursor-1', agent: 'cursor' as const }]
 }
 
-beforeEach(() => useStaleDaemon.setState({ state: null }))
+beforeEach(() => useStaleDaemon.setState({ builds: [] }))
 afterEach(() => setLocale('zh-CN'))
 
 describe('stale daemon notice', () => {
   it('shows nothing while the running daemon is this build', () => {
     expect(renderToStaticMarkup(createElement(StaleDaemonNotice))).toBe('')
-    useStaleDaemon.setState({ state: { ...leftover, stale: false } })
+    useStaleDaemon.setState({ builds: [{ host: 'local', state: { ...leftover, stale: false } }] })
     expect(renderToStaticMarkup(createElement(StaleDaemonNotice))).toBe('')
   })
 
   it('names the leftover bundle and offers to stop the sessions that keep it', () => {
-    useStaleDaemon.setState({ state: leftover })
+    useStaleDaemon.setState({ builds: [{ host: 'local', state: leftover }] })
     const html = renderToStaticMarkup(createElement(StaleDaemonNotice))
     expect(html).toContain('Antumi.codex-backup-20261214-185559.app')
     expect(html).toContain('立即替换')
@@ -45,7 +45,7 @@ describe('stale daemon notice', () => {
   })
 
   it('says an idle leftover is replaced once nothing is running', () => {
-    useStaleDaemon.setState({ state: { ...leftover, busy: false, blockers: [] } })
+    useStaleDaemon.setState({ builds: [{ host: 'local', state: { ...leftover, busy: false, blockers: [] } }] })
     expect(renderToStaticMarkup(createElement(StaleDaemonNotice))).toContain('它会换成当前这份')
   })
 })

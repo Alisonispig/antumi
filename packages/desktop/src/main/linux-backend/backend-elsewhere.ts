@@ -44,7 +44,6 @@ export interface BackendElsewhere {
   // The proxy port here whose connections are made from there, for the built-in browser; null
   // where this machine reaches the backend's network itself.
   socksPort(): Promise<number | null>
-  coreVersion(): string | null
 }
 
 // What the renderer is told: where the backend runs, and whether this machine reaches its files.

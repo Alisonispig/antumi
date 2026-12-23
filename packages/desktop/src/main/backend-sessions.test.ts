@@ -25,8 +25,7 @@ const local = () => ({
   fromBackendPath: (path: string) => path,
   dialogStart: () => undefined,
   files: () => null,
-  socksPort: async () => null,
-  coreVersion: () => null
+  socksPort: async () => null
 }) satisfies HostSession
 
 // A server whose start the test settles, and whose every answer names it.
@@ -51,8 +50,7 @@ function server(name: string, port: number) {
     fromBackendPath: (path: string) => `/mnt/${name}${path}`,
     dialogStart: () => `/home/${name}`,
     files: () => files,
-    socksPort: async () => port + 1,
-    coreVersion: () => `1.0.${port}`
+    socksPort: async () => port + 1
   } satisfies HostSession
   return { session, starting }
 }
@@ -118,7 +116,7 @@ describe('several hosts at once', () => {
     expect(await sessions.files('ssh:b')?.read('/x', 1)).toMatchObject({ real: 'b:/x' })
     expect(sessions.files('local')).toBeNull()
     expect([await sessions.socksPort('ssh:a'), await sessions.socksPort('ssh:b'), await sessions.socksPort('local')]).toEqual([11, 21, null])
-    expect([sessions.coreVersion('ssh:a'), sessions.coreVersion('ssh:b')]).toEqual(['1.0.10', '1.0.20'])
+    expect([sessions.core('ssh:a')?.version, sessions.core('ssh:b')?.version]).toEqual(['1.0.10', '1.0.20'])
     expect(sessions.access('ssh:a')).toEqual({ where: { kind: 'ssh', host: 'a' }, filesHere: false })
     expect(sessions.access('local')).toEqual({ where: null, filesHere: true })
   })
@@ -145,7 +143,8 @@ describe('several hosts at once', () => {
     const other = sessions.start(at('b'))
     a.starting.reject(new Error('gone'))
     b.starting.resolve(null)
-    await expect(failing).rejects.toThrow('gone')
+    expect(await failing).toEqual({ kind: 'start', detail: 'Error: gone' })
+    expect(sessions.state('ssh:a')).toBe('failed')
     expect(await other).toBeNull()
     expect(await sessions.endpoint('ssh:a')).toBeNull()
     expect((await sessions.endpoint('ssh:b'))?.port).toBe(20)
@@ -210,17 +209,17 @@ describe('several hosts at once', () => {
     a.starting.resolve(unreachable)
     b.starting.resolve(null)
     await sessions.start(at('b'))
-    expect(sessions.sshStartup('ssh:a')).toMatchObject({ host: 'a', failure: { problem: unreachable, fellBack: true } })
+    expect(sessions.sshStartup('ssh:a')).toMatchObject({ host: 'a', failure: { problem: unreachable } })
     // Telling of core is not yet a window connecting; asking for the endpoint is.
     expect(sessions.sshStartup('ssh:b')?.steps.map(({ stage }) => stage)).toEqual(['probe', 'tunnel'])
     await sessions.endpoint('ssh:b')
     expect(sessions.sshStartup('ssh:b')).toMatchObject({ host: 'b', failure: null })
     expect(sessions.sshStartup('ssh:b')?.steps.map(({ stage }) => stage)).toEqual(['probe', 'tunnel', 'connect'])
     expect(progress.map(([host]) => host)).toEqual(['ssh:a', 'ssh:b', 'ssh:b', 'ssh:a', 'ssh:b'])
-    // One that ran and went away did not fall back to anything.
-    reportsOf('b').problem({ kind: 'ssh-unreachable', detail: 'no route' })
-    expect(sessions.sshStartup('ssh:b')?.failure?.fellBack).toBe(false)
     expect(sessions.sshStartups().map(({ host, progress: said }) => [host, said.host])).toEqual([['ssh:a', 'a'], ['ssh:b', 'b']])
+    // One let go of has nothing left to say.
+    sessions.stop('ssh:a')
+    expect(sessions.sshStartups().map(({ host }) => host)).toEqual(['ssh:b'])
   })
 })
 
@@ -239,12 +238,23 @@ describe('one host', () => {
     expect(open).toHaveBeenCalledOnce()
   })
 
-  it('has no problem and no connection where this app cannot run a backend there', async () => {
+  it('fails where this app carries no backend for it', async () => {
     const { ready, sessions } = setup()
-    expect(await sessions.start({ kind: 'wsl', distro: 'Ubuntu' })).toBeNull()
+    expect(await sessions.start({ kind: 'wsl', distro: 'Ubuntu' })).toMatchObject({ kind: 'install' })
+    expect(sessions.state('wsl:Ubuntu')).toBe('failed')
     expect(sessions.connected('wsl:Ubuntu')).toBe(false)
     expect(sessions.access('wsl:Ubuntu')).toBeNull()
     expect(ready).toEqual([])
+  })
+
+  it('is out of reach, not starting for ever, when its tunnel is down from the first', async () => {
+    const { a, sessions } = setup()
+    a.session.endpoint.mockResolvedValueOnce(null)
+    a.starting.resolve(null)
+    await sessions.start(at('a'))
+    expect(sessions.state('ssh:a')).toBe('interrupted')
+    await sessions.endpoint('ssh:a')
+    expect(sessions.state('ssh:a')).toBe('up')
   })
 
   it('installs nothing when stopped before its session opened, and opens anew when started again', async () => {
@@ -262,12 +272,15 @@ describe('one host', () => {
 })
 
 describe('this machine', () => {
-  it('answers before it is started, and still does after a stop', async () => {
+  it('answers before it is started, and not once let go of', async () => {
     const { here, sessions } = setup()
     expect(sessions.connected('local')).toBe(true)
     expect((await sessions.endpoint('local'))?.port).toBe(1)
     expect(here.start).not.toHaveBeenCalled()
     sessions.stop('local')
+    expect(sessions.connected('local')).toBe(false)
+    expect(await sessions.endpoint('local')).toBeNull()
+    await sessions.start({ kind: 'local' })
     expect((await sessions.endpoint('local'))?.port).toBe(1)
   })
 

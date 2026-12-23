@@ -27,8 +27,8 @@ export class SshStartup {
     if (progress?.steps.at(-1)?.stage === 'tunnel') this.stage(progress.host, 'connect')
   }
 
-  failed(problem: SshBackendProblem, fellBack: boolean): void {
-    if (this.current) this.set({ ...this.current, failure: { problem, at: Date.now(), fellBack } })
+  failed(problem: SshBackendProblem): void {
+    if (this.current) this.set({ ...this.current, failure: { problem, at: Date.now() } })
   }
 
   tunnelError(detail: string | null): void {

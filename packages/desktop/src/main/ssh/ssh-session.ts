@@ -23,11 +23,12 @@ export type SshSessionOptions = {
   report?: (stage: SshStartupStage) => void
   reportProblem?: (problem: SshBackendProblem) => void
   reportTunnelError?: (detail: string | null) => void
+  reportLink?: (up: boolean) => void
 }
 
 export type SshSessionParts = BackendSessionParts<SshSessionOptions, SshBackendPlace, SshBackendProblem>
 
-function realParts({ host, reportTunnelError }: SshSessionOptions): SshSessionParts {
+function realParts({ host, reportTunnelError, reportLink }: SshSessionOptions): SshSessionParts {
   return {
     async ensure(options) {
       const result = await ensureSshBackend(options).catch((error: unknown) => ({
@@ -38,7 +39,7 @@ function realParts({ host, reportTunnelError }: SshSessionOptions): SshSessionPa
     },
     coreEndpoint: (place) => sshCoreEndpoint(host, place),
     replaceDaemon: (place, version) => replaceOldSshDaemon(host, place, version),
-    link: (place, log) => new BackendLink(sshTarget(host, place.destination), place, { label: 'ssh', connects: true, ...(log ? { log } : {}), ...(reportTunnelError ? { onError: reportTunnelError } : {}) }),
+    link: (place, log) => new BackendLink(sshTarget(host, place.destination), place, { label: 'ssh', connects: true, ...(log ? { log } : {}), ...(reportTunnelError ? { onError: reportTunnelError } : {}), ...(reportLink ? { onLink: reportLink } : {}) }),
     now: () => Date.now()
   }
 }
