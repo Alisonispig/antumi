@@ -8582,6 +8582,7 @@
     "chooseExportedBookmarks": "Escolha favoritos exportados",
     "bookmarksPage": "Página de favoritos",
     "serverFolderCannotOpen": "Uma pasta no servidor não pode ser aberta neste computador",
+    "serverFileOtherType": "{file} é um link para um arquivo de outro tipo ({real}). Abra esse arquivo pelo próprio caminho.",
     "serverFileTooLarge": "O arquivo tem mais de 100 MB, é muito grande para ser aberto no servidor",
     "cannotOpenFile": "Não é possível abrir o arquivo: {file}",
     "fileCannotBeOpened": "Este arquivo não pode ser aberto",

@@ -7887,6 +7887,7 @@ export interface MessageValues {
   "Native.chooseExportedBookmarks": NoValues
   "Native.bookmarksPage": NoValues
   "Native.serverFolderCannotOpen": NoValues
+  "Native.serverFileOtherType": { file: unknown; real: unknown }
   "Native.serverFileTooLarge": NoValues
   "Native.cannotOpenFile": { file: unknown }
   "Native.fileCannotBeOpened": NoValues

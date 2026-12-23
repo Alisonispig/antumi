@@ -8582,6 +8582,7 @@
     "chooseExportedBookmarks": "Choose exported bookmarks",
     "bookmarksPage": "Bookmarks page",
     "serverFolderCannotOpen": "A folder on the server cannot be opened on this computer",
+    "serverFileOtherType": "{file} is a link to a file of another type ({real}). Open that file by its own path instead.",
     "serverFileTooLarge": "The file is over 100 MB, too large to open from the server",
     "cannotOpenFile": "Cannot open file: {file}",
     "fileCannotBeOpened": "This file cannot be opened",

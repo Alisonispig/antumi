@@ -8582,6 +8582,7 @@
     "chooseExportedBookmarks": "选择导出的收藏文件",
     "bookmarksPage": "收藏网页文件",
     "serverFolderCannotOpen": "服务器上的文件夹不能在这台电脑上打开",
+    "serverFileOtherType": "{file} 是一个链接，指向另一种类型的文件（{real}）。请直接打开那个文件。",
     "serverFileTooLarge": "文件超过 100 MB，不能从服务器上打开",
     "cannotOpenFile": "无法打开文件：{file}",
     "fileCannotBeOpened": "不支持打开此文件",
