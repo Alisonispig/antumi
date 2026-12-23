@@ -13,6 +13,7 @@ import { currentInstalledAgents } from './installed-agents'
 import { agentLabel } from './labels'
 import { providerFor } from './model-provider-choice'
 import { recentProjectChoices } from './project-choices'
+import type { TextSelection } from './field-selection'
 
 // A form for something new set to another host: what was chosen in it is looked up there, by what it
 // is called rather than by what the first host numbers it, and what was attached is put there too.
@@ -104,6 +105,7 @@ export type MovedPicks = {
   left: readonly string[]
   // Where the draft is kept, for one that is not the page's own.
   slot?: string
+  selection?: TextSelection
 }
 
 // A task being written, set to another host: what is not told by the draft itself. The hints are of
@@ -117,6 +119,8 @@ export type MovedTask = {
   executor: string | null
   providerWas: string | null
   dependencies: boolean
+  // In the field last written in.
+  selection?: TextSelection & { field: 'title' | 'details' }
 }
 
 export type Executor = { agent: AgentKind | null; squadId: string | null; profileId: string | null }
@@ -186,6 +190,7 @@ export type MovedDiscussion = {
   changed: Readonly<Record<string, string>>
   projects: string | null
   attachments: { images: readonly ChatImage[]; files: readonly DiscussionTextFile[]; held: ReadonlyMap<string, File> }
+  selection?: TextSelection
 }
 
 // --- What was written and attached ---

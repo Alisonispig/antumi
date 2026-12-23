@@ -661,6 +661,7 @@ export function ConversationDraft() {
       // A saved agent brings its own model; only what was picked over it is looked for there.
       const chosenHere = profile && to.profile ? pickKey ? picks[pickKey] : undefined : { model: modelId ?? undefined, effort: effort ?? undefined, serviceTier: serviceTier ?? undefined }
       const sameAgent = to.agent === agent
+      const selected = mentionMenu.inputProps.input.current?.state.selection.main
       useWindow.setState({
         conversationDraftHost: next, conversationDraftProjects: null, conversationDraftFrom: null, draftProfileId: to.profile?.id ?? null,
         conversationDraftCarry: {
@@ -670,7 +671,7 @@ export function ConversationDraft() {
             projects: projects.missing.length > 0 ? projectNames(host, projects.missing) : null,
             route: { was: routeText, agent, changed: to.changed, model: sameAgent ? chosenHere?.model ?? null : null, effort: sameAgent ? chosenHere?.effort ?? null : null, tier: sameAgent ? chosenHere?.serviceTier ?? null : null, account: sameAgent && pickedAccount !== null && to.provider === null },
             mode: profile && to.profile ? (agent && modes[agent]) ?? null : mode,
-            rules: codingRulesSelection.disabled ? 'off' : codingRulesSelection.ruleIds !== null ? 'picked' : null, worktree, branch: startBranch, left: text.left, ...(own !== null ? { slot: own } : {})
+            rules: codingRulesSelection.disabled ? 'off' : codingRulesSelection.ruleIds !== null ? 'picked' : null, worktree, branch: startBranch, left: text.left, ...(own !== null ? { slot: own } : {}), ...(selected ? { selection: { anchor: selected.anchor, head: selected.head } } : {})
           }
         }
       })
@@ -841,6 +842,7 @@ export function ConversationDraft() {
                 {...commandMenu.inputProps}
                 {...mentionMenu.inputProps}
                 autoFocus
+                selection={moved?.selection}
                 readOnly={busy}
                 aria-label={t('ConversationDraft.firstMessage')}
                 placeholder={helpDraft ? t('ProductHelp.placeholder') : !agent ? t('ConversationDraft.chooseAnAgentBelowFirst') : issue ? t('ConversationDraft.additionalInstructionsOptionalEnterToInvestigate', { send: sendHint }) : t('ConversationDraft.sendTheFirstMessageToEnterToSend', { value1: profile?.name ?? agentLabel(agent), send: sendHint })}

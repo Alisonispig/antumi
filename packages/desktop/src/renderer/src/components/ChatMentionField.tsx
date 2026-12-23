@@ -11,6 +11,7 @@ import { t } from '../i18n'
 import { CloseIcon } from './icons'
 import { HostScope, useHostKey } from '../host-scope'
 import type { HostKey } from '../../../shared/backend-location'
+import { within, type TextSelection } from '../field-selection'
 
 const EMPTY: MentionedText = { text: '', mentions: [] }
 // How many of the texts the input held are kept with their mentions, for undo to find again.
@@ -115,10 +116,12 @@ type Props = Omit<HTMLAttributes<HTMLDivElement>, 'onChange' | 'onInput' | 'onSe
   placeholder?: string
   readOnly?: boolean
   autoFocus?: boolean
+  // What it opens with selected, instead of the caret at the start.
+  selection?: TextSelection
 }
 
 // Atomic widgets keep structured references together as the surrounding text is edited.
-export function MentionField({ value, setValue, input, onSelectionChange, placeholder: hint = '', readOnly = false, autoFocus, onKeyDownCapture, ...props }: Props) {
+export function MentionField({ value, setValue, input, onSelectionChange, placeholder: hint = '', readOnly = false, autoFocus, selection, onKeyDownCapture, ...props }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const open = useOpenReference()
   const handlers = useRef({ setValue, onSelectionChange, open })
@@ -186,7 +189,7 @@ export function MentionField({ value, setValue, input, onSelectionChange, placeh
       })
     })
     input.current = view
-    view.dispatch({ effects: setMentions.of(initial.current.mentions), annotations: external.of(true) })
+    view.dispatch({ effects: setMentions.of(initial.current.mentions), annotations: external.of(true), ...(selection ? { selection: within(selection, view.state.doc.length) } : {}) })
     if (autoFocus) view.focus()
     return () => { input.current = null; view.destroy() }
   }, [input])

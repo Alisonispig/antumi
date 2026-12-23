@@ -1,3 +1,4 @@
+import { selectAgain, selectionOf, type TextSelection } from '../field-selection'
 import { SupportActions } from './ContactAuthor'
 import { ProviderPicker } from './ProviderPicker'
 import { useHostPreferences } from '../host-preferences'
@@ -51,6 +52,8 @@ export function NewTaskDialog() {
   const dialog = useRef<HTMLDialogElement>(null)
   const titleInput = useRef<HTMLInputElement>(null)
   const imageInput = useRef<HTMLInputElement>(null)
+  // Selected in the details while they are what was last written in; null for the title.
+  const inDetails = useRef<TextSelection | null>(null)
   const ids = useId()
   // Opened on a task already begun (the board's quick add), it goes on from there.
   const [draft] = useState(() => useWindow.getState().newTaskDraft)
@@ -115,7 +118,9 @@ export function NewTaskDialog() {
     }
     // showModal focuses the first focusable element (the close button); React's
     // autoFocus never sets the attribute it would honor instead.
-    titleInput.current?.focus()
+    if (moved?.selection?.field === 'details') element?.querySelector<HTMLElement>('.new-task-details .cm-content')?.focus()
+    else titleInput.current?.focus()
+    if (moved?.selection?.field === 'title') selectAgain(titleInput.current, moved.selection)
     dismissError()
     return () => element?.close()
   }, [])
@@ -134,6 +139,7 @@ export function NewTaskDialog() {
       const to = executorThere(host, next, { agent, squadId, profileId }, defaultAgent(next, there.tasks, there.conversations))
       const route = routeThere(host, next, { agent: to.agent, profile: null, provider: agent === to.agent ? providerId : null }, () => false, null)
       const providerShown = providersSupported && agent && !squadId && !profileId && agent === to.agent
+      const inTitle = inDetails.current ? undefined : selectionOf(titleInput.current)
       openNewTask(next, {
         title, details, repos: projects.paths, agent: to.agent, squadId: to.squadId, profileId: to.profileId,
         moved: {
@@ -141,7 +147,8 @@ export function NewTaskDialog() {
           projects: projects.missing.length > 0 ? projectNames(host, projects.missing) : null,
           executor: to.was,
           providerWas: providerShown && route.changed ? coreOf(host).getState().modelProviders.find(({ id }) => id === providerId)?.name ?? '' : null,
-          dependencies: dependsOn.length > 0
+          dependencies: dependsOn.length > 0,
+          ...(inDetails.current ? { selection: { field: 'details', ...inDetails.current } } : inTitle ? { selection: { field: 'title', ...inTitle } } : {})
         }
       })
     } catch (failure) {
@@ -261,6 +268,7 @@ export function NewTaskDialog() {
             className="new-task-title"
             aria-label={t('NewTaskDialog.taskTitle')}
             value={title}
+            onFocus={() => { inDetails.current = null }}
             onChange={(e) => setTitle(e.target.value)}
             onKeyDown={(e) => {
               // ⌘↵ is handled by the dialog; composing Enter only commits the IME input.
@@ -278,6 +286,8 @@ export function NewTaskDialog() {
             value={details}
             onChange={setDetails}
             onSubmit={() => void submit()}
+            selection={moved?.selection?.field === 'details' ? moved.selection : undefined}
+            onSelection={(selection) => { inDetails.current = selection }}
             label={t('NewTaskDialog.taskDetails')}
             hint={t('NewTaskDialog.addDetailsMarkdownSupported')}
           />
