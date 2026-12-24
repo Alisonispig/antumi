@@ -2,7 +2,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import { createRpcClient, RpcRequest, type PluginInfo, type PluginInspection, type RpcConnection } from '@antumi/protocol'
-import { PluginReview, updateAfterReview } from './PluginAccessConfirm'
+import { KeptDataChoice, PluginReview, updateAfterReview } from './PluginAccessConfirm'
 
 vi.hoisted(() => {
   const matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} })
@@ -65,5 +65,14 @@ describe('updateAfterReview', () => {
     })
     await expect(updateAfterReview(rpc, info('0.3.0', '0.4.0'))).rejects.toMatchObject({ reason: 'plugin-package-changed' })
     expect(sent.map((call) => call.method)).toEqual(['plugins.update', 'plugins.list'])
+  })
+})
+
+describe('data another plugin left under the id', () => {
+  it('is used or deleted only as the user picks: neither to begin with, and one required', () => {
+    const shown = renderToStaticMarkup(createElement(KeptDataChoice, { onPick: () => {} }))
+    expect(shown.match(/type="radio"/g)).toHaveLength(2)
+    expect(shown.match(/required=""/g)).toHaveLength(2)
+    expect(shown).not.toContain('checked')
   })
 })
