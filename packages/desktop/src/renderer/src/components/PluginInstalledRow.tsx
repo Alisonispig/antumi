@@ -78,11 +78,13 @@ export function PluginInstalledRow({ plugin, pets, busy, updating, status, marke
   const sources = useCore((state) => state.sources)?.filter((source) => plugin.sources.some((own) => own.id === source.provider)) ?? []
   const asksAboutData = plugin.hasData === true
   const promptContextOn = useCore((state) => state.rpc?.features.includes('plugin-prompt-context') ?? false)
+  const memoryOn = useCore((state) => state.rpc?.features.includes('plugin-memory') ?? false)
+  const memoryStore = useCore((state) => plugin.memoryHeldBy ? state.plugins?.find((each) => each.id === plugin.memoryHeldBy) : undefined)
   const beforeToolOn = useCore((state) => state.rpc?.features.includes('plugin-before-tool') ?? false)
   const mentionsOn = useCore((state) => state.rpc?.features.includes('plugin-mentions') ?? false)
   const quotasOn = useCore((state) => state.rpc?.features.includes(PLUGIN_QUOTAS_FEATURE) ?? false)
   const checkinsOn = useCore((state) => state.rpc?.features.includes(PLUGIN_CHECKINS_FEATURE) ?? false)
-  const runs = pluginRunsLines(plugin, { events: eventsOn, promptContext: promptContextOn, beforeTool: beforeToolOn, mentions: mentionsOn, quotas: quotasOn, checkins: checkinsOn })
+  const runs = pluginRunsLines(plugin, { events: eventsOn, promptContext: promptContextOn, memory: memoryOn, beforeTool: beforeToolOn, mentions: mentionsOn, quotas: quotasOn, checkins: checkinsOn })
   const at = { pluginId: plugin.id }
   const name = pluginName(plugin)
   const description = pluginDescription(plugin)
@@ -98,6 +100,7 @@ export function PluginInstalledRow({ plugin, pets, busy, updating, status, marke
   const marks = <>
     {scan && <span className="plugin-tag" data-scanned={scan.kind === 'scanned' ? '' : undefined}>{statusText(scan)}</span>}
     {plugin.code !== undefined && <span className="plugin-tag">{plugin.code ? t('PluginAccess.hasCode') : t('PluginAccess.noCode')}</span>}
+    {memoryOn && plugin.memory && plugin.enabled && !plugin.problem && !plugin.memoryHeldBy && !plugin.settingsMissing && <span className="plugin-tag">{t('PluginMemory.mark')}</span>}
     {plugin.enabled && plugin.problem && <span className="plugin-tag" data-warn>{t('PluginSettings.failedToStart')}</span>}
     {flag && <span className="plugin-tag" data-warn>{t('PluginMarket.flaggedMark')}</span>}
     {update && <span className="plugin-tag" data-update>{t('PluginSettings.updateMark', { version: update.latestVersion ?? '' })}</span>}
@@ -134,6 +137,11 @@ export function PluginInstalledRow({ plugin, pets, busy, updating, status, marke
           <span className="update-error">{t('PluginPromptContext.paused', { error: plugin.promptContextPaused.error })}</span>
           <button type="button" className="button" disabled={busy} onClick={() => void run((connection) => connection.call('plugins.resumePromptContext', { id: plugin.id }), t('PluginPromptContext.resumed'), at)}>{t('PluginEvents.resume')}</button>
         </div>}
+        {memoryOn && plugin.memoryPaused && <div className="plugin-paused" role="status">
+          <span className="update-error">{t('PluginMemory.paused', { error: plugin.memoryPaused.error })}</span>
+          <button type="button" className="button" disabled={busy} onClick={() => void run((connection) => connection.call('plugins.resumeMemory', { id: plugin.id }), t('PluginMemory.resumed'), at)}>{t('PluginEvents.resume')}</button>
+        </div>}
+        {memoryOn && plugin.memoryHeldBy && <p className="settings-status" role="status">{t('PluginMemory.heldBy', { name: memoryStore ? pluginName(memoryStore) : plugin.memoryHeldBy })}</p>}
         {beforeToolOn && plugin.beforeToolPaused && <div className="plugin-paused" role="status">
           <span className="update-error">{t('PluginBeforeTool.paused', { error: plugin.beforeToolPaused.error })}</span>
           <button type="button" className="button" disabled={busy} onClick={() => void run((connection) => connection.call('plugins.resumeBeforeTool', { id: plugin.id }), t('PluginBeforeTool.resumed'), at)}>{t('PluginEvents.resume')}</button>

@@ -16,6 +16,14 @@ export function pluginName(plugin: Named): string {
   return names.join(t('labels.listSeparator')) || plugin.id
 }
 
+// A memory reference: the store's own label, and the title it gave these memories. One without a
+// title carries the label as its title.
+export function memoryChipText(title: string, plugin: Pick<PluginInfo, 'memory'> | undefined): string {
+  const memory = plugin?.memory
+  if (!memory || title === memory.label) return t('PluginMention.memoryChip', { label: translation(memory?.translations)?.label ?? title })
+  return t('PluginMention.memoryChipTitled', { label: translation(memory.translations)?.label ?? memory.label, title })
+}
+
 export function pluginDescription(plugin: Pick<PluginInfo, 'description' | 'translations'>): string | undefined {
   return (translation(plugin.translations)?.description ?? plugin.description) || undefined
 }

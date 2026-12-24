@@ -7840,6 +7840,8 @@ export interface MessageValues {
   "PluginLooks.refusedPalette": { plugin: unknown; path: unknown; reason: unknown }
   "PluginLooks.refusedTheme": { plugin: unknown; path: unknown; reason: unknown }
   "PluginMention.contextChip": { plugin: unknown; title: unknown }
+  "PluginMention.memoryChip": { label: unknown }
+  "PluginMention.memoryChipTitled": { label: unknown; title: unknown }
   "PluginMention.chipHint": { plugin: unknown; title: unknown }
   "PluginMention.chipMenu": NoValues
   "PluginMention.openInBrowser": NoValues
@@ -7856,6 +7858,12 @@ export interface MessageValues {
   "PluginPromptContext.when": { condition: unknown; label: unknown }
   "PluginPromptContext.paused": { error: unknown }
   "PluginPromptContext.resumed": NoValues
+  "PluginMemory.mark": NoValues
+  "PluginMemory.when": { label: unknown }
+  "PluginMemory.whenRemembering": { label: unknown }
+  "PluginMemory.heldBy": { name: unknown }
+  "PluginMemory.paused": { error: unknown }
+  "PluginMemory.resumed": NoValues
   "PluginBeforeTool.when": { actions: unknown; label: unknown }
   "PluginBeforeTool.whenMatching": { actions: unknown; condition: unknown; label: unknown }
   "PluginBeforeTool.command": NoValues

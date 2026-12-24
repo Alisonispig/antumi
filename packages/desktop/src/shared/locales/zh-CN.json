@@ -8533,6 +8533,8 @@
   },
   "PluginMention": {
     "contextChip": "{plugin} 补充的上下文：{title}",
+    "memoryChip": "记忆库 {label}",
+    "memoryChipTitled": "记忆库 {label}：{title}",
     "chipHint": "{plugin}：{title}",
     "chipMenu": "插件引用",
     "openInBrowser": "在内置浏览器中打开",
@@ -8551,6 +8553,14 @@
     "when": "发送{condition}的消息时，会补充上下文（{label}）",
     "paused": "补充上下文已暂停：连续失败多次，Antumi 不再向它询问。最近一次错误：{error}",
     "resumed": "已恢复补充上下文"
+  },
+  "PluginMemory": {
+    "mark": "记忆库",
+    "when": "你每次发送消息前会先问它，附上相关的记忆（{label}）",
+    "whenRemembering": "你每次发送消息前会先问它，附上相关的记忆，发送后把这条消息交给它保存（{label}）",
+    "heldBy": "没有用作记忆库：现在用的是「{name}」。停用它后才会换成这个插件。",
+    "paused": "记忆库已暂停：连续失败多次，Antumi 不再向它询问。最近一次错误：{error}",
+    "resumed": "已恢复记忆库"
   },
   "PluginBeforeTool": {
     "when": "智能体{actions}前会先问它，它可以拦下（{label}）",

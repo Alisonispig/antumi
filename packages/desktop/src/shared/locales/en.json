@@ -8533,6 +8533,8 @@
   },
   "PluginMention": {
     "contextChip": "Context added by {plugin}: {title}",
+    "memoryChip": "Memory {label}",
+    "memoryChipTitled": "Memory {label}: {title}",
     "chipHint": "{plugin}: {title}",
     "chipMenu": "Plugin reference",
     "openInBrowser": "Open in the built-in browser",
@@ -8551,6 +8553,14 @@
     "when": "When you send a message {condition}, it adds context ({label})",
     "paused": "Added context paused: it failed several times in a row, so Antumi stopped asking it. Last error: {error}",
     "resumed": "Added context resumed"
+  },
+  "PluginMemory": {
+    "mark": "Memory store",
+    "when": "Asked before each message you send, and attaches what it remembers ({label})",
+    "whenRemembering": "Asked before each message you send and attaches what it remembers, then is given the message to keep ({label})",
+    "heldBy": "Not used as the memory store: “{name}” is. Turn that plugin off to use this one.",
+    "paused": "Memory store paused: it failed several times in a row, so Antumi stopped asking it. Last error: {error}",
+    "resumed": "Memory store resumed"
   },
   "PluginBeforeTool": {
     "when": "Asked before an agent {actions}, and can stop it ({label})",
