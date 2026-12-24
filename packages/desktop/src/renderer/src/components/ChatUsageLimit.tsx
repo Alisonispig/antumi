@@ -1,17 +1,41 @@
 import { getLanguage, t, tr } from '../i18n'
 import { useState } from 'react'
-import { quotaVerdict, type AgentKind, type ChatItem, type Conversation } from '@antumi/protocol'
+import { accountUsage, accountsSupported, activeAccount, isHelper, pickAccount, quotaVerdict, type AgentAccount, type AgentAccounts, type AgentKind, type AgentUsage, type ChatItem, type Conversation } from '@antumi/protocol'
 import { accountName, accountsOf } from '../agent-accounts'
 import { useHostPlace } from '../host-place'
 import { useInstalledAgents } from '../installed-agents'
 import { selectTask, useCore, useUsageLimitSupported, usePerform } from '../core-store'
 import { setSchedulesOpen, useWindow } from '../window-store'
+import { usePreferences } from '../preferences'
 import { scheduleTime, UNATTENDED_LABEL } from '../schedules'
 import { agentLabel } from '../labels'
 import { formatClock, useNow } from '../usage-format'
+import { accountQuotaStatus } from './AccountPicker'
 import { useChatSurface } from './chat-surface'
 
 export type UsageLimitItem = Extract<ChatItem, { kind: 'usageLimit' }>
+
+// Another signed-in account of the same agent known to have available quota, for one-click switching from a limit card.
+export function availableSwitchAccount(
+  accounts: AgentAccounts | null,
+  readings: readonly AgentUsage[],
+  conversation: Pick<Conversation, 'agent' | 'modelProvider' | 'squadRunId' | 'parentConversationId' | 'helperOf' | 'chatOptions'>,
+  now: number
+): AgentAccount | null {
+  if (!accounts || !accountsSupported(conversation.agent)) return null
+  if (conversation.modelProvider || conversation.squadRunId || conversation.parentConversationId || isHelper(conversation)) return null
+  const current = conversation.chatOptions?.account ?? activeAccount(accounts, conversation.agent)
+  const candidate = pickAccount(accounts.accounts, readings, conversation.agent, current, now)
+  if (!candidate) return null
+  const reading = accountUsage(readings, conversation.agent, candidate.id)
+  if (!reading || reading.status === 'signed-out') return null
+  const verdict = quotaVerdict(reading, now)
+  if (verdict.state === 'ok' || verdict.state === 'tight') return candidate
+  if (verdict.state === 'unknown' && (reading.wallet?.unlimited || reading.wallet?.hasCredits || reading.subscription?.status === 'active' || reading.subscription?.status === 'unlimited')) {
+    return candidate
+  }
+  return null
+}
 
 export function usageLimitOpen(item: UsageLimitItem, now: number): boolean {
   if (item.status === 'retrying') return true
@@ -59,6 +83,7 @@ export function ChatUsageLimitLine({ item, agent }: { item: UsageLimitItem; agen
 // another way, and that drops the wait.
 export function ChatUsageLimitCard({ conversation, item }: { conversation: Conversation; item: UsageLimitItem }) {
   const perform = usePerform()
+  const at = useHostPlace()
   const surface = useChatSurface()
   const supported = useUsageLimitSupported()
   const now = useNow(30_000)
@@ -67,6 +92,10 @@ export function ChatUsageLimitCard({ conversation, item }: { conversation: Conve
   const [wanted, setWanted] = useState<boolean | null>(null)
   const installed = useInstalledAgents()
   const usage = useCore((s) => s.usage)
+  const accounts = useCore((s) => s.accounts)
+  const accountReadings = useCore((s) => s.accountUsage ?? [])
+  const rpcFeatures = useCore((s) => s.rpc?.features ?? [])
+  const usageDisplay = usePreferences((s) => s.usageDisplay)
   // The run that continues it, as the schedule list has it; a run the user scheduled in this chat
   // may have taken the limit over: it continues at its time, in the unattended mode, and is the
   // user's to manage, so the checkbox (which would only cancel their run) gives way to a link.
@@ -75,6 +104,11 @@ export function ChatUsageLimitCard({ conversation, item }: { conversation: Conve
   const switchedTo = useSwitchedTo(item, conversation.agent)
   if (!supported) return null
   const takenOver = run?.target.kind === 'conversation' && item.status === 'waiting' && item.autoContinue ? run : null
+  const canSwitchAccount = conversation.chatOptions?.account
+    ? rpcFeatures.includes('conversation-accounts')
+    : rpcFeatures.includes('agent-accounts')
+  const nextAccount = !switchedTo && canSwitchAccount ? availableSwitchAccount(accounts, accountReadings, conversation, now) : null
+  const nextAccountQuota = nextAccount ? accountQuotaStatus(accountUsage(accountReadings, conversation.agent, nextAccount.id), true, usageDisplay, now)?.status ?? null : null
   // Handing off is offered to the first other agent with room to take the work; the composer's
   // picker then lets the user choose any of them.
   const other = installed.find((agent) => agent !== conversation.agent && ['ok', 'tight'].includes(quotaVerdict(usage?.[agent], now).state)) ?? null
@@ -90,6 +124,18 @@ export function ChatUsageLimitCard({ conversation, item }: { conversation: Conve
     setBusy(true)
     await perform((rpc) => rpc.call('conversations.retryUsageLimit', target))
     setBusy(false)
+  }
+  const switchAndRetry = async (account: AgentAccount) => {
+    setBusy(true)
+    try {
+      const switched = conversation.chatOptions?.account
+        ? await perform((rpc) => rpc.call('conversations.setAccount', { id: conversation.id, account: account.id }))
+        : await perform((rpc) => rpc.call('accounts.activate', { agent: conversation.agent, id: account.id }))
+      if (!switched) return
+      await perform((rpc) => rpc.call('conversations.retryUsageLimit', target))
+    } finally {
+      setBusy(false)
+    }
   }
   const detail = switchedTo && (retrying || item.status === 'waiting')
     ? t('AgentAccounts.switchingTo', { value1: switchedTo })
@@ -122,6 +168,11 @@ export function ChatUsageLimitCard({ conversation, item }: { conversation: Conve
           <button type="button" className="link-button" onClick={() => setSchedulesOpen(true)}>{t('ChatUsageLimit.viewInSchedules')}</button>
         )}
         <span className="chat-dock-spacer" />
+        {nextAccount && (
+          <button type="button" className="button" disabled={retrying} title={nextAccountQuota ?? undefined} onClick={() => void switchAndRetry(nextAccount)}>
+            {t('ChatUsageLimit.switchAccountAndRetry', { value1: accountName(nextAccount, at) })}
+          </button>
+        )}
         {handoff && other && (
           <button type="button" className="button" disabled={retrying} onClick={handoff}>{tr('ChatComposer.handOffTo', { value1: agentLabel(other) })}</button>
         )}

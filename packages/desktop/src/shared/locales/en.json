@@ -4273,6 +4273,7 @@
     "lastResumeFailed": "Last resume failed: {value1}",
     "autoResumeWhenQuotaResets": "{value1}Auto-resume when quota resets",
     "viewInSchedules": "View in schedules",
+    "switchAccountAndRetry": "Switch to {value1} & retry",
     "retryNow": "Retry now"
   },
   "ChatWorking": {
