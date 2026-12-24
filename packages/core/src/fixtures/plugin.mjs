@@ -85,6 +85,13 @@ lines.on('line', (line) => {
     setTimeout(() => send({ type: 'result', id, result: method === 'checkinClaim' ? behavior.claim : behavior.checkin }), method === 'checkinClaim' ? behavior.claimDelay ?? 0 : 0)
     return
   }
+  // memoryRecall answers behavior.recall, memoryRemember nothing, after replyDelay ms or failing with replyError.
+  if (method === 'memoryRecall' || method === 'memoryRemember') {
+    appendFileSync(new URL('./calls.log', import.meta.url), `${JSON.stringify({ method, params, pid: process.pid, at: Date.now() })}\n`)
+    const answer = method === 'memoryRemember' ? {} : behavior.recall === undefined ? { text: 'Prefers pnpm.' } : behavior.recall
+    setTimeout(() => behavior.replyError ? send({ type: 'error', id, error: { code: 'request-failed', message: behavior.replyError } }) : send({ type: 'result', id, result: answer }), behavior.replyDelay ?? 0)
+    return
+  }
   if (method === 'event' || method === 'schedule') {
     appendFileSync(new URL('./calls.log', import.meta.url), `${JSON.stringify({ method, params, pid: process.pid, at: Date.now() })}\n`)
     if (behavior.eventDelay) { setTimeout(() => answerEvent(id, method), behavior.eventDelay); return }
