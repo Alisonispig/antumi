@@ -8378,6 +8378,7 @@
     "invalidValue": "这个值不可用",
     "secretSet": "已设置",
     "secretWillClear": "保存后清除",
+    "secretRebound": "{name}已改动。原来保存的会在保存时清除，不会用于新的{name}，需要的话请重新填写。",
     "secretPlaceholder": "输入内容",
     "replace": "更换",
     "clear": "清除",

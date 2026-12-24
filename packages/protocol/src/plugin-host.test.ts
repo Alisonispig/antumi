@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { PluginCall, PluginInfo, PluginManifest, PluginMessage, pluginSchemas } from './plugin'
 import { isPluginHostMethod, MAX_PLUGIN_STORAGE_VALUE, pluginHostSchemas } from './plugin-host'
-import { acceptsValue, missingSetting, PluginSettingField, pluginSettingValues } from './plugin-settings'
+import { acceptsValue, changedBindings, missingSetting, PluginSettingField, pluginSettingValues } from './plugin-settings'
 import { PLUGIN_EVENT_SCOPES, PLUGIN_EVENTS } from './plugin-events'
 
 const base = { id: 'demo.plugin', version: '1.0.0', engines: { antumi: '>=0.1.0' }, entry: { runtime: 'node', main: 'main.mjs' } }
@@ -88,6 +88,16 @@ describe('plugin manifest declarations', () => {
     const [url, , , select] = fields
     expect(acceptsValue(url!, 'javascript:alert(1)')).toBe(false)
     expect(acceptsValue(select!, 'b')).toBe(false)
+  })
+
+  it('lets a setting bind the secrets, and tells when one of those changes', () => {
+    const bound = { settings: [field({ key: 'server', type: 'url', bindsCredential: true, default: 'https://a.test' }), field({ key: 'token', type: 'secret' })] }
+    const fields = parse({ ...bound, commands: [{ id: 'run', title: 'Run' }] }).data!.contributes.settings!
+    expect(fields[0]).toMatchObject({ bindsCredential: true })
+    expect(PluginSettingField.safeParse(field({ type: 'secret', bindsCredential: true })).error?.issues[0]?.message).toContain('webhook is a secret')
+    expect(changedBindings(fields, { server: 'https://a.test' }, { server: 'https://b.test' })).toEqual(['server'])
+    expect(changedBindings(fields, {}, { server: '' })).toEqual([])
+    expect(changedBindings([PluginSettingField.parse(field({}))], { webhook: 'a' }, { webhook: 'b' })).toEqual([])
   })
 
   it('shows a client the declarations and leaves older info unchanged', () => {

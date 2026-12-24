@@ -1,4 +1,4 @@
-import { acceptsValue, translatedText, type PluginInfo, type PluginPage, type PluginSettingField, type PluginSettingsChange, type PluginSettingsState } from '@antumi/protocol'
+import { acceptsValue, changedBindings, translatedText, type PluginInfo, type PluginPage, type PluginSettingField, type PluginSettingsChange, type PluginSettingsState } from '@antumi/protocol'
 import { t } from './i18n'
 import { pluginSettingsPage } from './plugin-pages'
 
@@ -31,8 +31,17 @@ export function initialForm(state: PluginSettingsState): SettingsForm {
   return { values, secrets }
 }
 
-const secretIsSet = (state: PluginSettingsState, key: string, draft: SecretDraft | undefined): boolean =>
-  draft?.edit === 'replace' ? draft.value !== '' : draft?.edit === 'clear' ? false : state.secrets[key] === true
+// The fields whose edit makes saving clear the secrets (bindsCredential), so each must be entered again.
+export function rebindingFields(state: PluginSettingsState, form: SettingsForm): PluginSettingField[] {
+  const changed = changedBindings(state.fields, state.values, form.values)
+  return state.fields.filter((field) => changed.includes(field.key))
+}
+
+const secretIsSet = (state: PluginSettingsState, form: SettingsForm, key: string): boolean => {
+  const draft = form.secrets[key]
+  if (draft?.edit === 'replace') return draft.value !== ''
+  return draft?.edit !== 'clear' && state.secrets[key] === true && rebindingFields(state, form).length === 0
+}
 
 // Only what differs from what core holds; a key left out keeps its value.
 export function settingsChange(state: PluginSettingsState, form: SettingsForm): PluginSettingsChange {
@@ -57,7 +66,7 @@ export function settingsErrors(state: PluginSettingsState, form: SettingsForm): 
   const errors: Record<string, string> = {}
   for (const field of state.fields) {
     if (field.type === 'secret') {
-      if (field.required && !secretIsSet(state, field.key, form.secrets[field.key])) errors[field.key] = t('PluginSettingsForm.required')
+      if (field.required && !secretIsSet(state, form, field.key)) errors[field.key] = t('PluginSettingsForm.required')
       continue
     }
     const value = form.values[field.key]

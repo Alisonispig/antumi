@@ -2,8 +2,10 @@ import { access, chmod, mkdtemp, readFile, rm } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { PluginSettingField } from '@antumi/protocol'
 import { CredentialStore } from './credential-store'
 import { backendService, pluginFixture } from './plugin-fixtures'
+import { PluginSettingsStore } from './plugin-settings'
 
 const page = { id: 'demo', label: 'Demo', entry: 'page/index.html' }
 const fields = [
@@ -64,6 +66,44 @@ describe('plugin settings', () => {
     const credentials = new CredentialStore(path.join(root, 'credentials.json'))
     await credentials.load()
     expect(credentials.get('plugin-settings', id)?.payload).toEqual({ token: 'second' })
+  })
+
+  it('clears the secrets when the setting they are bound to changes, but for one the same save gives', async () => {
+    const { id } = await install('1.0.0', [{ ...fields[0], required: false, bindsCredential: true, default: 'https://a.example.test' }, { ...fields[1], required: false }, { key: 'pin', type: 'secret', label: 'PIN', required: false }, fields[2]])
+    await backend.plugins.saveSettings(id, { token: 'first', pin: '1234' })
+    // The value stays the same: another setting, the bound one sent again, or its default spelt out.
+    await backend.plugins.saveSettings(id, { loud: false })
+    await backend.plugins.saveSettings(id, { webhook: 'https://a.example.test' })
+    await backend.plugins.saveSettings(id, { webhook: null })
+    expect(await context(id)).toMatchObject({ secrets: { token: 'first', pin: '1234' } })
+    // Changed together with one new secret: that one is kept, the other goes.
+    expect(await backend.plugins.saveSettings(id, { webhook: 'https://b.example.test', token: 'second' })).toMatchObject({ secrets: { token: true, pin: false } })
+    expect(await context(id)).toMatchObject({ settings: { webhook: 'https://b.example.test' }, secrets: { token: 'second' } })
+    // Back to the default is a change too.
+    expect(await backend.plugins.saveSettings(id, { webhook: null })).toMatchObject({ secrets: { token: false, pin: false } })
+    expect(backend.credentials.get('plugin-settings', id)).toBeNull()
+  })
+
+  it('refuses a changed bound setting that leaves a required secret empty, and changes nothing', async () => {
+    const { id } = await install('1.0.0', [{ ...fields[0], bindsCredential: true }, fields[1]])
+    await backend.plugins.saveSettings(id, { webhook: 'https://a.example.test', token: 'first' })
+    await expect(backend.plugins.saveSettings(id, { webhook: 'https://b.example.test' })).rejects.toThrow('密钥 为必填项')
+    expect(await context(id)).toMatchObject({ settings: { webhook: 'https://a.example.test' }, secrets: { token: 'first' } })
+  })
+
+  it('never holds a secret with the other address while one is being changed', async () => {
+    const values = new Map<string, { payload: Record<string, string> }>()
+    const seen: unknown[] = []
+    const bound = [PluginSettingField.parse({ ...fields[0], bindsCredential: true }), PluginSettingField.parse(fields[1])]
+    const look = () => seen.push([store.values('demo', bound).webhook, store.secrets('demo').token])
+    const store: PluginSettingsStore = new PluginSettingsStore(path.join(root, 'bound.json'), {
+      get: (_kind, id) => { const found = values.get(id); return found ? { kind: 'plugin-settings', account: null, updatedAt: 0, ...found } : null },
+      set: async (_kind, id, { payload }) => { values.set(id, { payload: { ...payload } }); look() },
+      delete: async (_kind, id) => { values.delete(id); look() }
+    })
+    await store.save('demo', bound, { webhook: 'https://a.example.test', token: 'first' })
+    await store.save('demo', bound, { webhook: 'https://b.example.test', token: 'second' })
+    expect(seen).toEqual([['https://a.example.test', 'first'], ['https://a.example.test', undefined], ['https://b.example.test', 'second']])
   })
 
   it('survives disable and enable, drops what a new version no longer declares, and goes on uninstall', async () => {

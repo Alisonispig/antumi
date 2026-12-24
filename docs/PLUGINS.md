@@ -617,6 +617,7 @@ worker-src blob:; connect-src 'none'; frame-src 'none'; base-uri 'none'; form-ac
 | `default` | 默认值：字符串，`boolean` 用 `true`/`false`。`secret` 不能有默认值，也就是插件包不能自带密钥 |
 | `options` | `select` 必须有、其他类型不能有：`[{ "value", "label" }]`，1 到 100 项 |
 | `placeholder`、`hint`、`mono` | 占位文字（最多 200 字符）、说明（最多 1000 字符）、是否用等宽字体 |
+| `bindsCredential` | 可选，写 `true` 表示密钥是给这个值用的，通常标在服务器地址上：保存时它的值变了，这个插件的密钥全部清除，同一次保存里新填的除外，旧密钥就不会发到新地址。不能标在 `secret` 上 |
 | `translations` | 按语言给的 `label`、`hint`、`placeholder`，如 `{ "en": { … }, "pt-BR": { … } }`，见[翻译](#翻译) |
 
 一个插件最多 32 个设置项。文本最多 4096 字符，`textarea` 最多 32000 字符。
@@ -1383,6 +1384,8 @@ SDK 0.11.0 在此之上加了视图、引用来源、补充上下文和页面订
 文件查看器（`fileViewers`）要 SDK 0.20.0，页面端多了 `host.onFile` 和 `pageWorker`，`runPlugin` 没有变化。只有查看器的插件，不认识它的旧 Antumi 会拒绝安装；还带别的内容的可以装上，只是没有查看器，而且升级 Antumi 后要重新安装一次才会出现。所以 `engines.antumi` 要从 `>=0.23.4-beta.4` 写起。
 
 记忆库（`memory`）要 SDK 0.21.0，`runPlugin` 多一个可选参数 `memory`。只有记忆库的插件，不认识它的旧 Antumi 会拒绝安装；还带别的内容的可以装上，只是不会被问，升级 Antumi 后也要重新安装一次才会生效，所以 `engines.antumi` 同样要从 `>=0.23.4-beta.4` 写起。旧的桌面端连着新的 core 时，附上的记忆显示成普通的补充上下文。
+
+插件设置的 `bindsCredential` 也是 SDK 0.21.0 加的。旧 Antumi 不拒绝它，只是悄悄忽略：地址改了，密钥还在，会照样交给后台。而且这样装上的插件，升级 Antumi 后会提示 manifest 发生改变，要重新安装。所以用了它，`engines.antumi` 就要从 `>=0.23.4-beta.4` 写起。旧的桌面端连着新的 core 时，密钥仍由 core 清除，只是表单里不提前说明。
 
 ## 插件界面：视图、徽标和聊天卡片
 

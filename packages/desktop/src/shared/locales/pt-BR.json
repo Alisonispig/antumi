@@ -8378,6 +8378,7 @@
     "invalidValue": "Este valor não é válido",
     "secretSet": "Definir",
     "secretWillClear": "Limpo quando você salva",
+    "secretRebound": "{name} foi alterado. O valor salvo é apagado ao salvar e nunca é usado com o novo. Preencha de novo se for necessário.",
     "secretPlaceholder": "Insira um valor",
     "replace": "Substituir",
     "clear": "Claro",

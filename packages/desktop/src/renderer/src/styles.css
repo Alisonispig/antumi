@@ -12723,7 +12723,7 @@ summary.plugin-run:focus-visible { outline: 2px solid var(--focus); outline-offs
 .plugin-secret { display: flex; align-items: center; gap: 8px; }
 .plugin-secret-input { flex: 1; min-width: 0; }
 .plugin-secret-state { flex: 1; min-width: 0; color: var(--text-muted); }
-.plugin-secret-state[data-cleared] { color: var(--warning); }
+.plugin-secret-state[data-cleared], .plugin-secret-rebound { color: var(--warning); }
 .plugin-tag-button { border: 0; font-family: inherit; cursor: pointer; }
 .plugin-tag-button:hover { background: color-mix(in srgb, var(--fill-2), currentColor 10%); }
 .plugin-tag-button:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }

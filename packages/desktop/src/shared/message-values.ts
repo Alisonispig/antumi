@@ -7703,6 +7703,7 @@ export interface MessageValues {
   "PluginSettingsForm.invalidValue": NoValues
   "PluginSettingsForm.secretSet": NoValues
   "PluginSettingsForm.secretWillClear": NoValues
+  "PluginSettingsForm.secretRebound": { name: unknown }
   "PluginSettingsForm.secretPlaceholder": NoValues
   "PluginSettingsForm.replace": NoValues
   "PluginSettingsForm.clear": NoValues
