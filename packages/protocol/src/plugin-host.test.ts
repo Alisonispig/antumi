@@ -5,6 +5,7 @@ import { acceptsValue, changedBindings, missingSettings, PluginSettingField, plu
 import { PLUGIN_EVENT_SCOPES, PLUGIN_EVENTS } from './plugin-events'
 
 const base = { id: 'demo.plugin', version: '1.0.0', engines: { antumi: '>=0.1.0' }, entry: { runtime: 'node', main: 'main.mjs' } }
+const READS_BOTH = { engines: { antumi: '>=0.23.4-beta.4' } }
 const page = { id: 'reader', label: 'Reader', entry: 'page/index.html' }
 const parse = (contributes: Record<string, unknown>, extra: Record<string, unknown> = {}) => PluginManifest.safeParse({ ...base, contributes, ...extra })
 const field = (overrides: Record<string, unknown>) => ({ key: 'webhook', type: 'text', label: 'Webhook', required: false, ...overrides })
@@ -92,7 +93,7 @@ describe('plugin manifest declarations', () => {
 
   it('lets a setting bind the secrets, and tells when one of those changes', () => {
     const bound = { settings: [field({ key: 'server', type: 'url', bindsCredential: true, default: 'https://a.test' }), field({ key: 'token', type: 'secret' })] }
-    const fields = parse({ ...bound, commands: [{ id: 'run', title: 'Run' }] }).data!.contributes.settings!
+    const fields = parse({ ...bound, commands: [{ id: 'run', title: 'Run' }] }, READS_BOTH).data!.contributes.settings!
     expect(fields[0]).toMatchObject({ bindsCredential: true })
     expect(PluginSettingField.safeParse(field({ type: 'secret', bindsCredential: true })).error?.issues[0]?.message).toContain('webhook is a secret')
     expect(changedBindings(fields, { server: 'https://a.test' }, { server: 'https://b.test' })).toEqual(['server'])
@@ -103,16 +104,16 @@ describe('plugin manifest declarations', () => {
   it('requires a setting only while the one it names is empty', () => {
     const settings = [field({ key: 'server', type: 'url' }), field({ key: 'token', type: 'secret', required: true, requiredUnless: 'server' }), field({ key: 'loud', type: 'boolean' })]
     const run = { commands: [{ id: 'run', title: 'Run' }] }
-    const fields = parse({ settings, ...run }).data!.contributes.settings!
+    const fields = parse({ settings, ...run }, READS_BOTH).data!.contributes.settings!
     expect(missingSettings(fields, {}, new Set())).toEqual(['token'])
     expect(missingSettings(fields, { server: '' }, new Set())).toEqual(['token'])
     expect(missingSettings(fields, { server: 'https://x.test' }, new Set())).toEqual([])
     expect(missingSettings(fields, {}, new Set(['token']))).toEqual([])
     // Each unless the other: either will do, a secret counted by whether it is set.
-    const either = parse({ settings: [field({ key: 'user', required: true, requiredUnless: 'token' }), field({ key: 'token', type: 'secret', required: true, requiredUnless: 'user' })], ...run }).data!.contributes.settings!
+    const either = parse({ settings: [field({ key: 'user', required: true, requiredUnless: 'token' }), field({ key: 'token', type: 'secret', required: true, requiredUnless: 'user' })], ...run }, READS_BOTH).data!.contributes.settings!
     expect(missingSettings(either, {}, new Set())).toEqual(['user', 'token'])
     expect(missingSettings(either, {}, new Set(['token']))).toEqual([])
-    const refusal = (change: Record<string, unknown>) => parse({ settings: [settings[0], { ...settings[1], ...change }, settings[2]], ...run }).error?.issues[0]?.message
+    const refusal = (change: Record<string, unknown>) => parse({ settings: [settings[0], { ...settings[1], ...change }, settings[2]], ...run }, READS_BOTH).error?.issues[0]?.message
     expect(refusal({ requiredUnless: 'host' })).toContain('names host in requiredUnless, which is not a setting')
     expect(refusal({ requiredUnless: 'token' })).toContain('token names itself')
     expect(refusal({ requiredUnless: 'loud' })).toContain('names loud in requiredUnless, a boolean')

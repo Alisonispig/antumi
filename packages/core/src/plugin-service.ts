@@ -5,7 +5,7 @@ import { PluginCalls, type PluginBeforeToolTarget, type PluginMemoryTarget, type
 import type { PluginQuotaTarget } from './plugin-quotas'
 import type { PluginCheckinTarget } from './plugin-checkins'
 import type { PluginSendGate } from './plugin-process'
-import { CHECKIN_ENGINES } from './plugin-package'
+import { ENGINE_FLOOR_PROBLEMS } from './plugin-package'
 import type { PluginContributor } from './plugin-contributor'
 import { PluginContributions } from './plugin-contributions'
 import type { PluginData } from './plugin-data'
@@ -148,7 +148,7 @@ export class PluginService {
       const flag = flagFor(record.manifest.id, record.manifest.version, flagged)
       const problem = this.registry.problem(record.manifest.id) ?? null
       const manifestRecovery = problem === LEGACY_MANIFEST && this.installer.canVerify(record) ? 'verify'
-        : problem === MANIFEST_CHANGED || problem === LEGACY_MANIFEST || problem === CHECKIN_ENGINES ? 'reinstall' : undefined
+        : problem !== null && (problem === MANIFEST_CHANGED || problem === LEGACY_MANIFEST || ENGINE_FLOOR_PROBLEMS.has(problem)) ? 'reinstall' : undefined
       const eventsPaused = this.lifecycle?.paused(record.manifest.id)
       const promptContextPaused = this.promptContext?.paused(record.manifest.id)
       const memoryPaused = this.memory?.paused(record.manifest.id)

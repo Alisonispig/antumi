@@ -1,8 +1,8 @@
-import { access, chmod, mkdtemp, readFile, rm } from 'node:fs/promises'
+import { access, chmod, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { PluginSettingField } from '@antumi/protocol'
+import { PluginSettingField, type PluginManifest } from '@antumi/protocol'
 import { CredentialStore } from './credential-store'
 import { backendService, pluginFixture } from './plugin-fixtures'
 import { PluginSettingsStore } from './plugin-settings'
@@ -18,15 +18,16 @@ const fields = [
 describe('plugin settings', () => {
   let root: string
   let backend: Awaited<ReturnType<typeof backendService>>
+  const open = (version = '0.23.4-beta.4') => backendService(root, {}, undefined, version)
   beforeEach(async () => {
     root = await mkdtemp(path.join(os.tmpdir(), 'antumi-plugin-settings-'))
-    backend = await backendService(root)
+    backend = await open()
   })
   afterEach(async () => { await backend.close(); await rm(root, { recursive: true, force: true }) })
 
   const install = async (version = '1.0.0', settings: unknown[] = fields) => {
     const from = path.join(root, `input-${version}`)
-    await pluginFixture(from, { source: null, version, pages: [page], behavior: { echoContext: true }, extra: { contributes: { settings } } })
+    await pluginFixture(from, { source: null, version, pages: [page], behavior: { echoContext: true }, extra: { contributes: { settings }, engines: { antumi: '>=0.23.4-beta.4' } } })
     return backend.plugins.install({ kind: 'local', path: from })
   }
   const context = async (id: string) => (await backend.plugins.pageCall(id, 'demo', 'echo', null, undefined, 'zh-CN')).result
@@ -136,6 +137,28 @@ describe('plugin settings', () => {
     expect(backend.plugins.settings(id).values).toEqual({})
   })
 
+  // As an Antumi before them leaves it: the record without the field, the package with it.
+  it.each([['bindsCredential', { bindsCredential: true }], ['requiredUnless', { required: true, requiredUnless: 'loudness' }]])('asks to reinstall a package an older Antumi took without its %s, and keeps what was set', async (name, relation) => {
+    const from = path.join(root, 'loose')
+    const plain = [{ ...fields[0], required: false }, { key: 'loudness', type: 'text', label: '音量', required: false }]
+    await pluginFixture(from, { source: null, pages: [page], extra: { contributes: { settings: plain } } })
+    const manifest: PluginManifest = JSON.parse(await readFile(path.join(from, 'manifest.json'), 'utf8'))
+    const declared = (antumi: string, version = '1.0.0') => JSON.stringify({ ...manifest, version, engines: { antumi }, contributes: { ...manifest.contributes, settings: [{ ...plain[0], ...relation }, plain[1]] } })
+    const { id } = await backend.plugins.install({ kind: 'local', path: from })
+    await backend.plugins.saveSettings(id, { webhook: 'https://a.example.test' })
+    await writeFile(path.join(root, 'plugins', id, '1.0.0', 'manifest.json'), declared('>=0.15.0 <1.0.0'))
+    await backend.close()
+    backend = await open()
+    expect(backend.plugins.list()[0]).toMatchObject({ problem: expect.stringContaining(name), manifestRecovery: 'reinstall' })
+    // The same package is no way out, and says why; a new version that names its floor is.
+    await writeFile(path.join(from, 'manifest.json'), declared('>=0.15.0 <1.0.0'))
+    await expect(backend.plugins.install({ kind: 'local', path: from })).rejects.toThrow(new RegExp(`${name}.*>=0\\.23\\.4-beta\\.4`))
+    await writeFile(path.join(from, 'manifest.json'), declared('>=0.23.4-beta.4 <1.0.0', '1.0.1'))
+    expect(await backend.plugins.install({ kind: 'local', path: from })).toMatchObject({ problem: null })
+    expect(backend.plugins.list()[0]).not.toHaveProperty('manifestRecovery')
+    expect(backend.plugins.settings(id).values).toMatchObject({ webhook: 'https://a.example.test' })
+  })
+
   // A folder an agent's MCP server still holds on Windows; a read-only parent stands in for it here.
   it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)('drops settings, secrets and data even when its files cannot go yet, and sweeps the files at the next start', async () => {
     const { id } = await install()
@@ -153,7 +176,7 @@ describe('plugin settings', () => {
       await expect(access(path.join(folder, '1.0.0'))).resolves.toBeUndefined()
     } finally { await chmod(folder, 0o700) }
     await backend.close()
-    backend = await backendService(root, { sweepAfterMs: 0 })
+    backend = await backendService(root, { sweepAfterMs: 0 }, undefined, '0.23.4-beta.4')
     await vi.waitFor(() => expect(access(folder)).rejects.toThrow())
   })
 })
