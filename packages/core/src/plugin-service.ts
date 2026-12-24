@@ -247,6 +247,8 @@ export class PluginService {
   saveSettings(id: string, values: PluginSettingsChange): Promise<PluginSettingsState> {
     return this.registry.serialize(async () => {
       const state = await this.requireSettings().save(id, this.registry.record(id).manifest.contributes.settings ?? [], values)
+      // A corrected key counts from the next message.
+      this.memory?.reset(id)
       this.announce()
       return state
     })

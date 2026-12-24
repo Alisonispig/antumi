@@ -106,6 +106,16 @@ describe('the memory store through real plugin processes', () => {
     expect(await calls('acme.mem')).toHaveLength(6)
   }, 15_000)
 
+  it('is asked again once its settings are saved', async () => {
+    await install('acme.mem', { behavior: { replyError: 'key refused' }, settings: [{ type: 'secret', key: 'key', label: 'Key', required: false }] })
+    for (let n = 0; n < 5; n++) await memory.recall('c1', 'hello')
+    expect(backend.plugins.list()[0]!.memoryPaused).toBeDefined()
+    await backend.plugins.saveSettings('acme.mem', { key: 'corrected' })
+    expect(backend.plugins.list()[0]!.memoryPaused).toBeUndefined()
+    await memory.recall('c1', 'hello')
+    expect(await calls('acme.mem')).toHaveLength(6)
+  }, 15_000)
+
   it('adds nothing on an empty answer or one too slow, never waiting past three seconds', async () => {
     await install('acme.mem', { behavior: { recall: null } })
     expect(await memory.recall('c1', 'hello')).toBeNull()
