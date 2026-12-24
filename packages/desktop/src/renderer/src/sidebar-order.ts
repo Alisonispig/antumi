@@ -16,9 +16,9 @@ type Edge = 'before' | 'after'
 // namespaced, so switching grouping keeps each order. Rows and family children have scopes in `rows`
 // and `children`.
 export const PROJECT_ORDER_SCOPE = 'projects'
-export const PINNED_ORDER_SCOPE = 'pinned'
-export const PROJECTLESS_ORDER_SCOPE = 'projectless'
-export const ALL_ORDER_SCOPE = 'all'
+const PINNED_ORDER_SCOPE = 'pinned'
+const PROJECTLESS_ORDER_SCOPE = 'projectless'
+const ALL_ORDER_SCOPE = 'all'
 export const sidebarChildScope = (root: string) => `children:${root}`
 
 // The key a group keeps in the saved order, whatever language its label is drawn in.
@@ -30,6 +30,9 @@ export function sidebarGroupOrderKey(group: SidebarGroup, by: GroupBy): string {
   if (by === 'host') return group.key
   return ALL_ORDER_SCOPE
 }
+
+// Where a group never placed by hand goes: a new month is the latest, so it heads the others.
+export const unsavedGroups = (by: GroupBy): Unsaved => by === 'month' ? 'first' : 'last'
 
 // The scope in `rows` holding a group's row order. Pinned rows and rows without a project have
 // scopes of their own so every grouping can keep an order.
@@ -82,7 +85,7 @@ export function orderSidebarGroups<T extends ItemGroup>(groups: readonly T[], or
   const pinned = groups.filter((group) => group.key === 'pinned')
   const fixed = by === 'project' ? groups.filter((group) => group.key !== 'pinned' && !group.project) : []
   const movable = groups.filter((group) => group.key !== 'pinned' && (by !== 'project' || Boolean(group.project)))
-  const ordered = applySidebarOrder(movable, order.projects, (group) => sidebarGroupOrderKey(group, by), 'last')
+  const ordered = applySidebarOrder(movable, order.projects, (group) => sidebarGroupOrderKey(group, by), unsavedGroups(by))
   const arranged = [...pinned, ...ordered, ...fixed].map((group) => {
     const scope = sidebarGroupRowScope(group, by)
     const families = applySidebarOrder(group.families, order.rows[scope] ?? [], (family) => family.item.id, 'first')

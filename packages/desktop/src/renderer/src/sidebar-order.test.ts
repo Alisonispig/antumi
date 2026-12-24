@@ -180,6 +180,12 @@ describe('sidebar manual order', () => {
     expect(scopes.get('projects')).toEqual(['agent:codex', 'agent:claude', 'agent:group-chats'])
   })
 
+  it('puts a month that begins after the months were ordered by hand at the top', () => {
+    const months = ['month:2027-01', 'month:2026-12', 'month:2026-11'].map((key, at) => group(key, 24325 - at))
+    const { groups } = orderSidebarGroups(months, { projects: ['month:2026-11', 'month:2026-12'], rows: {}, children: {} }, 'month')
+    expect(groups.map((each) => each.key)).toEqual(['month:2027-01', 'month:2026-11', 'month:2026-12'])
+  })
+
   it('keeps stable keys when the labels of groups change with the language', () => {
     expect(sidebarGroupOrderKey({ key: 'group:运行中', rank: 0 }, 'status')).toBe('status:running')
     expect(sidebarGroupOrderKey({ key: 'group:已停止', rank: 1 }, 'status')).toBe('status:stopped')

@@ -144,7 +144,8 @@ export function arrangePart({ state, preferences, rows, current, hits }: ListInp
   }
 }
 
-const listOrder = (by: GroupBy) => (a: HostGroup, b: HostGroup) => (by === 'month' ? b.rank - a.rank : a.rank - b.rank) || (a.label ?? '').localeCompare(b.label ?? '', getLanguage())
+// 已置顶 heads the list whichever way the rest run.
+const listOrder = (by: GroupBy) => (a: HostGroup, b: HostGroup) => Number(b.key === 'pinned') - Number(a.key === 'pinned') || (by === 'month' ? b.rank - a.rank : a.rank - b.rank) || (a.label ?? '').localeCompare(b.label ?? '', getLanguage())
 
 // One project's groups on several hosts as one. By hand, each host's rows keep the order they were
 // dragged into, one host after another.
@@ -184,13 +185,12 @@ export function mergeGroups(parts: readonly ListPart[], { by, sort: savedSort, q
     return [{ ...group, items, hosts: groups.flatMap((each) => each.hosts), families }]
   })
   // By hand, each host's projects keep the order they were dragged into, one host after another, and a
-  // merged one its place among its lead's; rows of a shared group likewise follow their host, and the
-  // computers themselves stand in the order they were connected.
+  // merged one its place among its lead's; the computers themselves stand in the order they were
+  // connected. Any other group is every computer's, so none's order of them holds.
   if (by === 'host' || (by === 'project' && savedSort === 'manual')) {
     const places = new Map(parts.flatMap((part) => part.groups).map((group, index) => [`${group.host}\n${group.key}`, index]))
     const place = (group: HostGroup) => group.host ? places.get(`${group.host}\n${group.key}`) ?? 0 : 0
     return merged.toSorted((a, b) => a.rank - b.rank || (a.host && b.host ? place(a) - place(b) : 0))
   }
-  if (manual) return merged
   return merged.toSorted(listOrder(by))
 }
