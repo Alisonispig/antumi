@@ -84,6 +84,19 @@ describe('plugin settings', () => {
     expect(backend.credentials.get('plugin-settings', id)).toBeNull()
   })
 
+  it('asks for a setting only while the one it names is empty', async () => {
+    const { id, settingsMissing } = await install('1.0.0', [{ ...fields[0], required: false, bindsCredential: true }, { ...fields[1], requiredUnless: 'webhook' }])
+    expect(settingsMissing).toBe(true)
+    await expect(backend.plugins.saveSettings(id, { webhook: '' })).rejects.toThrow('密钥 为必填项')
+    await backend.plugins.saveSettings(id, { webhook: 'https://a.example.test' })
+    expect(backend.plugins.list()[0]).not.toHaveProperty('settingsMissing')
+    // Without the address the key it cleared is needed again.
+    await backend.plugins.saveSettings(id, { token: 'first' })
+    await expect(backend.plugins.saveSettings(id, { webhook: null })).rejects.toThrow('密钥 为必填项')
+    await backend.plugins.saveSettings(id, { webhook: null, token: 'second' })
+    expect(await context(id)).toMatchObject({ secrets: { token: 'second' } })
+  })
+
   it('refuses a changed bound setting that leaves a required secret empty, and changes nothing', async () => {
     const { id } = await install('1.0.0', [{ ...fields[0], bindsCredential: true }, fields[1]])
     await backend.plugins.saveSettings(id, { webhook: 'https://a.example.test', token: 'first' })

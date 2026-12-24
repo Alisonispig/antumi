@@ -614,6 +614,7 @@ worker-src blob:; connect-src 'none'; frame-src 'none'; base-uri 'none'; form-ac
 | `type` | `text`、`url`（只接受 http 和 https 地址）、`textarea`、`select`、`boolean`、`secret` |
 | `label` | 表单里的名字，必填，最多 200 字符 |
 | `required` | 必填，写 `true` 或 `false`（`boolean` 类型不受它限制） |
+| `requiredUnless` | 可选，和 `required: true` 一起写，值是本插件另一个设置项的 `key`：那一项也空着时才算必填。不能指向自己或 `boolean` 类型的项，自己也不能是 `boolean` |
 | `default` | 默认值：字符串，`boolean` 用 `true`/`false`。`secret` 不能有默认值，也就是插件包不能自带密钥 |
 | `options` | `select` 必须有、其他类型不能有：`[{ "value", "label" }]`，1 到 100 项 |
 | `placeholder`、`hint`、`mono` | 占位文字（最多 200 字符）、说明（最多 1000 字符）、是否用等宽字体 |
@@ -630,6 +631,17 @@ worker-src blob:; connect-src 'none'; frame-src 'none'; base-uri 'none'; form-ac
 - `secrets`：已设置的密钥，字段名到值；没设置的密钥不在里面。
 
 必填字段没填时，Antumi 在这个插件的行上标出「需要设置」，但不拦住调用：后台要自己检查，缺了就给用户一句明白话（见[抛出的错误](#抛出的错误)）。更新插件后，不再有对应字段、或不再符合新字段的旧值会被丢掉，其余保留；停用再启用不影响设置，卸载时设置和密钥一起删除。
+
+这两个可选字段常一起用。比如一个既有云端、又能自己部署的服务：填了服务器地址，密钥就可以不填；地址改了，原来的密钥随即清除：
+
+```json
+[
+  { "key": "server", "type": "url", "label": "服务器地址", "required": false, "bindsCredential": true },
+  { "key": "token", "type": "secret", "label": "访问令牌", "required": true, "requiredUnless": "server" }
+]
+```
+
+表单里，访问令牌的必填标记会随着服务器地址填没填出现和消失；地址和保存的不一样时，表单会要求重新填写令牌。它们只用在 `contributes.settings`，视图里的表单不接受。
 
 最小的例子，一个命令读一个设置和一个密钥：
 
@@ -1385,7 +1397,7 @@ SDK 0.11.0 在此之上加了视图、引用来源、补充上下文和页面订
 
 记忆库（`memory`）要 SDK 0.21.0，`runPlugin` 多一个可选参数 `memory`。只有记忆库的插件，不认识它的旧 Antumi 会拒绝安装；还带别的内容的可以装上，只是不会被问，升级 Antumi 后也要重新安装一次才会生效，所以 `engines.antumi` 同样要从 `>=0.23.4-beta.4` 写起。旧的桌面端连着新的 core 时，附上的记忆显示成普通的补充上下文。
 
-插件设置的 `bindsCredential` 也是 SDK 0.21.0 加的。旧 Antumi 不拒绝它，只是悄悄忽略：地址改了，密钥还在，会照样交给后台。而且这样装上的插件，升级 Antumi 后会提示 manifest 发生改变，要重新安装。所以用了它，`engines.antumi` 就要从 `>=0.23.4-beta.4` 写起。旧的桌面端连着新的 core 时，密钥仍由 core 清除，只是表单里不提前说明。
+插件设置的 `bindsCredential` 和 `requiredUnless` 也是 SDK 0.21.0 加的。旧 Antumi 不拒绝它们，只是悄悄忽略：地址改了，密钥还在，会照样交给后台；`requiredUnless` 的那一项成了一直必填。而且这样装上的插件，升级 Antumi 后会提示 manifest 发生改变，要重新安装。所以用了其中任何一个，`engines.antumi` 就要从 `>=0.23.4-beta.4` 写起。旧的桌面端连着新的 core 时，密钥仍由 core 清除，只是表单里不提前说明，`requiredUnless` 的那一项在它的表单里也一直必填。
 
 ## 插件界面：视图、徽标和聊天卡片
 

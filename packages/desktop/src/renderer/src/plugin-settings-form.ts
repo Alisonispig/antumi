@@ -1,4 +1,4 @@
-import { acceptsValue, changedBindings, translatedText, type PluginInfo, type PluginPage, type PluginSettingField, type PluginSettingsChange, type PluginSettingsState } from '@antumi/protocol'
+import { acceptsValue, changedBindings, missingSettings, settingRequired, translatedText, type PluginInfo, type PluginPage, type PluginSettingField, type PluginSettingsChange, type PluginSettingsState } from '@antumi/protocol'
 import { t } from './i18n'
 import { pluginSettingsPage } from './plugin-pages'
 
@@ -43,6 +43,15 @@ const secretIsSet = (state: PluginSettingsState, form: SettingsForm, key: string
   return draft?.edit !== 'clear' && state.secrets[key] === true && rebindingFields(state, form).length === 0
 }
 
+const setSecrets = (state: PluginSettingsState, form: SettingsForm): Set<string> =>
+  new Set(state.fields.filter((field) => field.type === 'secret' && secretIsSet(state, form, field.key)).map((field) => field.key))
+
+// The fields that may not be left empty as the form stands: one may be required only while another is empty.
+export function requiredFields(state: PluginSettingsState, form: SettingsForm): Set<string> {
+  const secrets = setSecrets(state, form)
+  return new Set(state.fields.filter((field) => settingRequired(field, form.values, secrets)).map((field) => field.key))
+}
+
 // Only what differs from what core holds; a key left out keeps its value.
 export function settingsChange(state: PluginSettingsState, form: SettingsForm): PluginSettingsChange {
   const change: PluginSettingsChange = {}
@@ -63,16 +72,10 @@ export const settingsDirty = (state: PluginSettingsState, form: SettingsForm): b
 
 // What core would refuse, by field, so it is said at the field before anything is sent.
 export function settingsErrors(state: PluginSettingsState, form: SettingsForm): Record<string, string> {
-  const errors: Record<string, string> = {}
+  const errors: Record<string, string> = Object.fromEntries(missingSettings(state.fields, form.values, setSecrets(state, form)).map((key) => [key, t('PluginSettingsForm.required')]))
   for (const field of state.fields) {
-    if (field.type === 'secret') {
-      if (field.required && !secretIsSet(state, form, field.key)) errors[field.key] = t('PluginSettingsForm.required')
-      continue
-    }
-    const value = form.values[field.key]
-    if (value === undefined) continue
-    if (field.type !== 'boolean' && field.required && value === '') errors[field.key] = t('PluginSettingsForm.required')
-    else if (!acceptsValue(field, value)) errors[field.key] = field.type === 'url' ? t('PluginSettingsForm.invalidUrl') : t('PluginSettingsForm.invalidValue')
+    const value = field.type === 'secret' ? undefined : form.values[field.key]
+    if (value !== undefined && !acceptsValue(field, value)) errors[field.key] = field.type === 'url' ? t('PluginSettingsForm.invalidUrl') : t('PluginSettingsForm.invalidValue')
   }
   return errors
 }

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { PluginInfo, type PluginSettingsState } from '@antumi/protocol'
 import { setLocale } from './i18n'
-import { errorField, hasPluginSettings, initialForm, localizedField, pluginSettingsParts, rebindingFields, settingsChange, settingsDirty, settingsErrors } from './plugin-settings-form'
+import { errorField, hasPluginSettings, initialForm, localizedField, pluginSettingsParts, rebindingFields, requiredFields, settingsChange, settingsDirty, settingsErrors } from './plugin-settings-form'
 
 afterEach(() => setLocale('zh-CN'))
 
@@ -67,6 +67,16 @@ describe('plugin settings form', () => {
     form.values.endpoint = ''
     form.secrets.token = { edit: 'keep', value: '' }
     expect(settingsErrors(bound, form)).toEqual({})
+  })
+
+  it('requires a field only while the one it names is empty, as the form stands', () => {
+    const either: PluginSettingsState = { ...state, secrets: { token: false }, fields: state.fields.map((field) => (field.key === 'token' ? { ...field, requiredUnless: 'endpoint' } : field)) }
+    const form = initialForm(either)
+    expect([...requiredFields(either, form)]).toEqual(['name', 'token'])
+    expect(Object.keys(settingsErrors(either, form))).toEqual(['token'])
+    form.values.endpoint = 'https://x.test'
+    expect([...requiredFields(either, form)]).toEqual(['name'])
+    expect(settingsErrors(either, form)).toEqual({})
   })
 
   it('puts a refusal core words by label at its field', () => {

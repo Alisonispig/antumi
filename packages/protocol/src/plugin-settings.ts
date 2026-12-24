@@ -20,9 +20,12 @@ export const PluginSettingField = z.object({
   options: z.array(Choice).min(1).max(100).optional(),
   mono: z.boolean().optional(),
   // Changing it clears the plugin's secrets: a key must not follow an address to another host.
-  bindsCredential: z.boolean().optional()
+  bindsCredential: z.boolean().optional(),
+  // With required: only while the setting of this key is empty too (unlessProblem).
+  requiredUnless: PluginSettingKey.optional()
 }).superRefine((field, context) => {
   if (field.bindsCredential && field.type === 'secret') context.addIssue({ code: 'custom', path: ['bindsCredential'], message: `Setting ${field.key} is a secret: bindsCredential goes on the setting the secrets are for` })
+  if (field.requiredUnless !== undefined && (!field.required || field.type === 'boolean')) context.addIssue({ code: 'custom', path: ['requiredUnless'], message: `Setting ${field.key} has requiredUnless, which needs required: true and a type other than boolean` })
   // A secret's value is the user's alone, so a package cannot ship one.
   if (field.default !== undefined && (field.type === 'secret' || (typeof field.default === 'boolean') !== (field.type === 'boolean') || !acceptsValue(field, field.default))) context.addIssue({ code: 'custom', path: ['default'], message: 'The default does not fit the field' })
   if ((field.type === 'select') !== (field.options !== undefined)) context.addIssue({ code: 'custom', path: ['options'], message: 'Options belong to a select, and a select needs them' })
@@ -30,6 +33,18 @@ export const PluginSettingField = z.object({
 export type PluginSettingField = z.infer<typeof PluginSettingField>
 export const PluginSettingValue = z.union([z.string().max(MAX_TEXTAREA), z.boolean()])
 export type PluginSettingValue = z.infer<typeof PluginSettingValue>
+
+// Why a requiredUnless among a plugin's settings names nothing it could mean, or null.
+export function unlessProblem(fields: readonly PluginSettingField[]): string | null {
+  for (const { key, requiredUnless } of fields) {
+    if (requiredUnless === undefined) continue
+    const other = fields.find((field) => field.key === requiredUnless)
+    if (key === requiredUnless) return `Setting ${key} names itself in requiredUnless`
+    if (!other) return `Setting ${key} names ${requiredUnless} in requiredUnless, which is not a setting of this plugin`
+    if (other.type === 'boolean') return `Setting ${key} names ${requiredUnless} in requiredUnless, a boolean, which is never empty`
+  }
+  return null
+}
 
 // Whether a value fits the field's type, the select's options and the url's form. Empty text fits
 // any text field: whether it may be empty is required's business.
@@ -62,10 +77,15 @@ export function changedBindings(fields: readonly PluginSettingField[], before: R
   return fields.filter(({ key, bindsCredential }) => bindsCredential && (before[key] ?? '') !== (after[key] ?? '')).map(({ key }) => key)
 }
 
-// The first required field left empty, by key; null when every one is filled in.
-export function missingSetting(fields: readonly PluginSettingField[], values: Readonly<Record<string, PluginSettingValue>>, secrets: ReadonlySet<string>): string | null {
-  const missing = fields.find((field) => field.required && field.type !== 'boolean' && (field.type === 'secret' ? !secrets.has(field.key) : !values[field.key]))
-  return missing?.key ?? null
+// Whether the field may not be left empty, given what the others hold (secrets: the keys of those set).
+// A boolean always holds something.
+export function settingRequired(field: PluginSettingField, values: Readonly<Record<string, PluginSettingValue>>, secrets: ReadonlySet<string>): boolean {
+  return field.required && field.type !== 'boolean' && !(field.requiredUnless !== undefined && (secrets.has(field.requiredUnless) || !!values[field.requiredUnless]))
+}
+
+// The required fields left empty, by key, in the order declared.
+export function missingSettings(fields: readonly PluginSettingField[], values: Readonly<Record<string, PluginSettingValue>>, secrets: ReadonlySet<string>): string[] {
+  return fields.filter((field) => settingRequired(field, values, secrets) && !(field.type === 'secret' ? secrets.has(field.key) : values[field.key])).map(({ key }) => key)
 }
 
 // plugins.settings: the fields, the values with defaults applied, and of each secret only whether it is set.
