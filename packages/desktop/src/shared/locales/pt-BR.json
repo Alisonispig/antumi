@@ -8562,7 +8562,10 @@
     "mark": "Memória",
     "when": "Consultado antes de cada mensagem que você envia, e anexa o que lembra ({label})",
     "whenRemembering": "Consultado antes de cada mensagem que você envia, anexa o que lembra e depois recebe a mensagem para guardar ({label})",
-    "heldBy": "Não está em uso como memória: “{name}” está. Desative esse plugin para usar este.",
+    "heldBy": "Não está em uso como memória: “{name}” está.",
+    "unchosen": "Nenhuma memória em uso: mais de um plugin pode ser a memória, então escolha um.",
+    "use": "Usar este",
+    "chosen": "Agora é a memória",
     "nameWithId": "{name} ({id})",
     "paused": "Memória pausada: falhou várias vezes seguidas, então o Antumi parou de consultá-la. Último erro: {error}",
     "resumed": "Memória retomada"

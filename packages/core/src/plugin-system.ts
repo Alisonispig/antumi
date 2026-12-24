@@ -172,7 +172,7 @@ export async function startPlugins(deps: PluginStartDeps): Promise<PluginSystem>
         learned: () => {
           events?.rebuild()
           promptContext?.rebuild()
-          // One that turned out to answer no recall gives its place to the next, which the listing says.
+          // One that turned out to answer no recall is the store no longer, which the listing says.
           if (memory?.rebuild()) plugins.refresh()
           beforeTool?.rebuild()
           quotas?.sync()
@@ -282,7 +282,7 @@ export async function startPlugins(deps: PluginStartDeps): Promise<PluginSystem>
       promptContext = context
       context.rebuild()
       const store = new PluginMemory({
-        targets: () => plugins.memoryTargets(),
+        store: () => plugins.memoryStore(),
         recall: (id, conversationId, text, signal) => plugins.recallMemory(id, conversationId, text, signal),
         remember: (id, conversationId, text, signal) => plugins.rememberMessage(id, conversationId, text, signal),
         roots: { conversation: (id) => core.conversations.get(id), squadRun: (id) => core.squads.runOf(id), ...core.taskOrigins }, limits,

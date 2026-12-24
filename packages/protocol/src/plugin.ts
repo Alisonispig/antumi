@@ -339,11 +339,13 @@ export const PluginInfo = z.object({
   // says of events; plugins.resumePromptContext asks it again.
   promptContextPaused: z.object({ error: z.string().max(500), at: z.number() }).optional(),
   // That it is an external memory store (feature plugin-memory), read as loosely as promptContext;
-  // that it failed too often, until plugins.resumeMemory; and, where it could be the store but
-  // another plugin is, that plugin's id: this one is not asked.
+  // that it failed too often, until plugins.resumeMemory; and, where it could be the store but is not
+  // asked, the id of the plugin that is it (heldBy), or that several could be and the user has yet to
+  // say which (unchosen). plugins.useMemoryStore makes it the store.
   memory: PluginMemoryDeclaration.optional().catch(undefined),
   memoryPaused: z.object({ error: z.string().max(500), at: z.number() }).optional(),
   memoryHeldBy: PluginId.optional(),
+  memoryUnchosen: z.literal(true).optional(),
   // What it is asked about before an agent acts (feature plugin-before-tool), read as loosely as
   // promptContext; and that it failed too often, until plugins.resumeBeforeTool.
   beforeTool: z.object({

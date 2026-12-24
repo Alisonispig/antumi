@@ -8562,7 +8562,10 @@
     "mark": "Memory store",
     "when": "Asked before each message you send, and attaches what it remembers ({label})",
     "whenRemembering": "Asked before each message you send and attaches what it remembers, then is given the message to keep ({label})",
-    "heldBy": "Not used as the memory store: “{name}” is. Turn that plugin off to use this one.",
+    "heldBy": "Not used as the memory store: “{name}” is.",
+    "unchosen": "No memory store is in use: more than one plugin can be it, so pick one.",
+    "use": "Use this one",
+    "chosen": "Now the memory store",
     "nameWithId": "{name} ({id})",
     "paused": "Memory store paused: it failed several times in a row, so Antumi stopped asking it. Last error: {error}",
     "resumed": "Memory store resumed"

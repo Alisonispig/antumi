@@ -51,6 +51,7 @@ describe('what a plugin adds to a message, in words', () => {
     expect(pluginRunsLines({ memory })).toEqual(['你每次发送消息前会先问它，附上相关的记忆（记忆）'])
     expect(memoryText({ ...memory, remember: true })).toBe('你每次发送消息前会先问它，附上相关的记忆，发送后把这条消息交给它保存（记忆）')
     expect(pluginRunsLines({ memory, memoryHeldBy: 'a.other' })).toEqual([])
+    expect(pluginRunsLines({ memory, memoryUnchosen: true })).toEqual([])
     setLocale('en')
     expect(memoryText(memory)).toBe('Asked before each message you send, and attaches what it remembers (Mem0)')
   })

@@ -11,7 +11,7 @@ export function memoryFixture(roots: Pick<MemoryRoots, 'conversation'> & Partial
   const recall = vi.fn<PluginMemoryDeps['recall']>(async () => ({ text: 'Prefers pnpm.' }))
   const remember = vi.fn<PluginMemoryDeps['remember']>(async () => {})
   const memory = new PluginMemory({
-    targets: () => [{ id: 'acme.mem', declaration: { label: 'Mem0', remember: true } }], recall, remember,
+    store: () => ({ id: 'acme.mem', declaration: { label: 'Mem0', remember: true } }), recall, remember,
     roots: { squadRun: () => null, outsideTask: () => false, taskCaller: () => null, ...roots },
     limits: new PluginRateLimits(), putText: async () => '/pasted/memory.txt', changed() {}, log() {}
   })

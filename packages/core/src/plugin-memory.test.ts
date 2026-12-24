@@ -22,7 +22,7 @@ describe('the memory store through real plugin processes', () => {
   let conversation: PluginSendTarget
   let kept: string[]
   const make = (limits = new PluginRateLimits()) => new PluginMemory({
-    targets: () => backend.plugins.memoryTargets(),
+    store: () => backend.plugins.memoryStore(),
     recall: (id, conversationId, text, signal) => backend.plugins.recallMemory(id, conversationId, text, signal),
     remember: (id, conversationId, text, signal) => backend.plugins.rememberMessage(id, conversationId, text, signal),
     roots: { ...ROOTS, conversation: (id) => { if (id !== 'c1') throw new Error('none'); return conversation } },
@@ -70,20 +70,6 @@ describe('the memory store through real plugin processes', () => {
     memory.said('c1', 'y'.repeat(20_000))
     await vi.waitFor(async () => expect(await calls('acme.mem')).toHaveLength(2))
     expect((await calls('acme.mem')).map(({ method, params }) => [method, params.conversationId, String(params.text).length])).toEqual([['memoryRecall', 'c1', 16_000], ['memoryRemember', 'c1', 16_000]])
-  })
-
-  it('has one store, the first by id, and says who holds the place of the others', async () => {
-    await install('b.second')
-    await install('a.first')
-    const heldBy = () => Object.fromEntries(backend.plugins.list().map((plugin) => [plugin.id, plugin.memoryHeldBy]))
-    expect(heldBy()).toEqual({ 'a.first': undefined, 'b.second': 'a.first' })
-    await memory.recall('c1', 'hello')
-    expect(await calls('b.second')).toEqual([])
-    await backend.plugins.setEnabled('a.first', false)
-    expect(heldBy()).toEqual({ 'a.first': undefined, 'b.second': undefined })
-    await memory.recall('c1', 'hello')
-    expect(await calls('a.first')).toHaveLength(1)
-    expect(await calls('b.second')).toHaveLength(1)
   })
 
   it('passes over one whose SDK answers no recall or that still lacks a required setting', async () => {
@@ -221,10 +207,10 @@ describe('when the memory store is asked and handed messages', () => {
     const recall = vi.fn<PluginMemoryDeps['recall']>(async () => ({ text: 'Prefers pnpm.', title: '1 memory' }))
     const remember = vi.fn<PluginMemoryDeps['remember']>(async () => {})
     const log = vi.fn()
-    const targets = vi.fn<PluginMemoryDeps['targets']>(() => [{ id: 'acme.mem', declaration: { label: 'Mem0', remember: true } }])
-    const memory = new PluginMemory({ targets, recall, remember, roots: { ...ROOTS, conversation: () => ({ ...CONVERSATION, ...fields }) }, limits: new PluginRateLimits(), putText: async () => '/p.txt', changed() {}, log, ...overrides })
+    const store = vi.fn<PluginMemoryDeps['store']>(() => ({ id: 'acme.mem', declaration: { label: 'Mem0', remember: true } }))
+    const memory = new PluginMemory({ store, recall, remember, roots: { ...ROOTS, conversation: () => ({ ...CONVERSATION, ...fields }) }, limits: new PluginRateLimits(), putText: async () => '/p.txt', changed() {}, log, ...overrides })
     memory.rebuild()
-    return { memory, recall, remember, targets, log }
+    return { memory, recall, remember, store, log }
   }
 
   it.each([
@@ -296,10 +282,10 @@ describe('when the memory store is asked and handed messages', () => {
   it('does not hand one store what was said for another, nor any to one that does not take them', async () => {
     let release = () => {}
     const remember = vi.fn<PluginMemoryDeps['remember']>(() => new Promise((resolve) => { release = () => resolve() }))
-    const { memory, targets } = setup({}, { remember })
+    const { memory, store } = setup({}, { remember })
     memory.said('c1', 'one')
     memory.said('c1', 'two')
-    targets.mockReturnValue([{ id: 'b.other', declaration: { label: 'Other' } }])
+    store.mockReturnValue({ id: 'b.other', declaration: { label: 'Other' } })
     expect(memory.rebuild()).toBe(true)
     expect(memory.rebuild()).toBe(false)
     release()
@@ -311,7 +297,7 @@ describe('when the memory store is asked and handed messages', () => {
 
   it('looks at nothing while no plugin is the store', () => {
     const conversation = vi.fn()
-    const { memory, recall } = setup({}, { targets: () => [], roots: { ...ROOTS, conversation } })
+    const { memory, recall } = setup({}, { store: () => null, roots: { ...ROOTS, conversation } })
     expect(memory.recall('c1', 'hello', 'r1')).toBeNull()
     memory.said('c1', 'hello')
     expect(conversation).not.toHaveBeenCalled()

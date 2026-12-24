@@ -231,15 +231,20 @@ export class PluginCalls {
   }
 
   // The enabled plugins that can be the memory store, told apart as promptContextTargets does, less
-  // one that still lacks a setting it requires (its service's key, say): by plugin id, the first is
-  // the store.
+  // one that still lacks a setting it requires (its service's key, say). Which one is: PluginMemoryChoice.
   memoryTargets(): PluginMemoryTarget[] {
     return this.registry.plugins.flatMap(({ manifest }): PluginMemoryTarget[] => {
       const { memory: declaration, settings = [] } = manifest.contributes
       const process = declaration && this.enabledManifest(manifest.id) ? this.registry.process(manifest.id) : undefined
-      if (!declaration || !process || (process.announced && !process.announced.includes('memoryRecall')) || this.settings?.missing(manifest.id, settings)) return []
+      if (!declaration || !process || this.answersNoRecall(manifest.id) || this.settings?.missing(manifest.id, settings)) return []
       return [{ id: manifest.id, declaration }]
-    }).sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
+    })
+  }
+
+  // Its SDK said so; one not started yet might.
+  answersNoRecall(id: string): boolean {
+    const announced = this.registry.process(id)?.announced
+    return announced !== undefined && !announced.includes('memoryRecall')
   }
 
   // A message the store is asked about; PluginMemory bounds it with signal.

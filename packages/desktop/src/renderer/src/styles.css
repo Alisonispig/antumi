@@ -12730,6 +12730,7 @@ summary.plugin-run:focus-visible { outline: 2px solid var(--focus); outline-offs
 /* What a plugin's row says of its state that is nothing wrong. */
 .plugin-note { margin: 8px 0 0; color: var(--text-muted); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
 .plugin-paused { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 0; font-size: 12px; }
+.plugin-paused .plugin-note { margin: 0; }
 .plugin-paused .update-error { flex: 1 1 24ch; min-width: 0; overflow-wrap: anywhere; }
 .plugin-data-choice { display: flex; flex-direction: column; gap: 6px; margin: 0 0 10px; padding: 0; border: 0; font-size: 13px; }
 .plugin-data-choice legend { padding: 0; margin-bottom: 6px; font-weight: 500; }

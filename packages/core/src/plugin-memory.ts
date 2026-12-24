@@ -14,8 +14,8 @@ export const MAX_WAITING_TO_REMEMBER = 20
 const KNOWN_SENDS = 64
 
 export type PluginMemoryDeps = {
-  // Those that can be the store, by plugin id: the first is.
-  targets(): PluginMemoryTarget[]
+  // The plugin that is the store now (PluginMemoryChoice), null when none is.
+  store(): PluginMemoryTarget | null
   recall(id: string, conversationId: string, text: string, signal: AbortSignal): Promise<PluginMemoryAnswer>
   remember(id: string, conversationId: string, text: string, signal: AbortSignal): Promise<void>
   roots: MemoryRoots
@@ -109,7 +109,7 @@ export class PluginMemory {
   // For when the plugins change, not on each message. True when another plugin is the store now.
   rebuild(): boolean {
     const before = this.store?.id
-    this.store = this.deps.targets()[0] ?? null
+    this.store = this.deps.store()
     const moved = this.store?.id !== before
     // What was said for one store is not handed to another.
     if (moved || !this.store?.declaration.remember) this.waiting = []

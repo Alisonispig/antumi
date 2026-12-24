@@ -5,6 +5,7 @@ import { PluginCalls, type PluginBeforeToolTarget, type PluginMemoryTarget, type
 import type { PluginQuotaTarget } from './plugin-quotas'
 import type { PluginCheckinTarget } from './plugin-checkins'
 import type { PluginSendGate } from './plugin-process'
+import { PluginMemoryChoice } from './plugin-memory-choice'
 import { ENGINE_FLOOR_PROBLEMS } from './plugin-package'
 import type { PluginContributor } from './plugin-contributor'
 import { PluginContributions } from './plugin-contributions'
@@ -46,6 +47,7 @@ export class PluginService {
   private readonly installer: PluginInstaller
   private readonly dev: PluginDevMode
   private readonly calls: PluginCalls
+  private readonly memoryChoice: PluginMemoryChoice
   private loadedOnce = false
   private readonly data?: PluginData
   private readonly settingsStore?: PluginSettingsStore
@@ -89,6 +91,10 @@ export class PluginService {
       lifecycle: options.events, settings: options.settings, data: options.data, sweepAfterMs: options.sweepAfterMs
     })
     this.calls = new PluginCalls(this.registry, { host: options.host, data: options.data, settings: options.settings, targets: options.targets, browser })
+    this.memoryChoice = new PluginMemoryChoice({
+      registry: this.registry, able: () => this.calls.memoryTargets(), mute: (id) => this.calls.answersNoRecall(id),
+      missingSettings: (id) => this.settingsStore?.missing(id, this.registry.record(id).manifest.contributes.settings ?? []) ?? false
+    })
     this.data?.watch(() => { if (!this.registry.closing) this.announce() })
   }
 
@@ -122,6 +128,7 @@ export class PluginService {
   // Never with records that could not be read: an empty list reads as every plugin uninstalled, to
   // core's own stores (badges) and to clients (a plugin's palette they wear).
   private announce(): void {
+    this.memoryChoice.settle()
     if (!this.registry.unreadable) this.changed(this.list())
   }
 
@@ -141,7 +148,7 @@ export class PluginService {
   list(): PluginInfo[] {
     this.registry.requireReadable()
     const flagged = this.installer.flagged()
-    const memories = this.calls.memoryTargets()
+    const memories = this.memoryChoice.standings()
     return this.registry.plugins.map((record) => {
       const skipped = this.registry.isOn(record) ? this.contributions.skippedOf(record.manifest.id) : undefined
       const verified = record.verified?.find((entry) => entry.version === record.manifest.version)
@@ -152,7 +159,6 @@ export class PluginService {
       const eventsPaused = this.lifecycle?.paused(record.manifest.id)
       const promptContextPaused = this.promptContext?.paused(record.manifest.id)
       const memoryPaused = this.memory?.paused(record.manifest.id)
-      const memoryHeldBy = memories.slice(1).some(({ id }) => id === record.manifest.id) ? memories[0]?.id : undefined
       const beforeToolPaused = this.beforeTool?.paused(record.manifest.id)
       return {
         id: record.manifest.id, version: record.manifest.version, sources: record.manifest.contributes.sources, pages: record.manifest.contributes.pages,
@@ -170,7 +176,7 @@ export class PluginService {
         ...(eventsPaused ? { eventsPaused } : {}),
         ...(promptContextPaused ? { promptContextPaused } : {}),
         ...(memoryPaused ? { memoryPaused } : {}),
-        ...(memoryHeldBy ? { memoryHeldBy } : {}),
+        ...memories.get(record.manifest.id),
         ...(beforeToolPaused ? { beforeToolPaused } : {})
       }
     })
@@ -229,6 +235,13 @@ export class PluginService {
   resumeMemory(id: string): PluginInfo {
     this.registry.record(id)
     this.memory?.reset(id)
+    this.announce()
+    return this.info(id)
+  }
+
+  async useMemoryStore(id: string): Promise<PluginInfo> {
+    this.registry.record(id)
+    await this.memoryChoice.choose(id)
     this.announce()
     return this.info(id)
   }
@@ -362,6 +375,12 @@ export class PluginService {
 
   memoryTargets(): PluginMemoryTarget[] {
     return this.calls.memoryTargets()
+  }
+
+  // The one of them that is the store, null when none is.
+  memoryStore(): PluginMemoryTarget | null {
+    this.memoryChoice.settle()
+    return this.memoryChoice.store
   }
 
   recallMemory(id: string, conversationId: string, text: string, signal: AbortSignal): Promise<PluginMemoryAnswer> {

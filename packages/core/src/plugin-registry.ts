@@ -85,6 +85,8 @@ export class PluginRegistry {
   private readonly slots = new PluginProcessSlots()
   readonly runs = new PluginRuns()
   private lastLanguage?: InterfaceLanguage
+  // Beside the registry rather than in it: it may change while a change to that is being saved.
+  private memoryChoice?: string
   private pending: Promise<unknown> = Promise.resolve()
   private isClosing = false
 
@@ -94,6 +96,7 @@ export class PluginRegistry {
   get unread(): readonly unknown[] { return this.unreadRecords }
   get unreadable(): PluginsState['unreadable'] { return this.unreadableFile }
   get locale(): InterfaceLanguage | undefined { return this.lastLanguage }
+  get memoryStore(): string | undefined { return this.memoryChoice }
   get allOff(): boolean { return this.registry.allOff ?? false }
   get closing(): boolean { return this.isClosing }
 
@@ -151,7 +154,7 @@ export class PluginRegistry {
     const stored = registry.plugins.map((record) => record.dev ? { dev: true, manifest: record.manifest, enabled: record.enabled, origin: record.origin } : record)
     // locale, which an older core reads, is the language's Chinese or English.
     const language = this.lastLanguage ? { locale: resolveUiLocale('system', [this.lastLanguage]), language: this.lastLanguage } : {}
-    await writePrivateJson(this.pointer, { ...registry, ...language, plugins: [...stored, ...this.unreadRecords] })
+    await writePrivateJson(this.pointer, { ...registry, ...language, memoryStore: this.memoryChoice, plugins: [...stored, ...this.unreadRecords] })
   }
 
   // The saved records, into registry. What cannot be read as a whole must not stop core: it starts
@@ -173,6 +176,7 @@ export class PluginRegistry {
       }
       if (this.unreadRecords.length > 0) console.error(`[plugins] ${this.unreadRecords.length} saved plugin record(s) could not be read and are left as they are`)
       this.lastLanguage = saved.language ?? saved.locale
+      this.memoryChoice = saved.memoryStore
       this.registry = { ...saved, plugins }
     } catch (error) {
       const cause = z.object({ version: z.number().min(2) }).safeParse(raw).success ? 'newer' : 'broken'
@@ -281,6 +285,12 @@ export class PluginRegistry {
     if (!locale || locale === this.lastLanguage) return
     this.lastLanguage = locale
     void this.save(this.registry).catch((error: unknown) => console.error(`[plugins] could not record the interface language: ${message(error)}`))
+  }
+
+  // In force at once, and saved after whatever change is under way.
+  keepMemoryStore(id: string | undefined): Promise<void> {
+    this.memoryChoice = id
+    return this.serialize(() => this.save(this.registry))
   }
 
   // deferred: build the providers without starting the plugin (see deferredProviders).

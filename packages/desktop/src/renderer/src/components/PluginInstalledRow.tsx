@@ -100,7 +100,7 @@ export function PluginInstalledRow({ plugin, pets, busy, updating, status, marke
   const marks = <>
     {scan && <span className="plugin-tag" data-scanned={scan.kind === 'scanned' ? '' : undefined}>{statusText(scan)}</span>}
     {plugin.code !== undefined && <span className="plugin-tag">{plugin.code ? t('PluginAccess.hasCode') : t('PluginAccess.noCode')}</span>}
-    {memoryOn && plugin.memory && plugin.enabled && !plugin.problem && !plugin.memoryHeldBy && !plugin.settingsMissing && <span className="plugin-tag">{t('PluginMemory.mark')}</span>}
+    {memoryOn && plugin.memory && plugin.enabled && !plugin.problem && !plugin.memoryHeldBy && !plugin.memoryUnchosen && !plugin.settingsMissing && <span className="plugin-tag">{t('PluginMemory.mark')}</span>}
     {plugin.enabled && plugin.problem && <span className="plugin-tag" data-warn>{t('PluginSettings.failedToStart')}</span>}
     {flag && <span className="plugin-tag" data-warn>{t('PluginMarket.flaggedMark')}</span>}
     {update && <span className="plugin-tag" data-update>{t('PluginSettings.updateMark', { version: update.latestVersion ?? '' })}</span>}
@@ -141,7 +141,10 @@ export function PluginInstalledRow({ plugin, pets, busy, updating, status, marke
           <span className="update-error">{t('PluginMemory.paused', { error: plugin.memoryPaused.error })}</span>
           <button type="button" className="button" disabled={busy} onClick={() => void run((connection) => connection.call('plugins.resumeMemory', { id: plugin.id }), t('PluginMemory.resumed'), at)}>{t('PluginEvents.resume')}</button>
         </div>}
-        {memoryOn && plugin.memoryHeldBy && <p className="plugin-note" role="status">{t('PluginMemory.heldBy', { name: memoryStore ? otherPluginName(memoryStore, plugin) : plugin.memoryHeldBy })}</p>}
+        {memoryOn && (plugin.memoryHeldBy || plugin.memoryUnchosen) && <div className="plugin-paused" role="status">
+          <span className="plugin-note">{plugin.memoryHeldBy ? t('PluginMemory.heldBy', { name: memoryStore ? otherPluginName(memoryStore, plugin) : plugin.memoryHeldBy }) : t('PluginMemory.unchosen')}</span>
+          <button type="button" className="button" disabled={busy} onClick={() => void run((connection) => connection.call('plugins.useMemoryStore', { id: plugin.id }), t('PluginMemory.chosen'), at)}>{t('PluginMemory.use')}</button>
+        </div>}
         {beforeToolOn && plugin.beforeToolPaused && <div className="plugin-paused" role="status">
           <span className="update-error">{t('PluginBeforeTool.paused', { error: plugin.beforeToolPaused.error })}</span>
           <button type="button" className="button" disabled={busy} onClick={() => void run((connection) => connection.call('plugins.resumeBeforeTool', { id: plugin.id }), t('PluginBeforeTool.resumed'), at)}>{t('PluginEvents.resume')}</button>

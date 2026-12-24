@@ -5792,7 +5792,7 @@ describe('ConversationService', () => {
       const { context } = contextPlugin()
       const remember = vi.fn(async () => {})
       const memory = new PluginMemory({
-        targets: () => [{ id: 'acme.mem', declaration: { label: 'Mem0', remember: true } }],
+        store: () => ({ id: 'acme.mem', declaration: { label: 'Mem0', remember: true } }),
         recall: async () => ({ text: 'Prefers pnpm.' }), remember, roots: { conversation: (id) => service.get(id), squadRun: () => null, outsideTask: () => false, taskCaller: () => null }, limits: new PluginRateLimits(),
         putText: (id, text) => attachmentsAt(root).putText(id, text), changed() {}, log() {}
       })
@@ -5817,7 +5817,7 @@ describe('ConversationService', () => {
       const { context, ask } = contextPlugin()
       const remember = vi.fn(async () => {})
       const memory = new PluginMemory({
-        targets: () => [{ id: 'acme.mem', declaration: { label: 'Mem0', remember: true } }],
+        store: () => ({ id: 'acme.mem', declaration: { label: 'Mem0', remember: true } }),
         recall: async () => ({ text: 'Prefers pnpm.' }), remember, roots: { conversation: (id) => service.get(id), squadRun: () => null, outsideTask: () => false, taskCaller: () => null }, limits: new PluginRateLimits(),
         putText: (id, text) => attachmentsAt(root).putText(id, text), changed() {}, log() {}
       })

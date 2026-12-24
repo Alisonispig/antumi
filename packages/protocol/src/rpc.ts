@@ -223,7 +223,7 @@ const UsageParams = z.object({ windowKinds: z.array(z.string()).optional() })
 // plugin-mentions: a plugin offers sources of `@` references (PluginInfo.mentions, plugins.mention); a picked item is attached as pasted text with ChatReferenceTarget pasted.origin.
 // plugin-styles: a plugin ships Markdown themes and palettes as data (PluginInfo.contributions, plugins.styleFiles).
 // plugin-prompt-context: a plugin adds context to a matching message a person sends (PluginInfo.promptContext / promptContextPaused, plugins.resumePromptContext), attached after their text as pasted text with origin context.
-// plugin-memory: one plugin is the external memory store (PluginInfo.memory / memoryPaused / memoryHeldBy, plugins.resumeMemory): what it remembers is attached after a person's message as added context is, with origin memory.
+// plugin-memory: one plugin is the external memory store (PluginInfo.memory / memoryPaused / memoryHeldBy / memoryUnchosen, plugins.resumeMemory, plugins.useMemoryStore): what it remembers is attached after a person's message as added context is, with origin memory.
 // plugin-before-tool: a plugin is asked before an agent acts, to refuse it or leave a note (PluginInfo.beforeTool / beforeToolPaused, plugins.resumeBeforeTool, an approval's refusedBy and notes).
 // plugin-tools: a plugin's backend gives agents tools (PluginInfo.tools), one record among the MCP servers per plugin (isPluginToolsServer) and one server for them all in an agent (pluginTools.list / call).
 // plugin-quotas: a plugin reads plan windows and balances (PluginInfo.quotas), as a client reading PLUGIN_QUOTAS_READ shows them (plugins.quotas, plugins.quotasChanged).
@@ -481,7 +481,10 @@ export const rpcMethods = {
   'plugins.resumePromptContext': { params: z.object({ id: PluginId }), result: PluginInfo },
   // The same for a memory store paused after failures (PluginInfo.memoryPaused).
   'plugins.resumeMemory': { params: z.object({ id: PluginId }), result: PluginInfo },
-  // The same for one no longer asked before agents act (PluginInfo.beforeToolPaused).
+  // Makes the plugin the memory store in place of the one in use (PluginInfo.memoryHeldBy, memoryUnchosen);
+  // refused for one that cannot be it as it stands.
+  'plugins.useMemoryStore': { params: z.object({ id: PluginId }), result: PluginInfo },
+  // The same as resumeMemory for one no longer asked before agents act (PluginInfo.beforeToolPaused).
   'plugins.resumeBeforeTool': { params: z.object({ id: PluginId }), result: PluginInfo },
   'plugins.reloadDev': { params: z.object({ id: PluginId }), result: PluginInfo },
   // What a version kept on disk asks for, so switching to it can list what it adds; nothing is run.

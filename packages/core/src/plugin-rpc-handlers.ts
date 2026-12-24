@@ -102,6 +102,7 @@ export function pluginRpcHandlers(plugins: PluginService | undefined, parts: Plu
     'plugins.resumeEvents': async ({ id }, connection) => pluginInfoFor(connection, await pluginService().resumeEvents(id)),
     'plugins.resumePromptContext': async ({ id }, connection) => pluginInfoFor(connection, await pluginService().resumePromptContext(id)),
     'plugins.resumeMemory': async ({ id }, connection) => pluginInfoFor(connection, await pluginService().resumeMemory(id)),
+    'plugins.useMemoryStore': async ({ id }, connection) => pluginInfoFor(connection, await pluginService().useMemoryStore(id)),
     'plugins.resumeBeforeTool': async ({ id }, connection) => pluginInfoFor(connection, await pluginService().resumeBeforeTool(id)),
     'plugins.reloadDev': ({ id }) => pluginService().reloadDev(id),
     'plugins.inspectVersion': ({ id, version }) => pluginService().inspectVersion(id, version),
