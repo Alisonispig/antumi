@@ -83,7 +83,11 @@ export function pluginRpcHandlers(plugins: PluginService | undefined, parts: Plu
     'plugins.installRecommended': ({ id }) => pluginService().installRecommended(id),
     'plugins.market': ({ refresh }) => pluginService().market(refresh),
     'plugins.installMarket': ({ id, acceptAccess, approval }) => pluginService().installMarket(id, acceptAccess, approval),
-    'plugins.list': (_params, connection) => pluginService().list().map((info) => pluginInfoFor(connection, info)),
+    'plugins.list': ({ language }, connection) => {
+      const listed = pluginService().list()
+      pluginService().rememberLanguage(language)
+      return listed.map((info) => pluginInfoFor(connection, info))
+    },
     'plugins.state': () => pluginService().state(),
     'plugins.runs': ({ id }) => pluginService().runs(id),
     'plugins.setAllOff': ({ off }) => pluginService().setAllOff(off),

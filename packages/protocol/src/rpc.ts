@@ -448,7 +448,10 @@ export const rpcMethods = {
   'plugins.installMarket': { params: z.object({ id: PluginId, acceptAccess: z.boolean().optional(), approval: PluginApproval.optional() }), result: PluginInfo },
   // Refused with 'plugins-unreadable' while the records cannot be read (plugins.state): an empty
   // list would say they are all uninstalled.
-  'plugins.list': { params: z.object({}), result: z.array(PluginInfo) },
+  // language: the interface language of the client asking, which calls into a plugin with no client in
+  // them (events, schedules, tools, the memory store) then run in. A desktop says it as it connects and
+  // when it changes; an older core ignores it.
+  'plugins.list': { params: z.object({ language: InterfaceLanguage.optional() }), result: z.array(PluginInfo) },
   // What is so of all of them together (feature plugin-state).
   'plugins.state': { params: z.object({}), result: PluginsState },
   // Turns every plugin off, or back to what each one's own switch says (feature plugin-all-off). While

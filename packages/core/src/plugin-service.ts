@@ -204,6 +204,9 @@ export class PluginService {
     return this.registry.runs.read(id)
   }
 
+  // What a client says its interface is in, for the calls that come from no client.
+  rememberLanguage(language: InterfaceLanguage | undefined): void { this.registry.rememberLocale(language) }
+
   // The listing changed without the service changing it (a plugin's events were paused).
   refresh(): void {
     if (!this.registry.closing) this.announce()

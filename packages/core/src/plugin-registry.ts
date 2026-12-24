@@ -275,8 +275,8 @@ export class PluginRegistry {
     this.registry = next
   }
 
-  // Core has no interface language of its own: events and schedules involve no client, so the
-  // language is the one a client last sent, kept in the registry file to survive a restart.
+  // Core has no interface language of its own: events, schedules, tools and the memory store involve
+  // no client, so the language is the one a client last sent (plugins.list and calls that show something), kept in the registry file to survive a restart.
   rememberLocale(locale: InterfaceLanguage | undefined): void {
     if (!locale || locale === this.lastLanguage) return
     this.lastLanguage = locale
