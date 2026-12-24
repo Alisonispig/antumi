@@ -191,7 +191,7 @@ export function ChatDock({ conversation, state, pending, tools, finishedCalls, o
         {running && state && <ChatTodosChip todos={state.todos} />}
         {inspectable && <ChangesChip conversation={conversation} finishedCalls={finishedCalls} />}
         <ChatPinnedCommands conversation={conversation} shown={commandsShown} />
-        {commandsShown && <PluginButtons place="composerHeader" target={{ kind: 'conversation', id: conversation.id }} side="top-end" />}
+        {commandsShown && <PluginButtons place="composerHeader" target={{ kind: 'conversation', id: conversation.id }} composer={conversation.id} side="top-end" />}
         {surface.sourceUpdates && <SourceUpdatesButton target={surface.sourceUpdates} />}
         <button type="button" className="tool-button" aria-label={t('ChatDock.previousMessage')} data-tooltip={t('ChatDock.previousMessage')} onClick={onPrevious}>
           <ArrowUpIcon />

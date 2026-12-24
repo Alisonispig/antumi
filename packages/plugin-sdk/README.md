@@ -113,6 +113,24 @@ runPlugin({
 
 **和旧 Antumi 的兼容。** SDK 在握手里告诉 Antumi 它会处理 `event`、`schedule`、`command`，Antumi 只向声明了的插件发这些调用，旧 SDK（0.9.0 及以前）因此在新 Antumi 上不受影响。反过来在不支持这些功能的 Antumi 上：事件、定时和命令根本不会被叫起；`settings`、`secrets` 是空对象，`locale` 是 `zh-CN`；读 `dataDir` 抛出 `request-failed` 错误，提示升级 Antumi；`host.call` 和 `host.storage` 抛出 `code` 为 `unsupported` 的 `PluginHostError`。需要这些功能的插件应把 `engines.antumi` 设为带它们的 Antumi 版本，这样旧版本直接装不上。
 
+## 0.22.0：改写还没发出的消息
+
+manifest 的命令可以写 `draft: true`（要范围 `composer:draft`）：从输入框的按钮运行时，处理函数的 `args.draft` 是用户还没发出的文字，返回 `{ draft }` 就把它换掉，由用户看过再发。原有的不变，旧插件不用改。
+
+```ts
+commands: {
+  async polish(args, { host }) {
+    if (!args?.draft) return { notice: '请从输入框的按钮运行' }
+    const { text } = await host.call('model.ask', { prompt: rewrite(args.draft.text), maxTokens: 8192, ...args.draft.agents[0] })
+    return { draft: text }
+  }
+}
+```
+
+- `model.ask` 多了 `modelProvider`（和 `agent` 一起写）和 `maxTokens`；指定的智能体不支持一次性提问时，`PluginHostError` 的 `code` 是 `agent-unsupported`。
+- 多导出类型 `PluginCommandArgs` 和 `PluginDraft`。
+- `engines.antumi` 从 `>=0.23.4-beta.4` 写起。完整说明见 Antumi 的 docs/PLUGINS.md「改写还没发出的消息」。
+
 ## 0.21.0：记忆库
 
 manifest 的 `contributes.memory` 让插件充当外部记忆库，`runPlugin` 多了可选参数 `memory`，原有的不变，旧插件不用改。

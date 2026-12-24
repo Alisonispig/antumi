@@ -7869,6 +7869,11 @@ export interface MessageValues {
   "PluginButtons.all": NoValues
   "PluginButtons.hide": NoValues
   "PluginButtons.show": NoValues
+  "PluginDraft.rewritten": { title: unknown }
+  "PluginDraft.restore": NoValues
+  "PluginDraft.unchanged": NoValues
+  "PluginDraft.empty": { title: unknown }
+  "PluginDraft.tooLong": { title: unknown; max: unknown }
   "PluginCommands.ran": { title: unknown }
   "PluginCommands.failed": { plugin: unknown; title: unknown; message: unknown }
   "PluginCommands.running": { title: unknown }

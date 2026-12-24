@@ -47,6 +47,13 @@ describe('plugin buttons', () => {
     expect([inline([one], 'composer', true, []), inline([one], 'composerHeader', true, []), inline([one], 'composerActions', true, [])]).toEqual([['a/one'], ['a/two'], ['a/three']])
   })
 
+  it('offers a new conversation only what reads its draft', () => {
+    const own = plugin('a', [], { commands: [{ id: 'one', title: 'One' }, { id: 'two', title: 'Two', draft: true }], menus: { composer: ['one'], composerActions: ['one', 'two'] } })
+    expect(pluginButtons([own], 'composerActions', true, [], true).inline.map((button) => [button.command, button.draft])).toEqual([['two', true]])
+    expect(pluginButtons([own], 'composer', true, [], true).inline).toEqual([])
+    expect(toolbarGroups([own], true, [], true).map((group) => group.items.map((item) => item.id))).toEqual([['two']])
+  })
+
   it('lists both ends of the toolbar in the + menu, a command in both once', () => {
     const plugins = [
       plugin('a', ['one', 'two', 'three'], { menus: { composer: ['one', 'two'], composerActions: ['two', 'three'], composerHeader: ['one'] } }),

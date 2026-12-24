@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { PluginCall, PluginInfo, PluginManifest, PluginMessage, pluginSchemas } from './plugin'
 import { isPluginHostMethod, MAX_PLUGIN_STORAGE_VALUE, pluginHostSchemas } from './plugin-host'
+import { PluginCommandArgs } from './plugin-commands'
 import { acceptsValue, changedBindings, missingSettings, PluginSettingField, pluginSettingValues } from './plugin-settings'
 import { PLUGIN_EVENT_SCOPES, PLUGIN_EVENTS } from './plugin-events'
 
@@ -53,6 +54,16 @@ describe('plugin manifest declarations', () => {
     expect(parse({ ...contributes, commands: [{ id: 'run', title: 'Run', icon: { path: 'url(#x)' } }] }).success).toBe(false)
     // What this version does with a later place is what one before titlebar does with it.
     expect(parse({ ...contributes, menus: { task: ['run'], later: ['run'] } }).data?.contributes.menus).toEqual({ task: ['run'] })
+  })
+
+  it('takes a command that reads the draft only with the scope for it, its text outside the size of the rest', () => {
+    const commands = [{ id: 'run', title: 'Run', draft: true }]
+    expect(parse({ commands }).success).toBe(false)
+    expect(parse({ commands }, { access: { antumi: [{ scope: 'composer:draft' }] } }).data?.contributes.commands).toEqual(commands)
+    const draft = { text: '字'.repeat(4000), quotes: Array.from({ length: 10 }, () => ({ text: '字'.repeat(2000), note: '' })), agents: [{ agent: 'claude', modelProvider: 'p1' }] }
+    expect(PluginCommandArgs.safeParse({ draft }).success).toBe(true)
+    expect(PluginCommandArgs.safeParse({ draft, params: { a: 'x'.repeat(17_000) } }).success).toBe(false)
+    expect(PluginCommandArgs.safeParse({ draft: { ...draft, text: '字'.repeat(4001) } }).success).toBe(false)
   })
 
   it('refuses a menu naming a command that is not declared', () => {
