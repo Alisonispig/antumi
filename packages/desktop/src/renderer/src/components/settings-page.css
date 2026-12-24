@@ -30,7 +30,7 @@
 .settings .settings-nav-item[aria-current='page'] { background: var(--accent-bg); color: var(--accent); box-shadow: none; }
 .settings .settings-nav-item[aria-current='page'] svg { color: var(--accent); }
 /* With several computers: the one shown, over the list and out of what scrolls. */
-.settings-place { display: flex; align-items: center; gap: 12px; padding: 0 16px 12px 28px; border-bottom: 1px solid var(--border); color: var(--text-muted); font-size: 12px; }
+.settings-place { display: flex; align-items: center; gap: 12px; padding: 0 16px 12px; border-bottom: 1px solid var(--border); color: var(--text-muted); font-size: 12px; }
 .settings-place > span:first-child { flex-shrink: 0; }
 .settings-place .configuration-host { flex: 1; min-width: 0; }
 .settings-nav-item > .this-computer-mark { margin-left: auto; }
