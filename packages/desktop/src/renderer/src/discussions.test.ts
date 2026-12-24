@@ -1,10 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
-import { AgentProfile, createRpcClient, DiscussionPreset, type DiscussionPost, type RpcConnection } from '@antumi/protocol'
+import { AgentProfile, createRpcClient, DiscussionMemberFields, DiscussionPreset, MAX_DISCUSSION_MEMBER_NAME, type DiscussionPost, type RpcConnection } from '@antumi/protocol'
 import { useWindow } from './window-store'
 import {
+  defaultMemberName,
   deleteDiscussionPreset,
   discussionPresetDraftSettings,
   discussionProgress,
+  freeMemberName,
   memberAsJoining,
   memberProfileUnavailable,
   EVERYONE,
@@ -24,6 +26,26 @@ const post = (sequence: number, patch: Partial<DiscussionPost> = {}): Discussion
 })
 
 describe('group chat helpers', () => {
+  it('names a member after its agent and model within the length a name may have', () => {
+    expect(defaultMemberName('claude', null)).toBe('Claude Code')
+    expect(defaultMemberName('claude', 'opus')).toBe('Claude Code · opus')
+    const exact = 'm'.repeat(MAX_DISCUSSION_MEMBER_NAME - 'Claude Code · '.length)
+    expect(defaultMemberName('claude', exact)).toBe(`Claude Code · ${exact}`)
+    const long = defaultMemberName('claude', 'provider/some-organization/a-rather-long-model-name-32b-instruct:free')
+    expect(long).toHaveLength(MAX_DISCUSSION_MEMBER_NAME)
+    expect(long).toMatch(/^Claude Code · ….*-32b-instruct:free$/)
+    expect(DiscussionMemberFields.safeParse({ agent: 'claude', name: long }).success).toBe(true)
+  })
+
+  it('numbers a name the group already has, still within the length', () => {
+    expect(freeMemberName('Codex', ['Claude Code'])).toBe('Codex')
+    expect(freeMemberName('Codex', ['codex', 'Codex 2'])).toBe('Codex 3')
+    const long = 'm'.repeat(MAX_DISCUSSION_MEMBER_NAME)
+    const second = freeMemberName(long, [long])
+    expect(second).toBe(`${'m'.repeat(MAX_DISCUSSION_MEMBER_NAME - 2)} 2`)
+    expect(freeMemberName(long, [long, second])).toMatch(/ 3$/)
+  })
+
   it('merges posts by id in sequence order, keeping the newest revision', () => {
     const pending = post(2, { state: 'pending', updatedAt: 5 })
     const merged = mergePosts([post(3), pending], [post(1), { ...pending, state: 'done', text: 'said', updatedAt: 9 }])

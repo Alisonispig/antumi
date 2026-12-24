@@ -3,7 +3,7 @@ import { useCallback, useState } from 'react'
 import { checkAddDiscussionMember, MAX_DISCUSSION_MEMBERS, type AgentKind, type AgentProfile, type ChatPermissionMode, type Discussion } from '@antumi/protocol'
 import { agentDefaultModelChoice, resolveEffectiveModelChoice, resolveModel, useAgentCatalog } from '../agent-models'
 import { discussionModeBlocked } from '../discussion-member-mode'
-import { addDiscussionMember, defaultMemberName } from '../discussions'
+import { addDiscussionMember, defaultMemberName, freeMemberName } from '../discussions'
 import { useInstalledAgents } from '../installed-agents'
 import { agentLabel } from '../labels'
 import { providerFor } from '../model-provider-choice'
@@ -13,13 +13,6 @@ import { DiscussionMemberModePicker } from './MemberModePicker'
 import { DiscussionProfilePicker } from './DiscussionProfilePicker'
 import { AgentIcon } from './icons'
 import { Popover } from './Popover'
-
-// A name no member has: the agent's and model's, numbered when another already goes by it.
-function freeName(base: string, taken: readonly string[]): string {
-  const used = new Set(taken.map((name) => name.toLowerCase()))
-  if (!used.has(base.toLowerCase())) return base
-  for (let n = 2; ; n++) if (!used.has(`${base} ${n}`.toLowerCase())) return `${base} ${n}`
-}
 
 export function MemberForm({ discussion, onDone }: { discussion: Discussion; onDone: () => void }) {
   const installed = useInstalledAgents()
@@ -47,7 +40,7 @@ export function MemberForm({ discussion, onDone }: { discussion: Discussion; onD
   const agentDefault = agentDefaultModelChoice(agent, modelProvider, agentDefaultModels, catalog)
   const resolved = resolveModel(catalog, resolveEffectiveModelChoice({ model, effort }, agentDefault))
   const names = discussion.members.map((member) => member.name)
-  const shownName = profile?.name ?? name ?? freeName(defaultMemberName(agent, model ?? null), names)
+  const shownName = profile?.name ?? name ?? freeMemberName(defaultMemberName(agent, model ?? null), names)
   const taken = names.some((each) => each.toLowerCase() === shownName.trim().toLowerCase())
   const blockedMode = modesSupported && discussionModeBlocked(agent, permissionMode)
   const add = async () => {
