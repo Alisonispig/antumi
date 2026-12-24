@@ -84,6 +84,7 @@ import { cleanSlug, slugPrompt } from './branch-slug'
 import { cleanCommitMessage, commitContext, commitMessagePrompt } from './commit-message'
 import { accountQuickDeps, QuickRequests } from './quick-request'
 import { chatItemsFor } from './plugin-chat-cards'
+import { MessageAdditions } from './message-additions'
 import { withPromptAddition, type PromptAddition } from './plugin-prompt-context'
 import { pluginFeatureReady, pluginRpcHandlers, type PluginRpcParts } from './plugin-rpc-handlers'
 import { TranslationService } from './translation-service'
@@ -194,7 +195,8 @@ export function createRpcHandlers(
 ): RpcHandlers {
   const savingChannels = new Set<ChannelInput>()
   const pluginOrigins = pluginParts?.origins
-  const promptContext = pluginParts?.promptContext
+  const memory = pluginParts?.memory
+  const additions = new MessageAdditions(pluginParts?.promptContext, memory)
   const profileDeletionDependencies = (id: string) => (related: readonly Conversation[]): AgentProfileDeletionBlocker[] => {
     const blockers: AgentProfileDeletionBlocker[] = []
     const tasks = service.list()
@@ -512,6 +514,7 @@ export function createRpcHandlers(
         }
       }
       reviews?.userSaid(id, text)
+      memory?.said(id, text, ref, references)
       return OK
     }).then((result) => {
       repair?.(true)
@@ -549,7 +552,12 @@ export function createRpcHandlers(
     })
   }
   wechat?.setActions({
-    send: (id, text, ref, check) => sendUserMessage({ id, text, ref, queue: false, steer: false }, check),
+    // The owner's own words too, so the memory store is asked; other plugins' context stays out.
+    send: (id, text, ref, check) => {
+      const message = { id, text, ref, queue: false, steer: false }
+      const adding = additions.remembered(id, text, ref)
+      return adding ? adding.then((addition) => sendUserMessage(message, check, addition ?? undefined)) : sendUserMessage(message, check)
+    },
     interrupt: interruptUserTurn,
     resume: (id, check, agentId) => {
       const beforeStart = () => {
@@ -1244,10 +1252,12 @@ export function createRpcHandlers(
         profiles?.guardUser(id, true)
         squads?.guardUser(id, true)
         // Sent again in its place, the edited message gets fresh context as a new one does.
-        const addition = await promptContext?.prepare(id, text, undefined, references)
+        const adding = additions.prepare(id, text, undefined, references)
+        const addition = adding ? await adding : null
         const sent = addition ? withPromptAddition(text, references, addition) : { text, references }
         const result = await conversations.rewind(id, stageId, itemId, sent.text, images, sent.references, restoreFiles)
         reviews?.userSaid(id, text)
+        memory?.said(id, text, undefined, references)
         return result
       })
     },
@@ -1274,9 +1284,9 @@ export function createRpcHandlers(
       }
       check()
       // Where a person's message from a client enters (and conversations.rewind, an edited one sent
-      // again): plugins may add context to it here, and nowhere a plugin, routine, channel,
-      // delegation or queue sends from.
-      const adding = promptContext?.prepare(params.id, params.text, params.ref, params.references)
+      // again): plugins may add context to it here, and the memory store what it remembers, and
+      // nowhere a plugin, routine, channel, delegation or queue sends from.
+      const adding = additions.prepare(params.id, params.text, params.ref, params.references)
       if (!adding) return sendUserMessage(params, check)
       return adding.then((addition) => sendUserMessage(params, check, addition ?? undefined))
     },

@@ -1,7 +1,7 @@
 import { rcompare } from 'semver'
-import { type PluginBeforeToolAnswer, type PluginToolCall, type PluginApproval, type PluginView, type PluginViewTarget, type PluginMentionAnswer, type PluginTool, type PluginToolArgs, type PluginToolResult, type PluginMentionRequest, type PluginPromptContextAnswer, type PluginQuotaReading, type PluginCheckinClaim, type PluginCheckinInspection, type PluginCheckinReceipt, type PluginCommandArgs, type PluginCommandResult, type PluginSettingsChange, type PluginSettingsState, type InterfaceLanguage, type PluginEvent, type PluginInfo, type PluginInspection, type PluginManifest, type PluginMarket, type PluginPageFiles, type PluginRunLog, type PluginInstallSource, pluginContributions, type PluginStyleFiles, type PluginsState, type RecommendedPlugin } from '@antumi/protocol'
+import { type PluginMemoryAnswer, type PluginBeforeToolAnswer, type PluginToolCall, type PluginApproval, type PluginView, type PluginViewTarget, type PluginMentionAnswer, type PluginTool, type PluginToolArgs, type PluginToolResult, type PluginMentionRequest, type PluginPromptContextAnswer, type PluginQuotaReading, type PluginCheckinClaim, type PluginCheckinInspection, type PluginCheckinReceipt, type PluginCommandArgs, type PluginCommandResult, type PluginSettingsChange, type PluginSettingsState, type InterfaceLanguage, type PluginEvent, type PluginInfo, type PluginInspection, type PluginManifest, type PluginMarket, type PluginPageFiles, type PluginRunLog, type PluginInstallSource, pluginContributions, type PluginStyleFiles, type PluginsState, type RecommendedPlugin } from '@antumi/protocol'
 import type { BrowserService } from './browser-service'
-import { PluginCalls, type PluginBeforeToolTarget, type PluginPromptContextTarget } from './plugin-calls'
+import { PluginCalls, type PluginBeforeToolTarget, type PluginMemoryTarget, type PluginPromptContextTarget } from './plugin-calls'
 import type { PluginQuotaTarget } from './plugin-quotas'
 import type { PluginCheckinTarget } from './plugin-checkins'
 import type { PluginSendGate } from './plugin-process'
@@ -24,16 +24,17 @@ import type { SourceService } from './source-service'
 
 export type { PluginLifecycle } from './plugin-registry'
 export type { DevWatch, DevWatcher } from './plugin-dev-mode'
-export type { PluginBeforeToolTarget, PluginPromptContextTarget } from './plugin-calls'
+export type { PluginBeforeToolTarget, PluginMemoryTarget, PluginPromptContextTarget } from './plugin-calls'
 
 // host, data and settings: the host channel, each plugin's data and its settings (features
 // plugin-host and plugin-settings). Without them calls carry no context and offer no host.
 // targets: why a plugin could not read a view's task or conversation (plugin-targets.ts), null
 // when it could; without it no view call takes a target.
 // promptContext: whose prompt context is paused after failures (PluginPromptContext), and forgiving it.
+// memory: the same of the memory store (PluginMemory).
 // beforeTool: the same of who is asked before agents act (PluginBeforeTool).
 // sweepAfterMs: how long after load the leftovers of a crash or a busy file are swept.
-export type PluginServiceOptions = { watch?: DevWatch; debounceMs?: number; sweepAfterMs?: number; host?: PluginHost; data?: PluginData; settings?: PluginSettingsStore; events?: PluginLifecycle; targets?: (manifest: PluginManifest, target: PluginViewTarget) => string | null; promptContext?: Pausable; beforeTool?: Pausable }
+export type PluginServiceOptions = { watch?: DevWatch; debounceMs?: number; sweepAfterMs?: number; host?: PluginHost; data?: PluginData; settings?: PluginSettingsStore; events?: PluginLifecycle; targets?: (manifest: PluginManifest, target: PluginViewTarget) => string | null; promptContext?: Pausable; memory?: Pausable; beforeTool?: Pausable }
 type Pausable = { paused(id: string): { error: string; at: number } | null; reset(id: string): void }
 
 // The plugins as callers see them: one entry point over the registry (installed records, processes,
@@ -50,6 +51,7 @@ export class PluginService {
   private readonly settingsStore?: PluginSettingsStore
   private readonly lifecycle?: PluginLifecycle
   private readonly promptContext?: PluginServiceOptions['promptContext']
+  private readonly memory?: PluginServiceOptions['memory']
   private readonly beforeTool?: PluginServiceOptions['beforeTool']
 
   constructor(
@@ -66,9 +68,10 @@ export class PluginService {
     this.settingsStore = options.settings
     this.lifecycle = options.events
     this.promptContext = options.promptContext
+    this.memory = options.memory
     this.beforeTool = options.beforeTool
     this.registry = new PluginRegistry(root, antumiVersion, {
-      sources, config, builtins, settings: options.settings, lifecycle: options.events, promptContext: options.promptContext, beforeTool: options.beforeTool,
+      sources, config, builtins, settings: options.settings, lifecycle: options.events, promptContext: options.promptContext, memory: options.memory, beforeTool: options.beforeTool,
       hooks: {
         apply: (record) => this.contributions.apply(record),
         withdraw: (id, forget) => this.contributions.withdraw(id, forget),
@@ -138,6 +141,7 @@ export class PluginService {
   list(): PluginInfo[] {
     this.registry.requireReadable()
     const flagged = this.installer.flagged()
+    const memories = this.calls.memoryTargets()
     return this.registry.plugins.map((record) => {
       const skipped = this.registry.isOn(record) ? this.contributions.skippedOf(record.manifest.id) : undefined
       const verified = record.verified?.find((entry) => entry.version === record.manifest.version)
@@ -147,6 +151,8 @@ export class PluginService {
         : problem === MANIFEST_CHANGED || problem === LEGACY_MANIFEST || problem === CHECKIN_ENGINES ? 'reinstall' : undefined
       const eventsPaused = this.lifecycle?.paused(record.manifest.id)
       const promptContextPaused = this.promptContext?.paused(record.manifest.id)
+      const memoryPaused = this.memory?.paused(record.manifest.id)
+      const memoryHeldBy = memories.slice(1).some(({ id }) => id === record.manifest.id) ? memories[0]?.id : undefined
       const beforeToolPaused = this.beforeTool?.paused(record.manifest.id)
       return {
         id: record.manifest.id, version: record.manifest.version, sources: record.manifest.contributes.sources, pages: record.manifest.contributes.pages,
@@ -163,6 +169,8 @@ export class PluginService {
         ...(this.data ? { hasData: this.data.hasData(record.manifest.id) } : {}),
         ...(eventsPaused ? { eventsPaused } : {}),
         ...(promptContextPaused ? { promptContextPaused } : {}),
+        ...(memoryPaused ? { memoryPaused } : {}),
+        ...(memoryHeldBy ? { memoryHeldBy } : {}),
         ...(beforeToolPaused ? { beforeToolPaused } : {})
       }
     })
@@ -170,12 +178,13 @@ export class PluginService {
 
   // What else the manifest declares, file viewers aside to run in its backend, each left out when there is none.
   private declared(manifest: PluginManifest) {
-    const { settings = [], events = [], schedules = [], commands = [], menus, views = [], fileViewers = [], mentions = [], promptContext, beforeTool, quotas = [], checkins = [], tools = [] } = manifest.contributes
+    const { settings = [], events = [], schedules = [], commands = [], menus, views = [], fileViewers = [], mentions = [], promptContext, memory, beforeTool, quotas = [], checkins = [], tools = [] } = manifest.contributes
     return {
       ...(views.length > 0 ? { views } : {}),
       ...(fileViewers.length > 0 ? { fileViewers } : {}),
       ...(mentions.length > 0 ? { mentions } : {}),
       ...(promptContext ? { promptContext } : {}),
+      ...(memory ? { memory } : {}),
       ...(beforeTool ? { beforeTool } : {}),
       ...(quotas.length > 0 ? { quotas } : {}),
       ...(checkins.length > 0 ? { checkins } : {}),
@@ -210,6 +219,13 @@ export class PluginService {
   resumePromptContext(id: string): PluginInfo {
     this.registry.record(id)
     this.promptContext?.reset(id)
+    this.announce()
+    return this.info(id)
+  }
+
+  resumeMemory(id: string): PluginInfo {
+    this.registry.record(id)
+    this.memory?.reset(id)
     this.announce()
     return this.info(id)
   }
@@ -337,6 +353,18 @@ export class PluginService {
 
   askPromptContext(id: string, conversationId: string, text: string, signal: AbortSignal): Promise<PluginPromptContextAnswer> {
     return this.calls.askPromptContext(id, conversationId, text, signal)
+  }
+
+  memoryTargets(): PluginMemoryTarget[] {
+    return this.calls.memoryTargets()
+  }
+
+  recallMemory(id: string, conversationId: string, text: string, signal: AbortSignal): Promise<PluginMemoryAnswer> {
+    return this.calls.recallMemory(id, conversationId, text, signal)
+  }
+
+  rememberMessage(id: string, conversationId: string, text: string, signal: AbortSignal): Promise<void> {
+    return this.calls.rememberMessage(id, conversationId, text, signal)
   }
 
   quotaTargets(): PluginQuotaTarget[] {

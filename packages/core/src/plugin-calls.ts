@@ -1,6 +1,6 @@
 import { lstat, readdir, readFile, realpath } from 'node:fs/promises'
 import path from 'node:path'
-import { resolveUiLocale, type PluginBeforeToolAnswer, type PluginBeforeToolDeclaration, type PluginToolCall, PLUGIN_VIEW_LIMITS, pluginViewProblem, MAX_PLUGIN_PAGE_BYTES, MAX_PLUGIN_PAGE_PARAMS, type PluginCallContext, type PluginCheckinClaim, type PluginCheckinInspection, type PluginCheckinReceipt, type PluginCommandArgs, type PluginCommandResult, type PluginEvent, type PluginManifest, type PluginMentionAnswer, type PluginTool, type PluginToolArgs, type PluginToolResult, type PluginMentionRequest, type PluginPageFiles, type PluginPromptContextAnswer, type PluginPromptContextDeclaration, type PluginQuotaReading, type PluginStyleFiles, type PluginView, type PluginViewTarget, type InterfaceLanguage } from '@antumi/protocol'
+import { resolveUiLocale, type PluginBeforeToolAnswer, type PluginBeforeToolDeclaration, type PluginToolCall, PLUGIN_VIEW_LIMITS, pluginViewProblem, MAX_PLUGIN_PAGE_BYTES, MAX_PLUGIN_PAGE_PARAMS, type PluginCallContext, type PluginCheckinClaim, type PluginCheckinInspection, type PluginCheckinReceipt, type PluginCommandArgs, type PluginCommandResult, type PluginEvent, type PluginManifest, type PluginMemoryAnswer, type PluginMemoryDeclaration, type PluginMemoryMessage, type PluginMentionAnswer, type PluginTool, type PluginToolArgs, type PluginToolResult, type PluginMentionRequest, type PluginPageFiles, type PluginPromptContextAnswer, type PluginPromptContextDeclaration, type PluginQuotaReading, type PluginStyleFiles, type PluginView, type PluginViewTarget, type InterfaceLanguage } from '@antumi/protocol'
 import type { BrowserService } from './browser-service'
 import { pluginBrowserRequest } from './plugin-browser'
 import { PluginCallSlots } from './plugin-call-slots'
@@ -29,6 +29,9 @@ const MAX_PLUGIN_TOOL_CALLS = 2
 // An enabled plugin that adds context to messages, as PluginPromptContext matches them.
 export type PluginPromptContextTarget = { id: string; name: string; declaration: PluginPromptContextDeclaration }
 
+// An enabled plugin that can be the memory store, as PluginMemory picks one.
+export type PluginMemoryTarget = { id: string; declaration: PluginMemoryDeclaration }
+
 // An enabled plugin asked before agents act, as PluginBeforeTool matches it.
 export type PluginBeforeToolTarget = { id: string; name: string; declaration: PluginBeforeToolDeclaration }
 
@@ -46,7 +49,7 @@ export type PluginCallsOptions = {
 }
 
 // What runs in an enabled plugin's files once loaded: its pages and their calls, its style files,
-// and its backend's views, commands, mentions, tools, prompt context, quotas, check-ins, events and schedules, each checked
+// and its backend's views, commands, mentions, tools, prompt context, memory, quotas, check-ins, events and schedules, each checked
 // against its manifest and bounded per plugin. It only reads the registry, but for the last
 // interface language a client used.
 export class PluginCalls {
@@ -225,6 +228,34 @@ export class PluginCalls {
   // A matching message, for context to add to it; PluginPromptContext bounds it with signal.
   askPromptContext(id: string, conversationId: string, text: string, signal: AbortSignal): Promise<PluginPromptContextAnswer> {
     return this.backendCall(id, (runtime, context, host) => runtime.call('context', { conversationId, text, context }, signal, undefined, undefined, host))
+  }
+
+  // The enabled plugins that can be the memory store, told apart as promptContextTargets does, less
+  // one that still lacks a setting it requires (its service's key, say): by plugin id, the first is
+  // the store.
+  memoryTargets(): PluginMemoryTarget[] {
+    return this.registry.plugins.flatMap(({ manifest }): PluginMemoryTarget[] => {
+      const { memory: declaration, settings = [] } = manifest.contributes
+      const process = declaration && this.enabledManifest(manifest.id) ? this.registry.process(manifest.id) : undefined
+      if (!declaration || !process || (process.announced && !process.announced.includes('memoryRecall')) || this.settings?.missing(manifest.id, settings)) return []
+      return [{ id: manifest.id, declaration }]
+    }).sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
+  }
+
+  // A message the store is asked about; PluginMemory bounds it with signal.
+  recallMemory(id: string, conversationId: string, text: string, signal: AbortSignal): Promise<PluginMemoryAnswer> {
+    return this.backendCall(id, (runtime, context, host) => runtime.call('memoryRecall', { ...this.memoryMessage(id, conversationId, text), context }, signal, undefined, undefined, host))
+  }
+
+  // One it is handed to keep.
+  rememberMessage(id: string, conversationId: string, text: string, signal: AbortSignal): Promise<void> {
+    return this.backendCall(id, async (runtime, context, host) => { await runtime.call('memoryRemember', { ...this.memoryMessage(id, conversationId, text), context }, signal, undefined, undefined, host) })
+  }
+
+  // The store is told the conversation only when it may read it.
+  private memoryMessage(id: string, conversationId: string, text: string): PluginMemoryMessage {
+    const readable = this.targets?.(this.registry.onRecord(id).manifest, { kind: 'conversation', id: conversationId }) === null
+    return { text, ...(readable ? { conversationId } : {}) }
   }
 
   // The enabled plugins to ask before an agent acts, told apart as promptContextTargets does.

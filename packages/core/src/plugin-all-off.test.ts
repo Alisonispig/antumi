@@ -9,7 +9,7 @@ import { PluginProcess } from './plugin-process'
 
 const LOADED = { contributes: {
   commands: [{ id: 'go', title: 'Go' }], events: ['task.created'], schedules: [{ id: 'tick', every: 15 }], promptContext: { label: 'Tracker', match: { keywords: ['tracker'] } },
-  beforeTool: { label: 'Guard', match: { kinds: ['command'] } },
+  memory: { label: 'Mem0' }, beforeTool: { label: 'Guard', match: { kinds: ['command'] } },
   views: [{ id: 'side', slot: 'panel', render: 'declarative', title: 'Side' }], mentions: [{ id: 'docs', label: 'Docs' }]
 }, access: { antumi: ['tasks:read', 'conversations:read', 'conversations:content', 'conversations:send', 'tools:refuse'].map((scope) => ({ scope, reason: 'x' })) } }
 
@@ -30,11 +30,12 @@ describe('turning every plugin off', () => {
 
   it('stops them all, keeps each one\'s own switch across a restart, and brings them back', async () => {
     const first = await systemFixture(root)
-    await install(first.plugins, 'demo.full', { source: 'demo', extra: LOADED, behavior: { features: ['context', 'mention', 'beforeTool'] } })
+    await install(first.plugins, 'demo.full', { source: 'demo', extra: LOADED, behavior: { features: ['context', 'memoryRecall', 'mention', 'beforeTool'] } })
     await install(first.plugins, 'demo.quiet')
     await first.plugins.setEnabled('demo.quiet', false)
     expect(first.plugins.eventTargets()).toHaveLength(1)
     expect(first.plugins.promptContextTargets()).toHaveLength(1)
+    expect(first.plugins.memoryTargets()).toHaveLength(1)
     expect(first.plugins.beforeToolTargets()).toHaveLength(1)
 
     expect(await first.plugins.setAllOff(true)).toEqual({ allOff: true })
@@ -49,6 +50,7 @@ describe('turning every plugin off', () => {
     expect(sources.list()).toEqual([])
     expect(plugins.eventTargets()).toEqual([])
     expect(plugins.promptContextTargets()).toEqual([])
+    expect(plugins.memoryTargets()).toEqual([])
     expect(plugins.beforeToolTargets()).toEqual([])
     const refused = { reason: 'plugins-all-off' }
     await expect(plugins.setEnabled('demo.quiet', true)).rejects.toMatchObject(refused)

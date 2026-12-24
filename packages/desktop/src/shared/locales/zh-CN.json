@@ -8434,6 +8434,8 @@
     "quota": "读取额度",
     "checkinInspect": "查询签到",
     "checkinClaim": "提交签到",
+    "memoryRecall": "查找记忆",
+    "memoryRemember": "保存记忆",
     "context": "补充上下文",
     "handshake": "加载检查",
     "login": "登录",

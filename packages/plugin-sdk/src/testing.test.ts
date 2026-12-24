@@ -58,6 +58,18 @@ describe('testPlugin calls', () => {
     expect(await plugin.quota('plan')).toEqual({ plan: 'zh-CN', windows: [{ windowMinutes: 300, usedPercent: 20 }] })
   })
 
+  it('asks a memory store and hands it a message, with the conversation only where it may read it', async () => {
+    const seen: unknown[] = []
+    const make = (...scopes: Parameters<typeof access>) => testPlugin({
+      manifest: manifest({ memory: { label: 'Mem0', remember: true } }, { access: access('conversations:content', 'conversations:send', ...scopes) }),
+      memory: { recall: ({ text, conversationId }) => ({ text: `${text} ${conversationId}` }), remember: (message) => { seen.push(message) } }
+    })
+    expect(await make('conversations:read').recall({ text: 'hi', conversationId: 'c1' })).toEqual({ text: 'hi c1' })
+    expect(await make().recall({ text: 'hi', conversationId: 'c1' })).toEqual({ text: 'hi undefined' })
+    await make().remember({ text: 'hi', conversationId: 'c1' })
+    expect(seen).toEqual([{ text: 'hi' }])
+  })
+
   it('looks at a check-in and claims it, in two calls that Antumi\'s own rules check', async () => {
     const claims: unknown[] = []
     const plugin = testPlugin({

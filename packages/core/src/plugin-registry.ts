@@ -64,6 +64,7 @@ export type PluginRegistryOptions = {
   settings?: Pick<PluginSettingsStore, 'retain' | 'secrets'>
   lifecycle?: PluginLifecycle
   promptContext?: { reset(id: string): void }
+  memory?: { reset(id: string): void }
   beforeTool?: { reset(id: string): void }
   hooks: PluginRegistryHooks
 }
@@ -231,7 +232,7 @@ export class PluginRegistry {
   // Its caller brings contributions back when the plugins are.
   async setAllOff(off: boolean): Promise<void> {
     if (this.allOff === off) return
-    const { sources, hooks, lifecycle, promptContext, beforeTool } = this.options
+    const { sources, hooks, lifecycle, promptContext, memory, beforeTool } = this.options
     const next = { ...this.registry, allOff: off || undefined }
     await this.save(next)
     this.registry = next
@@ -244,6 +245,7 @@ export class PluginRegistry {
       for (const { manifest: { id } } of next.plugins) {
         lifecycle?.reset(id)
         promptContext?.reset(id)
+        memory?.reset(id)
         beforeTool?.reset(id)
         if (off) await hooks.withdraw(id, false)
       }
@@ -321,7 +323,7 @@ export class PluginRegistry {
   // candidate: what runs now, none while it is off; checked: the version whose settings are held to
   // the saved ones, which is the candidate unless one prepared while off is given.
   async activate(record: Installed, candidate?: Loaded, checked: Loaded | undefined = candidate): Promise<void> {
-    const { settings, lifecycle, promptContext, beforeTool, hooks } = this.options
+    const { settings, lifecycle, promptContext, memory, beforeTool, hooks } = this.options
     const id = record.manifest.id
     const before = this.find(id)
     if (before?.manifest.version !== record.manifest.version) record = { ...record, update: undefined }
@@ -352,6 +354,7 @@ export class PluginRegistry {
       // Turned on or off, or a new version: what failed before no longer counts against delivery.
       lifecycle?.reset(id)
       promptContext?.reset(id)
+      memory?.reset(id)
       beforeTool?.reset(id)
       if (this.isOn(record)) await hooks.apply(record)
       else await hooks.withdraw(id, false)

@@ -8434,6 +8434,8 @@
     "quota": "Read quota",
     "checkinInspect": "Look up check-in",
     "checkinClaim": "Check in",
+    "memoryRecall": "Memory recall",
+    "memoryRemember": "Remembering a message",
     "context": "Message context",
     "handshake": "Load check",
     "login": "Sign in",

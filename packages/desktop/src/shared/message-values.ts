@@ -7755,6 +7755,8 @@ export interface MessageValues {
   "PluginRuns.quota": NoValues
   "PluginRuns.checkinInspect": NoValues
   "PluginRuns.checkinClaim": NoValues
+  "PluginRuns.memoryRecall": NoValues
+  "PluginRuns.memoryRemember": NoValues
   "PluginRuns.context": NoValues
   "PluginRuns.handshake": NoValues
   "PluginRuns.login": NoValues

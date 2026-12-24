@@ -8434,6 +8434,8 @@
     "quota": "Ler cota",
     "checkinInspect": "Consultar check-in",
     "checkinClaim": "Fazer check-in",
+    "memoryRecall": "Busca na memória",
+    "memoryRemember": "Gravação na memória",
     "context": "Contexto da mensagem",
     "handshake": "Verificação de carregamento",
     "login": "Login",
