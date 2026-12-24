@@ -20,6 +20,20 @@ describe('what goes after a message', () => {
     expect(recall).toHaveBeenCalledTimes(1)
   })
 
+  it('keeps instructions in line with what is typed to the same agent', async () => {
+    const answers: Array<(value: null) => void> = []
+    const additions = new MessageAdditions(undefined, { recall: () => new Promise((resolve) => { answers.push(resolve) }) })
+    const sent: string[] = []
+    void additions.instructed('c1', 'steer')?.then(() => sent.push('steer'))
+    void additions.prepare('c1', 'typed')?.then(() => sent.push('typed'))
+    answers[1]!(null)
+    await new Promise((resolve) => setTimeout(resolve))
+    expect(sent).toEqual([])
+    answers[0]!(null)
+    await new Promise((resolve) => setTimeout(resolve))
+    expect(sent).toEqual(['steer', 'typed'])
+  })
+
   it('has nothing to wait for when neither is asked', () => {
     expect(new MessageAdditions().prepare('c1', 'hi')).toBeNull()
     expect(new MessageAdditions({ prepare: () => null }, { recall: () => null }).prepare('c1', 'hi')).toBeNull()

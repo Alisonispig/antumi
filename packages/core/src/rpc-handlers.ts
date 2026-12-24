@@ -84,7 +84,7 @@ import { cleanSlug, slugPrompt } from './branch-slug'
 import { cleanCommitMessage, commitContext, commitMessagePrompt } from './commit-message'
 import { accountQuickDeps, QuickRequests } from './quick-request'
 import { chatItemsFor } from './plugin-chat-cards'
-import { MessageAdditions } from './message-additions'
+import { MessageAdditions, withAsked } from './message-additions'
 import { withPromptAddition, type PromptAddition } from './plugin-prompt-context'
 import { pluginFeatureReady, pluginRpcHandlers, type PluginRpcParts } from './plugin-rpc-handlers'
 import { TranslationService } from './translation-service'
@@ -196,7 +196,7 @@ export function createRpcHandlers(
   const savingChannels = new Set<ChannelInput>()
   const pluginOrigins = pluginParts?.origins
   const memory = pluginParts?.memory
-  const additions = new MessageAdditions(pluginParts?.promptContext, memory)
+  const additions = pluginParts?.additions ?? new MessageAdditions()
   const profileDeletionDependencies = (id: string) => (related: readonly Conversation[]): AgentProfileDeletionBlocker[] => {
     const blockers: AgentProfileDeletionBlocker[] = []
     const tasks = service.list()
@@ -825,7 +825,7 @@ export function createRpcHandlers(
     'squads.activeRuns': () => squadService().activeRuns(),
     'squads.finishedWorks': ({ id }) => squadService().finishedWorks(id),
     'squads.runs': ({ id }) => squadService().runs(id),
-    'squads.start': ({ id, squadId, plan, planFirst, permissionMode, allowBypass }) => squadService().start(id, allowBypass, { permissionMode }, squadId, plan, planFirst),
+    'squads.start': ({ id, squadId, plan, planFirst, permissionMode, allowBypass }) => squadService().start(id, allowBypass, { permissionMode, recall: true }, squadId, plan, planFirst),
     'squads.control': ({ id, action }) => squadService().control(id, action),
     'squads.grantBypass': ({ id }) => squadService().grantBypass(id),
     'squads.setPermissionMode': ({ id, permissionMode }) => squadService().setPermissionMode(id, permissionMode),
@@ -1137,11 +1137,15 @@ export function createRpcHandlers(
     'tasks.redo': ({ id, reason }) => userTask(id, () => service.redo(id, reason)),
     'tasks.cancel': ({ id, reason }) => userTask(id, () => service.cancel(id, reason)),
     'tasks.reopen': ({ id }) => userTask(id, () => service.reopen(id)),
-    'tasks.start': ({ id, allowBypass, unattended, ...options }) => userActs.start(id, allowBypass, options, unattended ? chatSettings.current().unattendedMode : undefined),
+    'tasks.start': ({ id, allowBypass, unattended, ...options }) => userActs.start(id, allowBypass, { ...options, recall: true }, unattended ? chatSettings.current().unattendedMode : undefined),
     // Going on by hand in a task's chat is the user acting there, as in a free conversation.
     'tasks.resumeChat': ({ id, allowBypass }, connection) => resumeTaskChat(id, allowBypass, Boolean(connection.mobile)),
     'tasks.submit': ({ id }) => userTask(id, () => service.submitChecked(id)),
-    'tasks.handoff': ({ id, agent, note, allowBypass, permissionMode, model, effort, references, images, modelProvider, serviceTier, account }) => service.handoff(id, agent, note, allowBypass, { permissionMode, model, effort, references, images, modelProvider, serviceTier, account }),
+    'tasks.handoff': async ({ id, agent, note, allowBypass, permissionMode, model, effort, references, images, modelProvider, serviceTier, account }) => {
+      const { conversationId } = service.get(id)
+      const said = await withAsked(conversationId ? additions.remembered(conversationId, note, undefined, references) : null, note, references)
+      return service.handoff(id, agent, said.text, allowBypass, { permissionMode, model, effort, references: said.references, images, modelProvider, serviceTier, account })
+    },
     'tasks.savePlan': ({ id, stageId, requestId }) => service.savePlan(id, stageId, requestId),
     'tasks.delete': async ({ id }) => {
       await service.delete(id)
@@ -1243,7 +1247,11 @@ export function createRpcHandlers(
     'todos.remove': ({ id, groupId, itemId }) => todosOf(id).remove(id, groupId, itemId),
     'conversations.setArchived': ({ id, archived }) => { notChannel(id); return conversations.setArchived(id, archived) },
     'conversations.continue': ({ id, allowBypass, skipProjectSetup }) => continueAsUser(id, allowBypass, skipProjectSetup),
-    'conversations.handoff': ({ id, agent, note, stopRunning, allowBypass, permissionMode, model, effort, references, images, modelProvider, serviceTier, account }) => { sources.automatic?.takeover(id); return conversations.handoff(id, agent, note, stopRunning, allowBypass, { permissionMode, model, effort, references, images, modelProvider, serviceTier, account }) },
+    'conversations.handoff': async ({ id, agent, note, stopRunning, allowBypass, permissionMode, model, effort, references, images, modelProvider, serviceTier, account }) => {
+      sources.automatic?.takeover(id)
+      const said = await withAsked(additions.remembered(id, note, undefined, references), note, references)
+      return conversations.handoff(id, agent, said.text, stopRunning, allowBypass, { permissionMode, model, effort, references: said.references, images, modelProvider, serviceTier, account })
+    },
     'conversations.fork': ({ id, stageId, itemId }) => conversations.fork(id, stageId, itemId),
     'conversations.rewindCheck': ({ id, stageId, itemId }) => conversations.rewindCheck(id, stageId, itemId),
     'conversations.rewind': ({ id, stageId, itemId, text, images, references, restoreFiles }) => {

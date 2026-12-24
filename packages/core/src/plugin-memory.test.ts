@@ -6,12 +6,13 @@ import type { ChatReference } from '@antumi/protocol'
 import { memoryBlock } from './added-block'
 import type { PluginSendTarget } from './plugin-conversations'
 import { backendService, pluginFixture } from './plugin-fixtures'
-import { MAX_WAITING_TO_REMEMBER, PluginMemory, type PluginMemoryDeps } from './plugin-memory'
+import { MAX_WAITING_TO_REMEMBER, memoryApplies, PluginMemory, type MemoryMessageKind, type MemoryRoots, type PluginMemoryDeps } from './plugin-memory'
 import { withPromptAddition } from './plugin-prompt-context'
 import { PluginRateLimits, PLUGIN_RATE_LIMITS } from './plugin-rate-limits'
 
 const SCOPES = ['conversations:content', 'conversations:send']
 const CONVERSATION: PluginSendTarget = { channel: null, helperOf: null, taskId: null, archivedAt: null }
+const ROOTS: Omit<MemoryRoots, 'conversation'> = { squadRun: () => null, outsideTask: () => false, taskCaller: () => null }
 const settled = () => new Promise((resolve) => setTimeout(resolve))
 
 describe('the memory store through real plugin processes', () => {
@@ -24,7 +25,7 @@ describe('the memory store through real plugin processes', () => {
     targets: () => backend.plugins.memoryTargets(),
     recall: (id, conversationId, text, signal) => backend.plugins.recallMemory(id, conversationId, text, signal),
     remember: (id, conversationId, text, signal) => backend.plugins.rememberMessage(id, conversationId, text, signal),
-    conversation: (id) => { if (id !== 'c1') throw new Error('none'); return conversation },
+    roots: { ...ROOTS, conversation: (id) => { if (id !== 'c1') throw new Error('none'); return conversation } },
     limits, putText: async (_id, text) => { kept.push(Buffer.from(text).toString()); return `/pasted/${kept.length}.txt` },
     changed: () => backend.plugins.refresh(), log() {}
   })
@@ -124,13 +125,69 @@ describe('the memory store through real plugin processes', () => {
   })
 })
 
+describe('which messages the memory store takes part in', () => {
+  const KINDS: MemoryMessageKind[] = ['own', 'instruction', 'owner', 'post']
+  const colleague = { channel: { channelId: '0b5c3a1e-7f2d-4c8e-9a61-2d4f8e7c1b30', platform: 'slack' as const, asker: 'u', place: 'p', open: true } }
+  const owned = { channel: { channelId: '0b5c3a1e-7f2d-4c8e-9a61-2d4f8e7c1b30', platform: 'slack' as const, asker: 'u', place: 'p', open: true, owner: true as const } }
+  const locked = { channel: { channelId: '0b5c3a1e-7f2d-4c8e-9a61-2d4f8e7c1b30', platform: 'slack' as const, asker: 'u', place: 'p' } }
+  // The kinds recalled for and the kinds remembered, of a message to the conversation 'c'.
+  const applies = (conversations: Record<string, Partial<PluginSendTarget>>, roots: Partial<MemoryRoots> = {}) => {
+    const all: MemoryRoots = { ...ROOTS, conversation: (id) => { const found = conversations[id]; if (!found) throw new Error('none'); return { ...CONVERSATION, ...found } }, ...roots }
+    const verdicts = KINDS.map((kind) => [kind, memoryApplies(all.conversation('c'), kind, all)] as const)
+    return { recall: verdicts.flatMap(([kind, verdict]) => verdict.recall ? [kind] : []), remember: verdicts.flatMap(([kind, verdict]) => verdict.remember ? [kind] : []) }
+  }
+  const team = (leaderConversationId: string | null = 'lead') => ({ squadRun: (id: string) => id === 'r1' ? { taskId: 't1', leaderConversationId } : null })
+  const outside = { outsideTask: (id: string) => id === 't1' }
+
+  it.each([
+    ['the user\'s own', { c: {} }, {}, ['own', 'instruction'], ['own']],
+    ['a task\'s', { c: { taskId: 't1' } }, {}, ['own', 'instruction'], ['own']],
+    ['a delegated member\'s', { c: { parentConversationId: 'p' }, p: {} }, {}, ['instruction'], []],
+    ['a team member\'s', { c: { squadRunId: 'r1' }, lead: { taskId: 't1' } }, team(), ['instruction'], []],
+    ['a group chat member\'s', { c: { discussionId: 'd1' } }, {}, ['instruction', 'post'], ['post']],
+    ['the owner\'s on a chat platform', { c: owned }, {}, ['instruction', 'owner'], []],
+    ['a member\'s beneath the owner\'s there', { c: { parentConversationId: 'p' }, p: owned }, {}, ['instruction'], []]
+  ])('takes part in %s conversation', (_name, conversations, roots, recall, remember) => {
+    expect(applies(conversations, roots)).toEqual({ recall, remember })
+  })
+
+  it.each([
+    ['an automatic analysis', { c: { autoInvestigationId: 'a' } }, {}],
+    ['a member beneath one', { c: { parentConversationId: 'p' }, p: { autoInvestigationId: 'a' } }, {}],
+    ['a member two levels beneath a colleague\'s', { c: { parentConversationId: 'p' }, p: { parentConversationId: 'q' }, q: colleague }, {}],
+    ['a member of a team on an automated issue\'s task', { c: { squadRunId: 'r1' }, lead: { taskId: 't1' } }, { ...team(), ...outside }],
+    ['a member of a team a colleague\'s conversation called', { c: { squadRunId: 'r1' }, lead: { taskId: 't1' }, q: colleague }, { ...team(), taskCaller: () => 'q' }],
+    ['a member whose caller is gone', { c: { parentConversationId: 'p' } }, {}],
+    ['a team member whose run is gone', { c: { squadRunId: 'r2' } }, team()],
+    ['a team member with no leader to go by', { c: { squadRunId: 'r1' } }, team(null)],
+    ['a helper', { c: { helperOf: 'p' } }, {}],
+    ['an archived member', { c: { parentConversationId: 'p', archivedAt: 1 }, p: {} }, {}],
+    ['one still being prepared', { c: { preparing: { source: 'x' } as never } }, {}]
+  ])('stays out of %s, whatever the message', (_name, conversations, roots) => {
+    expect(applies(conversations, roots)).toEqual({ recall: [], remember: [] })
+  })
+
+  it('goes by who asks on a chat platform: only the owner\'s question is looked up, open or locked', () => {
+    // The caller vouches for the asker; an instruction there is anyone's.
+    expect(applies({ c: colleague })).toEqual({ recall: ['owner'], remember: [] })
+    expect(applies({ c: locked })).toEqual({ recall: ['owner'], remember: [] })
+    // Vouching for this conversation says nothing of the one above it.
+    expect(applies({ c: { ...owned, parentConversationId: 'p' }, p: colleague })).toEqual({ recall: [], remember: [] })
+  })
+
+  it('looks up nothing in a task whose outcome goes to others, while the user\'s own words are still theirs to keep', () => {
+    expect(applies({ c: { taskId: 't1' } }, outside)).toEqual({ recall: [], remember: ['own'] })
+    expect(applies({ c: { taskId: 't1' }, q: { autoInvestigationId: 'a' } }, { taskCaller: () => 'q' })).toEqual({ recall: [], remember: ['own'] })
+  })
+})
+
 describe('when the memory store is asked and handed messages', () => {
   function setup(fields: Partial<PluginSendTarget> = {}, overrides: Partial<PluginMemoryDeps> = {}) {
     const recall = vi.fn<PluginMemoryDeps['recall']>(async () => ({ text: 'Prefers pnpm.', title: '1 memory' }))
     const remember = vi.fn<PluginMemoryDeps['remember']>(async () => {})
     const log = vi.fn()
     const targets = vi.fn<PluginMemoryDeps['targets']>(() => [{ id: 'acme.mem', declaration: { label: 'Mem0', remember: true } }])
-    const memory = new PluginMemory({ targets, recall, remember, conversation: () => ({ ...CONVERSATION, ...fields }), limits: new PluginRateLimits(), putText: async () => '/p.txt', changed() {}, log, ...overrides })
+    const memory = new PluginMemory({ targets, recall, remember, roots: { ...ROOTS, conversation: () => ({ ...CONVERSATION, ...fields }) }, limits: new PluginRateLimits(), putText: async () => '/p.txt', changed() {}, log, ...overrides })
     memory.rebuild()
     return { memory, recall, remember, targets, log }
   }
@@ -219,7 +276,7 @@ describe('when the memory store is asked and handed messages', () => {
 
   it('looks at nothing while no plugin is the store', () => {
     const conversation = vi.fn()
-    const { memory, recall } = setup({}, { targets: () => [], conversation })
+    const { memory, recall } = setup({}, { targets: () => [], roots: { ...ROOTS, conversation } })
     expect(memory.recall('c1', 'hello', 'r1')).toBeNull()
     memory.said('c1', 'hello')
     expect(conversation).not.toHaveBeenCalled()

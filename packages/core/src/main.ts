@@ -775,7 +775,7 @@ const schedules = new ScheduleService(paths.database, {
     autoRuns: () => store.list('pending').filter((task) => task.autoRun),
     disableAutoRun: (id) => { service.update({ id, autoRun: false }) },
     scheduleBlocker: (id) => service.scheduleBlocker(id),
-    start: (id, allowBypass, unattended) => service.start(id, allowBypass, unattended),
+    start: (id, allowBypass, unattended) => service.start(id, allowBypass, unattended, { recall: true }),
     resumeChat: (id, allowBypass) => service.resumeChat(id, allowBypass)
   },
   conversations,
@@ -1655,9 +1655,21 @@ wechat = new WechatRemoteService(wechatStore, {
 // The host methods that call services made since the plugins loaded, and prompt context.
 const pluginRpc = pluginSystem.attachHost({
   tasks: service, automatic: () => sources.automatic, squads, profiles, projects, chatSettings, conversations, sources,
+  taskOrigins: {
+    outsideTask: (id) => {
+      const task = service.find(id)
+      return !task || Boolean(task.channelSource) || (sourceFixes?.deferred(id) ?? false)
+    },
+    taskCaller: (id) => taskCalls?.handedOutBy({ taskId: id }) ?? squadCalls?.callerOf(id) ?? null
+  },
   pullRequests: pullRequestStore, environment, modelProviders, standingUsage, routines, smallModels, accounts, analytics,
   defaultAgent: taskAgent, attachments, terminals, worktrees
 })
+
+if (pluginRpc.additions && pluginRpc.memory) {
+  for (const each of [profiles, squads, service, schedules, channels]) each.setMemory(pluginRpc.additions)
+  discussions.setMemory(pluginRpc.additions, pluginRpc.memory)
+}
 
 const token = randomBytes(32).toString('hex')
 server = await startRpcServer({

@@ -22,7 +22,8 @@ import { pluginModelMethods } from './plugin-model'
 import { pluginNotifyMethods, pluginReaders } from './plugin-notify'
 import type { PluginOrigins } from './plugin-origins'
 import { PluginBeforeTool } from './plugin-before-tool'
-import { PluginMemory } from './plugin-memory'
+import { MessageAdditions } from './message-additions'
+import { PluginMemory, type MemoryRoots } from './plugin-memory'
 import { PluginPromptContext } from './plugin-prompt-context'
 import { PluginQuotas } from './plugin-quotas'
 import { PluginRateLimits } from './plugin-rate-limits'
@@ -77,7 +78,9 @@ export type PluginStartDeps = {
 export type PluginHostDeps = {
   tasks: Pick<TaskService, 'list' | 'find' | 'create' | 'update' | 'changes' | 'diff'> & TaskUserActDeps['tasks']
   automatic(): { takeover(id: string): void; cancelRepairReply(id: string): void } | null | undefined
-  squads: Pick<SquadService, 'complete' | 'list' | 'busy' | 'roster' | 'control'>
+  squads: Pick<SquadService, 'complete' | 'list' | 'busy' | 'roster' | 'control' | 'runOf'>
+  // Where a task's work comes from, for the memory store (memoryApplies).
+  taskOrigins: Pick<MemoryRoots, 'outsideTask' | 'taskCaller'>
   profiles: Pick<AgentProfileService, 'saved' | 'heldMode' | 'list' | 'cancel' | 'cancelForParent'>
   projects: Pick<ProjectRegistry, 'recent'>
   chatSettings: Pick<ChatSettingsStore, 'current'>
@@ -282,7 +285,7 @@ export async function startPlugins(deps: PluginStartDeps): Promise<PluginSystem>
         targets: () => plugins.memoryTargets(),
         recall: (id, conversationId, text, signal) => plugins.recallMemory(id, conversationId, text, signal),
         remember: (id, conversationId, text, signal) => plugins.rememberMessage(id, conversationId, text, signal),
-        conversation: (id) => core.conversations.get(id), limits,
+        roots: { conversation: (id) => core.conversations.get(id), squadRun: (id) => core.squads.runOf(id), ...core.taskOrigins }, limits,
         putText: (conversationId, text) => core.attachments.putText(conversationId, text),
         changed: () => plugins.refresh()
       })
@@ -303,7 +306,7 @@ export async function startPlugins(deps: PluginStartDeps): Promise<PluginSystem>
         ask: (call) => hook.ask(call),
         sending: (plugin, conversationId, ref) => origins.recordMessage(plugin, conversationId, ref)
       })
-      return { origins, badges, quotas: quotaReads, checkins: dailyCheckins, pages: started, promptContext: context, memory: store, beforeTool: hook }
+      return { origins, badges, quotas: quotaReads, checkins: dailyCheckins, pages: started, promptContext: context, memory: store, additions: new MessageAdditions(context, store), beforeTool: hook }
     },
     // A turn that ended and a request that waits, as plugins hear of them. Neither reaches the plugin
     // whose own message started the turn. Looked at only where some plugin listens.

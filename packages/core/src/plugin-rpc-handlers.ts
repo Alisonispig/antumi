@@ -5,6 +5,7 @@ import type { PluginOrigins } from './plugin-origins'
 import { pluginPageEventMethods } from './plugin-page-events'
 import type { PluginCheckins } from './plugin-checkins'
 import type { PluginBeforeTool } from './plugin-before-tool'
+import type { MessageAdditions } from './message-additions'
 import type { PluginMemory } from './plugin-memory'
 import type { PluginPromptContext } from './plugin-prompt-context'
 import type { PluginQuotas } from './plugin-quotas'
@@ -30,7 +31,9 @@ export type PluginRpcParts = {
   // Context plugins add to a message a person sends (feature plugin-prompt-context).
   promptContext?: Pick<PluginPromptContext, 'prepare'>
   // The plugin that is the memory store (feature plugin-memory).
-  memory?: Pick<PluginMemory, 'recall' | 'said'>
+  memory?: Pick<PluginMemory, 'recall' | 'said' | 'active'>
+  // What both put after a message, in one line per conversation with what services send agents.
+  additions?: MessageAdditions
   // Plugins asked before an agent acts (feature plugin-before-tool), which ConversationService does.
   beforeTool?: PluginBeforeTool
   // The tools plugins give agents (feature plugin-tools).

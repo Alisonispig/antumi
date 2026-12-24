@@ -42,6 +42,8 @@ import { createRpcHandlers } from './rpc-handlers'
 import type { Connection } from './rpc-server'
 import type { ToolVerdict } from './plugin-before-tool'
 import { memoryBlock } from './added-block'
+import { memoryFixture, REMEMBERED } from './memory-fixtures'
+import { MessageAdditions } from './message-additions'
 import { PluginMemory } from './plugin-memory'
 import type { WechatRemoteService } from './wechat-remote'
 import { PluginPromptContext } from './plugin-prompt-context'
@@ -107,7 +109,7 @@ describe('ConversationService', () => {
       undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, profiles,
       undefined, undefined, undefined, undefined, undefined, mobile,
       undefined, undefined, undefined, undefined, wechat, undefined, undefined, undefined, undefined, undefined, undefined, undefined,
-      { promptContext, memory }, undefined, undefined, undefined, hostId)
+      { promptContext, memory, additions: new MessageAdditions(promptContext, memory) }, undefined, undefined, undefined, hostId)
   }
 
   async function withLimits(check: (limits: UsageLimitResumes, schedules: ScheduleService) => Promise<void>) {
@@ -5791,7 +5793,7 @@ describe('ConversationService', () => {
       const remember = vi.fn(async () => {})
       const memory = new PluginMemory({
         targets: () => [{ id: 'acme.mem', declaration: { label: 'Mem0', remember: true } }],
-        recall: async () => ({ text: 'Prefers pnpm.' }), remember, conversation: (id) => service.get(id), limits: new PluginRateLimits(),
+        recall: async () => ({ text: 'Prefers pnpm.' }), remember, roots: { conversation: (id) => service.get(id), squadRun: () => null, outsideTask: () => false, taskCaller: () => null }, limits: new PluginRateLimits(),
         putText: (id, text) => attachmentsAt(root).putText(id, text), changed() {}, log() {}
       })
       memory.rebuild()
@@ -5816,7 +5818,7 @@ describe('ConversationService', () => {
       const remember = vi.fn(async () => {})
       const memory = new PluginMemory({
         targets: () => [{ id: 'acme.mem', declaration: { label: 'Mem0', remember: true } }],
-        recall: async () => ({ text: 'Prefers pnpm.' }), remember, conversation: (id) => service.get(id), limits: new PluginRateLimits(),
+        recall: async () => ({ text: 'Prefers pnpm.' }), remember, roots: { conversation: (id) => service.get(id), squadRun: () => null, outsideTask: () => false, taskCaller: () => null }, limits: new PluginRateLimits(),
         putText: (id, text) => attachmentsAt(root).putText(id, text), changed() {}, log() {}
       })
       memory.rebuild()
@@ -5830,6 +5832,23 @@ describe('ConversationService', () => {
       expect(service.chatPage(created.id).items.find((each) => each.kind === 'user')).toMatchObject({ text: `fix ABC-1 please\n\n${memoryBlock('Mem0', 'Prefers pnpm.')}` })
       expect(remember.mock.calls).toEqual([['acme.mem', created.id, 'fix ABC-1 please', expect.any(AbortSignal)]])
       expect(ask).not.toHaveBeenCalled()
+    })
+
+    it('gives the note of a handoff what the memory store has on it, and asks nothing without one', async () => {
+      const created = await service.create('claude', [])
+      const store2 = memoryFixture({ conversation: (id) => service.get(id) })
+      const handoff = vi.spyOn(service, 'handoff').mockImplementation(async (id) => service.get(id))
+      await withLimits(async (limits) => {
+        const rpc = chatRpc(limits, undefined, undefined, undefined, undefined, undefined, store2.memory)
+        await rpc['conversations.handoff']({ id: created.id, agent: 'codex', note: 'Finish the tests', stopRunning: false }, connection)
+        await rpc['conversations.handoff']({ id: created.id, agent: 'codex', note: '', stopRunning: false }, connection)
+      })
+      const [given, bare] = handoff.mock.calls
+      expect(given?.[2]).toBe(`Finish the tests\n\n${REMEMBERED}`)
+      expect(given?.[5]?.references?.map(({ start, end }) => given[2].slice(start, end))).toEqual([REMEMBERED])
+      expect(bare?.[2]).toBe('')
+      expect(store2.asked()).toEqual(['Finish the tests'])
+      expect(store2.remember).not.toHaveBeenCalled()
     })
 
     it('costs a length check when no plugin declares prompt context', async () => {

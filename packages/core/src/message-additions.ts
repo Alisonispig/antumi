@@ -1,8 +1,17 @@
 import type { ChatReference } from '@antumi/protocol'
-import type { PluginMemory } from './plugin-memory'
+import type { MemoryMessageKind, PluginMemory } from './plugin-memory'
 import { withPromptAddition, type PluginPromptContext, type PromptAddition } from './plugin-prompt-context'
 
 type Asked = Promise<PromptAddition | null> | null | undefined
+
+// Where a service that hands work to agents has the memory store asked (MessageAdditions.instructed).
+export type InstructionMemory = Pick<MessageAdditions, 'instructed'>
+
+// A message with what was found for it, asked for beforehand; as it is when there is nothing.
+export async function withAsked(asked: Promise<PromptAddition | null> | null | undefined, text: string, references?: ChatReference[]): Promise<{ text: string; references?: ChatReference[] }> {
+  const addition = asked ? await asked : null
+  return addition ? withPromptAddition(text, references, addition) : references ? { text, references } : { text }
+}
 
 // What goes after a message a person sends: the context plugins add, then what the memory store
 // remembers. The two are asked together, so the send waits for the slower one rather than for both.
@@ -18,8 +27,15 @@ export class MessageAdditions {
   }
 
   // The same with what the memory store remembers alone.
-  remembered(id: string, text: string, ref?: string): Promise<PromptAddition | null> | null {
-    return this.inOrder(id, this.memory?.recall(id, text, ref))
+  remembered(id: string, text: string, ref?: string, references?: readonly ChatReference[]): Promise<PromptAddition | null> | null {
+    return this.inOrder(id, this.memory?.recall(id, text, ref, references))
+  }
+
+  // What the store remembers that bears on work handed to an agent. text: the instruction alone,
+  // without what Antumi says around it. ref: the message's, so one sent again is not asked about twice.
+  // Asked before the agent starts, the two waits are one.
+  instructed(id: string, text: string, ref?: string, kind: Exclude<MemoryMessageKind, 'own'> = 'instruction'): Promise<PromptAddition | null> | null {
+    return this.inOrder(id, this.memory?.recall(id, text, ref, undefined, kind))
   }
 
   // Messages go in the order they were sent, however fast each one's answers come. An earlier one
