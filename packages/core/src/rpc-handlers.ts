@@ -988,6 +988,7 @@ export function createRpcHandlers(
     },
     'mobile.openPreview': (ref, connection) => mobilePreviews.open(connection, ref),
     'mobile.readPreview': ({ id, offset, length }, connection) => ({ data: mobilePreviews.read(connection, id, offset, length).toString('base64') }),
+    'files.readBytes': ({ conversationId, roots, path, offset, length }) => files.readBytes(fileScope(conversationId, roots), path, offset, length),
     'files.list': ({ conversationId, roots, path }) => files.list(fileScope(conversationId, roots), path),
     'files.write': ({ conversationId, roots, path, text, expectedMtimeMs }) => files.write(fileScope(conversationId, roots), path, text, expectedMtimeMs),
     'system.backendAutostart': () => autostart.status(),

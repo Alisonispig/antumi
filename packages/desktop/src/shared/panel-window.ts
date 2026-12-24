@@ -31,6 +31,10 @@ const FileDraftMessage = z.object({
   mtimeMs: z.number().nullable()
 })
 
+// A plugin's file viewer, by its plugin's id and its own.
+const FileViewerRef = z.object({ plugin: z.string(), viewer: z.string() })
+export type FileViewerRef = z.infer<typeof FileViewerRef>
+
 const FileTabMessage = z.object({
   file: ResolvedFile,
   line: z.number().nullable(),
@@ -38,7 +42,9 @@ const FileTabMessage = z.object({
   scrollTop: z.number(),
   scrollLeft: z.number(),
   dirty: z.boolean(),
-  preview: z.boolean()
+  preview: z.boolean(),
+  viewer: FileViewerRef.optional(),
+  viewerStates: z.record(z.string(), z.unknown()).optional()
 })
 
 const FileTabsMessage = z.object({

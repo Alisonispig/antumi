@@ -4991,7 +4991,8 @@
     "viewMode": "{value1} view mode",
     "source": "Source",
     "selectAFileOnTheLeft": "Select a file on the left.",
-    "openTheFileTreeToSelectAFile": "Open the file tree to select a file."
+    "openTheFileTreeToSelectAFile": "Open the file tree to select a file.",
+    "openWith": "Open with"
   },
   "FileImage": {
     "imagePreview": "Image preview",
@@ -5025,6 +5026,12 @@
     "renderingMarkdown": "Rendering Markdown…",
     "fileContent": "File content",
     "copyAllContent": "Copy all content"
+  },
+  "FileViewer": {
+    "tooLarge": "This file exceeds 25 MiB and cannot be previewed.",
+    "changing": "This file is still being written. Reload it in a moment.",
+    "install": "Install “{name}” to preview",
+    "noBackend": "A file viewer has no backend to call."
   },
   "FileTree": {
     "filterOrTypeToSearchTheEntireProject": "Filter, or type ? to search the entire project",
@@ -8297,6 +8304,7 @@
     "title": "Plugin market",
     "kindSources": "Sources",
     "kindPages": "Pages",
+    "kindFileViewers": "File viewers",
     "kindSkills": "Skills",
     "kindChatCommands": "Slash commands",
     "kindMcpServers": "MCP servers",

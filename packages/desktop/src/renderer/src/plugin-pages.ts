@@ -1,4 +1,4 @@
-import { pluginPageState, translatedText, type PluginInfo, type PluginPage } from '@antumi/protocol'
+import { pluginPageState, translatedText, type PluginFileViewer, type PluginInfo, type PluginPage } from '@antumi/protocol'
 import type { HostKey } from '../../shared/backend-location'
 import { readHostItem, readJson, writeHostItem } from './host-storage'
 import { viewTitle } from './plugin-view-surfaces'
@@ -27,7 +27,7 @@ export function pluginSettingsPage(plugin: Pick<PluginInfo, 'enabled' | 'pages'>
 }
 
 // What a frame is made of: a page's files (wherever it is shown), or those of a view that draws
-// itself (the two share a namespace of ids), by the version that is installed and the name to give
+// itself or of a file viewer (they share a namespace of ids), by the version that is installed and the name to give
 // the frame.
 export function findFramedSurface(plugins: readonly PluginInfo[] | null, ref: PluginPageRef, language: string): { version: string; label: string } | null {
   const plugin = (plugins ?? []).find((each) => each.enabled && each.id === ref.plugin)
@@ -35,11 +35,17 @@ export function findFramedSurface(plugins: readonly PluginInfo[] | null, ref: Pl
   const page = plugin.pages.find((each) => each.id === ref.page)
   if (page) return { version: plugin.version, label: pluginPageLabel(page, language) }
   const view = plugin.views?.find((each) => each.id === ref.page && each.render === 'frame')
-  return view ? { version: plugin.version, label: viewTitle(view, language) } : null
+  if (view) return { version: plugin.version, label: viewTitle(view, language) }
+  const viewer = plugin.fileViewers?.find((each) => each.id === ref.page)
+  return viewer ? { version: plugin.version, label: fileViewerTitle(viewer, language) } : null
 }
 
 export function pluginPageLabel(page: PluginPage, language: string): string {
   return translatedText(page, language).label || page.label
+}
+
+export function fileViewerTitle(viewer: PluginFileViewer, language: string): string {
+  return translatedText(viewer, language).title || viewer.title
 }
 
 // What a page asked to keep between visits, on this computer. By host: each may have the plugin, with

@@ -3,7 +3,7 @@ import type { RpcConnection } from '@antumi/protocol'
 import type { PanelShortcutAction } from '../../shared/panel-shortcuts'
 import { ShortcutAction, SHORTCUTS, type ShortcutInput } from '../../shared/keyboard-shortcuts'
 import { closePanelWindow, focusPanelWindow, forwardPanelShortcut, onBrowserShortcut, sendPanelCommand, syncPanelShortcuts } from './desktop-bridge'
-import type { PanelKind } from '../../shared/panel-window'
+import { panelKindFromHash, type PanelKind } from '../../shared/panel-window'
 import { focusSplitPane, toggleSplit, toggleTerminalPanel } from './core-store'
 import { openSearch, openNewTask, setSettingsOpen, toggleBrowserPanel, toggleFilesPanel, toggleGitPanel, useWindow } from './window-store'
 import { toggleSidebar } from './components/WindowBrand'
@@ -129,7 +129,17 @@ export function replyQuoteOwns(input: ShortcutInput): boolean {
 export function runShortcutChord(host: HostKey, input: ShortcutInput): boolean {
   if (recordingShortcut() || modalOverlayOpen() || replyQuoteOwns(input)) return false
   const action = ShortcutAction.options.find((candidate) => SHORTCUTS[candidate].scope === 'app' && isShortcut(candidate, input))
-  return action ? runAppShortcut(host, action) : false
+  if (!action) return false
+  const panel = panelKindFromHash(location.hash)
+  if (!panel) return runAppShortcut(host, action)
+  runPanelWindowShortcut(panel, action)
+  return true
+}
+
+// Most of the app is in the main window, which a panel's own window hands the action to.
+function runPanelWindowShortcut(kind: PanelKind, action: ShortcutAction): void {
+  if (kind === 'files' && action === 'search') openSearch('files')
+  else forwardPanelShortcut({ action, addressFocused: addressBarFocused() })
 }
 
 export function usePanelWindowShortcuts(kind: PanelKind): void {
@@ -143,11 +153,7 @@ export function usePanelWindowShortcuts(kind: PanelKind): void {
       if (terminal && event.ctrlKey && !event.metaKey && !event.shiftKey && /^[a-z]$/i.test(event.key)) return
       event.preventDefault()
       event.stopPropagation()
-      if (kind === 'files' && action === 'search') {
-        openSearch('files')
-        return
-      }
-      forwardPanelShortcut({ action, addressFocused: addressBarFocused() })
+      runPanelWindowShortcut(kind, action)
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
