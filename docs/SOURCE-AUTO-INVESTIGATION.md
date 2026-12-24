@@ -18,7 +18,7 @@
 
 ## 分析
 
-设置里没选权限模式时，分析只读，也不等人：Antumi 替用户放行只读的操作，包括 Antumi 自己的 `source_report`、`source_task_create` 和记忆工具（记忆照规则进待确认），其余操作一律拒绝；Agent 提出的计划也拒绝，让它把方案写进报告。提问照常通知，10 分钟没人回答就让它按合理假设继续。选了模式时按所选模式办，见本节后面关于权限的一段。
+设置里没选权限模式时，分析只读，也不等人：Antumi 替用户放行只读的操作，包括 Antumi 自己的 `source_report`、`source_task_create` 和记忆工具（记忆照规则进待确认），其余操作一律拒绝；Agent 提出的计划也拒绝，让它把方案写进报告。联网抓取和搜索同样拒绝：事项谁都能写，网址能把读到的内容带出去。MCP 只放行 Antumi 启动时就限定为只读工具的服务，Agent 自己配置里加载的不放行。提问照常通知，10 分钟没人回答就让它按合理假设继续。选了模式时按所选模式办，见本节后面关于权限的一段。
 
 只读的自动分析启动时，不加载项目自带的 Agent 配置（`AgentLaunch.skipProjectConfig`）：Claude Code 的 `.claude/settings.json`、`.mcp.json` 和 `CLAUDE.md`，Codex 的 `.codex/config.toml`，OpenCode 的 `opencode.json`、`.opencode` 和 `AGENTS.md`。这些配置能在启动时运行程序，而这时没有人看着。用户自己的配置照常加载，Agent 会被提醒先读项目规则。其他外部智能体暂不支持，定时任务不受影响，已经在运行的会话也不会为此重启。
 
