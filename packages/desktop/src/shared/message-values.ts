@@ -520,6 +520,8 @@ export interface MessageValues {
   "labels.parenthesized": { text: unknown }
   "labels.holdsOtherWorktrees": NoValues
   "labels.channelNotConnected": NoValues
+  "labels.worktreeRootNotIgnored": NoValues
+  "labels.worktreeRootInWorktree": NoValues
   "AgentCoordinator.coordinates": NoValues
   "AgentCoordinator.coordinatesHint": NoValues
   "AgentCoordinator.unattendedHint": NoValues
@@ -7857,11 +7859,23 @@ export interface MessageValues {
   "PluginUninstall.keepHint": NoValues
   "PluginUninstall.delete": NoValues
   "PluginUninstall.deleteHint": NoValues
+  "PluginKeptData.title": { name: unknown }
+  "PluginKeptData.body": { origin: unknown }
+  "PluginKeptData.bodyUnknown": NoValues
+  "PluginKeptData.question": NoValues
+  "PluginKeptData.use": NoValues
+  "PluginKeptData.useHint": NoValues
+  "PluginKeptData.delete": NoValues
   "PluginButtons.group": NoValues
   "PluginButtons.of": { title: unknown; plugin: unknown }
   "PluginButtons.all": NoValues
   "PluginButtons.hide": NoValues
   "PluginButtons.show": NoValues
+  "PluginDraft.rewritten": { title: unknown }
+  "PluginDraft.restore": NoValues
+  "PluginDraft.unchanged": NoValues
+  "PluginDraft.empty": { title: unknown }
+  "PluginDraft.tooLong": { title: unknown; max: unknown }
   "PluginCommands.ran": { title: unknown }
   "PluginCommands.failed": { plugin: unknown; title: unknown; message: unknown }
   "PluginCommands.running": { title: unknown }
@@ -8178,4 +8192,7 @@ export interface MessageValues {
   "HostChoice.fixedByIssue": { host: unknown }
   "HostChoice.noHandoff": NoValues
   "HostChoice.modeThere": { host: unknown; was: unknown }
+  "ProjectWorktreeRootDialog.hint": NoValues
+  "ProjectWorktreeRootDialog.followGlobal": NoValues
+  "ProjectWorktreeRootDialog.current": { path: unknown }
 }

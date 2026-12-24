@@ -528,7 +528,9 @@
     "semicolonSeparator": "; ",
     "parenthesized": " ({text})",
     "holdsOtherWorktrees": "Has other worktrees inside. Clean those first",
-    "channelNotConnected": "The connection is not up yet. Pair once it is."
+    "channelNotConnected": "The connection is not up yet. Pair once it is.",
+    "worktreeRootNotIgnored": "Add this folder to .gitignore or .git/info/exclude before using it for worktrees",
+    "worktreeRootInWorktree": "Worktrees cannot go inside another worktree"
   },
   "AgentCoordinator": {
     "coordinates": "Coordinates only",
@@ -8543,12 +8545,28 @@
     "delete": "Delete the data",
     "deleteHint": "Cannot be undone"
   },
+  "PluginKeptData": {
+    "title": "Another plugin left data under the ID of “{name}”",
+    "body": "The plugin uninstalled earlier with this ID came from “{origin}”, not from where this one does. Cancel to install nothing and leave the data as it is.",
+    "bodyUnknown": "Where the plugin uninstalled earlier with this ID came from was not recorded, so it may not be the same as this one. Cancel to install nothing and leave the data as it is.",
+    "question": "What should happen to the data?",
+    "use": "Keep using it",
+    "useHint": "The new plugin can read and change it",
+    "delete": "Delete the data"
+  },
   "PluginButtons": {
     "group": "Plugin buttons",
     "of": "{title} ({plugin})",
     "all": "All plugin buttons",
     "hide": "Hide its buttons",
     "show": "Show its buttons"
+  },
+  "PluginDraft": {
+    "rewritten": "“{title}” rewrote your message",
+    "restore": "Restore original",
+    "unchanged": "The plugin left your message as it was.",
+    "empty": "Write something first, then use “{title}”.",
+    "tooLong": "Your message is too long for “{title}”: {max} characters at most"
   },
   "PluginCommands": {
     "ran": "Ran “{title}”",
@@ -8897,5 +8915,10 @@
     "fixedByIssue": "This issue’s source is set up on {host}, so it’s worked on there.",
     "noHandoff": "no handoff",
     "modeThere": "That is the setting on {host}; on the other computer it was “{was}”."
+  },
+  "ProjectWorktreeRootDialog": {
+    "hint": "Use a path relative to the project, or an absolute path. A folder inside the repository must already be ignored by Git.",
+    "followGlobal": "Use global setting",
+    "current": "Currently using: {path}"
   }
 }

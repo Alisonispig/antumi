@@ -444,6 +444,8 @@ const REASON_WITH_DETAIL: Record<string, string> = localized(() => ({
   'worktree-root-not-directory': t('labels.worktreeRootNotDirectory'),
   'worktree-root-in-home': t('labels.worktreeRootInHome'),
   'worktree-root-in-git': t('labels.worktreeRootInGit'),
+  'worktree-root-not-ignored': t('labels.worktreeRootNotIgnored'),
+  'worktree-root-in-worktree': t('labels.worktreeRootInWorktree'),
   'worktree-root-unwritable': t('labels.worktreeRootUnwritable'),
   'chat-start-failed': t('labels.agentCouldNotStartInChatMode'),
   // What the agent printed, cut to a line; the rest is under 查看详情.

@@ -184,6 +184,7 @@ export const PluginManifest = z.object({
   for (const scope of beforeTool ? BEFORE_TOOL_SCOPES : []) {
     if (!manifest.access?.antumi.some((grant) => grant.scope === scope)) context.addIssue({ code: 'custom', path: ['contributes', 'beforeTool'], message: `beforeTool needs ${scope} in access.antumi` })
   }
+  if (commands.some((command) => command.draft) && !manifest.access?.antumi.some((grant) => grant.scope === 'composer:draft')) context.addIssue({ code: 'custom', path: ['contributes', 'commands'], message: 'A command with draft needs composer:draft in access.antumi' })
   const unless = unlessProblem(settings)
   if (unless) context.addIssue({ code: 'custom', path: ['contributes', 'settings'], message: unless })
   if (pages.filter((page) => page.placement === 'settings').length > 1) context.addIssue({ code: 'custom', path: ['contributes', 'pages'], message: 'At most one page may be the settings page' })
@@ -398,6 +399,14 @@ export type PluginApproval = z.infer<typeof PluginApproval>
 // What core found a version to add beyond what the user approved, for the client to list and ask again.
 export const PluginWidenedRefusal = z.object({ version: PluginVersion, added: PluginAccessAdded })
 export type PluginWidenedRefusal = z.infer<typeof PluginWidenedRefusal>
+// What becomes of data a plugin left when uninstalled, once another from elsewhere takes its id: the
+// new one goes on with it, or it is deleted.
+export const PluginKeptDataChoice = z.enum(['use', 'delete'])
+export type PluginKeptDataChoice = z.infer<typeof PluginKeptDataChoice>
+// The payload of a 'plugin-kept-data' refusal. from: where that plugin came from; null when it was
+// uninstalled by a core that kept no origin.
+export const PluginKeptDataRefusal = z.object({ from: PluginInfo.shape.origin.nullable() })
+export type PluginKeptDataRefusal = z.infer<typeof PluginKeptDataRefusal>
 export const RecommendedPlugin = z.object({
   id: PluginId, name: z.string().min(1).max(64),
   repository: PluginInstallSource.options[1].shape.repository,

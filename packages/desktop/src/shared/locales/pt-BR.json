@@ -528,7 +528,9 @@
     "semicolonSeparator": "; ",
     "parenthesized": " ({text})",
     "holdsOtherWorktrees": "Há outros worktrees dentro. Limpe-os primeiro",
-    "channelNotConnected": "A conexão ainda não está ativa. Vincule quando estiver."
+    "channelNotConnected": "A conexão ainda não está ativa. Vincule quando estiver.",
+    "worktreeRootNotIgnored": "Adicione esta pasta ao .gitignore ou ao .git/info/exclude antes de usá-la para worktrees",
+    "worktreeRootInWorktree": "Árvores de trabalho não podem ficar dentro de outra árvore de trabalho"
   },
   "AgentCoordinator": {
     "coordinates": "Somente coordenadas",
@@ -8543,12 +8545,28 @@
     "delete": "Exclua os dados",
     "deleteHint": "Não pode ser desfeito"
   },
+  "PluginKeptData": {
+    "title": "Outro plugin deixou dados com o ID de “{name}”",
+    "body": "O plugin com este ID desinstalado antes veio de “{origin}”, uma origem diferente da deste. Cancele para não instalar nada e manter os dados como estão.",
+    "bodyUnknown": "A origem do plugin com este ID desinstalado antes não foi registrada, então ele pode não ser o mesmo. Cancele para não instalar nada e manter os dados como estão.",
+    "question": "O que deve acontecer com os dados?",
+    "use": "Continuar usando",
+    "useHint": "O novo plugin pode ler e alterar os dados",
+    "delete": "Excluir os dados"
+  },
   "PluginButtons": {
     "group": "Botões de plugins",
     "of": "{title} ({plugin})",
     "all": "Todos os botões de plugins",
     "hide": "Ocultar seus botões",
     "show": "Mostrar seus botões"
+  },
+  "PluginDraft": {
+    "rewritten": "“{title}” reescreveu sua mensagem",
+    "restore": "Restaurar original",
+    "unchanged": "O plugin deixou sua mensagem como estava.",
+    "empty": "Escreva algo primeiro e depois use “{title}”.",
+    "tooLong": "Sua mensagem é longa demais para “{title}”: no máximo {max} caracteres"
   },
   "PluginCommands": {
     "ran": "Executei “{title}”",
@@ -8897,5 +8915,10 @@
     "fixedByIssue": "A origem desta issue está configurada em {host}, então ela é tratada lá.",
     "noHandoff": "sem transferência",
     "modeThere": "Essa é a configuração de {host}; no outro computador era “{was}”."
+  },
+  "ProjectWorktreeRootDialog": {
+    "hint": "Use um caminho relativo ao projeto ou um caminho absoluto. Uma pasta dentro do repositório já precisa ser ignorada pelo Git.",
+    "followGlobal": "Usar configuração global",
+    "current": "Em uso: {path}"
   }
 }

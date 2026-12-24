@@ -528,7 +528,9 @@
     "semicolonSeparator": "；",
     "parenthesized": "（{text}）",
     "holdsOtherWorktrees": "里面还有别的 worktree，请先清理它们",
-    "channelNotConnected": "接入还没连上，连上后再绑定。"
+    "channelNotConnected": "接入还没连上，连上后再绑定。",
+    "worktreeRootNotIgnored": "请先将这个目录加入 .gitignore 或 .git/info/exclude，再用来存放 worktree",
+    "worktreeRootInWorktree": "worktree 不能放在另一个 worktree 里面"
   },
   "AgentCoordinator": {
     "coordinates": "只协调",
@@ -8543,12 +8545,28 @@
     "delete": "删除数据",
     "deleteHint": "无法恢复"
   },
+  "PluginKeptData": {
+    "title": "「{name}」的 ID 下有另一个插件留下的数据",
+    "body": "之前卸载的同 ID 插件来自「{origin}」，和这个插件不是同一个来处。取消则不安装，数据原样保留。",
+    "bodyUnknown": "之前卸载的同 ID 插件没有记下来处，不能确定和这个插件是不是同一个。取消则不安装，数据原样保留。",
+    "question": "这些数据怎么处理？",
+    "use": "接着用",
+    "useHint": "新插件可以读取和修改",
+    "delete": "删除数据"
+  },
   "PluginButtons": {
     "group": "插件按钮",
     "of": "{title}（{plugin}）",
     "all": "全部插件按钮",
     "hide": "隐藏它的按钮",
     "show": "显示它的按钮"
+  },
+  "PluginDraft": {
+    "rewritten": "「{title}」改写了这条消息",
+    "restore": "恢复原文",
+    "unchanged": "插件没有改动这条消息。",
+    "empty": "先写点内容，再用「{title}」。",
+    "tooLong": "内容太长，「{title}」最多处理 {max} 字"
   },
   "PluginCommands": {
     "ran": "已运行「{title}」",
@@ -8897,5 +8915,10 @@
     "fixedByIssue": "这个事项的来源配置在 {host} 上，只能在那里处理。",
     "noHandoff": "不移交",
     "modeThere": "这是 {host} 上的设置，换电脑前是「{was}」。"
+  },
+  "ProjectWorktreeRootDialog": {
+    "hint": "可以填相对项目目录的路径，也可以填绝对路径；放在仓库里的目录必须已被 Git 忽略。",
+    "followGlobal": "跟随全局设置",
+    "current": "当前使用：{path}"
   }
 }
