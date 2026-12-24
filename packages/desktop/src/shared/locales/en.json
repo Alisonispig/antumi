@@ -528,7 +528,9 @@
     "semicolonSeparator": "; ",
     "parenthesized": " ({text})",
     "holdsOtherWorktrees": "Has other worktrees inside. Clean those first",
-    "channelNotConnected": "The connection is not up yet. Pair once it is."
+    "channelNotConnected": "The connection is not up yet. Pair once it is.",
+    "worktreeRootNotIgnored": "Add this folder to .gitignore or .git/info/exclude before using it for worktrees",
+    "worktreeRootInWorktree": "Worktrees cannot go inside another worktree"
   },
   "AgentCoordinator": {
     "coordinates": "Coordinates only",
@@ -8913,5 +8915,10 @@
     "fixedByIssue": "This issue’s source is set up on {host}, so it’s worked on there.",
     "noHandoff": "no handoff",
     "modeThere": "That is the setting on {host}; on the other computer it was “{was}”."
+  },
+  "ProjectWorktreeRootDialog": {
+    "hint": "Use a path relative to the project, or an absolute path. A folder inside the repository must already be ignored by Git.",
+    "followGlobal": "Use global setting",
+    "current": "Currently using: {path}"
   }
 }

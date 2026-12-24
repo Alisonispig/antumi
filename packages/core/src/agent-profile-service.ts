@@ -969,7 +969,7 @@ export class AgentProfileService {
     let setups: TrustedSetup[]
     try {
       setups = workspaces.setup ? await workspaces.setup.requireTrusted([source]) : []
-      layout = await this.gitLock([source], async () => layOutDelegationWorktree(call.conversationId, source, await worktreeRoots(workspaces.root).forId(call.conversationId)))
+      layout = await this.gitLock([source], async () => layOutDelegationWorktree(call.conversationId, source, await worktreeRoots(workspaces.root).forId(call.conversationId, [], source, current.projectGroupPath)))
     } catch (error) {
       if (error instanceof Rejection && error.reason === 'git-busy') { this.waitOn([call], 'writer'); return }
       await this.end(call.id, { state: 'failed', error: failure(error) })

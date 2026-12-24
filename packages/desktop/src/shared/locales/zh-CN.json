@@ -528,7 +528,9 @@
     "semicolonSeparator": "；",
     "parenthesized": "（{text}）",
     "holdsOtherWorktrees": "里面还有别的 worktree，请先清理它们",
-    "channelNotConnected": "接入还没连上，连上后再绑定。"
+    "channelNotConnected": "接入还没连上，连上后再绑定。",
+    "worktreeRootNotIgnored": "请先将这个目录加入 .gitignore 或 .git/info/exclude，再用来存放 worktree",
+    "worktreeRootInWorktree": "worktree 不能放在另一个 worktree 里面"
   },
   "AgentCoordinator": {
     "coordinates": "只协调",
@@ -8913,5 +8915,10 @@
     "fixedByIssue": "这个事项的来源配置在 {host} 上，只能在那里处理。",
     "noHandoff": "不移交",
     "modeThere": "这是 {host} 上的设置，换电脑前是「{was}」。"
+  },
+  "ProjectWorktreeRootDialog": {
+    "hint": "可以填相对项目目录的路径，也可以填绝对路径；放在仓库里的目录必须已被 Git 忽略。",
+    "followGlobal": "跟随全局设置",
+    "current": "当前使用：{path}"
   }
 }

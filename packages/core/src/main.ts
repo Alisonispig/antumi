@@ -165,7 +165,7 @@ const hostId = await keepHostId(paths.hostId)
 await useSystemProxy()
 await mkdir(paths.worktrees, { recursive: true })
 // Read once chat settings are loaded (worktreeRoots.load below), which say which root is current.
-const worktreeRoots = new WorktreeRoots(paths.worktrees, { picked: () => chatSettings.current().worktreeRoot, file: paths.worktreeRoots, home: paths.home })
+const worktreeRoots = new WorktreeRoots(paths.worktrees, { picked: () => chatSettings.current().worktreeRoot, projectRoots: () => chatSettings.current().projectWorktreeRoots, file: paths.worktreeRoots, home: paths.home })
 await mkdir(paths.attachments, { recursive: true, mode: 0o700 })
 await mkdir(paths.sessions, { recursive: true, mode: 0o700 })
 await mkdir(paths.browser, { recursive: true, mode: 0o700 })
@@ -1084,7 +1084,7 @@ const chatSettings = new ChatSettingsStore(paths.chatSettings, (settings) => {
       disabledAgents: nextDisabledAgents
     })
   }
-}, (root) => worktreeRoots.check(root))
+}, (root, project) => worktreeRoots.check(root, project))
 const sameAgentList = (a: readonly AgentKind[], b: readonly AgentKind[]): boolean => {
   const first = new Set(a)
   const second = new Set(b)

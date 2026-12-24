@@ -8,7 +8,7 @@ import { servingProviders } from '../model-provider-choice'
 import { useProviderCatalog } from '../agent-models'
 import { AGENT_KINDS, ANTUMI_TOOL_COUNTS, ANTUMI_TOOL_GROUPS, agentDescriptor, antumiToolsOn, isManagementToolGroup, MANAGEMENT_TOOL_GROUPS, DEFAULT_AGENT_CONCURRENCY, HISTORY_TOOLS, LANGUAGE_NAMES, PROTOCOL_VERSION, quickModel, TODO_TOOLS, TRANSLATE_LANGUAGES, UNATTENDED_MODES, type AgentKind, type AntumiToolGroup, type SourceDescriptor, type UnattendedMode } from '@antumi/protocol'
 import packageJson from '../../../../package.json'
-import { keepsAwake, setAwakeMode, setChatSettings, useAwakeSupported, useCore, useBrowserSupported, useChatCommandsSupported, useCodingRulesSupported, useConfigTransferSupported, useConversationArchiveSupported, useKnowledgeBaseSupported, useMcpServersSupported, useModelProvidersSupported, useSessionImportSupported, useWorkbenchImportSupported, useAccountsSupported, useAgentProxySupported, useProjectConfigEditSupported, useSkillsSupported, useTranslateSupported, useWireLogSupported, useHostKey, usePerform } from '../core-store'
+import { keepsAwake, setAwakeMode, setChatSettings, useAwakeSupported, useCore, useBrowserSupported, useChatCommandsSupported, useCodingRulesSupported, useConfigTransferSupported, useConversationArchiveSupported, useKnowledgeBaseSupported, useMcpServersSupported, useModelProvidersSupported, useSessionImportSupported, useWorkbenchImportSupported, useAccountsSupported, useAgentProxySupported, useProjectConfigEditSupported, useProjectWorktreeRootsSupported, useSkillsSupported, useTranslateSupported, useWireLogSupported, useHostKey, usePerform } from '../core-store'
 import { setSettingsOpen, useWindow } from '../window-store'
 import { openHostSettings } from '../front-host'
 import { hostName } from '../host-links'
@@ -29,6 +29,7 @@ import { TitleNamingSettings } from './TitleNamingSettings'
 import { AutoArchiveSettings } from './AutoArchiveSettings'
 import { WorktreeCleanSettings } from './WorktreeCleanSettings'
 import { WorktreeRootSettings } from './WorktreeRootSettings'
+import { ProjectWorktreeRootDialog } from './ProjectWorktreeRootDialog'
 import { PullRequestSettings } from './PullRequestSettings'
 import { agentLabel, agoText } from '../labels'
 import { appVersion, canManageLoginItem, canNotify, canShowIsland, canShowPet, canShowRequestPopup, getLoginItem, setLoginItem } from '../desktop-bridge'
@@ -705,10 +706,12 @@ function ProjectIconStyleRow() {
 function ProjectRow({ projectPath, onForget }: { projectPath: string; onForget: () => void }) {
   const host = useHostKey()
   const editable = useProjectConfigEditSupported()
+  const worktreeRoot = useProjectWorktreeRootsSupported()
   const codingRules = useCodingRulesSupported()
   const rpc = useCore((s) => s.rpc)
   const [summary, setSummary] = useState<string | null>(null)
   const [editing, setEditing] = useState(false)
+  const [editingRoot, setEditingRoot] = useState(false)
   const [reads, setReads] = useState(0)
   const [renaming, setRenaming] = useState(false)
   useEffect(() => {
@@ -735,9 +738,11 @@ function ProjectRow({ projectPath, onForget }: { projectPath: string; onForget: 
         <button type="button" className="tool-button" aria-label={t('ConversationActions.rename')} data-tooltip={t('ConversationActions.rename')} onClick={() => setRenaming(true)}><PenLineIcon /></button>
         {codingRules && !editable && <button type="button" className="tool-button" aria-label={t('CodingRules.title')} data-tooltip={t('CodingRules.title')} onClick={() => openHostSettings(host, 'coding-rules', { host, path: projectPath })}><RulesIcon /></button>}
         {editable && <button type="button" className="tool-button" aria-label={t('ProjectConfigDialog.projectConfiguration')} data-tooltip={t('ProjectConfigDialog.projectConfiguration')} onClick={() => setEditing(true)}><NutIcon /></button>}
+        {worktreeRoot && <button type="button" className="tool-button" aria-label={t('WorktreeRootSettings.label')} data-tooltip={t('WorktreeRootSettings.label')} onClick={() => setEditingRoot(true)}><FolderIcon /></button>}
         <button type="button" className="tool-button" aria-label={t('ChatQuoteCards.remove')} data-tooltip={t('ChatQuoteCards.remove')} data-tooltip-side="top-end" onClick={onForget}><CloseCircleIcon /></button>
       </span>
       {editing && <ProjectConfigDialog projectPath={projectPath} onClose={() => setEditing(false)} onSaved={() => setReads((count) => count + 1)} />}
+      {editingRoot && <ProjectWorktreeRootDialog projectPath={projectPath} name={projectName(host, projectPath)} onClose={() => setEditingRoot(false)} />}
     </li>
   )
 }
