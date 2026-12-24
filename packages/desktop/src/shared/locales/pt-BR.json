@@ -4238,6 +4238,7 @@
     "lastResumeFailed": "Último currículo falhou: {value1}",
     "autoResumeWhenQuotaResets": "{value1}Retomada automática quando a cota for redefinida",
     "viewInSchedules": "Ver nos horários",
+    "switchAccountAndRetry": "Mudar para {value1} e tentar novamente",
     "retryNow": "Tente novamente agora"
   },
   "ChatWorking": {

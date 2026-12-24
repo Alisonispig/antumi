@@ -1,7 +1,7 @@
 import { createElement } from 'react'
 import { expect, it, vi } from 'vitest'
-import type { Conversation } from '@antumi/protocol'
-import { ChatUsageLimitEntry, usageLimitOpen, usageLimitText, type UsageLimitItem } from './components/ChatUsageLimit'
+import type { AgentAccounts, AgentUsage, Conversation } from '@antumi/protocol'
+import { ChatUsageLimitEntry, availableSwitchAccount, usageLimitOpen, usageLimitText, type UsageLimitItem } from './components/ChatUsageLimit'
 import { renderToStaticMarkup } from './test-host'
 
 const NOW = Date.parse('2026-10-09T07:30:00Z')
@@ -21,7 +21,16 @@ const conversation: Conversation = {
 }
 const store = vi.hoisted(() => {
   const conversations: Record<string, Conversation> = {}
-  return { conversations, squadRuns: { 'run-1': { taskId: 'task-1' } }, schedules: [], usage: null, accounts: null, chatSettings: null }
+  return {
+    conversations,
+    squadRuns: { 'run-1': { taskId: 'task-1' } },
+    schedules: [],
+    usage: null,
+    accounts: null as AgentAccounts | null,
+    accountUsage: [] as AgentUsage[],
+    rpc: null as { features: string[] } | null,
+    chatSettings: null
+  }
 })
 vi.mock('./core-store', () => ({
   usePerform: () => vi.fn(),
@@ -107,5 +116,42 @@ it('shows the WorkBuddy rate limit and team entry without the old resume control
     for (const hidden of ['立即重试', '自动继续', '正在换到', 'squad-managed']) expect(html).not.toContain(hidden)
   } finally {
     store.conversations = {}
+  }
+})
+
+it('offers one-click switching to another account with available quota on the limit card', () => {
+  const accounts: AgentAccounts = {
+    accounts: [
+      { agent: 'workbuddy', id: 'spent', label: '主号', email: null, plan: null, signedIn: true, createdAt: 1 },
+      { agent: 'workbuddy', id: 'spare', label: '备用号', email: null, plan: null, signedIn: true, createdAt: 2 },
+      { agent: 'workbuddy', id: 'unknown', label: '无数据', email: null, plan: null, signedIn: true, createdAt: 3 }
+    ],
+    active: { workbuddy: 'spent' },
+    autoSwitch: false
+  }
+  const accountUsage: AgentUsage[] = [
+    { agent: 'workbuddy', account: 'spent', status: 'ok', windows: [{ kind: 'monthly', model: null, usedPercent: 100, windowMinutes: 43_200, resetsAt: null }], plan: null, error: null, updatedAt: NOW - 1000, resetCredits: null },
+    { agent: 'workbuddy', account: 'spare', status: 'ok', windows: [{ kind: 'monthly', model: null, usedPercent: 25, windowMinutes: 43_200, resetsAt: null }], plan: null, error: null, updatedAt: NOW - 1000, resetCredits: null }
+  ]
+  const pinned: Conversation = { ...conversation, agent: 'workbuddy', chatOptions: { permissionMode: null, model: null, effort: null, account: 'spent' } }
+  expect(availableSwitchAccount(accounts, accountUsage, pinned, NOW)?.id).toBe('spare')
+  expect(availableSwitchAccount(accounts, [accountUsage[0]!], pinned, NOW)).toBeNull()
+  expect(availableSwitchAccount(accounts, accountUsage, { ...pinned, modelProvider: 'p1' }, NOW)).toBeNull()
+
+  store.conversations = { [pinned.id]: pinned }
+  store.accounts = accounts
+  store.accountUsage = accountUsage
+  store.rpc = { features: ['agent-accounts', 'conversation-accounts'] }
+  try {
+    const html = renderToStaticMarkup(createElement(ChatUsageLimitEntry, { conversationId: pinned.id, item: item() }))
+    expect(html).toContain('切换到「备用号」继续')
+    expect(html).toContain('title="本月 25%"')
+    const alreadySwitching = renderToStaticMarkup(createElement(ChatUsageLimitEntry, { conversationId: pinned.id, item: item({ switchedTo: 'spare', autoContinue: true }) }))
+    expect(alreadySwitching).not.toContain('切换到「备用号」继续')
+  } finally {
+    store.conversations = {}
+    store.accounts = null
+    store.accountUsage = []
+    store.rpc = null
   }
 })
