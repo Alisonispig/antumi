@@ -3953,6 +3953,7 @@ export interface MessageValues {
   "ChatUsageLimit.lastResumeFailed": { value1: unknown }
   "ChatUsageLimit.autoResumeWhenQuotaResets": { value1: unknown }
   "ChatUsageLimit.viewInSchedules": NoValues
+  "ChatUsageLimit.switchAccountAndRetry": { value1: unknown }
   "ChatUsageLimit.retryNow": NoValues
   "ChatWorking.runningTools": NoValues
   "ChatWorking.writingReply": NoValues
