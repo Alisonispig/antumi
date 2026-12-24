@@ -1,6 +1,6 @@
 import type { ChatReference } from '@antumi/protocol'
-import type { MemoryMessageKind, PluginMemory } from './plugin-memory'
-import { PROMPT_CONTEXT_MS, withPromptAddition, type PluginPromptContext, type PromptAddition } from './plugin-prompt-context'
+import { MEMORY_RECALL_MS, type MemoryMessageKind, type PluginMemory } from './plugin-memory'
+import { withPromptAddition, type PluginPromptContext, type PromptAddition } from './plugin-prompt-context'
 
 type Asked = Promise<PromptAddition | null> | null | undefined
 
@@ -40,13 +40,13 @@ export class MessageAdditions {
 
   // Sends a message once ready, what prepare or remembered just gave for it, and holds the
   // conversation's later ones until it has gone: several let go by one answer would otherwise
-  // overtake each other on the way to the agent. One that will not go holds them no longer than asking may.
+  // overtake each other on the way to the agent. One that will not go holds them no longer than asking may, the memory store being given the most.
   sending<T>(id: string, ready: Promise<PromptAddition | null>, send: (addition: PromptAddition | null) => Promise<T>): Promise<T> {
     let timer: ReturnType<typeof setTimeout> | undefined
     let sent!: Promise<T>
     this.hold(id, new Promise<void>((gone) => {
       sent = ready.then((addition) => {
-        timer = setTimeout(gone, PROMPT_CONTEXT_MS)
+        timer = setTimeout(gone, MEMORY_RECALL_MS)
         return send(addition)
       }).finally(() => { clearTimeout(timer); gone() })
     }))

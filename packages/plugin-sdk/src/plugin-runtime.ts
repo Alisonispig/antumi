@@ -69,7 +69,8 @@ export type PluginPromptContextHandler = (message: PluginPromptContextMessage, c
 // conversations:read, and absent where there is none.
 export type PluginMemory = {
   // Asked before a message of the user's goes to an agent: what it remembers that may bear on it (at
-  // most 4000 characters), or nothing. The user waits, for 3 seconds at most.
+  // most 4000 characters), or nothing. The user waits, for 5 seconds at most;
+  // context.signal aborts half a second before that.
   recall(message: PluginMemoryMessage, context: PluginCallFields): PluginMemoryAnswer | void | Promise<PluginMemoryAnswer | void>
   // A message the user sent, to keep. Given when, and only when, the manifest says remember: true.
   remember?(message: PluginMemoryMessage, context: PluginCallFields): unknown | Promise<unknown>
@@ -341,7 +342,7 @@ export function pluginRuntime(options: PluginRegistration & Pick<SourceOptions, 
     if (method === 'memoryRecall') {
       const { context, ...message } = pluginSchemas.memoryRecall.params.parse(request.params)
       if (!memory) throw new SourceError('not-found', '插件未声明记忆库')
-      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(2500)])
+      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(4500)])
       const answer = pluginSchemas.memoryRecall.result.safeParse((await readable(() => memory.recall(message, fields(signal, context, {})))) ?? null)
       if (!answer.success) throw new SourceError('request-failed', `memory.recall 的结果无效：只能返回 { title?, text } 或什么都不返回，text 最多 ${PROMPT_CONTEXT_TEXT_LIMIT} 个字符，title 最多 120 个`)
       return answer.data

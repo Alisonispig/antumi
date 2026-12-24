@@ -3,10 +3,13 @@ import { memoryBlock } from './added-block'
 import { pluginContextBlocker, type PluginSendTarget } from './plugin-conversations'
 import { EventBreaker } from './plugin-event-queue'
 import { PluginNeverRan } from './plugin-process-slots'
-import { isSlashCommand, PROMPT_CONTEXT_MS, type PromptAddition } from './plugin-prompt-context'
+import { isSlashCommand, type PromptAddition } from './plugin-prompt-context'
 import type { PluginRateLimits } from './plugin-rate-limits'
 import type { PluginMemoryAsk, PluginMemoryTarget } from './plugin-service'
 
+// Longer than added context is waited for: a store that searches by meaning on the user's own machine
+// may take seconds. Each message waits this long at most.
+export const MEMORY_RECALL_MS = 5000
 export const REMEMBER_MS = 15_000
 type MemoryCall = 'memoryRecall' | 'memoryRemember'
 export const MAX_WAITING_TO_REMEMBER = 20
@@ -134,7 +137,7 @@ export class PluginMemory {
   }
 
   // Null at once when nothing is to be asked. Otherwise what to add after the message, never later
-  // than PROMPT_CONTEXT_MS. text: what to look up by; ref and references: as
+  // than MEMORY_RECALL_MS. text: what to look up by; ref and references: as
   // PluginPromptContext.prepare takes them, but a post's ref is the post's; at: when it was sent.
   recall(conversationId: string, text: string, ref?: string, references?: readonly ChatReference[], kind: MemoryMessageKind = 'own', at = this.now()): Promise<PromptAddition | null> | null {
     const store = this.store
@@ -199,7 +202,7 @@ export class PluginMemory {
   private answer(store: PluginMemoryTarget, ask: Omit<PluginMemoryAsk, 'project'>, post?: string): Promise<PluginMemoryAnswer> {
     const earlier = post === undefined ? undefined : this.posts.get(post)
     if (earlier) return earlier
-    const asked = this.call(store.id, 'memoryRecall', PROMPT_CONTEXT_MS, async (signal) => this.deps.recall(store.id, withProject(ask, await this.projectFor(store, ask.conversationId)), signal))
+    const asked = this.call(store.id, 'memoryRecall', MEMORY_RECALL_MS, async (signal) => this.deps.recall(store.id, withProject(ask, await this.projectFor(store, ask.conversationId)), signal))
     if (post !== undefined) keep(this.posts, post, asked)
     return asked
   }

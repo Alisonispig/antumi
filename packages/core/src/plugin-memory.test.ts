@@ -6,8 +6,8 @@ import type { ChatReference } from '@antumi/protocol'
 import { memoryBlock } from './added-block'
 import type { PluginSendTarget } from './plugin-conversations'
 import { backendService, pluginFixture } from './plugin-fixtures'
-import { MAX_WAITING_TO_REMEMBER, memoryApplies, PluginMemory, type MemoryMessageKind, type MemoryRoots, type PluginMemoryDeps } from './plugin-memory'
-import { withPromptAddition } from './plugin-prompt-context'
+import { MAX_WAITING_TO_REMEMBER, MEMORY_RECALL_MS, memoryApplies, PluginMemory, type MemoryMessageKind, type MemoryRoots, type PluginMemoryDeps } from './plugin-memory'
+import { PROMPT_CONTEXT_MS, withPromptAddition } from './plugin-prompt-context'
 import { PluginRateLimits, PLUGIN_RATE_LIMITS } from './plugin-rate-limits'
 
 const SCOPES = ['conversations:content', 'conversations:send']
@@ -148,14 +148,20 @@ describe('the memory store through real plugin processes', () => {
     expect(await calls('acme.mem')).toHaveLength(6)
   }, 15_000)
 
-  it('adds nothing on an empty answer or one too slow, never waiting past three seconds', async () => {
+  it('adds nothing on an empty answer or one too slow, never waiting past five seconds', async () => {
     await install('acme.mem', { behavior: { recall: null } })
     expect(await memory.recall('c1', 'hello')).toBeNull()
     await backend.plugins.setEnabled('acme.mem', false)
     await install('acme.slow', { behavior: { replyDelay: 30_000 } })
     const started = Date.now()
     expect(await memory.recall('c1', 'hello')).toBeNull()
-    expect(Date.now() - started).toBeLessThan(3600)
+    expect(Date.now() - started).toBeGreaterThanOrEqual(MEMORY_RECALL_MS)
+    expect(Date.now() - started).toBeLessThan(MEMORY_RECALL_MS + 600)
+  }, 15_000)
+
+  it('waits for an answer longer than added context is waited for', async () => {
+    await install('acme.mem', { behavior: { replyDelay: PROMPT_CONTEXT_MS + 500 } })
+    expect(await memory.recall('c1', 'hello')).not.toBeNull()
   }, 15_000)
 
   it('counts recalls toward its own hourly limit', async () => {
