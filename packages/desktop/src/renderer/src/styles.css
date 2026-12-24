@@ -7258,11 +7258,11 @@ div.inspector-empty > p { margin: 0 0 8px; }
 /* A scrollbar that takes room would shift the centred messages off the composer: reserve its room
    on both sides, once there is room to spare. Full width has nothing to centre. */
 @container (min-width: 832px) {
-  .chat-view:not([data-width]) > .chat-list,
-  .chat-view[data-width='narrow'] > .chat-list { scrollbar-gutter: stable both-edges; }
+  .chat-view:not([data-width]) .chat-list,
+  .chat-view[data-width='narrow'] .chat-list { scrollbar-gutter: stable both-edges; }
 }
 @container (min-width: 1232px) {
-  .chat-view[data-width='medium'] > .chat-list { scrollbar-gutter: stable both-edges; }
+  .chat-view[data-width='medium'] .chat-list { scrollbar-gutter: stable both-edges; }
 }
 
 .chat-entry {
