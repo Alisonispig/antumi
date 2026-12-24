@@ -241,6 +241,20 @@ describe('InstalledAgentsSettings', () => {
     expect(render()).toContain('随 WorkBuddy 一起升级')
   })
 
+  it('marks a failed upgrade of a shared CLI only on the row that can try it again', () => {
+    const path = '/bin/codebuddy'
+    const environment: Environment = { checks: [
+      { tool: 'codebuddy', status: 'ok', signedIn: true, version: '1.0.0', path },
+      { tool: 'workbuddy', status: 'ok', signedIn: true, version: '1.0.0', path }
+    ], checkedAt: 0, searchPath: [] }
+    const failed = (agent: AgentKind): AgentCliStatus => ({ ...initialAgentCliStatus(agent), path, canUpgrade: true, channel: 'npm',
+      availability: 'available', currentVersion: '1.0.0', latestVersion: '2.0.0', checkedAt: 1, phase: 'error', error: 'agent-cli-active' })
+    testCore.setState({ environment, rpc: connection(['agent-cli-maintenance']), agentCli: { codebuddy: failed('codebuddy'), workbuddy: failed('workbuddy') } })
+    const html = render()
+    expect(html.split('data-level="danger"').length - 1).toBe(1)
+    expect(html).toContain('随 CodeBuddy 一起升级')
+  })
+
   it('names what an agent needs in a short status and keeps the full sentence in its folded part', () => {
     testCore.setState({ environment: { checks: [{ tool: 'codex', status: 'ok', signedIn: false, version: '1.0.0', path: '/bin/codex' }], checkedAt: 0, searchPath: [] } })
     const html = render()

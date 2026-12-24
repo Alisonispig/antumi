@@ -340,7 +340,8 @@ function rowStatus({ kind, enabled, check, readiness, cli, native, at }: {
 }): RowStatus {
   const status = cli.status
   if (cli.running && status) return { text: cliStatusText(status), level: 'progress' }
-  if (cli.operationVisible && status?.phase === 'error') return { text: cliStatusText(status), level: 'danger' }
+  // A failed upgrade is said once, on the row that can try it again.
+  if (!cli.sharedWith && cli.operationVisible && status?.phase === 'error') return { text: cliStatusText(status), level: 'danger' }
   if (!enabled) return { text: t('InstalledAgentsSettings.disabled'), level: 'muted' }
   if (check.requiresStandaloneCli) return { text: t('InstalledAgentsSettings.needsCli'), level: 'warning' }
   switch (readiness.state) {
