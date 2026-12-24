@@ -12,7 +12,7 @@ import { PLUGIN_QUOTAS_FEATURE } from '../plugin-quotas'
 import { usePluginLooks } from '../plugin-looks'
 import type { PluginPalette } from '../plugin-palettes'
 import type { MarkdownThemeChoice } from '../markdown-theme-packs'
-import { pluginDescription, pluginName } from '../plugin-name'
+import { pluginDescription, otherPluginName, pluginName } from '../plugin-name'
 import { hasPluginSettings, pluginSettingsParts } from '../plugin-settings-form'
 import { hasPluginButtons } from '../plugin-buttons'
 import { setHostPreference, useHostPreferences } from '../host-preferences'
@@ -141,7 +141,7 @@ export function PluginInstalledRow({ plugin, pets, busy, updating, status, marke
           <span className="update-error">{t('PluginMemory.paused', { error: plugin.memoryPaused.error })}</span>
           <button type="button" className="button" disabled={busy} onClick={() => void run((connection) => connection.call('plugins.resumeMemory', { id: plugin.id }), t('PluginMemory.resumed'), at)}>{t('PluginEvents.resume')}</button>
         </div>}
-        {memoryOn && plugin.memoryHeldBy && <p className="settings-status" role="status">{t('PluginMemory.heldBy', { name: memoryStore ? pluginName(memoryStore) : plugin.memoryHeldBy })}</p>}
+        {memoryOn && plugin.memoryHeldBy && <p className="plugin-note" role="status">{t('PluginMemory.heldBy', { name: memoryStore ? otherPluginName(memoryStore, plugin) : plugin.memoryHeldBy })}</p>}
         {beforeToolOn && plugin.beforeToolPaused && <div className="plugin-paused" role="status">
           <span className="update-error">{t('PluginBeforeTool.paused', { error: plugin.beforeToolPaused.error })}</span>
           <button type="button" className="button" disabled={busy} onClick={() => void run((connection) => connection.call('plugins.resumeBeforeTool', { id: plugin.id }), t('PluginBeforeTool.resumed'), at)}>{t('PluginEvents.resume')}</button>

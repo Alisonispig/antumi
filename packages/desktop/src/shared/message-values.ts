@@ -7862,6 +7862,7 @@ export interface MessageValues {
   "PluginMemory.when": { label: unknown }
   "PluginMemory.whenRemembering": { label: unknown }
   "PluginMemory.heldBy": { name: unknown }
+  "PluginMemory.nameWithId": { name: unknown; id: unknown }
   "PluginMemory.paused": { error: unknown }
   "PluginMemory.resumed": NoValues
   "PluginBeforeTool.when": { actions: unknown; label: unknown }
