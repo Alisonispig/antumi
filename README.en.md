@@ -32,6 +32,7 @@ Each Git task gets its own branch and worktree. Overview collects questions, app
 | [Linux](https://github.com/flyhero/antumi/releases/latest) | x64 `.deb` or `.AppImage`. |
 | Phone | [Android APK](https://github.com/flyhero/antumi/releases?q=tag:mobile-v0&expanded=true) · [iOS beta](https://testflight.apple.com/join/dgFaHhws) · [HarmonyOS HAP](https://github.com/flyhero/antumi/releases?q=tag:harmony-v0&expanded=true) ([sign it first](docs/GETTING-STARTED.en.md#harmonyos-phones-sign-and-install)) |
 | HarmonyOS PC | [Build from source](packages/harmony-pc/README.md) (Chinese) |
+| Web | Turn on **Settings → Web access** in the desktop app, then [use Antumi in a browser](docs/GETTING-STARTED.en.md#in-a-browser). Needs 0.23.4 or later (currently a [beta](https://github.com/flyhero/antumi/releases)). |
 
 ## Pick up where you left off
 
@@ -145,8 +146,7 @@ Leave your nickname or GitHub username in the note and you will be thanked here.
   <img src="https://contrib.rocks/image?repo=flyhero/antumi" alt="Antumi contributors" />
 </a>
 
-<details>
-<summary>Star history</summary>
+## Star history
 
 <a href="https://www.star-history.com/?repos=flyhero%2Fantumi&amp;type=date">
   <picture>
@@ -154,5 +154,3 @@ Leave your nickname or GitHub username in the note and you will be thanked here.
     <img src="https://api.star-history.com/chart?repos=flyhero/antumi&amp;type=date" alt="GitHub stars for Antumi over time" />
   </picture>
 </a>
-
-</details>
