@@ -6804,6 +6804,8 @@ export interface MessageValues {
   "HostNotice.stillOutOfReach": NoValues
   "BackendLocation.title": NoValues
   "BackendLocation.description": NoValues
+  "BackendLocation.descriptionServers": NoValues
+  "BackendLocation.descriptionWsl": NoValues
   "BackendLocation.local": NoValues
   "BackendLocation.wsl": { distro: unknown }
   "BackendLocation.distroDefault": NoValues

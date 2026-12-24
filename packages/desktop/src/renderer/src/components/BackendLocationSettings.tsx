@@ -12,7 +12,8 @@ import { BackendAutostartSettings } from './BackendAutostartSettings'
 import { SupportActions } from './ContactAuthor'
 import { CopyableCommand } from './CopyableCommand'
 import { HostPicker } from './HostPicker'
-import { ChevronDownIcon, CloudIcon, LaptopIcon, PlusIcon, RefreshIcon, WarningIcon } from './icons'
+import { ChevronDownIcon, PlusIcon, RefreshIcon, WarningIcon } from './icons'
+import { HostIcon } from './HostIcon'
 import { StatusDot } from './RowStatus'
 import { SettingsRow, Toggle } from './SettingsControls'
 import { SshStartupSteps, useSshStartup } from './SshConnectionStatus'
@@ -51,7 +52,10 @@ export function BackendLocationSettings(): ReactElement {
     <>
       <div className="agent-list backend-location-list">
         <div className="agent-list-head">
-          <p className="settings-row-description">{[wsl !== 'no' ? t('BackendLocation.requirementsWsl') : null, places?.ssh ? t('BackendLocation.requirementsSsh') : null].filter(Boolean).join(' ')}</p>
+          <div className="backend-location-requirements">
+            {wsl !== 'no' && <p className="settings-row-description">{t('BackendLocation.requirementsWsl')}</p>}
+            {places?.ssh && <p className="settings-row-description">{t('BackendLocation.requirementsSsh')}</p>}
+          </div>
           {wsl !== 'no' && (
             <button type="button" className="icon-button agent-list-refresh" disabled={reading} aria-label={t('BackendLocation.recheck')} title={t('BackendLocation.recheck')} onClick={() => void readHostPlaces()}>
               <RefreshIcon />
@@ -106,7 +110,7 @@ function HostRow({ host, last, distrosKnown }: { host: ConnectedHost; last: bool
   return (
     <div className="agent-item" data-off={!host.on || undefined} data-open={open || undefined}>
       <div className="agent-item-main" onClick={(event) => { if (!(event.target instanceof Element) || !event.target.closest('button, a, input, label')) toggle() }}>
-        <span className="agent-row-icon" aria-hidden="true">{location.kind === 'local' ? <LaptopIcon /> : <CloudIcon />}</span>
+        <span className="agent-row-icon" aria-hidden="true"><HostIcon kind={location.kind} /></span>
         <div className="agent-item-text">
           <div className="agent-row-head">
             <span id={labelId} className="settings-row-label">{label}</span>

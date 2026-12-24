@@ -48,6 +48,23 @@ afterEach(() => {
 })
 
 describe('the list of hosts', () => {
+  it('says what a distro needs and what a server needs apart, and only where each can be connected', () => {
+    const requirements = (html: string) => /<div class="backend-location-requirements">(.*?)<\/div>/.exec(html)?.[1] ?? ''
+    const mac = requirements(settings([LOCAL]))
+    expect(mac.match(/<p /g)).toHaveLength(1)
+    expect(mac).not.toContain('WSL')
+    const both = requirements(settings([LOCAL, UBUNTU], { ssh: true, wsl: 'listed' }))
+    expect(both.match(/<p /g)).toHaveLength(2)
+    expect(both.indexOf('WSL 发行版里')).toBeLessThan(both.indexOf('服务器需要'))
+  })
+
+  it('draws a distro apart from a server', () => {
+    const html = settings([LOCAL, UBUNTU, BOX], { ssh: true, wsl: 'listed' })
+    const icon = (label: string) => /<span class="agent-row-icon"[^>]*>(.*?)<\/span>/.exec(row(html, label))?.[1]
+    expect(icon('WSL 里的 Ubuntu')).not.toBe(icon('服务器 dev@box'))
+    expect(icon('WSL 里的 Ubuntu')).not.toBe(icon('本机'))
+  })
+
   it('is not there where the app can connect nowhere else', () => {
     expect(settings([], null)).toBe('')
     expect(settings([LOCAL], { ssh: false, wsl: 'no' })).toBe('')

@@ -7445,6 +7445,8 @@
   "BackendLocation": {
     "title": "Runtime location",
     "description": "Antumi can be connected to several computers at once: this computer, WSL distros and servers. Each has its own projects, tasks and conversations.",
+    "descriptionServers": "Antumi can be connected to several computers at once: this computer and servers. Each has its own projects, tasks and conversations.",
+    "descriptionWsl": "Antumi can be connected to several computers at once: this computer and WSL distros. Each has its own projects, tasks and conversations.",
     "local": "This machine",
     "wsl": "{distro} in WSL",
     "distroDefault": "Default distro",

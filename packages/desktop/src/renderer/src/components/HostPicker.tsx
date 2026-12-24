@@ -11,7 +11,8 @@ import { labelValue } from '../text-punctuation'
 import { openPluginPage } from '../window-store'
 import { PickerShell, type PickerSize } from './ChatPicker'
 import { Mark } from './HostMark'
-import { CheckIcon, CloudIcon, LaptopIcon } from './icons'
+import { CheckIcon } from './icons'
+import { HostIcon } from './HostIcon'
 import './host-picker.css'
 
 // Which computer a page or a form is about: the same small control wherever one is chosen, with what
@@ -68,7 +69,7 @@ export function HostPicker({ value, onChange, label = t('HostMark.computer'), am
             )}
             {hosts.map((host) => (
               <button key={host.key} type="button" role="menuitemradio" aria-checked={host.key === value} className="menu-item chat-picker-item" disabled={upOnly && !answers(host)} onClick={() => pick(host.key)}>
-                <span className="chat-picker-icon" aria-hidden="true">{host.location.kind === 'local' ? <LaptopIcon /> : <CloudIcon />}</span>
+                <span className="chat-picker-icon" aria-hidden="true"><HostIcon kind={host.location.kind} /></span>
                 <span className="chat-picker-item-text">
                   <span className="chat-picker-item-label" title={hostLabel(host)}>{hostName(host.key)}</span>
                   <span className="agent-status" data-level={hostLevel(host)}><span className="agent-status-dot" aria-hidden="true" />{hostStatus(host)}</span>
