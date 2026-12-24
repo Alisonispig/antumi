@@ -598,11 +598,15 @@ body.stacked-panel-resizing * {
   flex: 1;
   min-height: 0;
   display: flex;
-  padding: 6px;
 }
 
+/* The panel is the frame here; the rows start under the first tab's name. */
 .terminal-panel-body .terminal-frame {
   min-width: 0;
+  padding: 8px 6px 8px 16px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
 }
 
 .terminal-commands {
