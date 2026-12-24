@@ -113,13 +113,14 @@ describe('TeamCallCard and TaskCallCard state styling and focus', () => {
     }
   })
 
-  it('maps both review and done task calls to completed tone on cards and inspector statuses', () => {
-    for (const state of ['review', 'done'] as const) {
-      const cardHtml = renderToStaticMarkup(createElement(TaskCallCard, { call: taskCall({ state }) }))
-      expect(cardHtml).toContain('data-state="completed"')
-      const detailHtml = renderToStaticMarkup(createElement(TaskCallCard, { call: taskCall({ state }), detail: true }))
-      expect(detailHtml).toContain('class="delegation-status" data-state="completed"')
-    }
+  it('tells work waiting for acceptance from work accepted, on cards and in the inspector', () => {
+    const tones = (render: (detail: boolean) => string) => [false, true].map((detail) => /class="(?:chat-delegation|delegation-status)"[^>]*? data-state="(\w+)"/.exec(render(detail))?.[1])
+    const task = (patch: Partial<TaskCall>) => tones((detail) => renderToStaticMarkup(createElement(TaskCallCard, { call: taskCall(patch), detail })))
+    const team = (patch: Partial<SquadCall>) => tones((detail) => renderToStaticMarkup(createElement(TeamCallCard, { call: teamCall(patch), detail })))
+    expect(task({ state: 'review' })).toEqual(['review', 'review'])
+    expect(task({ state: 'done' })).toEqual(['completed', 'completed'])
+    expect(team({ state: 'review' })).toEqual(['review', 'review'])
+    expect(team({ state: 'review', completed: true })).toEqual(['completed', 'completed'])
     const failedDetail = renderToStaticMarkup(createElement(TaskCallCard, { call: taskCall({ state: 'failed' }), detail: true }))
     expect(failedDetail).toContain('class="delegation-status" data-state="failed"')
   })

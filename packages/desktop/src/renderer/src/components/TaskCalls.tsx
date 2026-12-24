@@ -35,7 +35,7 @@ export function TaskCallCard({ call, detail = false }: { call: TaskCall; detail?
     setCancelling(false)
   }
   const working = call.state === 'running' || call.state === 'starting'
-  const statusTone = call.state === 'review' || call.state === 'done' ? 'completed' : call.state
+  const statusTone = call.state === 'done' ? 'completed' : call.state
   const actions = <>
     <button type="button" className="link-button" disabled={!taskExists} onClick={() => selectTask(call.taskId)}>{t('HandedOutTasks.openTask')}</button>
     {taskCallOpen(call) && <button type="button" className="link-button" disabled={cancelling} onClick={() => void cancel()}>{t('HandedOutTasks.cancel')}</button>}
