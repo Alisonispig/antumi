@@ -558,6 +558,8 @@
 .backend-location-detail { align-self: stretch; max-height: 160px; overflow: auto; margin: 0; padding: 8px 12px; border-radius: var(--radius-sm); background: var(--fill-2); color: var(--text); font: 12px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
 .backend-location-list { border-bottom: 0; }
 .backend-location-list .agent-list-refresh { flex-shrink: 0; }
+/* One requirement to a line: a distro's and a server's are different things to read. */
+.backend-location-requirements { display: flex; flex: 1; flex-direction: column; gap: 4px; min-width: 0; }
 .backend-location-meta { overflow: hidden; color: var(--text-muted); text-overflow: ellipsis; white-space: nowrap; }
 .backend-location-error { margin: 0; padding: 0 0 10px 40px; color: var(--danger); font-size: 12px; }
 .backend-location-body .backend-location-block { padding: 6px 0; border-top: 0; }

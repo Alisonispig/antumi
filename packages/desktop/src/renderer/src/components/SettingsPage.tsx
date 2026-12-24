@@ -90,7 +90,8 @@ import { BrowserNotificationsRow, useWebAccessSupported, WebAccessSettings } fro
 import { canUseVoiceBridge } from '../voice/voice-bridge'
 import { StorageSettings, useAttachmentSweepSupported } from './StorageSettings'
 import { BackendLocationSettings } from './BackendLocationSettings'
-import { useBackendLocationShown } from '../backend-location-state'
+import { useBackendLocation, useBackendLocationShown } from '../backend-location-state'
+import { placesDescription } from '../backend-location-labels'
 import { useAnotherChosen, useChoosesHost } from '../host-choice'
 import { useHostPlace, type HostPlace } from '../host-place'
 import { ThisComputerMark } from './HostMark'
@@ -1434,6 +1435,7 @@ export function SettingsPage() {
   const permissions = has(usePermissionSettingsShown())
   const antumiTools = has(useAntumiToolsShown())
   const backendLocation = useBackendLocationShown()
+  const places = useBackendLocation((state) => state.places)
   const loginItem = canManageLoginItem()
   const closeBehavior = useCloseBehaviorSupported()
   const pet = canShowPet()
@@ -1625,7 +1627,7 @@ export function SettingsPage() {
                     </button>
                   )}
                 </div>
-                <p>{danmakuSelected ? t('Danmaku.description') : descriptionAt(panel, at) ?? descriptionAt(active, at)}</p>
+                <p>{danmakuSelected ? t('Danmaku.description') : active?.id === 'backend-location' ? placesDescription(places) : descriptionAt(panel, at) ?? descriptionAt(active, at)}</p>
               </header>
               {!actionOpen && active.tabs && active.tabs.length > 1 && selectedId && (
                 <div className="settings-panel-tabs">

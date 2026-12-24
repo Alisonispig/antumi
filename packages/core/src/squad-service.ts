@@ -1,6 +1,6 @@
 import type { AgentProfile, WorkFailureNotice, WorkFailureReason } from '@antumi/protocol'
 import { randomUUID } from 'node:crypto'
-import { squadReaderMode, agentBypassMode, agentDescriptor, agentMode, narrowerThanCaller, SQUAD_TOOL_NAMES, takesWork, agentSupportsSquadPlanning, checkSquadStart, ChatPermissionMode, SquadFields, squadMemberMode, squadMemberOwnMode, squadTeamMode, squadTeamModes, squadWorkOpen, squadWorkActive, type AgentKind, type ChatItem, type Conversation, type Squad, type SquadPlanRef, type SquadRun, type SquadWork, type Task, type TaskLaunchOptions } from '@antumi/protocol'
+import { squadReaderMode, agentBypassMode, agentDescriptor, agentMode, narrowerThanCaller, SQUAD_TOOL_NAMES, takesWork, agentSupportsSquadPlanning, checkSquadStart, ChatPermissionMode, SquadFields, squadMemberMode, squadMemberOwnMode, squadTeamMode, squadTakesMode, squadTeamModes, restorePermissionMode, squadWorkOpen, squadWorkActive, type AgentKind, type ChatItem, type Conversation, type Squad, type SquadPlanRef, type SquadRun, type SquadWork, type Task, type TaskLaunchOptions } from '@antumi/protocol'
 import { BACKGROUND_WAIT_MS, BackgroundWaits } from './background-work'
 import type { ConversationService } from './conversation-service'
 import { midTurn } from './delegation-delivery-service'
@@ -149,7 +149,8 @@ export class SquadService {
       const mode = member.permissionMode
       if (!mode || member.id === squad.leaderId || member.capability !== 'develop' || squadMemberOwnMode({ profile: member.profile }) !== null) continue
       const offered = await this.chats.startModesFor(member.agent, providerOf(member), mode === 'auto' ? member.model : undefined)
-      if (!squadTeamModes(true).includes(mode) || !offered.includes(mode)) throw new Rejection('chat-option-invalid', `成员「${member.name}」的智能体不支持所选权限模式`)
+      // A team saved before its agent named its own modes keeps the common name.
+      if (!squadTakesMode(mode, true) || !offered.includes(restorePermissionMode(member.agent, mode))) throw new Rejection('squad-member-mode-unsupported', `成员「${member.name}」的智能体不支持所选权限模式`)
     }
   }
   // id: an import keeps the id it came with, so references to the team in the same file stay whole.
@@ -503,9 +504,9 @@ export class SquadService {
       const held = member.profile && work.capability === 'develop' ? agentMode(member.profile) : null
       const savedName = member.profile?.name ?? member.name
       if (choice.permissionMode) {
-        if (!squadTeamModes(this.chats.allowsBypass(conversationId)).includes(choice.permissionMode)) throw new Rejection('chat-option-invalid', '团队成员不能用此权限模式')
+        if (!squadTakesMode(choice.permissionMode, this.chats.allowsBypass(conversationId))) throw new Rejection('chat-option-invalid', '团队成员不能用此权限模式')
         if (held && narrowerThanCaller(held, choice.permissionMode)) throw new Rejection('chat-option-invalid', `成员「${member.name}」是智能体「${savedName}」，所选权限比它设定的宽，不能用此权限模式`)
-        memberModes[member.id] = choice.permissionMode
+        memberModes[member.id] = restorePermissionMode(agent, choice.permissionMode)
         manual.push(member.id)
       } else if (member.capability === 'develop') {
         // Settled for the new agent as at the run's start, never wider than the team goes.
@@ -552,12 +553,13 @@ export class SquadService {
       const run = this.store.run(runId)
       const work = run.works.findLast((each) => each.conversationId === conversationId)!
       const mode = ChatPermissionMode.safeParse(value)
-      if (!mode.success || !squadTeamModes(this.chats.allowsBypass(conversationId)).includes(mode.data)) throw new Rejection('chat-option-invalid', '团队成员不能切换到此权限模式')
-      await this.chats.setOption(conversationId, 'permissionMode', mode.data, true)
+      if (!mode.success || !squadTakesMode(mode.data, this.chats.allowsBypass(conversationId))) throw new Rejection('chat-option-invalid', '团队成员不能切换到此权限模式')
+      const native = restorePermissionMode(conversation.agent, mode.data)
+      await this.chats.setOption(conversationId, 'permissionMode', native, true)
       const manual = manualMembers(run)
       return this.announce(this.store.patchRun(runId, {
         manualMemberIds: [...new Set([...manual, work.memberId])],
-        memberModes: { ...this.store.run(runId).memberModes, [work.memberId]: mode.data }
+        memberModes: { ...this.store.run(runId).memberModes, [work.memberId]: native }
       }))
     })
   }

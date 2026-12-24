@@ -1,11 +1,11 @@
 import { useEffect } from 'react'
-import { agentDescriptor, agentSupportsReadOnly, squadMemberMode, squadMemberOwnMode, squadReadOnlyIssues, startModes, type AgentKind, type ChatPermissionMode, type AgentProfile, type Squad, type SquadFields, type SquadMember, type SquadReadOnlyIssue, type SquadRun } from '@antumi/protocol'
+import { agentDescriptor, agentSupportsReadOnly, agentModeText, DelegationMode, restorePermissionMode, squadMemberMode, squadMemberOwnMode, squadReadOnlyIssues, startModes, type AgentKind, type ChatPermissionMode, type AgentProfile, type Squad, type SquadFields, type SquadMember, type SquadReadOnlyIssue, type SquadRun } from '@antumi/protocol'
 import { perform, useCore, useHostKey } from './core-store'
 import { selectSquad, useWindow } from './window-store'
 import { isPluginPanel } from './utility-panel-order'
 import { setHostPreference, useHostPreferences } from './host-preferences'
 import { replaySummaryChanges } from './attention-summaries'
-import { t } from './i18n'
+import { getLocale, t } from './i18n'
 import { agentLabel } from './labels'
 import { coreOf } from './hosts'
 import type { HostKey } from '../../shared/backend-location'
@@ -69,8 +69,20 @@ export function squadMemberModes(squad: Pick<Squad, 'members' | 'leaderId'>, pro
     const provider = onProvider(member)
     const offered = startModes(member.agent, undefined, (provider ? agentDescriptor(member.agent).providerBackend : undefined) ?? runtimeOf(member.agent), provider)
     const own = squadMemberOwnMode(member)
-    return { member, mode: squadMemberMode(member, own === 'auto' && !offered.includes('auto') ? [...offered, own] : offered) }
+    return { member, mode: squadMemberMode(member, own === 'auto' && agentDescriptor(member.agent).capabilities.autoMode && !offered.includes('auto') ? [...offered, own] : offered) }
   })
+}
+
+// What a developer's pick settles to in the team's form: kept while its agent offers it, a common
+// name read as the agent's own (a team saved before it had one), else the agent's default.
+export function squadFormMode(member: Pick<SquadMember, 'agent' | 'permissionMode' | 'profile'>, offered: readonly ChatPermissionMode[]): ChatPermissionMode {
+  const picked = member.permissionMode ? restorePermissionMode(member.agent, member.permissionMode) : null
+  return squadMemberMode({ ...member, permissionMode: picked && offered.includes(picked) ? picked : null }, offered)
+}
+
+// A developer's mode in the words teams use, or its agent's own for one only that agent has.
+export function squadMemberModeLabel(agent: AgentKind, mode: ChatPermissionMode): string {
+  return DelegationMode.safeParse(mode).success ? squadModeLabel(mode) : agentModeText(agent, mode, getLocale())?.label ?? mode
 }
 
 export function squadModeLabel(mode: ChatPermissionMode): string {

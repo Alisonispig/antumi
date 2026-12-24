@@ -3489,7 +3489,8 @@
     "readOnlyUnsupported": "O líder da equipe e os membros somente leitura precisam de agentes que suportem o modo somente leitura. Atualize as configurações da equipe.",
     "leaderReadOnly": "O back-end Antumi conectado é mais antigo e ainda requer um líder de equipe somente leitura. Atualize o back-end ou torne um membro somente leitura o lead.",
     "developerRequired": "O backend Antumi conectado é mais antigo e ainda requer um membro que possa editar. Atualize o back-end ou deixe um membro editar.",
-    "memberDuplicate": "Os IDs e nomes dos membros devem ser exclusivos"
+    "memberDuplicate": "Os IDs e nomes dos membros devem ser exclusivos",
+    "memberModeUnsupported": "Escolha outro modo de permissão para este membro"
   },
   "common": {
     "off": "Desligado"
@@ -7445,6 +7446,8 @@
   "BackendLocation": {
     "title": "Localização do tempo de execução",
     "description": "O Antumi pode ficar conectado a vários computadores ao mesmo tempo: este computador, distros WSL e servidores. Cada um tem seus próprios projetos, tarefas e conversas.",
+    "descriptionServers": "O Antumi pode ficar conectado a vários computadores ao mesmo tempo: este computador e servidores. Cada um tem seus próprios projetos, tarefas e conversas.",
+    "descriptionWsl": "O Antumi pode ficar conectado a vários computadores ao mesmo tempo: este computador e distros WSL. Cada um tem seus próprios projetos, tarefas e conversas.",
     "local": "Esta máquina",
     "wsl": "{distro} em WSL",
     "distroDefault": "Distribuição padrão",

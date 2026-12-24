@@ -1,7 +1,7 @@
 import { localized, t } from './i18n'
 import { useEffect } from 'react'
 import { create } from 'zustand'
-import { checkDiscussionProfile, mergePosts, researchRound, reviewRound, type AgentKind, type AgentProfile, type Discussion, type DiscussionAction, type DiscussionAttachmentInput, type DiscussionCreate, type DiscussionFormat, type DiscussionMemberFields, type DiscussionMemberStatus, type DiscussionPost, type DiscussionPreset, type DiscussionPresetFields, type DiscussionState, type RpcConnection } from '@antumi/protocol'
+import { checkDiscussionProfile, MAX_DISCUSSION_MEMBER_NAME, mergePosts, researchRound, reviewRound, type AgentKind, type AgentProfile, type Discussion, type DiscussionAction, type DiscussionAttachmentInput, type DiscussionCreate, type DiscussionFormat, type DiscussionMemberFields, type DiscussionMemberStatus, type DiscussionPost, type DiscussionPreset, type DiscussionPresetFields, type DiscussionState, type RpcConnection } from '@antumi/protocol'
 import { perform, useCore } from './core-store'
 import { useOutOfReach } from './host-links'
 import type { FormatChoice } from './discussion-formats'
@@ -258,8 +258,23 @@ function researchProgress(discussion: Pick<Discussion, 'state' | 'step' | 'round
 }
 
 // A member's name until the user gives it one: its agent, and the model where one is picked.
+// A model id too long for a name keeps its end, which tells models of one provider apart.
 export function defaultMemberName(agent: AgentKind, model: string | null): string {
-  return model ? `${agentLabel(agent)} · ${model}` : agentLabel(agent)
+  if (!model) return agentLabel(agent)
+  const lead = `${agentLabel(agent)} · `
+  const room = MAX_DISCUSSION_MEMBER_NAME - lead.length
+  return `${lead}${model.length > room ? `…${model.slice(1 - room)}` : model}`
+}
+
+// The name itself, or numbered where the group already has a member by it.
+export function freeMemberName(base: string, taken: readonly string[]): string {
+  const used = new Set(taken.map((name) => name.toLowerCase()))
+  let name = base
+  for (let n = 2; used.has(name.toLowerCase()); n++) {
+    const number = ` ${n}`
+    name = `${base.slice(0, MAX_DISCUSSION_MEMBER_NAME - number.length)}${number}`
+  }
+  return name
 }
 
 export { EVERYONE, mentionChoices, mentionedMembers, mentionQuery, mergePosts } from '@antumi/protocol'

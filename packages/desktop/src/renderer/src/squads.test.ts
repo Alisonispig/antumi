@@ -1,10 +1,10 @@
 import { createElement } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { AgentProfile, Squad, SquadRun, Task, createRpcClient, type Conversation, type RpcConnection } from '@antumi/protocol'
+import { AgentProfile, Squad, SquadRun, Task, createRpcClient, squadTakesMode, startModes, type ChatPermissionMode, type Conversation, type RpcConnection } from '@antumi/protocol'
 import { actionableItems, attentionCount, noticesBetween } from './attention'
 import { openAttentionItem, openConversationTarget } from './core-store'
 import { selectSquad, useWindow } from './window-store'
-import { defaultAddedMember, defaultSquadMembers, readOnlySeat, rememberSquadMode, reorderSquadMembers, resolveSquadMembers, saveSquad, squadMemberModes, squadReadOnlyIssueText, squadSeatIssues } from './squads'
+import { defaultAddedMember, defaultSquadMembers, readOnlySeat, rememberSquadMode, reorderSquadMembers, resolveSquadMembers, saveSquad, squadFormMode, squadMemberModeLabel, squadMemberModes, squadReadOnlyIssueText, squadSeatIssues } from './squads'
 import { getLocale, setLocale } from './i18n'
 import { reasonText } from './labels'
 import { SquadLaunchDialog, launchSquadTask } from './components/SquadLaunchDialog'
@@ -457,6 +457,27 @@ describe('each developer in its own mode', () => {
     expect(squadMemberModes(team, { [careful.id]: careful }, () => null, () => false).map(({ member, mode }) => [member.name, mode])).toEqual([
       ['Claude', 'bypass'], ['Cursor', 'bypass'], ['Careful', 'acceptEdits']
     ])
+  })
+
+  it('keeps a DeepSeek Harness developer\'s pick in the form, and names its modes', () => {
+    const offered = startModes('dsh', undefined).filter((mode) => squadTakesMode(mode, true))
+    const settled = (permissionMode?: ChatPermissionMode) => squadFormMode({ agent: 'dsh', permissionMode }, offered)
+    expect(offered).toEqual(['workspace-write', 'danger-full-access'])
+    expect(settled()).toBe('danger-full-access')
+    expect(settled('workspace-write')).toBe('workspace-write')
+    // A team saved with the common names stays as careful as it was.
+    expect(settled('ask')).toBe('workspace-write')
+    expect(settled('bypass')).toBe('danger-full-access')
+    expect(squadMemberModeLabel('dsh', 'danger-full-access')).toBe('完全权限')
+    expect(squadMemberModeLabel('claude', 'bypass')).toBe('全部放行')
+    // Held to a mode it cannot start in, it is shown in the one core gives it.
+    const auto = AgentProfile.parse({ ...careful, id: id(12), agent: 'dsh', permissions: { mode: 'auto' } })
+    const held = { ...team, members: [team.members[0]!, { ...team.members[1]!, profileId: auto.id }] }
+    expect(squadMemberModes(held, { [auto.id]: auto }, () => null, () => false)[0]?.mode).toBe('workspace-write')
+  })
+
+  it('names the member whose mode its agent lacks', () => {
+    expect(reasonText('squad-member-mode-unsupported', '成员「开发」的智能体不支持所选权限模式')).toBe('请给这名成员换一个权限模式：成员「开发」的智能体不支持所选权限模式')
   })
 
   it('shows each developer\'s mode in place of the team\'s picker on a core that has them, and names none on start', () => {

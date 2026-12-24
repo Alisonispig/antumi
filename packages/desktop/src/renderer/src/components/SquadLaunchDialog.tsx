@@ -8,7 +8,7 @@ import { useOccludesBrowser } from '../browser-occlusion'
 import { performStart } from '../start-report'
 import { reasonText } from '../labels'
 import { providerFor } from '../model-provider-choice'
-import { resolveSquadRoster, squadMemberModes, squadSeatIssues, rememberSquadMode, showSquadRun, squadModeLabel, squadModeVersion, squadReadOnlyIssueText } from '../squads'
+import { resolveSquadRoster, squadMemberModes, squadSeatIssues, rememberSquadMode, showSquadRun, squadMemberModeLabel, squadModeLabel, squadModeVersion, squadReadOnlyIssueText } from '../squads'
 import { useHostPreferences } from '../host-preferences'
 import { useAgentBackend } from './ChatOptionsBar'
 import { useEditsInPlace } from './TaskLaunch'
@@ -112,7 +112,7 @@ export function SquadLaunchDialog({ task, onSingle }: { task: Task; onSingle(): 
         {/* Each developer's own, set in the team's settings. */}
         {memberModes ? squad && developers.length > 0 && <div className="task-launch-field"><span>{t('SquadLaunchDialog.developmentPermissions')}</span>
           <span className="squad-launch-modes">
-            <span>{developers.map(({ member, mode: each }) => t('SquadLaunchDialog.memberMode', { name: member.name, mode: squadModeLabel(each) })).join(' · ')}</span>
+            <span>{developers.map(({ member, mode: each }) => t('SquadLaunchDialog.memberMode', { name: member.name, mode: squadMemberModeLabel(member.agent, each) })).join(' · ')}</span>
             <button type="button" className="link-button" onClick={() => { close(); selectSquad(squad.id) }}>{t('SquadLaunchDialog.editSquad')}</button>
           </span>
         </div> : <div className="task-launch-field"><span>{t('SquadLaunchDialog.developmentPermissions')}</span>

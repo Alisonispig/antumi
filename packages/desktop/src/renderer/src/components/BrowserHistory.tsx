@@ -2,7 +2,7 @@ import { t } from '../i18n'
 import { useEffect, useState } from 'react'
 import type { BrowserHistoryEntry } from '@antumi/protocol'
 import { perform, useBrowserHistorySupported, useCore, useHostKey, usePerform } from '../core-store'
-import { focusBrowserTab, useConversationNames } from '../browser-state'
+import { openUserBrowserTab, useConversationNames } from '../browser-state'
 import { useOccludesBrowser } from '../browser-occlusion'
 import { agoText } from '../labels'
 import { GlobeIcon } from './icons'
@@ -53,11 +53,6 @@ export function useBrowserHistory(query: string, limit: number, wanted = true, o
   return entries
 }
 
-async function openInNewTab(host: HostKey, url: string): Promise<void> {
-  const opened = await perform(host, (rpc) => rpc.call('browser.newTab', { url }))
-  if (opened) focusBrowserTab(host, opened.id)
-}
-
 function forget(host: HostKey, { url, conversationId }: BrowserHistoryEntry): void {
   void perform(host, (rpc) => rpc.call('browserHistory.delete', { url, conversationId }))
 }
@@ -87,7 +82,7 @@ function Opener({ conversationId }: { conversationId: string | null }) {
 
 // The pages visited most, as cards, for the panel with no tab open: one opens in a new tab of the
 // user's own. A search narrows them, most visited still first.
-export function FrequentPages() {
+export function FrequentPages({ scope }: { scope: string }) {
   const host = useHostKey()
   const perform = usePerform()
   const [query, setQuery] = useState('')
@@ -121,7 +116,7 @@ export function FrequentPages() {
         onKeyDown={(event) => {
           if (event.key === 'Enter' && !event.nativeEvent.isComposing && entries[0]) {
             event.preventDefault()
-            void openInNewTab(host, entries[0].url)
+            void openUserBrowserTab(host, scope, entries[0].url)
           }
         }}
         placeholder={t('BrowserHistory.searchHistory')}
@@ -133,7 +128,7 @@ export function FrequentPages() {
             const title = entry.title || hostOf(entry.url)
             return (
               <li key={keyOf(entry)} className="browser-site">
-                <button type="button" className="browser-site-card" title={entry.url} onClick={() => void openInNewTab(host, entry.url)}>
+                <button type="button" className="browser-site-card" title={entry.url} onClick={() => void openUserBrowserTab(host, scope, entry.url)}>
                   <span className="browser-site-head">
                     <SiteIcon url={entry.url} />
                     <span className="browser-site-host">{hostOf(entry.url)}</span>

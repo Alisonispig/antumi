@@ -3489,7 +3489,8 @@
     "readOnlyUnsupported": "The team lead and read-only members need agents that support read-only mode. Update the team settings.",
     "leaderReadOnly": "The connected Antumi backend is older and still requires a read-only team lead. Update the backend, or make a read-only member the lead.",
     "developerRequired": "The connected Antumi backend is older and still requires a member who can edit. Update the backend, or let one member edit.",
-    "memberDuplicate": "Member IDs and names must be unique"
+    "memberDuplicate": "Member IDs and names must be unique",
+    "memberModeUnsupported": "Choose another permission mode for this member"
   },
   "common": {
     "off": "Off"
@@ -7445,6 +7446,8 @@
   "BackendLocation": {
     "title": "Runtime location",
     "description": "Antumi can be connected to several computers at once: this computer, WSL distros and servers. Each has its own projects, tasks and conversations.",
+    "descriptionServers": "Antumi can be connected to several computers at once: this computer and servers. Each has its own projects, tasks and conversations.",
+    "descriptionWsl": "Antumi can be connected to several computers at once: this computer and WSL distros. Each has its own projects, tasks and conversations.",
     "local": "This machine",
     "wsl": "{distro} in WSL",
     "distroDefault": "Default distro",

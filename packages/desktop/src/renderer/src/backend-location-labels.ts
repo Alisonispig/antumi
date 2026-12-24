@@ -1,4 +1,4 @@
-import type { ConnectedHost, HostKey } from '../../shared/backend-location'
+import type { ConnectedHost, HostKey, HostPlaces } from '../../shared/backend-location'
 import type { StatusLevel } from './components/RowStatus'
 import { useBackendLocation } from './backend-location-state'
 import { t } from './i18n'
@@ -47,4 +47,12 @@ export function hostLevel(host: ConnectedHost): StatusLevel {
     case 'interrupted': return 'warning'
     case 'failed': return 'danger'
   }
+}
+
+// What the page says can be connected, by what this computer can reach: WSL only exists on Windows,
+// and naming it elsewhere promises rows that never come.
+export function placesDescription(places: HostPlaces | null): string {
+  const wsl = places !== null && places.wsl !== 'no'
+  if (wsl && places.ssh) return t('BackendLocation.description')
+  return wsl ? t('BackendLocation.descriptionWsl') : t('BackendLocation.descriptionServers')
 }

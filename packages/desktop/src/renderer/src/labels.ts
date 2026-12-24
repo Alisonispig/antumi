@@ -421,6 +421,8 @@ const REASON_WITH_DETAIL: Record<string, string> = localized(() => ({
   'channel-not-connected': t('labels.channelNotConnected'),
   'channel-credential-invalid': t('labels.channelCredentialInvalid'),
   'pull-request-cut-loose-open': t('PullRequest.cutLooseOpen'),
+  // core's own words name the member.
+  'squad-member-mode-unsupported': t('squad.memberModeUnsupported'),
   'skills-none-found': t('labels.noUsableSkillsFoundSkillsNameSkillMd'),
   'skills-name-conflict': t('labels.twoRepositoriesContainSkillsWithTheSameName'),
   'skills-invalid-selection': t('labels.skillSelectionInvalid'),

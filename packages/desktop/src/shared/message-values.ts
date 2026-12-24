@@ -3319,6 +3319,7 @@ export interface MessageValues {
   "squad.leaderReadOnly": NoValues
   "squad.developerRequired": NoValues
   "squad.memberDuplicate": NoValues
+  "squad.memberModeUnsupported": NoValues
   "common.off": NoValues
   "language.interfaceLanguage": NoValues
   "language.description": NoValues
@@ -6804,6 +6805,8 @@ export interface MessageValues {
   "HostNotice.stillOutOfReach": NoValues
   "BackendLocation.title": NoValues
   "BackendLocation.description": NoValues
+  "BackendLocation.descriptionServers": NoValues
+  "BackendLocation.descriptionWsl": NoValues
   "BackendLocation.local": NoValues
   "BackendLocation.wsl": { distro: unknown }
   "BackendLocation.distroDefault": NoValues

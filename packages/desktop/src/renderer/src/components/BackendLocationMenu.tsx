@@ -5,7 +5,8 @@ import { useBackendLocation } from '../backend-location-state'
 import { setSettingsOpen } from '../window-store'
 import { t } from '../i18n'
 import { ContextMenu, type MenuPoint } from './ContextMenu'
-import { ChevronDownIcon, CloudIcon, LaptopIcon } from './icons'
+import { ChevronDownIcon, CloudIcon } from './icons'
+import { HostIcon } from './HostIcon'
 import { StatusDot } from './RowStatus'
 import './backend-location-menu.css'
 import { labelValue } from '../text-punctuation'
@@ -53,7 +54,7 @@ export function BackendLocationMenu({ compact = false }: { compact?: boolean }) 
         title={labelValue(t('BackendLocation.title'), label)}
         onClick={() => (at ? setAt(null) : open())}
       >
-        {single?.key === 'local' ? <LaptopIcon /> : <CloudIcon />}
+        {single ? <HostIcon kind={single.location.kind} /> : <CloudIcon />}
         {!compact && (
           <>
             <span className="backend-location-menu-label">{label}</span>
