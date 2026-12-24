@@ -8008,6 +8008,7 @@ export interface MessageValues {
   "Native.appNotFound": NoValues
   "Native.cannotOpenWith": { app: unknown; file: unknown }
   "Native.openLinkInNewTab": NoValues
+  "Native.copyImage": NoValues
   "Native.copyLinkAddress": NoValues
   "Native.back": NoValues
   "Native.forward": NoValues
