@@ -7925,6 +7925,18 @@ export interface MessageValues {
   "Native.stay": NoValues
   "Native.leaveSite": NoValues
   "Native.changesMayNotBeSaved": NoValues
+  "Native.allow": NoValues
+  "Native.block": NoValues
+  "Native.permissionMedia": { site: unknown }
+  "Native.permissionCamera": { site: unknown }
+  "Native.permissionMicrophone": { site: unknown }
+  "Native.permissionLocation": { site: unknown }
+  "Native.permissionNotifications": { site: unknown }
+  "Native.permissionOpenApp": { site: unknown }
+  "Native.permissionClipboard": { site: unknown }
+  "Native.permissionFiles": { site: unknown }
+  "Native.permissionNetwork": { site: unknown }
+  "Native.permissionCookies": { site: unknown }
   "Native.choosePluginDirectory": NoValues
   "Native.choosePluginZip": NoValues
   "Native.pluginZip": NoValues
