@@ -46,9 +46,10 @@ describe('plugin manifest declarations', () => {
   })
 
   it('takes commands as buttons with an icon, and an Antumi without a place drops it unread', () => {
-    const contributes = { commands: [{ id: 'run', title: 'Run', icon: { path: 'M4 4h12' } }], menus: { titlebar: ['run'], composer: ['run'] } }
+    const contributes = { commands: [{ id: 'run', title: 'Run', icon: { path: 'M4 4h12' } }], menus: { titlebar: ['run'], composer: ['run'], composerHeader: ['run'], composerActions: ['run'] } }
     expect(parse(contributes).data?.contributes).toMatchObject(contributes)
     expect(parse({ ...contributes, menus: { composer: ['other'] } }).success).toBe(false)
+    expect(parse({ ...contributes, menus: { composerActions: ['other'] } }).success).toBe(false)
     expect(parse({ ...contributes, commands: [{ id: 'run', title: 'Run', icon: { path: 'url(#x)' } }] }).success).toBe(false)
     // What this version does with a later place is what one before titlebar does with it.
     expect(parse({ ...contributes, menus: { task: ['run'], later: ['run'] } }).data?.contributes.menus).toEqual({ task: ['run'] })

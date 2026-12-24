@@ -897,6 +897,7 @@ function ComposerBody({ conversation, state, onSendNow, repairPermission, compac
         {canInterruptSend && (
           <button type="button" className="button ghost chat-steer-button" data-tooltip-side="top-end" data-tooltip={t('ChatComposer.interruptAndSendTooltip', { value1: agentLabel(conversation.agent), keys: steerKey ? parenthesized(steerKey) : '' })} onClick={() => void send(false, written, true)}>{t('ChatComposer.interruptAndSend')}</button>
         )}
+        {!compact && !editing && <PluginButtons place="composerActions" target={{ kind: 'conversation', id }} side="top-end" />}
         <PromptEnhanceButton enhance={enhance} />
         <VoiceInputButton voice={voice} />
         {handingOff && !opening ? (

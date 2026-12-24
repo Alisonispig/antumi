@@ -13,11 +13,12 @@ export const PluginCommand = z.object({
   icon: PluginIcon.optional()
 })
 export type PluginCommand = z.infer<typeof PluginCommand>
-// The first four are context menus. titlebar and composer are buttons: the first acts on nothing, the
-// second on the conversation its input writes to. An Antumi before them drops both unread.
-export const PLUGIN_MENU_PLACES = ['task', 'conversation', 'message', 'file', 'titlebar', 'composer'] as const
+// The first four are context menus. The rest are buttons: titlebar's acts on nothing, the composer's
+// on the conversation its input writes to. composer is beside +, composerActions beside send, and
+// composerHeader on the row above the input. An Antumi before a place drops it unread.
+export const PLUGIN_MENU_PLACES = ['task', 'conversation', 'message', 'file', 'titlebar', 'composer', 'composerHeader', 'composerActions'] as const
 const MenuItems = z.array(PluginCommandId).max(16).refine((ids) => new Set(ids).size === ids.length)
-export const PluginMenus = z.object({ task: MenuItems.optional(), conversation: MenuItems.optional(), message: MenuItems.optional(), file: MenuItems.optional(), titlebar: MenuItems.optional(), composer: MenuItems.optional() })
+export const PluginMenus = z.object({ task: MenuItems.optional(), conversation: MenuItems.optional(), message: MenuItems.optional(), file: MenuItems.optional(), titlebar: MenuItems.optional(), composer: MenuItems.optional(), composerHeader: MenuItems.optional(), composerActions: MenuItems.optional() })
 export type PluginMenus = z.infer<typeof PluginMenus>
 // What a command's run may tell the user: a line to show, a link to open. refresh: the view whose
 // action ran it is to be fetched again.

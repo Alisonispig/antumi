@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import type { PluginCommandTarget } from '@antumi/protocol'
 import { useCore, useHostKey } from '../core-store'
 import { t, useLocale } from '../i18n'
-import { pluginButtons, type PluginButtonPlace } from '../plugin-buttons'
+import { pluginButtons, toolbarGroups, type PluginButtonPlace } from '../plugin-buttons'
 import { commandArgs, commandKey, runningKey, PLUGIN_COMMANDS_FEATURE, runPluginCommand, usePluginCommandRuns } from '../plugin-command-run'
 import { useHostPreferences } from '../host-preferences'
 import { ContextMenu, type MenuPoint } from './ContextMenu'
@@ -12,7 +12,7 @@ import { PluginIconMark } from './PluginIconMark'
 import { Spinner } from './Spinner'
 import './plugin-buttons.css'
 
-// The buttons plugins put in the title bar or under the composer, drawn by Antumi: an icon each,
+// The buttons plugins put in the title bar or around the composer, drawn by Antumi: an icon each,
 // and one menu of them all where they do not all fit. Which is which in a narrow window is the
 // stylesheet's: a second button or more gives way to the menu.
 export function PluginButtons({ place, target, side }: { place: PluginButtonPlace; target?: PluginCommandTarget; side?: 'top' | 'top-end' }) {
@@ -20,7 +20,8 @@ export function PluginButtons({ place, target, side }: { place: PluginButtonPlac
   const running = usePluginCommandRuns((state) => state.running)
   const trigger = useRef<HTMLButtonElement>(null)
   const [at, setAt] = useState<MenuPoint | null>(null)
-  const { inline, groups, more } = usePluginButtons(place)
+  const { plugins, supported, hidden } = useButtonPlugins()
+  const { inline, groups, more } = pluginButtons(plugins, place, supported, hidden)
   if (inline.length === 0) return null
   const start = side === 'top'
   return <span className="plugin-buttons" data-place={place} role="group" aria-label={t('PluginButtons.group')}>
@@ -47,10 +48,11 @@ export function PluginButtons({ place, target, side }: { place: PluginButtonPlac
   </span>
 }
 
-// The same commands in the composer's + menu, for a chat too narrow to spare the buttons any room:
+// The toolbar's commands in the composer's + menu, for a chat too narrow to spare the buttons any room:
 // the stylesheet shows one or the other.
 export function PluginAddMenuItems({ target, onClose }: { target: PluginCommandTarget; onClose: () => void }) {
-  const { groups } = usePluginButtons('composer')
+  const { plugins, supported, hidden } = useButtonPlugins()
+  const groups = toolbarGroups(plugins, supported, hidden)
   if (groups.length === 0) return null
   return <div className="plugin-add-items" role="menu" aria-label={t('PluginButtons.group')}>
     <div className="menu-separator" role="separator" />
@@ -58,10 +60,10 @@ export function PluginAddMenuItems({ target, onClose }: { target: PluginCommandT
   </div>
 }
 
-function usePluginButtons(place: PluginButtonPlace) {
+function useButtonPlugins() {
   const plugins = useCore((state) => state.plugins)
   const supported = useCore((state) => state.rpc?.features.includes(PLUGIN_COMMANDS_FEATURE) ?? false)
   const hidden = useHostPreferences((state) => state.hiddenPluginButtons)
   useLocale((state) => state.language)
-  return pluginButtons(plugins, place, supported, hidden)
+  return { plugins, supported, hidden }
 }

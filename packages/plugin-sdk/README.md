@@ -297,6 +297,8 @@ if (!archived.ok) return { notice: archived.message }
 
 manifest 的 `contributes.menus` 多了 `titlebar` 和 `composer`，把命令放成标题栏和输入框的按钮；命令多了可选的 `icon`，写法同页面的图标。`commands` 的处理函数不变：从输入框按钮运行时 `args.target` 是那个会话，从标题栏按钮运行时没有目标。旧 Antumi 忽略这些。
 
+后来加的 `composerActions`（输入框工具栏右侧）和 `composerHeader`（输入框上方）不用升级 SDK，目标同 `composer`，见 Antumi 的 docs/PLUGINS.md。
+
 ## 0.16.0：`host.has`
 
 `host.has('方法名')` 说这个 Antumi 有没有某个宿主方法，不用真的调用。Antumi 在握手里报它有哪些；不报的旧版本，SDK 按它们都有的那些方法回答；没有宿主接口时一律是 `false`。它不管范围：没声明范围的方法也可能是 `true`，调用时仍以 `access-denied` 拒绝。
