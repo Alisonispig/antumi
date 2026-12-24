@@ -8764,6 +8764,7 @@
   },
   "HostMark": {
     "thisComputer": "Este computador",
+    "onlyThisComputer": "Só deste computador: não muda com o computador escolhido",
     "of": "{text} · {host}",
     "interrupted": "Conexão perdida",
     "computer": "Computador",
@@ -8781,18 +8782,12 @@
     "groupByComputer": "Agrupar por computador"
   },
   "HostChoice": {
-    "thisComputersOwn": "Este computador",
-    "eachComputers": "Definido em cada computador",
+    "viewing": "Exibindo",
     "automatic": "Automático",
     "awayStarting": "Conectando a {host}. Esta página aparece assim que estiver pronto.",
     "away": "Não é possível acessar {host}, então o que há nele não pode ser exibido.",
     "awayMismatch": "{host} usa uma versão com a qual este app não conversa, então o que há nele não pode ser exibido.",
     "editorAway": "Não é possível acessar {host}. O que você escreveu continua aqui e pode ser salvo quando a conexão voltar.",
-    "backend": "Backend e Git",
-    "backendDescription": "A conexão com o backend deste computador e o Git que ele usa.",
-    "backendDescriptionThere": "A conexão com o backend em {host} e o Git que ele usa.",
-    "webhooksDescription": "Avise um chat ou seu telefone quando um agente precisar de você.",
-    "aboutDescription": "Versões e atualizações.",
     "newWorkOn": "Iniciar trabalho novo em",
     "newWorkOnDescription": "Onde novas conversas, tarefas, grupos e rotinas começam. Automático usa o computador em que você criou algo por último. Um que não esteja conectado é ignorado.",
     "changedTo": "Alterado para {value}",

@@ -23,6 +23,13 @@ export function RowHostMark({ host }: { host?: HostKey }) {
   return <Mark host={shown} mark={mark} interrupted={interrupted} />
 }
 
+// For a setting that stays this computer's whichever one is chosen. Words alone, without a colour: it
+// names no computer among the others, only what the choice does not reach.
+export function ThisComputerMark({ id }: { id?: string }) {
+  useLocale((state) => state.language)
+  return <span id={id} className="this-computer-mark" role="img" aria-label={t('HostMark.onlyThisComputer')} title={t('HostMark.onlyThisComputer')}>{t('HostMark.thisComputer')}</span>
+}
+
 // The computers something counted is on: the one by the lists' rule, or a dot for each of several.
 export function CountHostMark({ hosts }: { hosts: readonly HostKey[] }) {
   const [first, ...others] = new Set(hosts)

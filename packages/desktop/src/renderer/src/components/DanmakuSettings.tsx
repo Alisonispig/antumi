@@ -13,9 +13,11 @@ import { useReducedMotion } from '../reduced-motion'
 import { DanmakuAiSettings } from './DanmakuAiSettings'
 import { DanmakuDisplaySettings } from './DanmakuDisplaySettings'
 import { DanmakuSavedLines } from './DanmakuSavedLines'
+import { ChosenComputersRows, useHostAway } from './HostAway'
 import { DanmakuStage, type DanmakuStageHandle } from './DanmakuStage'
 import { DanmakuIcon } from './icons'
 import { Segmented, SettingsGroup, SettingsRow, Toggle } from './SettingsControls'
+import { RowHeading, ThisComputersRows } from './ThisComputersRows'
 import './danmaku-settings.css'
 
 export type DanmakuPatch = (next: Partial<DanmakuSettingsOf>) => void
@@ -56,6 +58,7 @@ export function DanmakuSettings() {
   const reducedRef = useRef(reduced)
   reducedRef.current = reduced
   const aiSupported = useDanmakuSupported()
+  const away = useHostAway() !== null
   const previewRef = useRef<DanmakuStageHandle>(null)
   const bankRef = useRef(new LocalDanmakuBank())
   const lastSkinRef = useRef<DanmakuItemSkin | null>(null)
@@ -208,6 +211,7 @@ export function DanmakuSettings() {
         </div>
       </section>
 
+      <ThisComputersRows>
       <SettingsGroup>
         <SettingsRow
           label={t('Danmaku.enable')}
@@ -252,7 +256,7 @@ export function DanmakuSettings() {
         />
         {prefs.tone === 'custom' && (
           <div className="danmaku-custom-editor">
-            <label className="settings-row-label" htmlFor="danmaku-custom-prompt">{t('Danmaku.customPrompt')}</label>
+            <RowHeading><label className="settings-row-label" htmlFor="danmaku-custom-prompt">{t('Danmaku.customPrompt')}</label></RowHeading>
             <textarea
               id="danmaku-custom-prompt"
               className="input"
@@ -279,9 +283,12 @@ export function DanmakuSettings() {
       </SettingsGroup>
 
       <DanmakuDisplaySettings prefs={prefs} patch={patch} areaLabel={areaLabel} />
+      </ThisComputersRows>
       <DanmakuAiSettings prefs={prefs} patch={patch} />
-      {aiSupported && (
-        <DanmakuSavedLines corpus={corpus} busy={corpusBusy} onRefresh={() => void refreshCorpus()} onClear={() => void clearCorpus()} />
+      {(aiSupported || away) && (
+        <ChosenComputersRows>
+          <DanmakuSavedLines corpus={corpus} busy={corpusBusy} onRefresh={() => void refreshCorpus()} onClear={() => void clearCorpus()} />
+        </ChosenComputersRows>
       )}
 
       <div className="danmaku-footer-actions">

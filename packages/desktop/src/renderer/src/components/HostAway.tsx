@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { Activity, useEffect, useRef, type ReactNode } from 'react'
 import { create } from 'zustand'
 import type { ConnectedHost, HostKey } from '../../../shared/backend-location'
 import { hostLevel, hostStatus, useHostOf } from '../backend-location-labels'
@@ -76,4 +76,23 @@ export function useKeepsInView(): void {
     useOpenEditors.setState((open) => open + 1, true)
     return () => useOpenEditors.setState((open) => open - 1, true)
   }, [])
+}
+
+// The rows of the computer chosen, on a page that has this one's too. While it is out of reach how it
+// stands is said in their place, and the rest of the page stays; they come back with what was typed in
+// them. `quiet`: for more of them on a page that has said so once.
+export function ChosenComputersRows({ quiet = false, children }: { quiet?: boolean; children: ReactNode }) {
+  const several = useChoosesHost()
+  const away = useHostAway() !== null
+  const editing = useEditorOpen()
+  const reached = useRef(false)
+  if (!away) reached.current = true
+  if (!several) return children
+  const hidden = away && !(editing && reached.current)
+  return (
+    <>
+      {hidden && !quiet && <HostAway />}
+      <Activity mode={hidden ? 'hidden' : 'visible'}>{reached.current && children}</Activity>
+    </>
+  )
 }

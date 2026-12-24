@@ -19,8 +19,10 @@ import { useHostPreferences } from '../host-preferences'
 import { tokens } from '../stat-format'
 import { ChatPicker, type PickerOption } from './ChatPicker'
 import type { DanmakuPatch } from './DanmakuSettings'
+import { ChosenComputersRows, useHostAway } from './HostAway'
 import { AgentIcon } from './icons'
 import { Segmented, SettingsGroup, SettingsRow, Stepper } from './SettingsControls'
+import { ThisComputersRows } from './ThisComputersRows'
 
 function usageText(usage: DanmakuStatus['usage'] | null): string {
   if (!usage || (usage.requests === 0 && usage.failedRequests === 0)) return t('Danmaku.tokenUsageEmpty')
@@ -41,6 +43,9 @@ export function DanmakuAiSettings({ prefs, patch }: { prefs: DanmakuSettings; pa
   const host = useHostKey()
   const language = useLocale((s) => s.language)
   const aiSupported = useDanmakuSupported()
+  // One out of reach cannot say whether it has a model to write lines: what is picked here still shows as picked.
+  const away = useHostAway() !== null
+  const offered = aiSupported || away
   const modelProviders = useCore((s) => s.modelProviders)
   const environment = useCore((s) => s.environment)
   const disabledAgents = useHostPreferences((s) => s.disabledAgents)
@@ -154,13 +159,13 @@ export function DanmakuAiSettings({ prefs, patch }: { prefs: DanmakuSettings; pa
 
   return (
     <SettingsGroup title={t('Danmaku.aiGroup')}>
-      <SettingsRow
+      <ThisComputersRows><SettingsRow
         label={t('Danmaku.source')}
-        description={!aiSupported ? t('Danmaku.aiUnavailable') : t('Danmaku.sourceDescription')}
+        description={!offered ? t('Danmaku.aiUnavailable') : t('Danmaku.sourceDescription')}
         control={(labelId) => (
           <Segmented<DanmakuSource>
             labelId={labelId}
-            value={aiSupported ? prefs.source : 'local'}
+            value={offered ? prefs.source : 'local'}
             options={[
               { value: 'local', label: t('Danmaku.sourceLocal') },
               { value: 'hybrid', label: t('Danmaku.sourceHybrid') },
@@ -169,10 +174,10 @@ export function DanmakuAiSettings({ prefs, patch }: { prefs: DanmakuSettings; pa
             onChange={(source) => patch({ source })}
           />
         )}
-      />
-      {aiSupported && prefs.source !== 'local' && (
+      /></ThisComputersRows>
+      {offered && prefs.source !== 'local' && (
         <>
-          <SettingsRow
+          <ChosenComputersRows quiet><SettingsRow
             label={t('Danmaku.route')}
             description={
               <>
@@ -213,10 +218,10 @@ export function DanmakuAiSettings({ prefs, patch }: { prefs: DanmakuSettings; pa
                 )}
               </span>
             )}
-          />
-          <SettingsRow
+          /></ChosenComputersRows>
+          <ThisComputersRows><SettingsRow
             label={t('Danmaku.hourlyLimit')}
-            description={t('Danmaku.hourlyLimitDescription', { used: usage?.hourRequests ?? 0, limit: prefs.hourlyAiLimit })}
+            description={away ? undefined : t('Danmaku.hourlyLimitDescription', { used: usage?.hourRequests ?? 0, limit: prefs.hourlyAiLimit })}
             control={(labelId) => (
               <Stepper
                 labelId={labelId}
@@ -228,11 +233,11 @@ export function DanmakuAiSettings({ prefs, patch }: { prefs: DanmakuSettings; pa
                 onChange={(hourlyAiLimit) => patch({ hourlyAiLimit })}
               />
             )}
-          />
+          /></ThisComputersRows>
         </>
       )}
-      {aiSupported && (
-        <SettingsRow
+      {offered && (
+        <ChosenComputersRows quiet><SettingsRow
           label={t('Danmaku.tokenUsage')}
           description={
             <>
@@ -256,7 +261,7 @@ export function DanmakuAiSettings({ prefs, patch }: { prefs: DanmakuSettings; pa
               </button>
             </span>
           )}
-        />
+        /></ChosenComputersRows>
       )}
     </SettingsGroup>
   )

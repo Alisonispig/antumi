@@ -9,6 +9,8 @@ import { agentLabel } from '../labels'
 import { shownPluginQuotas, usePluginQuotas, type ShownPluginQuota } from '../plugin-quotas'
 import { Segmented, SettingsGroup, SettingsRow, Toggle } from './SettingsControls'
 import { UsageAutomationSettings } from './UsageAutomationSettings'
+import { ChosenComputersRows } from './HostAway'
+import { ThisComputersRows } from './ThisComputersRows'
 import { SettingsQuotaReadout } from './SettingsQuotaReadout'
 import { SettingsEmptyState } from './SettingsEmptyState'
 import { AgentIcon, GaugeIcon, RefreshIcon, SlidersIcon } from './icons'
@@ -91,6 +93,7 @@ export function UsageSettings() {
   const announcements = useCore((s) => s.chatSettings?.resetAnnouncements)
   return (
     <div className="quota-settings">
+      <ThisComputersRows>
       <SettingsGroup title={t('SettingsPage.quotaDisplay')} icon={<SlidersIcon />}>
       <SettingsRow
         label={t('SettingsPage.showUsageQuotaInStatusBar')}
@@ -115,6 +118,8 @@ export function UsageSettings() {
         )}
       />
       </SettingsGroup>
+      </ThisComputersRows>
+      <ChosenComputersRows>
       <section className="quota-agent-section" aria-labelledby="quota-agent-heading">
         <div className="settings-section-toolbar">
           <div><h3 id="quota-agent-heading"><GaugeIcon />{t('SettingsPage.quotaAgents')}</h3><p>{showUsage ? t('SettingsPage.quotaAgentsHint') : t('SettingsPage.quotaBarHidden')}</p></div>
@@ -129,8 +134,10 @@ export function UsageSettings() {
         ) :
           <SettingsEmptyState icon={<GaugeIcon />} title={t('AgentAccounts.noUsage')} actions={accountsSupported ? <button type="button" className="button" onClick={() => setSettingsOpen(true, 'accounts')}>{t('AgentAccounts.manage')}</button> : undefined}>{connected ? t('SettingsPage.quotaEmptyHint') : t('ChatCommandSettings.connectToAntumiCoreToView')}</SettingsEmptyState>}
       </section>
+      </ChosenComputersRows>
       <details className="settings-disclosure">
         <summary>{t('SettingsPage.quotaAdviceAndAlerts')}</summary>
+      <ThisComputersRows>
       <SettingsRow
         label={t('SettingsPage.quotaAdviceAndAlerts')}
         description={t('SettingsPage.estimateUsagePaceAgainstResetTimesShowAdvice')}
@@ -138,6 +145,8 @@ export function UsageSettings() {
           <Toggle labelId={labelId} checked={advice} onChange={(next) => setPreference('quotaAdvice', next)} />
         )}
       />
+      </ThisComputersRows>
+      <ChosenComputersRows quiet>
       {announcements !== undefined && (
         <SettingsRow
           label={t('SettingsPage.showServiceWideResetAnnouncements')}
@@ -147,8 +156,11 @@ export function UsageSettings() {
           )}
         />
       )}
+      </ChosenComputersRows>
       </details>
-      {automation && <details className="settings-disclosure"><summary>{t('UsageAnalytics.automation')}</summary><UsageAutomationSettings embedded /></details>}
+      <ChosenComputersRows quiet>
+        {automation && <details className="settings-disclosure"><summary>{t('UsageAnalytics.automation')}</summary><UsageAutomationSettings embedded /></details>}
+      </ChosenComputersRows>
     </div>
   )
 }

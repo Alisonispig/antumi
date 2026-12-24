@@ -7,6 +7,7 @@ import { HostScope } from './host-scope'
 import { hostKeys, removeHost } from './hosts'
 import { setLocale } from './i18n'
 import { tellHosts, told } from './test-hosts-told'
+import { connectedWithSettings } from './test-settings-core'
 import { BOX, connected, fakeCore, HERE, outOfReach } from './test-two-hosts'
 import { renderToStaticMarkup } from './test-host'
 import { useWindow } from './window-store'
@@ -28,6 +29,8 @@ vi.mock('zustand', async (importOriginal) => {
   return { ...zustand, create: <T>(initializer?: StateCreator<T>) => initializer ? live(initializer) : live }
 })
 
+const THIRD: typeof HERE = 'ssh:third.example.com'
+
 const draw = (host = HERE) => renderToStaticMarkup(createElement(HostScope, { host }, createElement(SettingsPage)))
 const navigation = (page: string) => page.split('<main')[0] ?? ''
 const main = (page: string) => page.split('<main')[1] ?? ''
@@ -46,53 +49,94 @@ afterEach(() => {
 })
 
 // Every section there is, by whose its values are. A new one fails here until it is in a list: it is
-// this computer's only where nothing of it is read from a core or kept by one.
-const THIS_COMPUTERS = ['Appearance', 'Pet', 'Notifications', 'Keyboard shortcuts', 'General', 'Runtime location', 'Voice input', 'Updates', 'Support & feedback']
-const EACH_COMPUTERS = [
-  'Quota', 'Danmaku', 'External agents', 'Accounts', 'Model providers', 'Run & permissions', 'Chats', 'Project', 'Plugins', 'Task sources', 'Knowledge base',
-  'Browser', 'Phone', 'Web access', 'Webhook', 'Skills', 'MCP', 'Transfer settings', 'Storage', 'Backend and Git', 'Debug'
+// this computer's where nothing of it is read from a core or kept by one, and mixed where only some of
+// its rows are, each of which is then in settings-rows.test.ts.
+const COMPUTER = ['Appearance', 'Pet', 'Keyboard shortcuts', 'Runtime location', 'Voice input', 'Support & feedback']
+const HOST = [
+  'External agents', 'Accounts', 'Model providers', 'Run & permissions', 'Plugins', 'Task sources', 'Knowledge base',
+  'Phone', 'Web access', 'Skills', 'MCP', 'Transfer settings', 'Debug'
 ]
+const MIXED = ['Quota', 'Notifications', 'General', 'Chats', 'Project', 'Browser', 'Updates']
 
-it('tells this computer\'s settings from each computer\'s own', () => {
-  // One out of reach is shown with every section there is.
-  outOfReach(BOX)
-  tellHosts(told(HERE), told(BOX, 'interrupted'))
-  const [computers, hosts] = navigation(draw(BOX)).split('class="settings-place"')
-  expect(titles(computers ?? '').toSorted()).toEqual(THIS_COMPUTERS.toSorted())
-  expect(titles(hosts ?? '').toSorted()).toEqual(EACH_COMPUTERS.toSorted())
+const OWN = 'class="this-computer-mark"'
+const sectionOf: Record<string, string> = {
+  Appearance: 'appearance', Pet: 'pet', 'Keyboard shortcuts': 'keyboard-shortcuts', 'Runtime location': 'backend-location', 'Voice input': 'voice', 'Support & feedback': 'support',
+  'External agents': 'agents', Accounts: 'accounts', 'Model providers': 'model-providers', 'Run & permissions': 'run-permissions', Plugins: 'plugins', 'Task sources': 'sources',
+  'Knowledge base': 'knowledge', Phone: 'mobile', 'Web access': 'web-access', Skills: 'skills', MCP: 'mcp', 'Transfer settings': 'config-transfer', Debug: 'debug',
+  Quota: 'usage', Notifications: 'notifications', General: 'general', Chats: 'conversation', Project: 'projects', Browser: 'browser', Updates: 'about'
+}
+const open = (host: typeof HERE, title: string) => {
+  useWindow.setState({ settingsSection: sectionOf[title] ?? title })
+  return main(draw(host))
+}
+const headed = (page: string) => page.slice(page.indexOf('<section'), page.indexOf('</header>'))
+
+beforeEach(() => {
+  connectedWithSettings(HERE)
+  connectedWithSettings(BOX)
 })
 
-it('names the computer whose settings show, above them', () => {
+it('has every section in one class, and marks this computer\'s own while another is chosen', () => {
   const page = navigation(draw(BOX))
-  expect(page).toContain('aria-label="Computer: box · Connected"')
-  expect(page.indexOf('Computer: box')).toBeGreaterThan(page.indexOf('Keyboard shortcuts'))
-  expect(page.indexOf('Computer: box')).toBeLessThan(page.indexOf('External agents'))
+  expect(titles(page).toSorted()).toEqual([...COMPUTER, ...HOST, ...MIXED].toSorted())
+  const marked = page.split('class="settings-nav-item"').slice(1).filter((item) => item.includes(OWN)).map((item) => titles(`class="settings-nav-item"${item}`)[0])
+  expect(marked.toSorted()).toEqual(COMPUTER.toSorted())
 })
 
-it('says beside the title whose a section is, this computer\'s too, and nothing where it is no core\'s', () => {
-  const marked = (host: typeof HERE, settingsSection: string) => {
-    useWindow.setState({ settingsSection })
-    return main(draw(host))
+it('says beside a title whose the section is while another computer is chosen', () => {
+  for (const title of COMPUTER) {
+    const header = headed(open(BOX, title))
+    expect(header, title).toContain(`${title.replace('&', '&amp;')}</h2><span id="settings-host" ${OWN}`)
+    expect(header, title).not.toContain('configuration-mark')
   }
-  const box = marked(BOX, 'accounts')
-  expect(box).toContain('aria-labelledby="settings-accounts settings-host"')
-  expect(box).toMatch(/<h2[^>]*>Accounts<\/h2><span id="settings-host" class="configuration-mark">.*?Computer.*?box/)
-  expect(marked(HERE, 'usage')).toMatch(/<h2[^>]*>Quota<\/h2><span id="settings-host" class="configuration-mark">/)
-  expect(marked(BOX, 'general')).not.toContain('configuration-mark')
-  // What a section says of itself is of the same computer.
-  expect(marked(BOX, 'git')).toContain('The connection to the backend on box')
-  expect(marked(HERE, 'git')).toContain('this computer’s backend')
-  tellHosts(told(HERE), told(BOX, 'off', { on: false }))
-  const alone = marked(HERE, 'usage')
-  expect(alone).not.toContain('configuration-mark')
-  expect(alone).not.toContain('settings-host')
+  for (const title of [...HOST, ...MIXED]) {
+    const header = headed(open(BOX, title))
+    expect(header, title).toMatch(/<\/h2><span id="settings-host" class="configuration-mark">.*?Computer.*?box/)
+    expect(header, title).toContain('settings-host"')
+    expect(header, title).not.toContain(OWN)
+  }
+  for (const title of [...COMPUTER, ...HOST]) expect(open(BOX, title).split('</header>')[1], title).not.toContain(OWN)
 })
 
-it('shows no choice, and one list, on one computer', () => {
+it('leaves no mark anywhere while this computer is the one chosen, and adds only the choice', () => {
+  const chooser = /<div class="settings-place">.*?(?=<nav)/s
+  const both = navigation(draw())
+  expect(both).toMatch(chooser)
+  for (const title of [...COMPUTER, ...HOST, ...MIXED]) {
+    const page = open(HERE, title)
+    expect(page, title).not.toContain(OWN)
+    expect(page, title).not.toContain('configuration-mark')
+    expect(page, title).not.toContain('settings-host')
+  }
+  useWindow.setState({ settingsSection: null })
+  tellHosts(told(HERE), told(BOX, 'off', { on: false }))
+  // React's own ids count what is drawn before them.
+  const plain = (page: string) => page.replace(/_R_\w*_/g, '')
+  expect(plain(both).replace(chooser, '')).toBe(plain(navigation(draw())))
+})
+
+it('keeps the choice over the list, out of what scrolls', () => {
+  const page = navigation(draw(BOX))
+  const choice = page.indexOf('Computer: box · Connected')
+  expect(page).toContain('Showing')
+  expect(choice).toBeGreaterThan(page.indexOf('type="search"'))
+  expect(choice).toBeLessThan(page.indexOf('<nav class="settings-groups"'))
+})
+
+it('marks this computer\'s sections where it is not connected at all', () => {
+  removeHost(HERE)
+  tellHosts(told(HERE, 'off', { on: false }), told(BOX), told(THIRD))
+  connectedWithSettings(THIRD)
+  expect(navigation(draw(BOX))).toContain(OWN)
+  expect(navigation(draw(THIRD))).toContain(OWN)
+})
+
+it('shows no choice on one computer', () => {
   tellHosts(told(HERE), told(BOX, 'off', { on: false }))
   const page = navigation(draw())
   expect(page).not.toContain('settings-place')
   expect(page).not.toContain('aria-haspopup')
+  expect(page).not.toContain(OWN)
 })
 
 it('says how a computer out of reach stands in place of its settings, and leads to its row', () => {
@@ -104,17 +148,33 @@ it('says how a computer out of reach stands in place of its settings, and leads 
   expect(page).toContain('Connection lost')
   expect(page).toContain('>Details</button>')
   // This computer's own are there whichever it is.
-  useWindow.setState({ settingsSection: 'general' })
+  useWindow.setState({ settingsSection: 'appearance' })
   expect(main(draw(BOX))).not.toContain('can’t be reached')
 })
 
+it('keeps this computer\'s rows in a section that has both while the chosen computer is out of reach', () => {
+  outOfReach(BOX)
+  tellHosts(told(HERE), told(BOX, 'interrupted'))
+  for (const [title, own] of [['Quota', 'Percentage display'], ['General', 'Pause background animations'], ['Chats', 'Auto-translate'], ['Chats', 'Enhance prompt'], ['Project', 'Project icons'], ['Browser', 'Show browser automatically'], ['Updates', 'Desktop version']] as const) {
+    const page = open(BOX, title)
+    expect(page, title).toContain(own)
+    expect(page.split('box can’t be reached'), title).toHaveLength(2)
+  }
+  expect(open(BOX, 'Chats')).not.toContain('Model for quick tasks')
+  expect(open(BOX, 'archived-conversations')).toContain('can’t be reached')
+  // Nothing on this tab is the chosen computer's.
+  expect(open(BOX, 'Notifications')).not.toContain('can’t be reached')
+  expect(open(BOX, 'webhooks')).toContain('can’t be reached')
+})
+
 it('shows a computer that has no such section its first one, never this computer\'s', () => {
+  connected(HERE, { rpc: fakeCore({}, []).rpc })
   useWindow.setState({ settingsSection: 'accounts' })
   expect(main(draw(BOX))).toMatch(/<h2[^>]*>Accounts</)
   expect(main(draw(HERE))).toMatch(/<h2[^>]*>Quota</)
 })
 
-it.each([['webhooks', 'Webhook'], ['danmaku', 'Danmaku'], ['storage', 'Storage'], ['git', 'Backend and Git'], ['window-tray', 'General']])('opens a link to %s on its own page', (section, title) => {
+it.each([['webhooks', 'Notifications'], ['danmaku', 'Notifications'], ['storage', 'General'], ['git', 'Updates'], ['window-tray', 'General']])('opens a link to %s on the page that has it', (section, title) => {
   openHostSettings(HERE, section)
   expect(main(draw())).toMatch(new RegExp(`<h2[^>]*>${title}<`))
 })
