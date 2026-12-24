@@ -1349,6 +1349,8 @@ export interface MessageValues {
   "SourceSettingsSection.saveSettings": NoValues
   "SourceFix.autoStart": NoValues
   "SourceFix.autoStartHint": NoValues
+  "SourceFix.confirmAutoStart": NoValues
+  "SourceFix.turnOn": NoValues
   "SourceFix.enable": NoValues
   "SourceFix.enableHint": NoValues
   "SourceFix.coordinatorHint": NoValues
@@ -7930,6 +7932,7 @@ export interface MessageValues {
   "Native.couldNotPut": { detail: unknown }
   "Native.otherMachineCannotReach": NoValues
   "Native.wslCannotReach": NoValues
+  "Native.stopPageDialogs": NoValues
   "Native.leave": NoValues
   "Native.stay": NoValues
   "Native.leaveSite": NoValues
