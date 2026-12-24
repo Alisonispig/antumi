@@ -94,17 +94,41 @@ describe('the memory store through real plugin processes', () => {
     expect(memory.recall('c1', 'hello')).not.toBeNull()
   })
 
-  it('pauses after five failures in a row, recall and remember together, until resumed', async () => {
+  it('pauses after five failed recalls in a row until resumed', async () => {
     await install('acme.mem', { behavior: { replyError: 'service down' }, remember: true })
-    for (let n = 0; n < 4; n++) expect(await memory.recall('c1', 'hello')).toBeNull()
-    memory.said('c1', 'hello')
-    await vi.waitFor(() => expect(backend.plugins.list()[0]!.memoryPaused).toMatchObject({ error: expect.stringContaining('service down') }))
+    for (let n = 0; n < 5; n++) expect(await memory.recall('c1', 'hello')).toBeNull()
+    expect(backend.plugins.list()[0]!.memoryPaused).toMatchObject({ error: expect.stringContaining('service down') })
     expect(memory.recall('c1', 'hello')).toBeNull()
     memory.said('c1', 'hello')
+    await settled()
     expect(await calls('acme.mem')).toHaveLength(5)
     expect(backend.plugins.resumeMemory('acme.mem').memoryPaused).toBeUndefined()
     await memory.recall('c1', 'hello')
     expect(await calls('acme.mem')).toHaveLength(6)
+  }, 15_000)
+
+  it('counts recall and remember apart, so that saves going through do not keep failing recalls from pausing it', async () => {
+    await install('acme.mem', { behavior: { recallError: 'too slow' }, remember: true })
+    const handed = async (count: number) => vi.waitFor(async () => expect((await calls('acme.mem')).filter(({ method }) => method === 'memoryRemember')).toHaveLength(count))
+    for (let n = 0; n < 5; n++) {
+      expect(backend.plugins.list()[0]!.memoryPaused).toBeUndefined()
+      expect(await memory.recall('c1', `hello ${n}`)).toBeNull()
+      if (n < 4) { memory.said('c1', `hello ${n}`); await handed(n + 1) }
+    }
+    expect(backend.plugins.list()[0]!.memoryPaused).toMatchObject({ error: expect.stringContaining('too slow') })
+  }, 15_000)
+
+  it('pauses when what the user said keeps failing to be kept, though recalls answer', async () => {
+    await install('acme.mem', { behavior: { rememberError: 'store full' }, remember: true })
+    for (let n = 0; n < 5; n++) {
+      expect(backend.plugins.list()[0]!.memoryPaused).toBeUndefined()
+      expect(await memory.recall('c1', `hello ${n}`)).not.toBeNull()
+      memory.said('c1', `hello ${n}`)
+      await vi.waitFor(async () => expect((await calls('acme.mem')).filter(({ method }) => method === 'memoryRemember')).toHaveLength(n + 1))
+      await settled()
+    }
+    await vi.waitFor(() => expect(backend.plugins.list()[0]!.memoryPaused).toMatchObject({ error: expect.stringContaining('store full') }))
+    expect(memory.recall('c1', 'again')).toBeNull()
   }, 15_000)
 
   it('is asked again once its settings are saved', async () => {

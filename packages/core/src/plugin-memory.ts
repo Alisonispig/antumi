@@ -8,6 +8,7 @@ import type { PluginRateLimits } from './plugin-rate-limits'
 import type { PluginMemoryTarget } from './plugin-service'
 
 export const REMEMBER_MS = 15_000
+type MemoryCall = 'memoryRecall' | 'memoryRemember'
 export const MAX_WAITING_TO_REMEMBER = 20
 // Sends retried with the same ref get what the first was given, and are handed over once.
 const KNOWN_SENDS = 64
@@ -87,7 +88,9 @@ function servesOthers(start: PluginSendTarget, roots: MemoryRoots, asksHere = fa
 // the send path pays for one check.
 export class PluginMemory {
   private store: PluginMemoryTarget | null = null
-  private readonly breakers = new Map<string, EventBreaker>()
+  // One for each kind of call: a store whose saves go through must still pause when its recalls
+  // keep failing, and every message waits for those.
+  private readonly breakers = new Map<string, Record<MemoryCall, EventBreaker>>()
   private readonly recalled = new Map<string, Promise<PromptAddition | null>>()
   // A group chat's posts, each answered once for all of its members.
   private readonly posts = new Map<string, Promise<PluginMemoryAnswer>>()
@@ -116,10 +119,17 @@ export class PluginMemory {
   // Whether any plugin is the store, for a caller with something to read up before it asks.
   get active(): boolean { return this.store !== null }
 
-  paused(id: string): { error: string; at: number } | null { return this.breakers.get(id)?.paused ?? null }
+  paused(id: string): { error: string; at: number } | null {
+    const breakers = this.breakers.get(id)
+    return breakers?.memoryRecall.paused ?? breakers?.memoryRemember.paused ?? null
+  }
 
   // Turned on again, updated, or resumed by the user: asked again from a clean slate.
-  reset(id: string): void { this.breakers.get(id)?.reset() }
+  reset(id: string): void {
+    const breakers = this.breakers.get(id)
+    breakers?.memoryRecall.reset()
+    breakers?.memoryRemember.reset()
+  }
 
   // Null at once when nothing is to be asked. Otherwise what to add after the message, never later
   // than PROMPT_CONTEXT_MS. text: what to look up by; ref and references: as
@@ -203,11 +213,12 @@ export class PluginMemory {
   }
 
   // Null when it failed, which counts toward pausing it, or was not asked at all.
-  private async call<T>(id: string, bucket: 'memoryRecall' | 'memoryRemember', ms: number, run: (signal: AbortSignal) => Promise<T>): Promise<T | null> {
+  private async call<T>(id: string, bucket: MemoryCall, ms: number, run: (signal: AbortSignal) => Promise<T>): Promise<T | null> {
     try { this.deps.limits.take(id, bucket) }
     catch (error) { this.log(`plugin ${id}: ${bucket} skipped: ${error instanceof Error ? error.message : String(error)}`); return null }
-    let breaker = this.breakers.get(id)
-    if (!breaker) this.breakers.set(id, breaker = new EventBreaker())
+    let breakers = this.breakers.get(id)
+    if (!breakers) this.breakers.set(id, breakers = { memoryRecall: new EventBreaker(), memoryRemember: new EventBreaker() })
+    const breaker = breakers[bucket]
     // A call still waiting for its turn may take a moment longer than its signal to say so.
     let timer: ReturnType<typeof setTimeout> | undefined
     const late = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error(`没有在 ${ms / 1000} 秒内回答`)), ms + 20) })
