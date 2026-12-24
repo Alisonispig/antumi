@@ -72,6 +72,11 @@ describe('a stage launch folder', () => {
     expect(onlyGrantedTo(saved(`D:PAI(A;OICI;FR;;;${sid})`), sid)).toBe(false)
     expect(onlyGrantedTo(saved(`D:PAI(A;FA;;;${sid})`), sid)).toBe(false)
     expect(onlyGrantedTo('Successfully processed 0 files', sid)).toBe(false)
+    // The built-in Administrator and SYSTEM are saved by their SDDL names, and only theirs.
+    expect(onlyGrantedTo(saved('D:PAI(A;OICI;FA;;;LA)'), 'S-1-5-21-9-500')).toBe(true)
+    expect(onlyGrantedTo(saved('D:PAI(A;OICI;FA;;;SY)'), 'S-1-5-18')).toBe(true)
+    expect(onlyGrantedTo(saved('D:PAI(A;OICI;FA;;;LA)'), sid)).toBe(false)
+    expect(onlyGrantedTo(saved('D:PAI(A;OICI;FA;;;SY)'), 'S-1-5-21-9-500')).toBe(false)
   })
 
   it('lists what stages left, and removes one', async () => {

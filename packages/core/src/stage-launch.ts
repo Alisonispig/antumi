@@ -46,6 +46,13 @@ export function parseWhoami(printed: string): { name: string; sid: string } | nu
   return match?.[1] && match[2] ? { name: match[1], sid: match[2] } : null
 }
 
+// SDDL writes some accounts by two letters instead of their SID: SYSTEM and the built-in Administrator
+// are the ones Antumi may run as.
+function sddlNames(sid: string): string[] {
+  const alias = sid === 'S-1-5-18' ? 'SY' : /^S-1-5-21-[\d-]+-500$/i.test(sid) ? 'LA' : null
+  return alias ? [sid, alias] : [sid]
+}
+
 // Whether an `icacls /save` file lists the folder as protected for that SID alone. Each ACE names
 // its type, flags and rights, then its principal by SID; the file is UTF-16LE, so a user name or
 // path outside the Windows console code page does not come through mangled.
@@ -54,12 +61,13 @@ export function onlyGrantedTo(saved: string, sid: string): boolean {
   const match = sddl ? /^D:([A-Z]*)((?:\([^()]*\))+)$/i.exec(sddl) : null
   if (!match || !(match[1] ?? '').toUpperCase().includes('P')) return false
   const aces = [...(match[2] ?? '').matchAll(/\(([^()]*)\)/g)].map((ace) => (ace[1] ?? '').split(';'))
+  const names = sddlNames(sid).map((name) => name.toLowerCase())
   return aces.length > 0 && aces.every(([type, flags, rights, , , principal]) => {
     const flag = flags?.toUpperCase() ?? ''
     return type?.toUpperCase() === 'A'
       && flag.includes('OI') && flag.includes('CI') && !flag.includes('ID')
       && (rights?.toUpperCase() === 'FA' || rights?.toLowerCase() === '0x1f01ff')
-      && principal?.toLowerCase() === sid.toLowerCase()
+      && names.includes(principal?.toLowerCase() ?? '')
   })
 }
 
