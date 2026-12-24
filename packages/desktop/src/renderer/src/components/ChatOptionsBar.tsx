@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { getLocale, localized, t } from '../i18n'
-import { accountsSupported, agentBypassMode, agentDescriptor, permissionModesForClient, agentModeText, hasReadOnlyFence, helperAllowsMode, isHelper, readOnlyManaged, squadTeamModes, startModes, ChatPermissionMode, type AgentKind, type ChatItem, type ChatModel, type ChatOption, type Conversation } from '@antumi/protocol'
+import { accountsSupported, agentBypassMode, agentDescriptor, permissionModesForClient, agentModeText, hasReadOnlyFence, helperAllowsMode, isHelper, readOnlyManaged, squadTakesMode, startModes, ChatPermissionMode, type AgentKind, type ChatItem, type ChatModel, type ChatOption, type Conversation } from '@antumi/protocol'
 import { setConversationAccount, useCore, useHostKey, usePerform } from '../core-store'
 import { showError } from '../window-store'
 import { openHostSettings } from '../front-host'
@@ -233,7 +233,7 @@ export function ChatOptionsBar({ conversation, state, compact = false, repairPer
     : !nativeDshPresets && !conversation.planOnly && !state?.permissionModes.length && agentDescriptor(agent).legacyPermissionModes
       ? permissionModesForClient(agent, startModes(agent, fallbackModel, activeBackend, Boolean(activeProvider)), false)
       : waitingModes
-  ).filter((mode) => (nativeModes || (mode !== 'dontAsk' && mode !== 'fullAccess')) && (!isHelper(conversation) || helperAllowsMode(mode)) && (!memberMode || squadTeamModes(true).some((each) => each === mode)))
+  ).filter((mode) => (nativeModes || (mode !== 'dontAsk' && mode !== 'fullAccess')) && (!isHelper(conversation) || helperAllowsMode(mode)) && (!memberMode || squadTakesMode(mode, true)))
   const effectiveModelId = modelId ?? agentDefault?.model ?? null
   const model = availableModels.find((each) => each.id === effectiveModelId)
   const bypass = agentBypassMode(agent)

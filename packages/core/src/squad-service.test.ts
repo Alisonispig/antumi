@@ -988,12 +988,39 @@ describe('squad execution', () => {
     })
 
     it('saves only a mode the developer\'s agent offers', async () => {
-      await expect(squads.update(squad.id, developers({}, { agent: 'cursor', permissionMode: 'acceptEdits' }))).rejects.toMatchObject({ reason: 'chat-option-invalid' })
-      await expect(squads.update(squad.id, developers({ permissionMode: 'plan' }))).rejects.toMatchObject({ reason: 'chat-option-invalid' })
+      await expect(squads.update(squad.id, developers({}, { agent: 'cursor', permissionMode: 'acceptEdits' }))).rejects.toMatchObject({ reason: 'squad-member-mode-unsupported', message: expect.stringContaining('成员「') })
+      await expect(squads.update(squad.id, developers({ permissionMode: 'plan' }))).rejects.toMatchObject({ reason: 'squad-member-mode-unsupported', message: expect.stringContaining('成员「') })
       const saved = await squads.update(squad.id, developers({ permissionMode: 'bypass' }, { agent: 'cursor', permissionMode: 'ask' }))
       expect(saved.members.map((member) => member.permissionMode)).toEqual([undefined, 'bypass', 'ask', undefined])
       // A reader's is not its to use, so not checked.
       expect((await squads.update(squad.id, { ...squad, members: squad.members.map((member) => member.id === id(4) ? { ...member, permissionMode: 'plan' } : member) })).members[3]?.permissionMode).toBe('plan')
+    })
+
+    it('saves a DeepSeek Harness developer in its own modes, or the common ones of a team from before', async () => {
+      for (const permissionMode of ['workspace-write', 'danger-full-access', 'ask', 'bypass'] as const) {
+        expect((await squads.update(squad.id, developers({ agent: 'dsh', permissionMode }))).members[1]?.permissionMode).toBe(permissionMode)
+      }
+      await expect(squads.update(squad.id, developers({ agent: 'dsh', permissionMode: 'read-only' }))).rejects.toMatchObject({ reason: 'squad-member-mode-unsupported' })
+      await expect(squads.update(squad.id, developers({ permissionMode: 'workspace-write' }))).rejects.toMatchObject({ reason: 'squad-member-mode-unsupported' })
+    })
+
+    it('switches a DeepSeek Harness member between its own modes, full access only with leave', async () => {
+      const run = await start()
+      const work = await dispatch(id(2))
+      await releaseLeader()
+      const conversationId = current().works.find((each) => each.id === work.id)!.conversationId!
+      const member = chats.get(conversationId)
+      const get = chats.get.bind(chats)
+      vi.spyOn(chats, 'get').mockImplementation((each) => each === conversationId ? { ...member, agent: 'dsh' } : get(each))
+      const setOption = vi.spyOn(chats, 'setOption').mockResolvedValue(undefined)
+      await expect(squads.setMemberMode(conversationId, 'danger-full-access')).rejects.toMatchObject({ reason: 'chat-option-invalid' })
+      await expect(squads.setMemberMode(conversationId, 'read-only')).rejects.toMatchObject({ reason: 'chat-option-invalid' })
+      expect(setOption).not.toHaveBeenCalled()
+      expect((await squads.setMemberMode(conversationId, 'ask')).memberModes?.[id(2)]).toBe('workspace-write')
+      expect(setOption).toHaveBeenLastCalledWith(conversationId, 'permissionMode', 'workspace-write', true)
+      vi.spyOn(chats, 'allowsBypass').mockReturnValue(true)
+      expect((await squads.setMemberMode(conversationId, 'danger-full-access')).memberModes?.[id(2)]).toBe('danger-full-access')
+      expect(current().id).toBe(run.id)
     })
   })
 

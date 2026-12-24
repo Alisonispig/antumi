@@ -3319,6 +3319,7 @@ export interface MessageValues {
   "squad.leaderReadOnly": NoValues
   "squad.developerRequired": NoValues
   "squad.memberDuplicate": NoValues
+  "squad.memberModeUnsupported": NoValues
   "common.off": NoValues
   "language.interfaceLanguage": NoValues
   "language.description": NoValues

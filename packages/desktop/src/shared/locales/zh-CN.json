@@ -3489,7 +3489,8 @@
     "readOnlyUnsupported": "团队中的队长或只读成员需要使用支持只读模式的外部智能体。请在团队设置中修改。",
     "leaderReadOnly": "连接的 Antumi 后端版本较旧，还要求队长只读。请升级后端，或改选一名只读成员当队长。",
     "developerRequired": "连接的 Antumi 后端版本较旧，还要求团队至少有一名可修改的成员。请升级后端，或把一名成员设为「可修改」。",
-    "memberDuplicate": "成员标识和名称不能重复"
+    "memberDuplicate": "成员标识和名称不能重复",
+    "memberModeUnsupported": "请给这名成员换一个权限模式"
   },
   "common": {
     "off": "关闭"

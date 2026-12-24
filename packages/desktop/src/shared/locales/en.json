@@ -3489,7 +3489,8 @@
     "readOnlyUnsupported": "The team lead and read-only members need agents that support read-only mode. Update the team settings.",
     "leaderReadOnly": "The connected Antumi backend is older and still requires a read-only team lead. Update the backend, or make a read-only member the lead.",
     "developerRequired": "The connected Antumi backend is older and still requires a member who can edit. Update the backend, or let one member edit.",
-    "memberDuplicate": "Member IDs and names must be unique"
+    "memberDuplicate": "Member IDs and names must be unique",
+    "memberModeUnsupported": "Choose another permission mode for this member"
   },
   "common": {
     "off": "Off"
