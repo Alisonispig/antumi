@@ -3429,6 +3429,7 @@
     "state.failed": "未完成"
   },
   "agentCli": {
+    "sharedUpdate": "随 {agent} 一起升级",
     "targetNotReached": "检测到版本变化，但未达到目标版本；请查看输出并重新检查。",
     "checking": "正在检查 CLI 版本…",
     "channelNative": "官方安装",
