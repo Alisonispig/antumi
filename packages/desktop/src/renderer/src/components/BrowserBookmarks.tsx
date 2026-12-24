@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState, type KeyboardEvent, type MouseEvent } fro
 import { matchBookmarks, type Bookmark, type BookmarkFields, type BrowserTab } from '@antumi/protocol'
 import { addBookmark, deleteBookmark, importBookmarks, useBookmarksSupported, useCore, useHostKey, usePerform } from '../core-store'
 import { bookmarkSources, canImportBookmarks, pickBookmarksFile, readBookmarks, type BookmarkSource } from '../desktop-bridge'
-import { focusBrowserTab } from '../browser-state'
+import { openUserBrowserTab } from '../browser-state'
 import { hasPrimaryModifier } from '../shortcut-keys'
 import { BookmarkIcon, DownloadIcon, StarIcon } from './icons'
 import { Popover } from './Popover'
@@ -128,7 +128,7 @@ function ImportView({ onBack }: { onBack: () => void }) {
   )
 }
 
-function BookmarksMenu({ tab, onClose }: { tab: BrowserTab; onClose: () => void }) {
+function BookmarksMenu({ tab, scope, onClose }: { tab: BrowserTab; scope: string; onClose: () => void }) {
   const host = useHostKey()
   const perform = usePerform()
   const bookmarks = useCore((s) => s.bookmarks)
@@ -143,8 +143,7 @@ function BookmarksMenu({ tab, onClose }: { tab: BrowserTab; onClose: () => void 
       void perform((rpc) => rpc.call('browser.userNavigate', { tabId: tab.id, to: { url: bookmark.url } }))
       return
     }
-    const opened = await perform((rpc) => rpc.call('browser.newTab', { url: bookmark.url }))
-    if (opened) focusBrowserTab(host, opened.id)
+    await openUserBrowserTab(host, scope, bookmark.url)
   }
 
   return (
@@ -192,7 +191,7 @@ function BookmarksMenu({ tab, onClose }: { tab: BrowserTab; onClose: () => void 
 }
 
 // The address bar's bookmarks: the list to open from, and the import.
-export function BookmarksButton({ tab }: { tab: BrowserTab }) {
+export function BookmarksButton({ tab, scope }: { tab: BrowserTab; scope: string }) {
   const supported = useBookmarksSupported()
   const [open, setOpen] = useState(false)
   if (!supported) return null
@@ -209,7 +208,7 @@ export function BookmarksButton({ tab }: { tab: BrowserTab }) {
       >
         <BookmarkIcon />
       </button>
-      {open && <BookmarksMenu tab={tab} onClose={() => setOpen(false)} />}
+      {open && <BookmarksMenu tab={tab} scope={scope} onClose={() => setOpen(false)} />}
     </span>
   )
 }
