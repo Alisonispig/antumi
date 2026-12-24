@@ -520,6 +520,8 @@ export interface MessageValues {
   "labels.parenthesized": { text: unknown }
   "labels.holdsOtherWorktrees": NoValues
   "labels.channelNotConnected": NoValues
+  "labels.worktreeRootNotIgnored": NoValues
+  "labels.worktreeRootInWorktree": NoValues
   "AgentCoordinator.coordinates": NoValues
   "AgentCoordinator.coordinatesHint": NoValues
   "AgentCoordinator.unattendedHint": NoValues
@@ -8185,4 +8187,7 @@ export interface MessageValues {
   "HostChoice.fixedByIssue": { host: unknown }
   "HostChoice.noHandoff": NoValues
   "HostChoice.modeThere": { host: unknown; was: unknown }
+  "ProjectWorktreeRootDialog.hint": NoValues
+  "ProjectWorktreeRootDialog.followGlobal": NoValues
+  "ProjectWorktreeRootDialog.current": { path: unknown }
 }

@@ -1074,7 +1074,7 @@ export class SquadService {
           if (work.workspace === 'worktree') {
             const source = projects[0]
             if (!source || projects.length !== 1 || !this.workspaces) throw new Rejection('invalid-params', '独立 worktree 需要单个可写 Git 项目，请改用 scope')
-            const root = await worktreeRoots(this.workspaces.root).forId(conversationId)
+            const root = await worktreeRoots(this.workspaces.root).forId(conversationId, [], repo?.path)
             const layout = await this.gitLock([source], () => layOutDelegationWorktree(conversationId, source, root))
             const worktree: AgentCallWorktree = { source, dir: layout.dir, branch: layout.branch, base: layout.base, stage: setups.length ? 'setup' : 'ready', setupFailures: [], outcome: null, removed: false }
             prepared = { ...work, conversationId, worktree }

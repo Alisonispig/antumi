@@ -1188,7 +1188,7 @@ export class ConversationService {
       const primaryStart = branch && primary && worktreesRoot ? (await resolveStart(primary, branch, null, Date.now())).commit : undefined
       if (branch && primary && !worktreesRoot) await switchProjectBranch(primary, branch)
       if (!worktreesRoot) return resolved.projects
-      const worktrees = await prepareConversationWorktrees(id, resolved.projects, await worktreesRoot.forId(id), primaryStart)
+      const worktrees = await prepareConversationWorktrees(id, resolved.projects, await worktreesRoot.forId(id, [], resolved.projects[0]), primaryStart)
       made = worktrees.flatMap(({ dir, topLevel, created }) => (created ? [{ dir, topLevel }] : []))
       return await Promise.all(worktrees.map(({ dir }) => realpath(dir)))
     }
@@ -2274,7 +2274,7 @@ export class ConversationService {
           const primary = projects[0]
           const commit = branch && primary ? (await resolveStart(primary, branch, null, Date.now())).commit : undefined
           if (!this.worktreesRoot) throw new Rejection('missing-repo')
-          return prepareConversationWorktrees(id, projects, await this.worktreesRoot.forId(id), commit)
+          return prepareConversationWorktrees(id, projects, await this.worktreesRoot.forId(id, [], projects[0]), commit)
         }
         const worktrees = await (this.gitPreparation ? this.gitPreparation(projects, prepare, { requireIdle: false }) : prepare())
         plan = { ...plan, worktrees: worktrees.map(({ topLevel, dir }) => ({ topLevel, dir })) }
