@@ -8764,6 +8764,7 @@
   },
   "HostMark": {
     "thisComputer": "This computer",
+    "onlyThisComputer": "Only this computer’s: it stays the same whichever computer you choose",
     "of": "{text} · {host}",
     "interrupted": "Connection lost",
     "computer": "Computer",
@@ -8781,18 +8782,12 @@
     "groupByComputer": "Group by computer"
   },
   "HostChoice": {
-    "thisComputersOwn": "This computer",
-    "eachComputers": "Set on each computer",
+    "viewing": "Showing",
     "automatic": "Automatic",
     "awayStarting": "Connecting to {host}. This page fills in once it is up.",
     "away": "{host} can’t be reached, so what is on it can’t be shown.",
     "awayMismatch": "{host} runs a version this app can’t talk to, so what is on it can’t be shown.",
     "editorAway": "{host} can’t be reached. What you typed stays here, and can be saved once it is back.",
-    "backend": "Backend and Git",
-    "backendDescription": "The connection to this computer’s backend, and the Git it uses.",
-    "backendDescriptionThere": "The connection to the backend on {host}, and the Git it uses.",
-    "webhooksDescription": "Send word to a chat or your phone when an agent needs you.",
-    "aboutDescription": "Versions and updates.",
     "newWorkOn": "Start new work on",
     "newWorkOnDescription": "Where new conversations, tasks, group chats and routines start. Automatic uses the computer you last created something on. One that isn’t connected is passed over.",
     "changedTo": "Changed to {value}",

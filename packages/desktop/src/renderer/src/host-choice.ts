@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import type { ConnectedHost, HostKey } from '../../shared/backend-location'
 import { useBackendLocation } from './backend-location-state'
+import { useHostKey } from './host-scope'
 import { coreOf } from './hosts'
 
 // The hosts there are to choose from where a page or a form asks which one it is about: those switched
@@ -16,6 +17,12 @@ export function useHostsToChoose(): readonly ConnectedHost[] {
 }
 
 export const useChoosesHost = (): boolean => useHostsToChoose().length > 1
+
+// Whether what is shown here is another computer's: only then does a page say whose anything on it is.
+export function useAnotherChosen(): boolean {
+  const host = useHostKey()
+  return useChoosesHost() && host !== 'local'
+}
 
 // Answering, and speaking this app's language: one that is not can be looked for, not worked on.
 export const answers = (host: ConnectedHost): boolean => host.state === 'up' && !host.mismatch

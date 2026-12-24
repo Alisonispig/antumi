@@ -8057,6 +8057,7 @@ export interface MessageValues {
   "WebPage.scanAgain": NoValues
   "WebPage.orLink": NoValues
   "HostMark.thisComputer": NoValues
+  "HostMark.onlyThisComputer": NoValues
   "HostMark.of": { text: unknown; host: unknown }
   "HostMark.interrupted": NoValues
   "HostMark.computer": NoValues
@@ -8068,18 +8069,12 @@ export interface MessageValues {
   "HostMark.gaveUpBlank": { host: unknown }
   "HostFilter.some": { shown: unknown; total: unknown }
   "LaterHosts.groupByComputer": NoValues
-  "HostChoice.thisComputersOwn": NoValues
-  "HostChoice.eachComputers": NoValues
+  "HostChoice.viewing": NoValues
   "HostChoice.automatic": NoValues
   "HostChoice.awayStarting": { host: unknown }
   "HostChoice.away": { host: unknown }
   "HostChoice.awayMismatch": { host: unknown }
   "HostChoice.editorAway": { host: unknown }
-  "HostChoice.backend": NoValues
-  "HostChoice.backendDescription": NoValues
-  "HostChoice.backendDescriptionThere": { host: unknown }
-  "HostChoice.webhooksDescription": NoValues
-  "HostChoice.aboutDescription": NoValues
   "HostChoice.newWorkOn": NoValues
   "HostChoice.newWorkOnDescription": NoValues
   "HostChoice.changedTo": { value: unknown }

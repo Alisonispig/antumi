@@ -103,7 +103,28 @@
 
 ### 一次看一台的
 
-设置分成两组：这台电脑的（外观、通知、快捷键、通用、运行位置、语音输入、更新……），和「各台电脑分别设置」的（外部智能体、账号、模型服务商、运行与权限、MCP、技能、插件、手机、网页访问……）。机器选择器（`HostPicker.tsx`）在第二组上方，切换时停在同一个分区；属于机器的分区在标题旁写明是哪台。智能体和团队、群聊预设、worktree、插件页的页头用同一个选择器。
+设置的导航不随电脑数量变化：分组、顺序和标题都和只连一台时一样。多于一台时，搜索框下面多一行「正在看」和机器选择器（`HostPicker.tsx`），它不随列表滚动，切换时停在同一个分区。
+
+每个分区属于三类之一（`SettingsPage.tsx` 的 `place`，清单在 `settings-hosts.test.ts`）：
+
+| 类 | 分区 |
+|---|---|
+| 这台电脑的 | 外观、宠物、快捷键、运行位置、语音输入、支持与反馈 |
+| 所选电脑的 | 外部智能体、账号、模型服务商、运行与权限、插件、任务来源、知识库、手机、网页访问、技能、MCP、配置迁移、调试 |
+| 两种都有 | 额度、通知（含弹幕、Webhook 两个标签页）、通用（含存储）、会话、项目、浏览器、更新（含后端连接和 Git） |
+
+一行设置算谁的，看它读写什么：`preferences.ts` 里的，或主进程替这台电脑记的，是这台电脑的；`host-preferences.ts` 里的，或经过 core 的，是所选电脑的。两种都有的分区，每一行归谁列在 `settings-rows.test.ts`，加了一行不归类测试会失败。
+
+**标记只在选的不是本机时出现**，选着本机时页面和只连一台时一样：
+
+- 属于所选电脑的分区和两种都有的分区，标题旁写所选的那台。
+- 这台电脑的分区，导航行尾和标题旁写「本机」（`ThisComputerMark`），意思是不随选择器变。
+- 两种都有的分区里，这台电脑的每一行（或整组的标题）写「本机」（`ThisComputersRows`），其余的行不写。
+- 设置搜索的结果如果只对上了这台电脑的行，结果也写「本机」。
+
+所选的电脑连不上时，属于它的分区换成它的状态和去「运行位置」的入口；两种都有的分区只有它的那些行换掉（`ChosenComputersRows`），这台电脑的行照常能改。
+
+智能体和团队、群聊预设、worktree、插件页的页头用同一个选择器。
 
 打开一个智能体、团队、预设或定时来编辑时，编辑页写明它在哪台，不能换；机器中断时保留已写的内容，恢复前不能保存。
 
@@ -136,7 +157,7 @@
 
 ## 验证
 
-自动检查：`pnpm typecheck`、`pnpm test`、`pnpm build`。和多台有关的测试主要在 `two-hosts.test.ts`（两台互不影响）、`host-leaving.test.ts`（机器离开后不留东西）、`host-marks.test.ts`、`one-host-view.test.ts`（只连一台时界面不变）、`backend-sessions.test.ts`、`browser-host.test.ts`、`browser-partitions.test.ts`、`saved-values.test.ts`。
+自动检查：`pnpm typecheck`、`pnpm test`、`pnpm build`。和多台有关的测试主要在 `two-hosts.test.ts`（两台互不影响）、`host-leaving.test.ts`（机器离开后不留东西）、`host-marks.test.ts`、`one-host-view.test.ts` 和 `one-host-settings.test.ts`（只连一台时界面不变）、`settings-hosts.test.ts` 和 `settings-rows.test.ts`（设置的分区和行归哪台）、`backend-sessions.test.ts`、`browser-host.test.ts`、`browser-partitions.test.ts`、`saved-values.test.ts`。
 
 在真实窗口里看过（2026-12-24，macOS arm64，开发版，临时数据目录）：
 

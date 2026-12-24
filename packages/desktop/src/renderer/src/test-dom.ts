@@ -63,6 +63,7 @@ export class FakeElement extends FakeNode {
   matches(): boolean { return false }
   focus() {}
   blur() {}
+  scrollTo() {}
   getContext() { return null }
   showModal() {}
   close() {}

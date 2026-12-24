@@ -29,9 +29,14 @@
 .settings .settings-nav-item { min-height: 36px; padding: 8px 12px; gap: 12px; border-radius: var(--radius-sm); }
 .settings .settings-nav-item[aria-current='page'] { background: var(--accent-bg); color: var(--accent); box-shadow: none; }
 .settings .settings-nav-item[aria-current='page'] svg { color: var(--accent); }
-/* With several computers: their own group's heading and the one shown, over all of its sections. */
-.settings-place { display: grid; margin-bottom: -8px; padding-top: 24px; border-top: 1px solid var(--border); }
-.settings-place .configuration-host { width: 100%; }
+/* With several computers: the one shown, over the list and out of what scrolls. */
+.settings-place { display: flex; align-items: center; gap: 12px; padding: 0 16px 12px; border-bottom: 1px solid var(--border); color: var(--text-muted); font-size: 12px; }
+.settings-place > span:first-child { flex-shrink: 0; }
+.settings-place .configuration-host { flex: 1; min-width: 0; }
+.settings-nav-item > .this-computer-mark { margin-left: auto; }
+/* How the chosen computer stands, in place of its rows among this one's. */
+.settings .settings-card .host-away:not(:first-child), .settings .settings-card .host-away + .settings-row { border-top: 1px solid var(--border); }
+.settings .settings-subsection ~ .host-away, .settings .host-away ~ .settings-subsection { margin-top: var(--settings-section-gap); }
 .settings-nav-footer { display: flex; justify-content: space-between; gap: 8px; margin: 0 20px; padding: 16px 0; border-top: 1px solid var(--border); font-size: 12px; color: var(--text-muted); }
 .settings-nav-footer > :last-child { font-family: var(--mono); }
 .settings .settings-inner { padding: 48px 40px 80px; }
