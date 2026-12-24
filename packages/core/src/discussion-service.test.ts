@@ -160,7 +160,7 @@ describe('DiscussionService', () => {
     expect(memoriesIn(userItems(discussion, 'Bob')).at(-1)).toEqual([REMEMBERED])
     expect(store2.asked()).toEqual([TOPIC, 'What about the phone?'])
     await until(() => store2.remember.mock.calls.length === 2)
-    expect(store2.remember.mock.calls.map((call) => call[2])).toEqual([TOPIC, 'What about the phone?'])
+    expect(store2.remember.mock.calls.map((call) => call[1].text)).toEqual([TOPIC, 'What about the phone?'])
     // What the group shows of the post is the user's words alone.
     expect(discussions.posts(discussion.id).some((post) => post.text.includes('记忆库'))).toBe(false)
   })

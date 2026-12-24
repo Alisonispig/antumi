@@ -67,7 +67,7 @@ export function beforeToolText(declaration: NonNullable<PluginInfo['beforeTool']
 export type RunsFeatures = { events: boolean; promptContext: boolean; memory: boolean; beforeTool: boolean; mentions: boolean; quotas: boolean; checkins: boolean }
 const ALL_FEATURES: RunsFeatures = { events: true, promptContext: true, memory: true, beforeTool: true, mentions: true, quotas: true, checkins: true }
 
-type Runs = Pick<PluginInfo, 'events' | 'schedules' | 'promptContext' | 'memory' | 'memoryHeldBy' | 'beforeTool' | 'mentions' | 'quotas' | 'checkins'>
+type Runs = Pick<PluginInfo, 'events' | 'schedules' | 'promptContext' | 'memory' | 'beforeTool' | 'mentions' | 'quotas' | 'checkins'>
 // When the plugin runs on its own, or does something to a message, in plain words, one line each;
 // none when it never does.
 export function pluginRunsLines(plugin: Runs, features: RunsFeatures = ALL_FEATURES): string[] {
@@ -80,7 +80,7 @@ export function pluginRunsLines(plugin: Runs, features: RunsFeatures = ALL_FEATU
     ...(quotas.length > 0 ? [t('PluginEvents.quotas', { titles: titles(quotas) })] : []),
     ...(checkins.length > 0 ? [t('PluginEvents.checkins', { titles: titles(checkins) })] : []),
     ...(features.promptContext && plugin.promptContext ? [promptContextText(plugin.promptContext)] : []),
-    ...(features.memory && plugin.memory && !plugin.memoryHeldBy ? [memoryText(plugin.memory)] : []),
+    ...(features.memory && plugin.memory ? [memoryText(plugin.memory)] : []),
     ...(features.beforeTool && plugin.beforeTool ? [beforeToolText(plugin.beforeTool)] : []),
     ...(mentions.length > 0 ? [t('PluginMention.sources', { labels: mentions.map((source) => translation(source.translations)?.label ?? source.label).join(t('labels.listSeparator')) })] : [])
   ]

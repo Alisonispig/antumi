@@ -96,7 +96,10 @@ export function pluginRpcHandlers(plugins: PluginService | undefined, parts: Plu
     'plugins.inspect': ({ source }) => pluginService().inspect(source),
     'plugins.githubPackages': ({ repository }) => pluginService().githubPackages(repository),
     'plugins.update': ({ id, acceptAccess, approval }) => pluginService().update(id, acceptAccess, approval),
-    'plugins.setEnabled': async ({ id, enabled }, connection) => pluginInfoFor(connection, await pluginService().setEnabled(id, enabled)),
+    'plugins.setEnabled': async ({ id, enabled }, connection) => {
+      const { turnedOff, ...info } = await pluginService().setEnabled(id, enabled)
+      return { ...pluginInfoFor(connection, info), ...(turnedOff ? { turnedOff } : {}) }
+    },
     'plugins.installDev': ({ path }) => pluginService().installDev(path),
     'plugins.inspectDev': ({ path }) => pluginService().inspectDev(path),
     'plugins.resumeEvents': async ({ id }, connection) => pluginInfoFor(connection, await pluginService().resumeEvents(id)),

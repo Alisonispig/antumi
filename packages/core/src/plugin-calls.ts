@@ -30,7 +30,10 @@ const MAX_PLUGIN_TOOL_CALLS = 2
 export type PluginPromptContextTarget = { id: string; name: string; declaration: PluginPromptContextDeclaration }
 
 // An enabled plugin that can be the memory store, as PluginMemory picks one.
-export type PluginMemoryTarget = { id: string; declaration: PluginMemoryDeclaration }
+// readsConversations: it has conversations:read, and so may be told the project a message is about.
+export type PluginMemoryTarget = { id: string; declaration: PluginMemoryDeclaration; readsConversations: boolean }
+// What it is asked about or handed; it is told the conversation only when it may read that one.
+export type PluginMemoryAsk = { conversationId: string; text: string; at: number; project?: string }
 
 // An enabled plugin asked before agents act, as PluginBeforeTool matches it.
 export type PluginBeforeToolTarget = { id: string; name: string; declaration: PluginBeforeToolDeclaration }
@@ -230,32 +233,30 @@ export class PluginCalls {
     return this.backendCall(id, (runtime, context, host) => runtime.call('context', { conversationId, text, context }, signal, undefined, undefined, host))
   }
 
-  // The enabled plugins that can be the memory store, told apart as promptContextTargets does, less
-  // one that still lacks a setting it requires (its service's key, say): by plugin id, the first is
-  // the store.
-  memoryTargets(): PluginMemoryTarget[] {
-    return this.registry.plugins.flatMap(({ manifest }): PluginMemoryTarget[] => {
-      const { memory: declaration, settings = [] } = manifest.contributes
-      const process = declaration && this.enabledManifest(manifest.id) ? this.registry.process(manifest.id) : undefined
-      if (!declaration || !process || (process.announced && !process.announced.includes('memoryRecall')) || this.settings?.missing(manifest.id, settings)) return []
-      return [{ id: manifest.id, declaration }]
-    }).sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
+  // The memory store: the one plugin declaring memory that is on (PluginRegistry sees to there being no
+  // second), told apart as promptContextTargets does. Null while it lacks a setting it requires (its
+  // service's key, say); none is looked for in its place.
+  memoryStore(): PluginMemoryTarget | null {
+    const manifest = this.registry.plugins.find((record) => this.registry.isOn(record) && record.manifest.contributes.memory)?.manifest
+    const declaration = manifest?.contributes.memory
+    const process = manifest && this.registry.process(manifest.id)
+    if (!declaration || !process || (process.announced && !process.announced.includes('memoryRecall')) || this.settings?.missing(manifest.id, manifest.contributes.settings ?? [])) return null
+    return { id: manifest.id, declaration, readsConversations: manifest.access?.antumi.some((grant) => grant.scope === 'conversations:read') ?? false }
   }
 
   // A message the store is asked about; PluginMemory bounds it with signal.
-  recallMemory(id: string, conversationId: string, text: string, signal: AbortSignal): Promise<PluginMemoryAnswer> {
-    return this.backendCall(id, (runtime, context, host) => runtime.call('memoryRecall', { ...this.memoryMessage(id, conversationId, text), context }, signal, undefined, undefined, host))
+  recallMemory(id: string, ask: PluginMemoryAsk, signal: AbortSignal): Promise<PluginMemoryAnswer> {
+    return this.backendCall(id, (runtime, context, host) => runtime.call('memoryRecall', { ...this.memoryMessage(id, ask), context }, signal, undefined, undefined, host))
   }
 
   // One it is handed to keep.
-  rememberMessage(id: string, conversationId: string, text: string, signal: AbortSignal): Promise<void> {
-    return this.backendCall(id, async (runtime, context, host) => { await runtime.call('memoryRemember', { ...this.memoryMessage(id, conversationId, text), context }, signal, undefined, undefined, host) })
+  rememberMessage(id: string, ask: PluginMemoryAsk, signal: AbortSignal): Promise<void> {
+    return this.backendCall(id, async (runtime, context, host) => { await runtime.call('memoryRemember', { ...this.memoryMessage(id, ask), context }, signal, undefined, undefined, host) })
   }
 
-  // The store is told the conversation only when it may read it.
-  private memoryMessage(id: string, conversationId: string, text: string): PluginMemoryMessage {
+  private memoryMessage(id: string, { conversationId, ...message }: PluginMemoryAsk): PluginMemoryMessage {
     const readable = this.targets?.(this.registry.onRecord(id).manifest, { kind: 'conversation', id: conversationId }) === null
-    return { text, ...(readable ? { conversationId } : {}) }
+    return { ...message, ...(readable ? { conversationId } : {}) }
   }
 
   // The enabled plugins to ask before an agent acts, told apart as promptContextTargets does.

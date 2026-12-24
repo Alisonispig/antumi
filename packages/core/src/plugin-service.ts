@@ -1,7 +1,7 @@
 import { rcompare } from 'semver'
-import { type PluginMemoryAnswer, type PluginBeforeToolAnswer, type PluginToolCall, type PluginApproval, type PluginView, type PluginViewTarget, type PluginMentionAnswer, type PluginTool, type PluginToolArgs, type PluginToolResult, type PluginMentionRequest, type PluginPromptContextAnswer, type PluginQuotaReading, type PluginCheckinClaim, type PluginCheckinInspection, type PluginCheckinReceipt, type PluginCommandArgs, type PluginCommandResult, type PluginSettingsChange, type PluginSettingsState, type InterfaceLanguage, type PluginEvent, type PluginInfo, type PluginInspection, type PluginManifest, type PluginMarket, type PluginPageFiles, type PluginRunLog, type PluginInstallSource, pluginContributions, type PluginStyleFiles, type PluginsState, type RecommendedPlugin } from '@antumi/protocol'
+import { type PluginMemoryAnswer, type PluginBeforeToolAnswer, type PluginToolCall, type PluginApproval, type PluginView, type PluginViewTarget, type PluginMentionAnswer, type PluginTool, type PluginToolArgs, type PluginToolResult, type PluginMentionRequest, type PluginPromptContextAnswer, type PluginQuotaReading, type PluginCheckinClaim, type PluginCheckinInspection, type PluginCheckinReceipt, type PluginCommandArgs, type PluginCommandResult, type PluginSettingsChange, type PluginSettingsState, type InterfaceLanguage, type PluginEvent, type PluginInfo, type PluginInspection, type PluginManifest, type PluginMarket, type PluginPageFiles, type PluginRunLog, type PluginInstallSource, pluginContributions, type PluginStyleFiles, type PluginSwitched, type PluginsState, type RecommendedPlugin } from '@antumi/protocol'
 import type { BrowserService } from './browser-service'
-import { PluginCalls, type PluginBeforeToolTarget, type PluginMemoryTarget, type PluginPromptContextTarget } from './plugin-calls'
+import { PluginCalls, type PluginBeforeToolTarget, type PluginMemoryAsk, type PluginMemoryTarget, type PluginPromptContextTarget } from './plugin-calls'
 import type { PluginQuotaTarget } from './plugin-quotas'
 import type { PluginCheckinTarget } from './plugin-checkins'
 import type { PluginSendGate } from './plugin-process'
@@ -24,7 +24,7 @@ import type { SourceService } from './source-service'
 
 export type { PluginLifecycle } from './plugin-registry'
 export type { DevWatch, DevWatcher } from './plugin-dev-mode'
-export type { PluginBeforeToolTarget, PluginMemoryTarget, PluginPromptContextTarget } from './plugin-calls'
+export type { PluginBeforeToolTarget, PluginMemoryAsk, PluginMemoryTarget, PluginPromptContextTarget } from './plugin-calls'
 
 // host, data and settings: the host channel, each plugin's data and its settings (features
 // plugin-host and plugin-settings). Without them calls carry no context and offer no host.
@@ -142,7 +142,7 @@ export class PluginService {
   list(): PluginInfo[] {
     this.registry.requireReadable()
     const flagged = this.installer.flagged()
-    const memories = this.calls.memoryTargets()
+    const memoryOn = this.registry.memoryOn()?.manifest.id
     return this.registry.plugins.map((record) => {
       const skipped = this.registry.isOn(record) ? this.contributions.skippedOf(record.manifest.id) : undefined
       const verified = record.verified?.find((entry) => entry.version === record.manifest.version)
@@ -153,7 +153,6 @@ export class PluginService {
       const eventsPaused = this.lifecycle?.paused(record.manifest.id)
       const promptContextPaused = this.promptContext?.paused(record.manifest.id)
       const memoryPaused = this.memory?.paused(record.manifest.id)
-      const memoryHeldBy = memories.slice(1).some(({ id }) => id === record.manifest.id) ? memories[0]?.id : undefined
       const beforeToolPaused = this.beforeTool?.paused(record.manifest.id)
       return {
         id: record.manifest.id, version: record.manifest.version, sources: record.manifest.contributes.sources, pages: record.manifest.contributes.pages,
@@ -171,7 +170,7 @@ export class PluginService {
         ...(eventsPaused ? { eventsPaused } : {}),
         ...(promptContextPaused ? { promptContextPaused } : {}),
         ...(memoryPaused ? { memoryPaused } : {}),
-        ...(memoryHeldBy ? { memoryHeldBy } : {}),
+        ...(memoryOn && !record.enabled && record.manifest.contributes.memory ? { memoryTurnsOff: memoryOn } : {}),
         ...(beforeToolPaused ? { beforeToolPaused } : {})
       }
     })
@@ -303,7 +302,7 @@ export class PluginService {
     return this.installer.checkUpdates(refresh)
   }
 
-  setEnabled(id: string, enabled: boolean): Promise<PluginInfo> {
+  setEnabled(id: string, enabled: boolean): Promise<PluginSwitched> {
     return this.installer.setEnabled(id, enabled)
   }
 
@@ -361,16 +360,16 @@ export class PluginService {
     return this.calls.askPromptContext(id, conversationId, text, signal)
   }
 
-  memoryTargets(): PluginMemoryTarget[] {
-    return this.calls.memoryTargets()
+  memoryStore(): PluginMemoryTarget | null {
+    return this.calls.memoryStore()
   }
 
-  recallMemory(id: string, conversationId: string, text: string, signal: AbortSignal): Promise<PluginMemoryAnswer> {
-    return this.calls.recallMemory(id, conversationId, text, signal)
+  recallMemory(id: string, ask: PluginMemoryAsk, signal: AbortSignal): Promise<PluginMemoryAnswer> {
+    return this.calls.recallMemory(id, ask, signal)
   }
 
-  rememberMessage(id: string, conversationId: string, text: string, signal: AbortSignal): Promise<void> {
-    return this.calls.rememberMessage(id, conversationId, text, signal)
+  rememberMessage(id: string, ask: PluginMemoryAsk, signal: AbortSignal): Promise<void> {
+    return this.calls.rememberMessage(id, ask, signal)
   }
 
   quotaTargets(): PluginQuotaTarget[] {

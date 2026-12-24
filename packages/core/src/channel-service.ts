@@ -1171,7 +1171,7 @@ export class ChannelService {
     if (this.retooled.delete(conversationId)) await conversations.stop(conversationId).catch(() => {})
     // Asked while the agent starts, and only about the owner's words: anyone else's question could
     // draw the owner's memory out into the reply.
-    const asked = owner && queued.text ? this.memory?.instructed(conversationId, queued.text, queued.id, 'owner') : null
+    const asked = owner && queued.text ? this.memory?.instructed(conversationId, queued.text, queued.id, 'owner', queued.createdAt) : null
     await conversations.continue(conversationId)
     const { text, references } = await withAsked(asked, queued.text || '请看图片。')
     const stored = this.store.request(queued.id)

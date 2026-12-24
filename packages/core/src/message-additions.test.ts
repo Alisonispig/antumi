@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { MessageAdditions } from './message-additions'
-import { PROMPT_CONTEXT_MS, type PromptAddition } from './plugin-prompt-context'
+import { MEMORY_RECALL_MS } from './plugin-memory'
+import type { PromptAddition } from './plugin-prompt-context'
 
 const addition = (text: string): PromptAddition => ({ text: `\n\n${text}`, references: [{ start: 2, end: 2 + text.length, target: { kind: 'file', path: `/${text}`, relative: null } }] })
 
@@ -94,7 +95,7 @@ describe('what goes after a message', () => {
       const gone: string[] = []
       void additions.sending('c1', additions.prepare('c1', 'stuck')!, () => new Promise(() => {}))
       void additions.sending('c1', additions.prepare('c1', 'next')!, async () => { gone.push('next') })
-      await vi.advanceTimersByTimeAsync(PROMPT_CONTEXT_MS - 1)
+      await vi.advanceTimersByTimeAsync(MEMORY_RECALL_MS - 1)
       expect(gone).toEqual([])
       await vi.advanceTimersByTimeAsync(1)
       expect(gone).toEqual(['next'])

@@ -886,10 +886,11 @@ export class DiscussionService {
   private recalled(post: DiscussionPost, member: DiscussionMember, sources: readonly StoredPost[]): (Promise<PromptAddition | null> | null)[] {
     if (!this.memory?.keep.active) return []
     const { ask } = this.memory
-    const said = sources.flatMap((source) => source.memberId === null && source.kind === 'user' && !source.initial ? [{ id: source.id, text: source.text }] : [])
+    const said = sources.flatMap((source) => source.memberId === null && source.kind === 'user' && !source.initial ? [{ id: source.id, text: source.text, at: source.createdAt }] : [])
     const spoke = this.storedPosts(post.discussionId).some((each) => each.memberId === member.id && each.state === 'done')
-    const asks = spoke ? said : [{ id: post.discussionId, text: this.get(post.discussionId).topic }, ...said]
-    return asks.map(({ id, text }) => ask.instructed(member.conversationId, text, id, 'post'))
+    const { topic, createdAt } = this.get(post.discussionId)
+    const asks = spoke ? said : [{ id: post.discussionId, text: topic, at: createdAt }, ...said]
+    return asks.map(({ id, text, at }) => ask.instructed(member.conversationId, text, id, 'post', at))
   }
 
   private remember(discussionId: string, postId: string, text: string): void {

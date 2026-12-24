@@ -487,8 +487,9 @@ export function createRpcHandlers(
     })
   }
   // addition: what plugins added after the user's text, which goes to the agent with it; what reads
-  // the user's words (repair replies, memory review) gets theirs alone.
-  const sendUserMessage = ({ id, text, images, queue, steer, ref, references, deliveryAttempt }: RpcParsedParams<'conversations.send'>, beforeSend?: () => void, addition?: PromptAddition) => {
+  // the user's words (repair replies, memory review) gets theirs alone. at: when the user sent it,
+  // before that was asked for.
+  const sendUserMessage = ({ id, text, images, queue, steer, ref, references, deliveryAttempt }: RpcParsedParams<'conversations.send'>, beforeSend?: () => void, addition?: PromptAddition, at = Date.now()) => {
     notChannel(id)
     const sent = addition ? withPromptAddition(text, references, addition) : { text, references }
     let repair: ReturnType<NonNullable<typeof sources.automatic>['beforeUserReply']>
@@ -514,7 +515,7 @@ export function createRpcHandlers(
         }
       }
       reviews?.userSaid(id, text)
-      memory?.said(id, text, ref, references)
+      memory?.said(id, text, ref, references, 'own', at)
       return OK
     }).then((result) => {
       repair?.(true)
@@ -555,8 +556,9 @@ export function createRpcHandlers(
     // The owner's own words too, so the memory store is asked; other plugins' context stays out.
     send: (id, text, ref, check) => {
       const message = { id, text, ref, queue: false, steer: false }
+      const at = Date.now()
       const adding = additions.remembered(id, text, ref)
-      return adding ? additions.sending(id, adding, (addition) => sendUserMessage(message, check, addition ?? undefined)) : sendUserMessage(message, check)
+      return adding ? additions.sending(id, adding, (addition) => sendUserMessage(message, check, addition ?? undefined, at)) : sendUserMessage(message, check)
     },
     interrupt: interruptUserTurn,
     resume: (id, check, agentId) => {
@@ -1256,6 +1258,7 @@ export function createRpcHandlers(
     'conversations.rewindCheck': ({ id, stageId, itemId }) => conversations.rewindCheck(id, stageId, itemId),
     'conversations.rewind': ({ id, stageId, itemId, text, images, references, restoreFiles }) => {
       notChannel(id)
+      const at = Date.now()
       return userSent(id, async () => {
         profiles?.guardUser(id, true)
         squads?.guardUser(id, true)
@@ -1265,7 +1268,7 @@ export function createRpcHandlers(
         const sent = addition ? withPromptAddition(text, references, addition) : { text, references }
         const result = await conversations.rewind(id, stageId, itemId, sent.text, images, sent.references, restoreFiles)
         reviews?.userSaid(id, text)
-        memory?.said(id, text, undefined, references)
+        memory?.said(id, text, undefined, references, 'own', at)
         return result
       })
     },
@@ -1294,9 +1297,10 @@ export function createRpcHandlers(
       // Where a person's message from a client enters (and conversations.rewind, an edited one sent
       // again): plugins may add context to it here, and the memory store what it remembers, and
       // nowhere a plugin, routine, channel, delegation or queue sends from.
+      const at = Date.now()
       const adding = additions.prepare(params.id, params.text, params.ref, params.references)
       if (!adding) return sendUserMessage(params, check)
-      return additions.sending(params.id, adding, (addition) => sendUserMessage(params, check, addition ?? undefined))
+      return additions.sending(params.id, adding, (addition) => sendUserMessage(params, check, addition ?? undefined, at))
     },
     'conversations.moveQueued': ({ id, ref, direction }) => { notChannel(id); conversations.moveQueued(id, ref, direction); return OK },
     'conversations.cancelQueued': ({ id, ref, requireQueued }) => { notChannel(id); conversations.cancelQueued(id, ref, requireQueued); return OK },

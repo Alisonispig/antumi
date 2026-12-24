@@ -46,11 +46,10 @@ describe('what a plugin adds to a message, in words', () => {
     expect(pluginRunsLines(plugin, { events: true, promptContext: false, memory: false, beforeTool: false, mentions: false, quotas: false, checkins: false })).toEqual(['一轮对话结束时'])
   })
 
-  it('says what the memory store is asked and handed, and nothing for one whose place another holds', () => {
+  it('says what the memory store is asked and handed', () => {
     const memory = { label: '记忆', translations: { en: { label: 'Mem0' } } }
     expect(pluginRunsLines({ memory })).toEqual(['你每次发送消息前会先问它，附上相关的记忆（记忆）'])
     expect(memoryText({ ...memory, remember: true })).toBe('你每次发送消息前会先问它，附上相关的记忆，发送后把这条消息交给它保存（记忆）')
-    expect(pluginRunsLines({ memory, memoryHeldBy: 'a.other' })).toEqual([])
     setLocale('en')
     expect(memoryText(memory)).toBe('Asked before each message you send, and attaches what it remembers (Mem0)')
   })

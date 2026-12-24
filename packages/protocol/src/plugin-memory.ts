@@ -14,8 +14,14 @@ export const PluginMemoryDeclaration = z.object({
 })
 export type PluginMemoryDeclaration = z.infer<typeof PluginMemoryDeclaration>
 
-// conversationId: only for a plugin that may read the conversation.
-export const PluginMemoryMessage = z.object({ text: z.string().max(PROMPT_CONTEXT_MESSAGE_LIMIT), conversationId: z.string().min(1).max(200).optional() })
+// conversationId: only for a plugin that may read the conversation. at: when the message was sent, in
+// milliseconds since the epoch, however much later it is handed over. project: the user's project the
+// conversation works in, the absolute path of its repository's main checkout whichever worktree that
+// is; only for a plugin with conversations:read, and absent where there is none.
+export const PluginMemoryMessage = z.object({
+  text: z.string().max(PROMPT_CONTEXT_MESSAGE_LIMIT), conversationId: z.string().min(1).max(200).optional(),
+  at: z.number().optional(), project: z.string().min(1).max(4096).optional()
+})
 export type PluginMemoryMessage = z.infer<typeof PluginMemoryMessage>
 // What it remembers that may bear on the message; null (or an empty text) adds nothing.
 export const PluginMemoryAnswer = PluginPromptContextAnswer
