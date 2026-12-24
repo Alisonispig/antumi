@@ -4239,6 +4239,7 @@
     "autoResumeWhenQuotaResets": "{value1}额度恢复后自动继续",
     "viewInSchedules": "在预约页查看",
     "switchAccountAndRetry": "切换到「{value1}」继续",
+    "switchesActiveAccount": "{value1} 其他跟随当前账号的会话也会改用这个账号",
     "retryNow": "立即重试"
   },
   "ChatWorking": {
