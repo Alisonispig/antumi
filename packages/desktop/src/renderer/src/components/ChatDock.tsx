@@ -17,6 +17,7 @@ import { ManagedComposer } from './ManagedComposer'
 import { managedInput } from '../managed-input'
 import { archiveConversation } from './ConversationActions'
 import { ChatPinnedCommands } from './ChatPinnedCommands'
+import { PluginButtons } from './PluginButtons'
 import { ChatPlanCard } from './ChatPlan'
 import { ChatProjects } from './ChatProjects'
 import { ChatApprovalCard, ChatQuestionCard, type RequestItem } from './ChatRequestCards'
@@ -176,6 +177,8 @@ export function ChatDock({ conversation, state, pending, tools, finishedCalls, o
   // A member at work for another conversation takes a message into its turn, or an interruption
   // to go on from, and nothing else.
   const managed = managedInput(conversation, Boolean(state?.steerable), useCore((s) => s.rpc?.features) ?? [])
+  // What the header offers to do with the chat goes with the composer.
+  const commandsShown = !waiting && !archived && !resting && !delegated
   const composerHidden = waiting || archived || resting || managed !== null
   // Locked down for a chat platform's asker: core speaks in it, the user only reads it.
   if (isLocked(conversation)) return <div className="chat-dock">
@@ -187,7 +190,8 @@ export function ChatDock({ conversation, state, pending, tools, finishedCalls, o
         <ChatProjects conversation={conversation} />
         {running && state && <ChatTodosChip todos={state.todos} />}
         {inspectable && <ChangesChip conversation={conversation} finishedCalls={finishedCalls} />}
-        <ChatPinnedCommands conversation={conversation} shown={!waiting && !archived && !resting && !delegated} />
+        <ChatPinnedCommands conversation={conversation} shown={commandsShown} />
+        {commandsShown && <PluginButtons place="composerHeader" target={{ kind: 'conversation', id: conversation.id }} composer={conversation.id} side="top-end" />}
         {surface.sourceUpdates && <SourceUpdatesButton target={surface.sourceUpdates} />}
         <button type="button" className="tool-button" aria-label={t('ChatDock.previousMessage')} data-tooltip={t('ChatDock.previousMessage')} onClick={onPrevious}>
           <ArrowUpIcon />

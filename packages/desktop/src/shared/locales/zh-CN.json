@@ -8561,6 +8561,13 @@
     "hide": "隐藏它的按钮",
     "show": "显示它的按钮"
   },
+  "PluginDraft": {
+    "rewritten": "「{title}」改写了这条消息",
+    "restore": "恢复原文",
+    "unchanged": "插件没有改动这条消息。",
+    "empty": "先写点内容，再用「{title}」。",
+    "tooLong": "内容太长，「{title}」最多处理 {max} 字"
+  },
   "PluginCommands": {
     "ran": "已运行「{title}」",
     "failed": "{plugin}：「{title}」没能运行：{message}",

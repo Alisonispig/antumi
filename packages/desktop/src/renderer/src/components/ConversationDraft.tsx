@@ -31,6 +31,9 @@ import { useVoiceInput } from '../voice/use-voice-input'
 import { VoiceErrorNotice, VoiceInputButton, VoicePreviewBar } from './VoiceInputButton'
 import { usePromptEnhance } from '../prompt-enhance'
 import { PromptEnhanceButton, PromptEnhanceNotice } from './PromptEnhanceButton'
+import { usePluginDraft } from '../plugin-draft'
+import { PluginAddMenuItems, PluginButtons } from './PluginButtons'
+import { PluginDraftNotice } from './PluginDraftNotice'
 import { messageReferences, writeMentionedText } from '../chat-mentions'
 import { defaultStartMode, effortLabel, effortOption, globalPermissionModeLabel, modeDescription, modeIcon, modeLabel, modeOptions, modeTone, serviceTierOptions, startModes, useAgentBackend } from './ChatOptionsBar'
 import { ChatPicker, modelMeta } from './ChatPicker'
@@ -444,6 +447,7 @@ export function ConversationDraft() {
   const mentionMenu = useChatMentionMenu({ value, setText, setValue, roots: projectPaths, cwd: projectPaths[0] ?? null, agent, draft: { profileId: profile?.id, permissionMode: mode ?? undefined, ...startOptions(host) } })
   const voice = useVoiceInput({ input: mentionMenu.inputProps.input, setText, disabled: busy })
   const enhance = usePromptEnhance({ value, setValue, input: mentionMenu.inputProps.input, agent, modelProvider: providerId, disabled: busy || voice.active })
+  const pluginDraft = usePluginDraft({ composer: null, value, setValue, input: mentionMenu.inputProps.input, agent, modelProvider: providerId, disabled: busy || voice.active })
   const discoveredCommands = useAgentCommands(agent ? {
     agent, projectPaths, ...(profile ? { profileId: profile.id } : {}),
     ...(providerId ? { modelProvider: providerId } : {}),
@@ -866,8 +870,11 @@ export function ConversationDraft() {
               <VoicePreviewBar voice={voice} />
               <VoiceErrorNotice voice={voice} />
               <PromptEnhanceNotice enhance={enhance} />
+              <PluginDraftNotice draft={pluginDraft} />
               <div className="chat-options">
-                {(imagesSupported || files.picksFiles) && <ChatAddMenu disabled={busy} onAdd={attached.add} onFiles={files.picksFiles ? files.addPicked : undefined} />}
+                {(imagesSupported || files.picksFiles) && <ChatAddMenu disabled={busy} onAdd={attached.add} onFiles={files.picksFiles ? files.addPicked : undefined}
+                  more={agent ? (close) => <PluginAddMenuItems composer={null} onClose={close} /> : undefined} />}
+                {agent && <PluginButtons place="composer" composer={null} side="top" />}
                 {route}
                 {routeNow && moved?.route && <ChangedHint now={routeNow} was={moved.route.was} />}
                 {agent && optionsSupported && catalogResult === null && !provider && <ModelsUnavailableNote agent={agent} />}
@@ -894,6 +901,7 @@ export function ConversationDraft() {
                   />
                 )}
                 {agent && mode && moved?.mode && told.mode && mode !== moved.mode && !catalogLoading && <ChangedHint now={modeLabel(agent, mode)} was={modeLabel(moved.route?.agent ?? agent, moved.mode)} />}
+                {agent && <PluginButtons place="composerActions" composer={null} side="top-end" />}
                 <PromptEnhanceButton enhance={enhance} />
                 <VoiceInputButton voice={voice} />
                 <button
