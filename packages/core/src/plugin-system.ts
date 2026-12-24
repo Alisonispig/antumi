@@ -5,7 +5,9 @@ import type { AgentProfileService } from './agent-profile-service'
 import type { AttachmentStore } from './attachment-store'
 import type { BrowserService } from './browser-service'
 import type { ChatSettingsStore } from './chat-settings'
+import { ConversationProjects } from './conversation-projects'
 import type { ConversationService } from './conversation-service'
+import type { AgentMemoryService } from './agent-memory-service'
 import type { CredentialStore } from './credential-store'
 import type { EnvironmentService } from './environment-check'
 import type { ModelProviderStore } from './model-providers'
@@ -81,6 +83,7 @@ export type PluginHostDeps = {
   squads: Pick<SquadService, 'complete' | 'list' | 'busy' | 'roster' | 'control' | 'runOf'>
   // Where a task's work comes from, for the memory store (memoryApplies).
   taskOrigins: Pick<MemoryRoots, 'outsideTask' | 'taskCaller'>
+  memories: Pick<AgentMemoryService, 'projectOf'>
   profiles: Pick<AgentProfileService, 'saved' | 'heldMode' | 'list' | 'cancel' | 'cancelForParent'>
   projects: Pick<ProjectRegistry, 'recent'>
   chatSettings: Pick<ChatSettingsStore, 'current'>
@@ -281,10 +284,12 @@ export async function startPlugins(deps: PluginStartDeps): Promise<PluginSystem>
       })
       promptContext = context
       context.rebuild()
+      const projectsOf = new ConversationProjects({ get: (id) => core.conversations.get(id), resolve: (conversation) => core.memories.projectOf(conversation) })
       const store = new PluginMemory({
         store: () => plugins.memoryStore(),
-        recall: (id, conversationId, text, signal) => plugins.recallMemory(id, conversationId, text, signal),
-        remember: (id, conversationId, text, signal) => plugins.rememberMessage(id, conversationId, text, signal),
+        recall: (id, ask, signal) => plugins.recallMemory(id, ask, signal),
+        remember: (id, ask, signal) => plugins.rememberMessage(id, ask, signal),
+        project: (id) => projectsOf.of(id),
         roots: { conversation: (id) => core.conversations.get(id), squadRun: (id) => core.squads.runOf(id), ...core.taskOrigins }, limits,
         putText: (conversationId, text) => core.attachments.putText(conversationId, text),
         changed: () => plugins.refresh()

@@ -44,7 +44,7 @@ import type { ToolVerdict } from './plugin-before-tool'
 import { memoryBlock } from './added-block'
 import { memoryFixture, REMEMBERED } from './memory-fixtures'
 import { MessageAdditions } from './message-additions'
-import { PluginMemory } from './plugin-memory'
+import { PluginMemory, type PluginMemoryDeps } from './plugin-memory'
 import type { WechatRemoteService } from './wechat-remote'
 import { PluginPromptContext } from './plugin-prompt-context'
 import { PluginRateLimits } from './plugin-rate-limits'
@@ -5790,10 +5790,11 @@ describe('ConversationService', () => {
     it('puts what the memory store remembers after it, and hands the store the user\'s words alone once sent', async () => {
       const created = await service.create('claude', [])
       const { context } = contextPlugin()
-      const remember = vi.fn(async () => {})
+      let asked = 0
+      const remember = vi.fn<PluginMemoryDeps['remember']>(async () => {})
       const memory = new PluginMemory({
-        store: () => ({ id: 'acme.mem', declaration: { label: 'Mem0', remember: true } }),
-        recall: async () => ({ text: 'Prefers pnpm.' }), remember, roots: { conversation: (id) => service.get(id), squadRun: () => null, outsideTask: () => false, taskCaller: () => null }, limits: new PluginRateLimits(),
+        store: () => ({ id: 'acme.mem', declaration: { label: 'Mem0', remember: true }, readsConversations: false }),
+        recall: async () => { asked = Date.now(); await new Promise((resolve) => setTimeout(resolve, 30)); return { text: 'Prefers pnpm.' } }, remember, project: async () => null, roots: { conversation: (id) => service.get(id), squadRun: () => null, outsideTask: () => false, taskCaller: () => null }, limits: new PluginRateLimits(),
         putText: (id, text) => attachmentsAt(root).putText(id, text), changed() {}, log() {}
       })
       memory.rebuild()
@@ -5808,7 +5809,9 @@ describe('ConversationService', () => {
       const text = `fix ABC-1 please\n\n${block}\n\n${memoryBlock('Mem0', 'Prefers pnpm.')}`
       expect(item).toMatchObject({ kind: 'user', text })
       expect(item?.kind === 'user' ? item.references?.map(({ start, end }) => text.slice(start, end)) : null).toEqual([block, memoryBlock('Mem0', 'Prefers pnpm.')])
-      expect(remember.mock.calls).toEqual([['acme.mem', created.id, 'fix ABC-1 please', expect.any(AbortSignal)]])
+      expect(remember.mock.calls).toEqual([['acme.mem', { conversationId: created.id, text: 'fix ABC-1 please', at: expect.any(Number) }, expect.any(AbortSignal)]])
+      // When the user sent it, not when the store had answered and it went.
+      expect(remember.mock.calls[0]![1].at).toBeLessThanOrEqual(asked)
       expect(service.get(created.id).title).toBe('fix ABC-1 please')
     })
 
@@ -5817,8 +5820,8 @@ describe('ConversationService', () => {
       const { context, ask } = contextPlugin()
       const remember = vi.fn(async () => {})
       const memory = new PluginMemory({
-        store: () => ({ id: 'acme.mem', declaration: { label: 'Mem0', remember: true } }),
-        recall: async () => ({ text: 'Prefers pnpm.' }), remember, roots: { conversation: (id) => service.get(id), squadRun: () => null, outsideTask: () => false, taskCaller: () => null }, limits: new PluginRateLimits(),
+        store: () => ({ id: 'acme.mem', declaration: { label: 'Mem0', remember: true }, readsConversations: false }),
+        recall: async () => ({ text: 'Prefers pnpm.' }), remember, project: async () => null, roots: { conversation: (id) => service.get(id), squadRun: () => null, outsideTask: () => false, taskCaller: () => null }, limits: new PluginRateLimits(),
         putText: (id, text) => attachmentsAt(root).putText(id, text), changed() {}, log() {}
       })
       memory.rebuild()
@@ -5830,7 +5833,7 @@ describe('ConversationService', () => {
       })
       await settle()
       expect(service.chatPage(created.id).items.find((each) => each.kind === 'user')).toMatchObject({ text: `fix ABC-1 please\n\n${memoryBlock('Mem0', 'Prefers pnpm.')}` })
-      expect(remember.mock.calls).toEqual([['acme.mem', created.id, 'fix ABC-1 please', expect.any(AbortSignal)]])
+      expect(remember.mock.calls).toEqual([['acme.mem', { conversationId: created.id, text: 'fix ABC-1 please', at: expect.any(Number) }, expect.any(AbortSignal)]])
       expect(ask).not.toHaveBeenCalled()
     })
 

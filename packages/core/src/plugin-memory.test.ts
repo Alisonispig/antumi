@@ -21,10 +21,12 @@ describe('the memory store through real plugin processes', () => {
   let memory: PluginMemory
   let conversation: PluginSendTarget
   let kept: string[]
+  let asked: string[]
   const make = (limits = new PluginRateLimits()) => new PluginMemory({
     store: () => backend.plugins.memoryStore(),
-    recall: (id, conversationId, text, signal) => backend.plugins.recallMemory(id, conversationId, text, signal),
-    remember: (id, conversationId, text, signal) => backend.plugins.rememberMessage(id, conversationId, text, signal),
+    recall: (id, ask, signal) => backend.plugins.recallMemory(id, ask, signal),
+    remember: (id, ask, signal) => backend.plugins.rememberMessage(id, ask, signal),
+    project: async (id) => { asked.push(id); return '/work/app' },
     roots: { ...ROOTS, conversation: (id) => { if (id !== 'c1') throw new Error('none'); return conversation } },
     limits, putText: async (_id, text) => { kept.push(Buffer.from(text).toString()); return `/pasted/${kept.length}.txt` },
     changed: () => backend.plugins.refresh(), log() {}
@@ -38,6 +40,7 @@ describe('the memory store through real plugin processes', () => {
     memory = make()
     conversation = { ...CONVERSATION }
     kept = []
+    asked = []
   })
   afterEach(async () => { await backend.close(); await rm(root, { recursive: true, force: true }) })
 
@@ -70,6 +73,24 @@ describe('the memory store through real plugin processes', () => {
     memory.said('c1', 'y'.repeat(20_000))
     await vi.waitFor(async () => expect(await calls('acme.mem')).toHaveLength(2))
     expect((await calls('acme.mem')).map(({ method, params }) => [method, params.conversationId, String(params.text).length])).toEqual([['memoryRecall', 'c1', 16_000], ['memoryRemember', 'c1', 16_000]])
+  })
+
+  it('says when each message was sent and the project it is about, that only to a store that may know it', async () => {
+    await install('acme.mem', { scopes: ['conversations:read'], remember: true })
+    await memory.recall('c1', 'hello', undefined, undefined, 'own', 1000)
+    memory.said('c1', 'hello', undefined, undefined, 'own', 1000)
+    memory.said('c1', 'and again', undefined, undefined, 'own', 2000)
+    await vi.waitFor(async () => expect(await calls('acme.mem')).toHaveLength(3))
+    expect((await calls('acme.mem')).map(({ params }) => [params.text, params.at, params.project])).toEqual([['hello', 1000, '/work/app'], ['hello', 1000, '/work/app'], ['and again', 2000, '/work/app']])
+    await backend.plugins.uninstall('acme.mem')
+    asked = []
+    await install('b.blind')
+    const before = Date.now()
+    await memory.recall('c1', 'hello')
+    const [call] = await calls('b.blind')
+    expect(call!.params).not.toHaveProperty('project')
+    expect(call!.params.at).toBeGreaterThanOrEqual(before)
+    expect(asked).toEqual([])
   })
 
   it('passes over one whose SDK answers no recall or that still lacks a required setting', async () => {
@@ -207,8 +228,8 @@ describe('when the memory store is asked and handed messages', () => {
     const recall = vi.fn<PluginMemoryDeps['recall']>(async () => ({ text: 'Prefers pnpm.', title: '1 memory' }))
     const remember = vi.fn<PluginMemoryDeps['remember']>(async () => {})
     const log = vi.fn()
-    const store = vi.fn<PluginMemoryDeps['store']>(() => ({ id: 'acme.mem', declaration: { label: 'Mem0', remember: true } }))
-    const memory = new PluginMemory({ store, recall, remember, roots: { ...ROOTS, conversation: () => ({ ...CONVERSATION, ...fields }) }, limits: new PluginRateLimits(), putText: async () => '/p.txt', changed() {}, log, ...overrides })
+    const store = vi.fn<PluginMemoryDeps['store']>(() => ({ id: 'acme.mem', declaration: { label: 'Mem0', remember: true }, readsConversations: false }))
+    const memory = new PluginMemory({ store, recall, remember, project: async () => null, roots: { ...ROOTS, conversation: () => ({ ...CONVERSATION, ...fields }) }, limits: new PluginRateLimits(), putText: async () => '/p.txt', changed() {}, log, ...overrides })
     memory.rebuild()
     return { memory, recall, remember, store, log }
   }
@@ -233,15 +254,17 @@ describe('when the memory store is asked and handed messages', () => {
     const { memory, remember } = setup({ taskId: 't1' })
     expect(await memory.recall('c1', 'hello')).not.toBeNull()
     memory.said('c1', 'hello')
+    await settled()
     expect(remember).toHaveBeenCalledTimes(1)
   })
 
-  it('leaves out slash commands and messages without words', () => {
+  it('leaves out slash commands and messages without words', async () => {
     const { memory, recall, remember } = setup()
     for (const text of ['/review now', '', '  ']) {
       expect(memory.recall('c1', text)).toBeNull()
       memory.said('c1', text)
     }
+    await settled()
     expect(recall).not.toHaveBeenCalled()
     expect(remember).not.toHaveBeenCalled()
   })
@@ -264,8 +287,9 @@ describe('when the memory store is asked and handed messages', () => {
     const sent = withPromptAddition('fix it', mine, (await memory.recall('c1', 'fix it'))!)
     expect(memory.recall('c1', sent.text, undefined, sent.references)).toBeNull()
     memory.said('c1', sent.text, undefined, sent.references)
+    await settled()
     expect(recall).toHaveBeenCalledTimes(1)
-    expect(remember).toHaveBeenCalledWith('acme.mem', 'c1', 'fix it', expect.any(AbortSignal))
+    expect(remember).toHaveBeenCalledWith('acme.mem', { conversationId: 'c1', text: 'fix it', at: expect.any(Number) }, expect.any(AbortSignal))
   })
 
   it('hands messages over one at a time, dropping the oldest of too many', async () => {
@@ -273,10 +297,11 @@ describe('when the memory store is asked and handed messages', () => {
     const remember = vi.fn<PluginMemoryDeps['remember']>(() => new Promise((resolve) => { release.push(resolve) }))
     const { memory, log } = setup({}, { remember })
     for (let n = 0; n <= MAX_WAITING_TO_REMEMBER + 1; n++) memory.said('c1', `m${n}`)
+    await settled()
     expect(remember).toHaveBeenCalledTimes(1)
     expect(log).toHaveBeenCalledTimes(1)
     for (let n = 0; n <= MAX_WAITING_TO_REMEMBER; n++) { release[n]!(); await settled() }
-    expect(remember.mock.calls.map((call) => call[2])).toEqual(['m0', ...Array.from({ length: MAX_WAITING_TO_REMEMBER }, (_, n) => `m${n + 2}`)])
+    expect(remember.mock.calls.map((call) => call[1].text)).toEqual(['m0', ...Array.from({ length: MAX_WAITING_TO_REMEMBER }, (_, n) => `m${n + 2}`)])
   })
 
   it('does not hand one store what was said for another, nor any to one that does not take them', async () => {
@@ -285,7 +310,7 @@ describe('when the memory store is asked and handed messages', () => {
     const { memory, store } = setup({}, { remember })
     memory.said('c1', 'one')
     memory.said('c1', 'two')
-    store.mockReturnValue({ id: 'b.other', declaration: { label: 'Other' } })
+    store.mockReturnValue({ id: 'b.other', declaration: { label: 'Other' }, readsConversations: false })
     expect(memory.rebuild()).toBe(true)
     expect(memory.rebuild()).toBe(false)
     release()
@@ -295,12 +320,13 @@ describe('when the memory store is asked and handed messages', () => {
     expect(remember).toHaveBeenCalledTimes(1)
   })
 
-  it('looks at nothing while no plugin is the store', () => {
+  it('looks at nothing while no plugin is the store', async () => {
     const conversation = vi.fn()
     const { memory, recall } = setup({}, { store: () => null, roots: { ...ROOTS, conversation } })
     expect(memory.recall('c1', 'hello', 'r1')).toBeNull()
     memory.said('c1', 'hello')
     expect(conversation).not.toHaveBeenCalled()
+    await settled()
     expect(recall).not.toHaveBeenCalled()
   })
 })

@@ -33,9 +33,9 @@ export class MessageAdditions {
 
   // What the store remembers that bears on work handed to an agent. text: the instruction alone,
   // without what Antumi says around it. ref: the message's, so one sent again is not asked about twice.
-  // Asked before the agent starts, the two waits are one.
-  instructed(id: string, text: string, ref?: string, kind: Exclude<MemoryMessageKind, 'own'> = 'instruction'): Promise<PromptAddition | null> | null {
-    return this.inOrder(id, this.memory?.recall(id, text, ref, undefined, kind))
+  // Asked before the agent starts, the two waits are one. at: when it was sent, now unless given.
+  instructed(id: string, text: string, ref?: string, kind: Exclude<MemoryMessageKind, 'own'> = 'instruction', at?: number): Promise<PromptAddition | null> | null {
+    return this.inOrder(id, this.memory?.recall(id, text, ref, undefined, kind, at))
   }
 
   // Sends a message once ready, what prepare or remembered just gave for it, and holds the

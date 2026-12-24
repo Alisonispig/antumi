@@ -1,7 +1,7 @@
 import { rcompare } from 'semver'
 import { type PluginMemoryAnswer, type PluginBeforeToolAnswer, type PluginToolCall, type PluginApproval, type PluginView, type PluginViewTarget, type PluginMentionAnswer, type PluginTool, type PluginToolArgs, type PluginToolResult, type PluginMentionRequest, type PluginPromptContextAnswer, type PluginQuotaReading, type PluginCheckinClaim, type PluginCheckinInspection, type PluginCheckinReceipt, type PluginCommandArgs, type PluginCommandResult, type PluginSettingsChange, type PluginSettingsState, type InterfaceLanguage, type PluginEvent, type PluginInfo, type PluginInspection, type PluginManifest, type PluginMarket, type PluginPageFiles, type PluginRunLog, type PluginInstallSource, pluginContributions, type PluginStyleFiles, type PluginsState, type RecommendedPlugin } from '@antumi/protocol'
 import type { BrowserService } from './browser-service'
-import { PluginCalls, type PluginBeforeToolTarget, type PluginMemoryTarget, type PluginPromptContextTarget } from './plugin-calls'
+import { PluginCalls, type PluginBeforeToolTarget, type PluginMemoryAsk, type PluginMemoryTarget, type PluginPromptContextTarget } from './plugin-calls'
 import type { PluginQuotaTarget } from './plugin-quotas'
 import type { PluginCheckinTarget } from './plugin-checkins'
 import type { PluginSendGate } from './plugin-process'
@@ -25,7 +25,7 @@ import type { SourceService } from './source-service'
 
 export type { PluginLifecycle } from './plugin-registry'
 export type { DevWatch, DevWatcher } from './plugin-dev-mode'
-export type { PluginBeforeToolTarget, PluginMemoryTarget, PluginPromptContextTarget } from './plugin-calls'
+export type { PluginBeforeToolTarget, PluginMemoryAsk, PluginMemoryTarget, PluginPromptContextTarget } from './plugin-calls'
 
 // host, data and settings: the host channel, each plugin's data and its settings (features
 // plugin-host and plugin-settings). Without them calls carry no context and offer no host.
@@ -383,12 +383,12 @@ export class PluginService {
     return this.memoryChoice.store
   }
 
-  recallMemory(id: string, conversationId: string, text: string, signal: AbortSignal): Promise<PluginMemoryAnswer> {
-    return this.calls.recallMemory(id, conversationId, text, signal)
+  recallMemory(id: string, ask: PluginMemoryAsk, signal: AbortSignal): Promise<PluginMemoryAnswer> {
+    return this.calls.recallMemory(id, ask, signal)
   }
 
-  rememberMessage(id: string, conversationId: string, text: string, signal: AbortSignal): Promise<void> {
-    return this.calls.rememberMessage(id, conversationId, text, signal)
+  rememberMessage(id: string, ask: PluginMemoryAsk, signal: AbortSignal): Promise<void> {
+    return this.calls.rememberMessage(id, ask, signal)
   }
 
   quotaTargets(): PluginQuotaTarget[] {

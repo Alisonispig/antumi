@@ -64,7 +64,9 @@ export type PluginMentions = Record<string, {
 export type PluginPromptContextMessage = { conversationId: string; text: string }
 export type PluginPromptContextHandler = (message: PluginPromptContextMessage, context: PluginCallFields) => { title?: string; text: string } | null | void | Promise<{ title?: string; text: string } | null | void>
 // The external memory store (contributes.memory). conversationId: the conversation the message is in,
-// when the plugin may read it.
+// when the plugin may read it. at: when it was sent, in milliseconds since the epoch. project: the
+// user's project it is about, as the absolute path of the repository's main checkout; only with
+// conversations:read, and absent where there is none.
 export type PluginMemory = {
   // Asked before a message of the user's goes to an agent: what it remembers that may bear on it (at
   // most 4000 characters), or nothing. The user waits, for 3 seconds at most.

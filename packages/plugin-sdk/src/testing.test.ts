@@ -66,8 +66,9 @@ describe('testPlugin calls', () => {
     })
     expect(await make('conversations:read').recall({ text: 'hi', conversationId: 'c1' })).toEqual({ text: 'hi c1' })
     expect(await make().recall({ text: 'hi', conversationId: 'c1' })).toEqual({ text: 'hi undefined' })
-    await make().remember({ text: 'hi', conversationId: 'c1' })
-    expect(seen).toEqual([{ text: 'hi' }])
+    await make().remember({ text: 'hi', conversationId: 'c1', at: 1000, project: '/work/app' })
+    await make('conversations:read').remember({ text: 'hi', project: '/work/app' })
+    expect(seen).toEqual([{ text: 'hi', at: 1000 }, { text: 'hi', at: expect.any(Number), project: '/work/app' }])
   })
 
   it('looks at a check-in and claims it, in two calls that Antumi\'s own rules check', async () => {

@@ -57,7 +57,8 @@ export type TestPlugin = {
   searchMentions(source: string, query: string, conversationId?: string): Promise<PluginMentionItem[]>
   resolveMention(source: string, item: string, conversationId?: string): Promise<PluginMentionResolved>
   promptContext(message: PluginPromptContextMessage): Promise<PluginPromptContextAnswer>
-  // The memory store. The conversation reaches it only with conversations:read, as from Antumi.
+  // The memory store. The conversation and the project reach it only with conversations:read, as from
+  // Antumi; at is now unless given.
   recall(message: PluginMemoryMessage): Promise<PluginMemoryAnswer>
   remember(message: PluginMemoryMessage): Promise<void>
   // Asked whether or not the call matches the manifest, as promptContext is.
@@ -134,7 +135,7 @@ export function testPlugin(options: TestPluginOptions): TestPlugin {
   })
 
   const readsConversations = manifest.access?.antumi.some((grant) => grant.scope === 'conversations:read')
-  const said = ({ text, conversationId }: PluginMemoryMessage): PluginMemoryMessage => ({ text, ...(readsConversations ? { conversationId } : {}) })
+  const said = ({ text, conversationId, at = Date.now(), project }: PluginMemoryMessage): PluginMemoryMessage => ({ text, at, ...(readsConversations ? { conversationId, project } : {}) })
 
   return {
     calls, storage,

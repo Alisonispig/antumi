@@ -1654,7 +1654,7 @@ wechat = new WechatRemoteService(wechatStore, {
 
 // The host methods that call services made since the plugins loaded, and prompt context.
 const pluginRpc = pluginSystem.attachHost({
-  tasks: service, automatic: () => sources.automatic, squads, profiles, projects, chatSettings, conversations, sources,
+  tasks: service, automatic: () => sources.automatic, squads, memories, profiles, projects, chatSettings, conversations, sources,
   taskOrigins: {
     outsideTask: (id) => {
       const task = service.find(id)

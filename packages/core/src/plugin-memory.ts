@@ -5,7 +5,7 @@ import { EventBreaker } from './plugin-event-queue'
 import { PluginNeverRan } from './plugin-process-slots'
 import { isSlashCommand, PROMPT_CONTEXT_MS, type PromptAddition } from './plugin-prompt-context'
 import type { PluginRateLimits } from './plugin-rate-limits'
-import type { PluginMemoryTarget } from './plugin-service'
+import type { PluginMemoryAsk, PluginMemoryTarget } from './plugin-service'
 
 export const REMEMBER_MS = 15_000
 type MemoryCall = 'memoryRecall' | 'memoryRemember'
@@ -16,8 +16,10 @@ const KNOWN_SENDS = 64
 export type PluginMemoryDeps = {
   // The plugin that is the store now (PluginMemoryChoice), null when none is.
   store(): PluginMemoryTarget | null
-  recall(id: string, conversationId: string, text: string, signal: AbortSignal): Promise<PluginMemoryAnswer>
-  remember(id: string, conversationId: string, text: string, signal: AbortSignal): Promise<void>
+  recall(id: string, ask: PluginMemoryAsk, signal: AbortSignal): Promise<PluginMemoryAnswer>
+  remember(id: string, ask: PluginMemoryAsk, signal: AbortSignal): Promise<void>
+  // The user's project the conversation works in (ConversationProjects); asked only for a store that may know it.
+  project(conversationId: string): Promise<string | null>
   roots: MemoryRoots
   limits: Pick<PluginRateLimits, 'take'>
   // Keeps the text as pasted text of the conversation's (AttachmentStore.putText), returning its path.
@@ -96,7 +98,7 @@ export class PluginMemory {
   private readonly posts = new Map<string, Promise<PluginMemoryAnswer>>()
   private readonly handed = new Set<string>()
   // Held here alone: what waits is lost with a restart.
-  private waiting: Array<{ conversationId: string; text: string }> = []
+  private waiting: Array<{ ask: Omit<PluginMemoryAsk, 'project'>; project: Promise<string | null> }> = []
   private handing = false
   private readonly now: () => number
   private readonly log: (line: string) => void
@@ -133,21 +135,22 @@ export class PluginMemory {
 
   // Null at once when nothing is to be asked. Otherwise what to add after the message, never later
   // than PROMPT_CONTEXT_MS. text: what to look up by; ref and references: as
-  // PluginPromptContext.prepare takes them, but a post's ref is the post's.
-  recall(conversationId: string, text: string, ref?: string, references?: readonly ChatReference[], kind: MemoryMessageKind = 'own'): Promise<PromptAddition | null> | null {
+  // PluginPromptContext.prepare takes them, but a post's ref is the post's; at: when it was sent.
+  recall(conversationId: string, text: string, ref?: string, references?: readonly ChatReference[], kind: MemoryMessageKind = 'own', at = this.now()): Promise<PromptAddition | null> | null {
     const store = this.store
     if (!store) return null
     const key = ref === undefined ? null : `${conversationId}\n${ref}`
     const earlier = key === null ? undefined : this.recalled.get(key)
     if (earlier) return earlier
     if (this.paused(store.id) || !text.trim() || isSlashCommand(text) || references?.some(isAddedContext) || !this.applies(conversationId, kind).recall) return null
-    const pending = this.answer(store, conversationId, text.slice(0, PROMPT_CONTEXT_MESSAGE_LIMIT), kind === 'post' ? ref : undefined).then((answer) => this.addition(store, conversationId, answer))
+    const pending = this.answer(store, { conversationId, text: text.slice(0, PROMPT_CONTEXT_MESSAGE_LIMIT), at }, kind === 'post' ? ref : undefined).then((answer) => this.addition(store, conversationId, answer))
     if (key !== null) keep(this.recalled, key, pending)
     return pending
   }
 
   // A message of the user's own that was sent, to keep: handed over behind the send, one at a time.
-  said(conversationId: string, text: string, ref?: string, references?: readonly ChatReference[], kind: MemoryMessageKind = 'own'): void {
+  // at: when the user sent it, before what was asked for it and the messages ahead of it took their time.
+  said(conversationId: string, text: string, ref?: string, references?: readonly ChatReference[], kind: MemoryMessageKind = 'own', at = this.now()): void {
     const store = this.store
     if (!store?.declaration.remember || this.paused(store.id)) return
     const own = references?.some(isAddedContext) ? withoutAddedContext(text, references).text : text
@@ -158,7 +161,8 @@ export class PluginMemory {
       this.handed.add(key)
       if (this.handed.size > KNOWN_SENDS) this.handed.delete(this.handed.keys().next().value!)
     }
-    this.waiting.push({ conversationId, text: own.slice(0, PROMPT_CONTEXT_MESSAGE_LIMIT) })
+    // The project it was said in, though the conversation may move or go before its turn comes.
+    this.waiting.push({ ask: { conversationId, text: own.slice(0, PROMPT_CONTEXT_MESSAGE_LIMIT), at }, project: this.projectFor(store, conversationId) })
     if (this.waiting.length > MAX_WAITING_TO_REMEMBER) {
       this.waiting.shift()
       this.log(`plugin ${store.id}: too many messages wait to be remembered, the oldest was dropped`)
@@ -182,16 +186,20 @@ export class PluginMemory {
       for (let next = this.waiting.shift(); next; next = this.waiting.shift()) {
         const store = this.store
         if (!store || this.paused(store.id)) { this.waiting = []; return }
-        const { conversationId, text } = next
-        await this.call(store.id, 'memoryRemember', REMEMBER_MS, (signal) => this.deps.remember(store.id, conversationId, text, signal))
+        const { ask, project } = next
+        await this.call(store.id, 'memoryRemember', REMEMBER_MS, async (signal) => this.deps.remember(store.id, withProject(ask, await project), signal))
       }
     } finally { this.handing = false }
   }
 
-  private answer({ id }: PluginMemoryTarget, conversationId: string, text: string, post?: string): Promise<PluginMemoryAnswer> {
+  private projectFor(store: PluginMemoryTarget, conversationId: string): Promise<string | null> {
+    return store.readsConversations ? this.deps.project(conversationId).catch(() => null) : Promise.resolve(null)
+  }
+
+  private answer(store: PluginMemoryTarget, ask: Omit<PluginMemoryAsk, 'project'>, post?: string): Promise<PluginMemoryAnswer> {
     const earlier = post === undefined ? undefined : this.posts.get(post)
     if (earlier) return earlier
-    const asked = this.call(id, 'memoryRecall', PROMPT_CONTEXT_MS, (signal) => this.deps.recall(id, conversationId, text, signal))
+    const asked = this.call(store.id, 'memoryRecall', PROMPT_CONTEXT_MS, async (signal) => this.deps.recall(store.id, withProject(ask, await this.projectFor(store, ask.conversationId)), signal))
     if (post !== undefined) keep(this.posts, post, asked)
     return asked
   }
@@ -238,6 +246,8 @@ export class PluginMemory {
     } finally { clearTimeout(timer) }
   }
 }
+
+const withProject = (ask: Omit<PluginMemoryAsk, 'project'>, project: string | null): PluginMemoryAsk => project ? { ...ask, project } : ask
 
 function keep<T>(known: Map<string, T>, key: string, value: T): void {
   known.set(key, value)

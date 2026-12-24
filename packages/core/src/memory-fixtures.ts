@@ -11,12 +11,12 @@ export function memoryFixture(roots: Pick<MemoryRoots, 'conversation'> & Partial
   const recall = vi.fn<PluginMemoryDeps['recall']>(async () => ({ text: 'Prefers pnpm.' }))
   const remember = vi.fn<PluginMemoryDeps['remember']>(async () => {})
   const memory = new PluginMemory({
-    store: () => ({ id: 'acme.mem', declaration: { label: 'Mem0', remember: true } }), recall, remember,
+    store: () => ({ id: 'acme.mem', declaration: { label: 'Mem0', remember: true }, readsConversations: true }), recall, remember, project: async () => null,
     roots: { squadRun: () => null, outsideTask: () => false, taskCaller: () => null, ...roots },
     limits: new PluginRateLimits(), putText: async () => '/pasted/memory.txt', changed() {}, log() {}
   })
   memory.rebuild()
-  return { memory, additions: new MessageAdditions(undefined, memory), recall, remember, asked: () => recall.mock.calls.map((call) => call[2]) }
+  return { memory, additions: new MessageAdditions(undefined, memory), recall, remember, asked: () => recall.mock.calls.map((call) => call[1].text) }
 }
 
 // What the references marked as memory cover in each of the user's messages.
