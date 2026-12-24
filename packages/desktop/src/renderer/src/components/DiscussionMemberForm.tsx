@@ -1,6 +1,6 @@
 import { t, tr } from '../i18n'
 import { useCallback, useState } from 'react'
-import { checkAddDiscussionMember, MAX_DISCUSSION_MEMBERS, type AgentKind, type AgentProfile, type ChatPermissionMode, type Discussion } from '@antumi/protocol'
+import { checkAddDiscussionMember, MAX_DISCUSSION_MEMBER_NAME, MAX_DISCUSSION_MEMBERS, type AgentKind, type AgentProfile, type ChatPermissionMode, type Discussion } from '@antumi/protocol'
 import { agentDefaultModelChoice, resolveEffectiveModelChoice, resolveModel, useAgentCatalog } from '../agent-models'
 import { discussionModeBlocked } from '../discussion-member-mode'
 import { addDiscussionMember, defaultMemberName, freeMemberName } from '../discussions'
@@ -102,7 +102,7 @@ export function MemberForm({ discussion, onDone }: { discussion: Discussion; onD
       </div>
       <label className="discussion-member-form-field">
         <span>{t('DiscussionDraft.nameForMentions')}</span>
-        <input className="input" value={shownName} maxLength={60} disabled={busy} readOnly={Boolean(profile)} title={profile ? t('DiscussionDraft.nameFromAgent') : undefined} onChange={(event) => setName(event.target.value)} />
+        <input className="input" value={shownName} maxLength={MAX_DISCUSSION_MEMBER_NAME} disabled={busy} readOnly={Boolean(profile)} title={profile ? t('DiscussionDraft.nameFromAgent') : undefined} onChange={(event) => setName(event.target.value)} />
       </label>
       <label className="discussion-member-form-field">
         <span>{t('DiscussionDraft.positionOrPerspective')}</span>
