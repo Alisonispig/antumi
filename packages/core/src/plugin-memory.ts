@@ -117,7 +117,7 @@ export class PluginMemory {
     this.store = this.deps.store()
     const moved = this.store?.id !== before
     // What was said for one store is not handed to another.
-    if (moved || !this.store?.declaration.remember) this.waiting = []
+    if (moved || !this.store?.declaration.remember) this.drop(before ?? null, 'the memory store changed')
     return moved
   }
 
@@ -183,12 +183,18 @@ export class PluginMemory {
     try { return memoryApplies(this.deps.roots.conversation(conversationId), kind, this.deps.roots) } catch { return { recall: false, remember: false } }
   }
 
+  // Never silently: a message that was to be kept and is not must be found in the log.
+  private drop(id: string | null, why: string): void {
+    if (this.waiting.length > 0) this.log(`${id ? `plugin ${id}` : 'memory store'}: ${this.waiting.length} message(s) waiting to be remembered were dropped: ${why}`)
+    this.waiting = []
+  }
+
   private async handOver(): Promise<void> {
     this.handing = true
     try {
       for (let next = this.waiting.shift(); next; next = this.waiting.shift()) {
         const store = this.store
-        if (!store || this.paused(store.id)) { this.waiting = []; return }
+        if (!store || this.paused(store.id)) { this.waiting.unshift(next); this.drop(store?.id ?? null, store ? 'it is paused' : 'no plugin is the memory store'); return }
         const { ask, project } = next
         await this.call(store.id, 'memoryRemember', REMEMBER_MS, async (signal) => this.deps.remember(store.id, withProject(ask, await project), signal))
       }
@@ -242,7 +248,7 @@ export class PluginMemory {
       this.log(`plugin ${id} failed ${bucket}: ${message}`)
       if (!(error instanceof PluginNeverRan) && breaker.failure(message, this.now())) {
         this.log(`plugin ${id}: memory paused after repeated failures`)
-        this.waiting = []
+        this.drop(id, 'it is paused')
         this.deps.changed()
       }
       return null

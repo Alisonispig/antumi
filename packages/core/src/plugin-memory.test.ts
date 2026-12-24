@@ -21,6 +21,7 @@ describe('the memory store through real plugin processes', () => {
   let memory: PluginMemory
   let conversation: PluginSendTarget
   let kept: string[]
+  let logged: string[]
   let asked: string[]
   const make = (limits = new PluginRateLimits()) => new PluginMemory({
     store: () => backend.plugins.memoryStore(),
@@ -29,7 +30,7 @@ describe('the memory store through real plugin processes', () => {
     project: async (id) => { asked.push(id); return '/work/app' },
     roots: { ...ROOTS, conversation: (id) => { if (id !== 'c1') throw new Error('none'); return conversation } },
     limits, putText: async (_id, text) => { kept.push(Buffer.from(text).toString()); return `/pasted/${kept.length}.txt` },
-    changed: () => backend.plugins.refresh(), log() {}
+    changed: () => backend.plugins.refresh(), log: (line) => { logged.push(line) }
   })
   beforeEach(async () => {
     root = await mkdtemp(path.join(os.tmpdir(), 'antumi-plugin-memory-'))
@@ -40,6 +41,7 @@ describe('the memory store through real plugin processes', () => {
     memory = make()
     conversation = { ...CONVERSATION }
     kept = []
+    logged = []
     asked = []
   })
   afterEach(async () => { await backend.close(); await rm(root, { recursive: true, force: true }) })
@@ -138,6 +140,13 @@ describe('the memory store through real plugin processes', () => {
     }
     await vi.waitFor(() => expect(backend.plugins.list()[0]!.memoryPaused).toMatchObject({ error: expect.stringContaining('store full') }))
     expect(memory.recall('c1', 'again')).toBeNull()
+  }, 15_000)
+
+  it('says in the log what it drops when the store goes while messages wait to be kept', async () => {
+    await install('acme.mem', { behavior: { replyDelay: 400 }, remember: true })
+    for (const text of ['first words', 'second words', 'third words']) memory.said('c1', text)
+    await backend.plugins.setEnabled('acme.mem', false)
+    expect(logged.filter((line) => line.includes('waiting to be remembered were dropped'))).toEqual([expect.stringContaining('plugin acme.mem: 2 message(s)')])
   }, 15_000)
 
   it('is asked again once its settings are saved', async () => {
