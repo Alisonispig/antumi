@@ -339,13 +339,11 @@ export const PluginInfo = z.object({
   // says of events; plugins.resumePromptContext asks it again.
   promptContextPaused: z.object({ error: z.string().max(500), at: z.number() }).optional(),
   // That it is an external memory store (feature plugin-memory), read as loosely as promptContext;
-  // that it failed too often, until plugins.resumeMemory; and, where it could be the store but is not
-  // asked, the id of the plugin that is it (heldBy), or that several could be and the user has yet to
-  // say which (unchosen). plugins.useMemoryStore makes it the store.
+  // that it failed too often, until plugins.resumeMemory; and, while it is off,
+  // the memory store that is on, which turning this one on turns off.
   memory: PluginMemoryDeclaration.optional().catch(undefined),
   memoryPaused: z.object({ error: z.string().max(500), at: z.number() }).optional(),
-  memoryHeldBy: PluginId.optional(),
-  memoryUnchosen: z.literal(true).optional(),
+  memoryTurnsOff: PluginId.optional(),
   // What it is asked about before an agent acts (feature plugin-before-tool), read as loosely as
   // promptContext; and that it failed too often, until plugins.resumeBeforeTool.
   beforeTool: z.object({
@@ -365,6 +363,9 @@ export const PluginInfo = z.object({
   })).optional()
 })
 export type PluginInfo = z.infer<typeof PluginInfo>
+// plugins.setEnabled: the plugin, and the other memory store turned off for it, only one ever being on.
+export const PluginSwitched = PluginInfo.extend({ turnedOff: PluginId.optional() })
+export type PluginSwitched = z.infer<typeof PluginSwitched>
 // A package as plugins.inspect reads it before anything is installed, so the user sees what it asks for.
 export const PluginInspection = z.object({
   id: PluginId, version: PluginVersion,

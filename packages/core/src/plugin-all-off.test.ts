@@ -35,7 +35,7 @@ describe('turning every plugin off', () => {
     await first.plugins.setEnabled('demo.quiet', false)
     expect(first.plugins.eventTargets()).toHaveLength(1)
     expect(first.plugins.promptContextTargets()).toHaveLength(1)
-    expect(first.plugins.memoryTargets()).toHaveLength(1)
+    expect(first.plugins.memoryStore()).not.toBeNull()
     expect(first.plugins.beforeToolTargets()).toHaveLength(1)
 
     expect(await first.plugins.setAllOff(true)).toEqual({ allOff: true })
@@ -50,7 +50,7 @@ describe('turning every plugin off', () => {
     expect(sources.list()).toEqual([])
     expect(plugins.eventTargets()).toEqual([])
     expect(plugins.promptContextTargets()).toEqual([])
-    expect(plugins.memoryTargets()).toEqual([])
+    expect(plugins.memoryStore()).toBeNull()
     expect(plugins.beforeToolTargets()).toEqual([])
     const refused = { reason: 'plugins-all-off' }
     await expect(plugins.setEnabled('demo.quiet', true)).rejects.toMatchObject(refused)

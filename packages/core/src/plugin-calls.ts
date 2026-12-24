@@ -233,21 +233,15 @@ export class PluginCalls {
     return this.backendCall(id, (runtime, context, host) => runtime.call('context', { conversationId, text, context }, signal, undefined, undefined, host))
   }
 
-  // The enabled plugins that can be the memory store, told apart as promptContextTargets does, less
-  // one that still lacks a setting it requires (its service's key, say). Which one is: PluginMemoryChoice.
-  memoryTargets(): PluginMemoryTarget[] {
-    return this.registry.plugins.flatMap(({ manifest }): PluginMemoryTarget[] => {
-      const { memory: declaration, settings = [] } = manifest.contributes
-      const process = declaration && this.enabledManifest(manifest.id) ? this.registry.process(manifest.id) : undefined
-      if (!declaration || !process || this.answersNoRecall(manifest.id) || this.settings?.missing(manifest.id, settings)) return []
-      return [{ id: manifest.id, declaration, readsConversations: manifest.access?.antumi.some((grant) => grant.scope === 'conversations:read') ?? false }]
-    })
-  }
-
-  // Its SDK said so; one not started yet might.
-  answersNoRecall(id: string): boolean {
-    const announced = this.registry.process(id)?.announced
-    return announced !== undefined && !announced.includes('memoryRecall')
+  // The memory store: the one plugin declaring memory that is on (PluginRegistry sees to there being no
+  // second), told apart as promptContextTargets does. Null while it lacks a setting it requires (its
+  // service's key, say); none is looked for in its place.
+  memoryStore(): PluginMemoryTarget | null {
+    const manifest = this.registry.plugins.find((record) => this.registry.isOn(record) && record.manifest.contributes.memory)?.manifest
+    const declaration = manifest?.contributes.memory
+    const process = manifest && this.registry.process(manifest.id)
+    if (!declaration || !process || (process.announced && !process.announced.includes('memoryRecall')) || this.settings?.missing(manifest.id, manifest.contributes.settings ?? [])) return null
+    return { id: manifest.id, declaration, readsConversations: manifest.access?.antumi.some((grant) => grant.scope === 'conversations:read') ?? false }
   }
 
   // A message the store is asked about; PluginMemory bounds it with signal.

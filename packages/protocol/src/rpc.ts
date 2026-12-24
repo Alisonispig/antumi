@@ -20,7 +20,7 @@ import { gitParams, GitProject, GitTarget, GitBranch, GitStatus, GitHistory, Git
 import { AgentKind, isAgentKind, MAX_DETAILS_LENGTH, MAX_TASK_REPOS, RepoStartOptions, Task, TaskStatus } from './task'
 import { ATTACHMENT_CHUNK_BYTES, AttachmentId, AttachmentInfo, Base64Chunk, ImageRef, MAX_ATTACHMENT_BYTES, MAX_CHAT_IMAGES, MAX_TASK_IMAGES } from './attachments'
 import { LoginNotice, LoginPrompt, SourceDescriptor, SourceId, SourceInbox, SourceIssuePreview, SourceProblem } from './source'
-import { PluginApproval, PluginId, PluginInfo, PluginInspection, PluginInstallSource, PluginPageFiles, PluginPageId, PluginPageMethod, PluginVersion, RecommendedPlugin } from './plugin'
+import { PluginApproval, PluginId, PluginInfo, PluginSwitched, PluginInspection, PluginInstallSource, PluginPageFiles, PluginPageId, PluginPageMethod, PluginVersion, RecommendedPlugin } from './plugin'
 import { PluginSettingsChange, PluginSettingsState } from './plugin-settings'
 import { PluginCommandArgs, PluginCommandId, PluginCommandResult } from './plugin-commands'
 import { PluginNotification } from './plugin-host-records'
@@ -223,7 +223,7 @@ const UsageParams = z.object({ windowKinds: z.array(z.string()).optional() })
 // plugin-mentions: a plugin offers sources of `@` references (PluginInfo.mentions, plugins.mention); a picked item is attached as pasted text with ChatReferenceTarget pasted.origin.
 // plugin-styles: a plugin ships Markdown themes and palettes as data (PluginInfo.contributions, plugins.styleFiles).
 // plugin-prompt-context: a plugin adds context to a matching message a person sends (PluginInfo.promptContext / promptContextPaused, plugins.resumePromptContext), attached after their text as pasted text with origin context.
-// plugin-memory: one plugin is the external memory store (PluginInfo.memory / memoryPaused / memoryHeldBy / memoryUnchosen, plugins.resumeMemory, plugins.useMemoryStore): what it remembers is attached after a person's message as added context is, with origin memory.
+// plugin-memory: one plugin is the external memory store (PluginInfo.memory / memoryPaused / memoryTurnsOff, plugins.resumeMemory; plugins.setEnabled says which other it turned off): what it remembers is attached after a person's message as added context is, with origin memory.
 // plugin-before-tool: a plugin is asked before an agent acts, to refuse it or leave a note (PluginInfo.beforeTool / beforeToolPaused, plugins.resumeBeforeTool, an approval's refusedBy and notes).
 // plugin-tools: a plugin's backend gives agents tools (PluginInfo.tools), one record among the MCP servers per plugin (isPluginToolsServer) and one server for them all in an agent (pluginTools.list / call).
 // plugin-quotas: a plugin reads plan windows and balances (PluginInfo.quotas), as a client reading PLUGIN_QUOTAS_READ shows them (plugins.quotas, plugins.quotasChanged).
@@ -471,7 +471,7 @@ export const rpcMethods = {
   // The latest stable release's ZIP packages, so a project address can be installed without naming a file.
   'plugins.githubPackages': { params: z.object({ repository: PluginInstallSource.options[1].shape.repository }), result: z.object({ tag: z.string().min(1).max(128), packages: z.array(z.string().min(1).max(200)).min(1).max(50) }) },
   'plugins.update': { params: z.object({ id: PluginId, acceptAccess: z.boolean().optional(), approval: PluginApproval.optional() }), result: PluginInfo },
-  'plugins.setEnabled': { params: z.object({ id: PluginId, enabled: z.boolean() }), result: PluginInfo },
+  'plugins.setEnabled': { params: z.object({ id: PluginId, enabled: z.boolean() }), result: PluginSwitched },
   // Only with the developer switch on (ChatSettings.pluginDeveloperMode); path is on core's machine.
   'plugins.installDev': { params: z.object({ path: z.string().min(1).max(4096) }), result: PluginInfo },
   'plugins.inspectDev': { params: z.object({ path: z.string().min(1).max(4096) }), result: PluginInspection },
@@ -481,10 +481,7 @@ export const rpcMethods = {
   'plugins.resumePromptContext': { params: z.object({ id: PluginId }), result: PluginInfo },
   // The same for a memory store paused after failures (PluginInfo.memoryPaused).
   'plugins.resumeMemory': { params: z.object({ id: PluginId }), result: PluginInfo },
-  // Makes the plugin the memory store in place of the one in use (PluginInfo.memoryHeldBy, memoryUnchosen);
-  // refused for one that cannot be it as it stands.
-  'plugins.useMemoryStore': { params: z.object({ id: PluginId }), result: PluginInfo },
-  // The same as resumeMemory for one no longer asked before agents act (PluginInfo.beforeToolPaused).
+  // The same for one no longer asked before agents act (PluginInfo.beforeToolPaused).
   'plugins.resumeBeforeTool': { params: z.object({ id: PluginId }), result: PluginInfo },
   'plugins.reloadDev': { params: z.object({ id: PluginId }), result: PluginInfo },
   // What a version kept on disk asks for, so switching to it can list what it adds; nothing is run.

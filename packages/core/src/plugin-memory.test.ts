@@ -93,9 +93,11 @@ describe('the memory store through real plugin processes', () => {
     expect(asked).toEqual([])
   })
 
-  it('passes over one whose SDK answers no recall or that still lacks a required setting', async () => {
+  it('asks nothing of one whose SDK answers no recall or that still lacks a required setting', async () => {
     await install('a.old', { behavior: { features: ['view'] } })
     await install('b.unset', { settings: [{ key: 'url', type: 'text', label: 'URL', required: true }] })
+    expect(memory.recall('c1', 'hello')).toBeNull()
+    await backend.plugins.setEnabled('b.unset', true)
     expect(memory.recall('c1', 'hello')).toBeNull()
     await backend.plugins.saveSettings('b.unset', { url: 'https://mem.test' })
     expect(memory.recall('c1', 'hello')).not.toBeNull()

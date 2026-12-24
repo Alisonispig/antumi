@@ -237,8 +237,7 @@ it('takes a memory store, which needs an entry and both conversation scopes', ()
   expect(problems({ entry: undefined })).toEqual([expect.stringContaining('need an entry')])
   expect(problems({ contributes: { memory: { label: 'x'.repeat(65) } } })).not.toEqual([])
   const base = { id: 'demo.plugin', version: '1.0.0', enabled: true, sources: [], versions: ['1.0.0'], origin: { kind: 'bundled' }, problem: null }
-  expect(PluginInfo.parse({ ...base, memory, memoryHeldBy: 'a.other', memoryPaused: { error: 'broke', at: 1 } })).toMatchObject({ memory, memoryHeldBy: 'a.other', memoryPaused: { error: 'broke', at: 1 } })
-  expect(PluginInfo.parse({ ...base, memory, memoryUnchosen: true })).toMatchObject({ memoryUnchosen: true })
+  expect(PluginInfo.parse({ ...base, memory, memoryTurnsOff: 'a.other', memoryPaused: { error: 'broke', at: 1 } })).toMatchObject({ memory, memoryTurnsOff: 'a.other', memoryPaused: { error: 'broke', at: 1 } })
   // One a newer core writes differently costs the field, not the listing.
   expect(PluginInfo.parse({ ...base, memory: { label: 1 } }).memory).toBeUndefined()
 })

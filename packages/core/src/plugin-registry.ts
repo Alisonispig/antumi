@@ -85,8 +85,6 @@ export class PluginRegistry {
   private readonly slots = new PluginProcessSlots()
   readonly runs = new PluginRuns()
   private lastLanguage?: InterfaceLanguage
-  // Beside the registry rather than in it: it may change while a change to that is being saved.
-  private memoryChoice?: string
   private pending: Promise<unknown> = Promise.resolve()
   private isClosing = false
 
@@ -96,7 +94,6 @@ export class PluginRegistry {
   get unread(): readonly unknown[] { return this.unreadRecords }
   get unreadable(): PluginsState['unreadable'] { return this.unreadableFile }
   get locale(): InterfaceLanguage | undefined { return this.lastLanguage }
-  get memoryStore(): string | undefined { return this.memoryChoice }
   get allOff(): boolean { return this.registry.allOff ?? false }
   get closing(): boolean { return this.isClosing }
 
@@ -124,6 +121,11 @@ export class PluginRegistry {
     if (!record.enabled) throw new Error('插件已停用')
     this.requireOn()
     return record
+  }
+
+  // The plugin declaring memory whose own switch is on: at most one's is, being the user's choice of store.
+  memoryOn(): Installed | undefined {
+    return this.registry.plugins.find((record) => record.enabled && record.manifest.contributes.memory)
   }
 
   record(id: string): Installed {
@@ -154,7 +156,7 @@ export class PluginRegistry {
     const stored = registry.plugins.map((record) => record.dev ? { dev: true, manifest: record.manifest, enabled: record.enabled, origin: record.origin } : record)
     // locale, which an older core reads, is the language's Chinese or English.
     const language = this.lastLanguage ? { locale: resolveUiLocale('system', [this.lastLanguage]), language: this.lastLanguage } : {}
-    await writePrivateJson(this.pointer, { ...registry, ...language, memoryStore: this.memoryChoice, plugins: [...stored, ...this.unreadRecords] })
+    await writePrivateJson(this.pointer, { ...registry, ...language, plugins: [...stored, ...this.unreadRecords] })
   }
 
   // The saved records, into registry. What cannot be read as a whole must not stop core: it starts
@@ -176,7 +178,6 @@ export class PluginRegistry {
       }
       if (this.unreadRecords.length > 0) console.error(`[plugins] ${this.unreadRecords.length} saved plugin record(s) could not be read and are left as they are`)
       this.lastLanguage = saved.language ?? saved.locale
-      this.memoryChoice = saved.memoryStore
       this.registry = { ...saved, plugins }
     } catch (error) {
       const cause = z.object({ version: z.number().min(2) }).safeParse(raw).success ? 'newer' : 'broken'
@@ -197,6 +198,7 @@ export class PluginRegistry {
   private async loadAll(): Promise<void> {
     this.problems.clear()
     const marked = new Set<string>()
+    await this.keepOneMemory()
     for (const record of [...this.registry.plugins]) {
       try {
         const directory = this.directoryOf(record)
@@ -210,6 +212,13 @@ export class PluginRegistry {
           // The files are the author's and may have changed since: what they say now is what runs.
           const candidate = await this.prepare(directory)
           if (candidate.manifest.id !== record.manifest.id) throw new Error(`目录里的插件 ID 变成了 ${candidate.manifest.id}，与已注册的 ${record.manifest.id} 不一致`)
+          // Its author may have made it a memory store since, beside another that is on.
+          if (candidate.manifest.contributes.memory && this.registry.plugins.some((entry) => entry !== record && entry.enabled && entry.manifest.contributes.memory)) {
+            const off = { ...record, manifest: candidate.manifest, enabled: false }
+            this.registry = { ...this.registry, plugins: this.registry.plugins.map((entry) => entry === record ? off : entry) }
+            this.keepIcon(record.manifest.id, candidate.icon)
+            continue
+          }
           const adopted = { ...record, manifest: candidate.manifest }
           this.registry = { ...this.registry, plugins: this.registry.plugins.map((entry) => entry === record ? adopted : entry), owners: withOwners(this.registry.owners, adopted) }
           this.loaded.set(record.manifest.id, candidate)
@@ -229,6 +238,17 @@ export class PluginRegistry {
       // A failed write costs only a handshake at the next start.
       await this.save(next).then(() => { this.registry = next }, (error: unknown) => console.error(`[plugins] could not record handshakes: ${message(error)}`))
     }
+  }
+
+  // Two plugins declaring memory found on (a file edited by hand): the first by id stays on.
+  private async keepOneMemory(): Promise<void> {
+    const on = this.registry.plugins.filter((record) => record.enabled && record.manifest.contributes.memory).map((record) => record.manifest.id).sort()
+    if (on.length < 2) return
+    const off = new Set(on.slice(1))
+    this.registry = { ...this.registry, plugins: this.registry.plugins.map((record) => off.has(record.manifest.id) ? { ...record, enabled: false } : record) }
+    console.error(`[plugins] only one memory store may be on: ${on[0]} stays on, turned off ${[...off].join(', ')}`)
+    // In force either way; unsaved, it is found and said again at the next start.
+    await this.save(this.registry).catch((error: unknown) => console.error(`[plugins] could not record it: ${message(error)}`))
   }
 
   // The switch over all of them, kept with the records; each one's own is left as it is. On (off):
@@ -287,12 +307,6 @@ export class PluginRegistry {
     void this.save(this.registry).catch((error: unknown) => console.error(`[plugins] could not record the interface language: ${message(error)}`))
   }
 
-  // In force at once, and saved after whatever change is under way.
-  keepMemoryStore(id: string | undefined): Promise<void> {
-    this.memoryChoice = id
-    return this.serialize(() => this.save(this.registry))
-  }
-
   // deferred: build the providers without starting the plugin (see deferredProviders).
   async prepare(directory: string, deferred = false, expected?: PluginManifest): Promise<Loaded> {
     this.requireOn()
@@ -332,13 +346,22 @@ export class PluginRegistry {
 
   // candidate: what runs now, none while it is off; checked: the version whose settings are held to
   // the saved ones, which is the candidate unless one prepared while off is given.
-  async activate(record: Installed, candidate?: Loaded, checked: Loaded | undefined = candidate): Promise<void> {
+  // Of the plugins declaring memory only one is ever on. switchedOn: the user turned this one on, which
+  // turns the other off in the same step; its id is returned. Coming in any other way (installed, or
+  // updated into declaring memory) beside one that is on, it comes in off.
+  async activate(record: Installed, candidate?: Loaded, checked: Loaded | undefined = candidate, switchedOn = false): Promise<string | undefined> {
     const { settings, lifecycle, promptContext, memory, beforeTool, hooks } = this.options
     const id = record.manifest.id
     const before = this.find(id)
     if (before?.manifest.version !== record.manifest.version) record = { ...record, update: undefined }
     if (checked?.handshaken) record = { ...record, handshakeVersion: record.manifest.version }
-    const ids = record.manifest.contributes.sources.map((source) => source.id)
+    const on = record.manifest.contributes.memory && record.enabled ? this.registry.plugins.find((entry) => entry.manifest.id !== id && entry.enabled && entry.manifest.contributes.memory) : undefined
+    const other = switchedOn ? on : undefined
+    if (on && !other) {
+      record = { ...record, enabled: false }
+      candidate = undefined
+    }
+    const ids = [record, ...(other ? [other] : [])].flatMap((each) => each.manifest.contributes.sources.map((source) => source.id))
     await this.options.sources.pause(ids)
     try {
       // A dev plugin's settings change as it is written: saved ones are not held to the old shape.
@@ -347,7 +370,7 @@ export class PluginRegistry {
         ...this.registry,
         // An update or a switch keeps the plugin where it was; only a new one goes last.
         plugins: this.registry.plugins.some((entry) => entry.manifest.id === id)
-          ? this.registry.plugins.map((entry) => entry.manifest.id === id ? record : entry)
+          ? this.registry.plugins.map((entry) => entry.manifest.id === id ? record : entry === other ? { ...entry, enabled: false } : entry)
           : [...this.registry.plugins, record],
         owners: withOwners(this.registry.owners, record)
       }
@@ -358,6 +381,7 @@ export class PluginRegistry {
       this.loaded.get(id)?.process?.stop()
       if (candidate) this.loaded.set(id, candidate)
       else this.loaded.delete(id)
+      if (other) await this.turnedOff(other.manifest.id)
       // checked was read from record's manifest; without it (turned off) the manifest is unchanged.
       if (checked) this.keepIcon(id, checked.icon)
       this.problems.delete(id)
@@ -376,6 +400,20 @@ export class PluginRegistry {
         else if (!record.dev && before.manifest.version !== record.manifest.version) lifecycle?.updated(id, before.manifest.version)
       } catch (error) { console.error(`[plugins] telling ${id} it was installed or updated failed: ${message(error)}`) }
     }
+    return other?.manifest.id
+  }
+
+  // What activate does for one turned off, for one that goes off with another's change.
+  private async turnedOff(id: string): Promise<void> {
+    const { lifecycle, promptContext, memory, beforeTool, hooks } = this.options
+    this.loaded.get(id)?.process?.stop()
+    this.loaded.delete(id)
+    this.problems.delete(id)
+    lifecycle?.reset(id)
+    promptContext?.reset(id)
+    memory?.reset(id)
+    beforeTool?.reset(id)
+    await hooks.withdraw(id, false)
   }
 
   // A dev plugin that no longer loads keeps its record and says why: it stops serving, and its

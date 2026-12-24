@@ -17,7 +17,7 @@ export const MAX_WAITING_TO_REMEMBER = 20
 const KNOWN_SENDS = 64
 
 export type PluginMemoryDeps = {
-  // The plugin that is the store now (PluginMemoryChoice), null when none is.
+  // The plugin that is the store now, null when none is.
   store(): PluginMemoryTarget | null
   recall(id: string, ask: PluginMemoryAsk, signal: AbortSignal): Promise<PluginMemoryAnswer>
   remember(id: string, ask: PluginMemoryAsk, signal: AbortSignal): Promise<void>

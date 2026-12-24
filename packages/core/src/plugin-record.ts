@@ -18,8 +18,7 @@ export const DevStored = z.object({ dev: z.literal(true), manifest: PluginManife
 // language: the interface language a client last used (see PluginRegistry.rememberLocale); locale:
 // its Chinese or English, all a core before language reads. Either being one this version does not
 // know costs only that, not the whole file.
-// memoryStore: the plugin that is the memory store (PluginMemoryChoice).
-export const Registry = z.object({ version: z.literal(1), plugins: z.array(Installed), owners: z.record(z.string(), z.string()), allOff: z.boolean().optional(), locale: UiLocale.optional().catch(undefined), language: InterfaceLanguage.optional().catch(undefined), memoryStore: z.string().optional().catch(undefined) })
+export const Registry = z.object({ version: z.literal(1), plugins: z.array(Installed), owners: z.record(z.string(), z.string()), allOff: z.boolean().optional(), locale: UiLocale.optional().catch(undefined), language: InterfaceLanguage.optional().catch(undefined) })
 export type Registry = Omit<z.infer<typeof Registry>, 'plugins'> & { plugins: Installed[] }
 // process is absent for a package of data alone; handshaken, when preparing it called the plugin.
 // icon: the logo the manifest's icon file names, read with it.

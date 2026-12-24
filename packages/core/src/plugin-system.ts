@@ -175,8 +175,8 @@ export async function startPlugins(deps: PluginStartDeps): Promise<PluginSystem>
         learned: () => {
           events?.rebuild()
           promptContext?.rebuild()
-          // One that turned out to answer no recall is the store no longer, which the listing says.
-          if (memory?.rebuild()) plugins.refresh()
+          // One that turned out to answer no recall is the store no longer.
+          memory?.rebuild()
           beforeTool?.rebuild()
           quotas?.sync()
           checkins?.sync()

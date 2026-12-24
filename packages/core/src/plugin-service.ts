@@ -1,11 +1,10 @@
 import { rcompare } from 'semver'
-import { type PluginMemoryAnswer, type PluginBeforeToolAnswer, type PluginToolCall, type PluginApproval, type PluginView, type PluginViewTarget, type PluginMentionAnswer, type PluginTool, type PluginToolArgs, type PluginToolResult, type PluginMentionRequest, type PluginPromptContextAnswer, type PluginQuotaReading, type PluginCheckinClaim, type PluginCheckinInspection, type PluginCheckinReceipt, type PluginCommandArgs, type PluginCommandResult, type PluginSettingsChange, type PluginSettingsState, type InterfaceLanguage, type PluginEvent, type PluginInfo, type PluginInspection, type PluginManifest, type PluginMarket, type PluginPageFiles, type PluginRunLog, type PluginInstallSource, pluginContributions, type PluginStyleFiles, type PluginsState, type RecommendedPlugin } from '@antumi/protocol'
+import { type PluginMemoryAnswer, type PluginBeforeToolAnswer, type PluginToolCall, type PluginApproval, type PluginView, type PluginViewTarget, type PluginMentionAnswer, type PluginTool, type PluginToolArgs, type PluginToolResult, type PluginMentionRequest, type PluginPromptContextAnswer, type PluginQuotaReading, type PluginCheckinClaim, type PluginCheckinInspection, type PluginCheckinReceipt, type PluginCommandArgs, type PluginCommandResult, type PluginSettingsChange, type PluginSettingsState, type InterfaceLanguage, type PluginEvent, type PluginInfo, type PluginInspection, type PluginManifest, type PluginMarket, type PluginPageFiles, type PluginRunLog, type PluginInstallSource, pluginContributions, type PluginStyleFiles, type PluginSwitched, type PluginsState, type RecommendedPlugin } from '@antumi/protocol'
 import type { BrowserService } from './browser-service'
 import { PluginCalls, type PluginBeforeToolTarget, type PluginMemoryAsk, type PluginMemoryTarget, type PluginPromptContextTarget } from './plugin-calls'
 import type { PluginQuotaTarget } from './plugin-quotas'
 import type { PluginCheckinTarget } from './plugin-checkins'
 import type { PluginSendGate } from './plugin-process'
-import { PluginMemoryChoice } from './plugin-memory-choice'
 import { ENGINE_FLOOR_PROBLEMS } from './plugin-package'
 import type { PluginContributor } from './plugin-contributor'
 import { PluginContributions } from './plugin-contributions'
@@ -47,7 +46,6 @@ export class PluginService {
   private readonly installer: PluginInstaller
   private readonly dev: PluginDevMode
   private readonly calls: PluginCalls
-  private readonly memoryChoice: PluginMemoryChoice
   private loadedOnce = false
   private readonly data?: PluginData
   private readonly settingsStore?: PluginSettingsStore
@@ -91,10 +89,6 @@ export class PluginService {
       lifecycle: options.events, settings: options.settings, data: options.data, sweepAfterMs: options.sweepAfterMs
     })
     this.calls = new PluginCalls(this.registry, { host: options.host, data: options.data, settings: options.settings, targets: options.targets, browser })
-    this.memoryChoice = new PluginMemoryChoice({
-      registry: this.registry, able: () => this.calls.memoryTargets(), mute: (id) => this.calls.answersNoRecall(id),
-      missingSettings: (id) => this.settingsStore?.missing(id, this.registry.record(id).manifest.contributes.settings ?? []) ?? false
-    })
     this.data?.watch(() => { if (!this.registry.closing) this.announce() })
   }
 
@@ -128,7 +122,6 @@ export class PluginService {
   // Never with records that could not be read: an empty list reads as every plugin uninstalled, to
   // core's own stores (badges) and to clients (a plugin's palette they wear).
   private announce(): void {
-    this.memoryChoice.settle()
     if (!this.registry.unreadable) this.changed(this.list())
   }
 
@@ -148,7 +141,7 @@ export class PluginService {
   list(): PluginInfo[] {
     this.registry.requireReadable()
     const flagged = this.installer.flagged()
-    const memories = this.memoryChoice.standings()
+    const memoryOn = this.registry.memoryOn()?.manifest.id
     return this.registry.plugins.map((record) => {
       const skipped = this.registry.isOn(record) ? this.contributions.skippedOf(record.manifest.id) : undefined
       const verified = record.verified?.find((entry) => entry.version === record.manifest.version)
@@ -176,7 +169,7 @@ export class PluginService {
         ...(eventsPaused ? { eventsPaused } : {}),
         ...(promptContextPaused ? { promptContextPaused } : {}),
         ...(memoryPaused ? { memoryPaused } : {}),
-        ...memories.get(record.manifest.id),
+        ...(memoryOn && !record.enabled && record.manifest.contributes.memory ? { memoryTurnsOff: memoryOn } : {}),
         ...(beforeToolPaused ? { beforeToolPaused } : {})
       }
     })
@@ -235,13 +228,6 @@ export class PluginService {
   resumeMemory(id: string): PluginInfo {
     this.registry.record(id)
     this.memory?.reset(id)
-    this.announce()
-    return this.info(id)
-  }
-
-  async useMemoryStore(id: string): Promise<PluginInfo> {
-    this.registry.record(id)
-    await this.memoryChoice.choose(id)
     this.announce()
     return this.info(id)
   }
@@ -315,7 +301,7 @@ export class PluginService {
     return this.installer.checkUpdates(refresh)
   }
 
-  setEnabled(id: string, enabled: boolean): Promise<PluginInfo> {
+  setEnabled(id: string, enabled: boolean): Promise<PluginSwitched> {
     return this.installer.setEnabled(id, enabled)
   }
 
@@ -373,14 +359,8 @@ export class PluginService {
     return this.calls.askPromptContext(id, conversationId, text, signal)
   }
 
-  memoryTargets(): PluginMemoryTarget[] {
-    return this.calls.memoryTargets()
-  }
-
-  // The one of them that is the store, null when none is.
   memoryStore(): PluginMemoryTarget | null {
-    this.memoryChoice.settle()
-    return this.memoryChoice.store
+    return this.calls.memoryStore()
   }
 
   recallMemory(id: string, ask: PluginMemoryAsk, signal: AbortSignal): Promise<PluginMemoryAnswer> {
