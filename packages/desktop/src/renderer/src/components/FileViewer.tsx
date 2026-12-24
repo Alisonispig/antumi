@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ResolvedFile } from '@antumi/protocol'
-import { useCore } from '../core-store'
+import { useCore, useHostKey } from '../core-store'
 import { FileFeed, type FileProblem } from '../file-feed'
 import { fileScopeKey, fileScopeParams, fileViewerState, keptViewerState, updateFileTabs, type FileScope, type FileViewerRef } from '../file-tabs'
 import { localized, t, useLocale } from '../i18n'
@@ -33,6 +33,7 @@ export function useFileViewers(path: string | null): readonly FileViewerOption[]
 // A file drawn by a plugin's viewer. The frame stays through every change of the file, hidden while
 // the file cannot be shown, and what it keeps with setState goes with the file's tab.
 export function FileViewer({ scope, file: opened, viewer, refresh }: { scope: FileScope; file: ResolvedFile; viewer: FileViewerRef; refresh: string }) {
+  const host = useHostKey()
   const rpc = useCore((state) => state.rpc)
   const [problem, setProblem] = useState<FileProblem | null>(null)
   const key = fileScopeKey(scope)
@@ -47,9 +48,9 @@ export function FileViewer({ scope, file: opened, viewer, refresh }: { scope: Fi
   ), [rpc, path])
   const file = useMemo<FramedFile | null>(() => feed && {
     attach: (post) => feed.attach(post),
-    state: () => fileViewerState(key, path, viewer),
-    keep: (state) => updateFileTabs(key, (tabs) => keptViewerState(tabs, path, viewer, state))
-  }, [feed, key, path, viewer.plugin, viewer.viewer])
+    state: () => fileViewerState(host, key, path, viewer),
+    keep: (state) => updateFileTabs(host, key, (tabs) => keptViewerState(tabs, path, viewer, state))
+  }, [feed, host, key, path, viewer.plugin, viewer.viewer])
   useEffect(() => { void feed?.refresh() }, [feed, refresh])
   return <>
     {file && <PluginPageView plugin={viewer.plugin} page={viewer.viewer} file={file} visible={problem === null} />}

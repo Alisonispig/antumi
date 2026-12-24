@@ -8,7 +8,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import type { EditorState } from '@codemirror/state'
 import type { EditorView } from '@codemirror/view'
 import { hasReadOnlyFence, chatReferencesIn, chatReferencesFor, hasLeadingChatReference, commandOf, type ChatReference, agentDescriptor, canReuseConversation, channelPlatform, isLocked, type ChatImage, type ChatItem, type ChatQueued, type Conversation, type SavedChatCommand } from '@antumi/protocol'
-import { perform, useChatImagesSupported, useChatOptionsSupported, useCore, useFileMentionsSupported, usePastedTextSupported, useScheduleImagesSupported, useSchedulesSupported, useProductHelpEnabled } from '../core-store'
+import { useChatImagesSupported, useChatOptionsSupported, useCore, useFileMentionsSupported, usePastedTextSupported, useScheduleImagesSupported, useSchedulesSupported, useProductHelpEnabled, useHostKey, usePerform } from '../core-store'
 import { useComposerFiles } from '../composer-files'
 import { useComposerHistory } from '../composer-history'
 import { agentEntries, antumiEntries, commandQuery, expandPrompt, isAgentCommand, takesArguments, typedProductHelp, typedRunCommand, supportsProductHelp, withProductHelp } from '../chat-commands'
@@ -51,6 +51,7 @@ import { VoiceErrorNotice, VoiceInputButton, VoicePreviewBar } from './VoiceInpu
 import { usePromptEnhance } from '../prompt-enhance'
 import { PromptEnhanceButton, PromptEnhanceNotice } from './PromptEnhanceButton'
 import { parenthesized } from '../text-punctuation'
+import { coreOf } from '../hosts'
 
 export function sendsMessage(event: KeyboardEvent<HTMLElement>): boolean {
   return !event.repeat && isShortcut('send-message', event.nativeEvent)
@@ -112,6 +113,7 @@ function ScheduleSendButton({ conversationId, text, references, quotes, images, 
   disabledReason: string | null
   onScheduled: () => void
 }) {
+  const host = useHostKey()
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState('')
   const planned = usePlans(conversationId).length > 0
@@ -143,7 +145,7 @@ function ScheduleSendButton({ conversationId, text, references, quotes, images, 
           empty={!planned && draft.trim() === '' && quotes.length === 0 && images.length === 0}
           onSchedule={async (notBefore) => {
             const message = composeMessage(quotes, draft)
-            const run = await createSchedule({ kind: 'conversation', conversationId, text: message.trim(), references: chatReferencesFor(draft, message.trim(), shiftMentions(references, text, draft, null)), ...(images.length ? { images: [...images] } : {}) }, notBefore)
+            const run = await createSchedule(host, { kind: 'conversation', conversationId, text: message.trim(), references: chatReferencesFor(draft, message.trim(), shiftMentions(references, text, draft, null)), ...(images.length ? { images: [...images] } : {}) }, notBefore)
             if (run) onScheduled()
             return run !== null
           }}
@@ -403,6 +405,8 @@ function HistoryComposer({ editing, ...props }: ComposerProps & { editing: Messa
 function ComposerBody({ conversation, state, onSendNow, repairPermission, compact = false, input, editing, hidden = false, dockHidden = false }: ComposerProps & {
   input: ComposerInput; editing?: MessageEdit; hidden?: boolean
 }) {
+  const host = useHostKey()
+  const perform = usePerform()
   const shortcuts = usePreferences((state) => state.panelShortcuts)
   const suggestionKey = useShortcutLabel('accept-suggestion')
   const steerKey = currentShortcutLabel('steer-message', shortcuts)
@@ -557,7 +561,7 @@ function ComposerBody({ conversation, state, onSendNow, repairPermission, compac
     // A plugin's slash command runs the plugin's command on this conversation and sends nothing.
     const plugged = !editing && !startsWithReference ? typedRunCommand(message, commandEntries) : null
     if (plugged) {
-      void runPluginCommand({ pluginId: plugged.pluginId, command: plugged.run, title: plugged.name }, commandArgs({ kind: 'conversation', id }, plugged.args))
+      void runPluginCommand(host, { pluginId: plugged.pluginId, command: plugged.run, title: plugged.name }, commandArgs({ kind: 'conversation', id }, plugged.args))
       if (message === written) {
         inputHistory.reset()
         setText('')
@@ -592,7 +596,7 @@ function ComposerBody({ conversation, state, onSendNow, repairPermission, compac
       let prepareSend = surface.prepareSend
       let latestState = state
       let entries = commandEntries
-      const stoppedForSend = !useCore.getState().conversations[id]?.sessionId
+      const stoppedForSend = !coreOf(host).getState().conversations[id]?.sessionId
       const maybeCommand = help === null && quotes.length > 0 && !startsWithReference && commandOf(message) !== null
       const refreshCommands = stoppedForSend && maybeCommand
       // Resuming can change which slash commands the agent offers before it accepts a message.
@@ -646,7 +650,7 @@ function ComposerBody({ conversation, state, onSendNow, repairPermission, compac
   // alone, unless the agent cannot take it now, when it waits in the input instead.
   const runPinned = async (command: SavedChatCommand) => {
     if (command.run && command.pluginId) {
-      void runPluginCommand({ pluginId: command.pluginId, command: command.run, title: command.name }, commandArgs({ kind: 'conversation', id }))
+      void runPluginCommand(host, { pluginId: command.pluginId, command: command.run, title: command.name }, commandArgs({ kind: 'conversation', id }))
       return
     }
     const prompt = expandPrompt(command.prompt, '')
@@ -722,7 +726,7 @@ function ComposerBody({ conversation, state, onSendNow, repairPermission, compac
   // turn has started again.
   const interruptThenSendQueued = async (ref: string) => {
     await perform((rpc) => rpc.call('conversations.interrupt', { id, settle: true }))
-    if (!useCore.getState().conversations[id]?.sessionId && !await surface.prepareSend(true)) return
+    if (!coreOf(host).getState().conversations[id]?.sessionId && !await surface.prepareSend(true)) return
     sendQueuedNow(ref)
   }
   const editQueued = async (entry: ChatQueued) => {

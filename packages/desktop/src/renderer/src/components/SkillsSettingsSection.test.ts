@@ -1,10 +1,10 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import type { SkillRepo } from '@antumi/protocol'
-import { useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { activeSkillAddTab, skillAddTabs, SkillsSettingsSection } from './SkillsSettingsSection'
+import { testCore, renderToStaticMarkup } from '../test-host'
 
 vi.hoisted(() => {
   vi.stubGlobal('window', { antumi: undefined, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }), addEventListener() {}, removeEventListener() {} })
@@ -24,12 +24,13 @@ const commit = 'a'.repeat(40)
 const repo = (url: string): SkillRepo => ({ id: url.split('/').pop() ?? url, url, commit, previousCommit: null, installedAt: 0, updatedAt: 0, plugin: null, skills: [] })
 
 beforeEach(() => {
-  useCore.setState({ ...useCore.getInitialState(), connection: 'connected', skillRepos: [] }, true)
+  testCore.setState({ ...testCore.getInitialState(), connection: 'connected', skillRepos: [] }, true)
+  useWindow.setState(useWindow.getInitialState(), true)
 })
 
 describe('SkillsSettingsSection', () => {
   it('puts installed skills and installation routes in one navigation group', () => {
-    useCore.setState({ skillRepos: [repo('https://github.com/kepano/obsidian-skills')] })
+    testCore.setState({ skillRepos: [repo('https://github.com/kepano/obsidian-skills')] })
     const html = renderToStaticMarkup(createElement(SkillsSettingsSection))
     expect(html.match(/class="settings-card"/g)).toHaveLength(2)
     expect(html.match(/role="radiogroup"/g)).toHaveLength(1)
@@ -46,10 +47,10 @@ describe('SkillsSettingsSection', () => {
   it('shows the help switch with the state reported by core', () => {
     const render = () => renderToStaticMarkup(createElement(SkillsSettingsSection))
     expect(render()).not.toContain('Antumi 使用帮助')
-    useCore.setState({ chatSettings: { promptSuggestions: true, productHelpEnabled: true } })
+    testCore.setState({ chatSettings: { promptSuggestions: true, productHelpEnabled: true } })
     expect(render()).toContain('Antumi 使用帮助')
     expect(render()).toMatch(/<input[^>]+role="switch"[^>]+checked=""/)
-    useCore.setState({ chatSettings: { promptSuggestions: true, productHelpEnabled: false } })
+    testCore.setState({ chatSettings: { promptSuggestions: true, productHelpEnabled: false } })
     expect(render()).toContain('Antumi 使用帮助')
     expect(render()).not.toMatch(/<input[^>]+role="switch"[^>]+checked=""/)
   })
@@ -64,7 +65,7 @@ describe('SkillsSettingsSection', () => {
   })
 
   it('keeps installed and search routes alongside URL installation without activation support', () => {
-    useCore.setState({ rpc: { features: ['skills-search'] } as never })
+    testCore.setState({ rpc: { features: ['skills-search'] } as never })
     const html = renderToStaticMarkup(createElement(SkillsSettingsSection))
     expect(html).toContain('role="radiogroup"')
     expect(html).toContain('搜索技能市场')
@@ -75,21 +76,21 @@ describe('SkillsSettingsSection', () => {
   })
 
   it('offers folder import only with a picker and supporting core, independently of native skills', () => {
-    useCore.setState({ rpc: { features: ['skills-import-folder', 'skills-local'] } as never })
+    testCore.setState({ rpc: { features: ['skills-import-folder', 'skills-local'] } as never })
     const render = () => renderToStaticMarkup(createElement(SkillsSettingsSection))
     expect(render()).not.toContain('从文件夹导入')
     const previous = window
     vi.stubGlobal('window', { ...previous, antumi: { pickFolder: vi.fn() } })
     try {
       expect(render()).toContain('从文件夹导入')
-      useCore.setState({ rpc: { features: ['skills-local'] } as never })
+      testCore.setState({ rpc: { features: ['skills-local'] } as never })
       expect(render()).toContain('本机技能')
       expect(render()).not.toContain('从文件夹导入')
     } finally { vi.stubGlobal('window', previous) }
   })
 
   const workbuddy = { tool: 'workbuddy', status: 'ok', version: null, path: '/bin/codebuddy', signedIn: null } as const
-  const withPlugins = () => useCore.setState({ rpc: { features: ['workbuddy-plugins'] } as never, environment: { checkedAt: 1, searchPath: [], checks: [workbuddy] } })
+  const withPlugins = () => testCore.setState({ rpc: { features: ['workbuddy-plugins'] } as never, environment: { checkedAt: 1, searchPath: [], checks: [workbuddy] } })
 
   it('offers WorkBuddy’s plugins as a tab once its command line is here, with no account needed', () => {
     expect(renderToStaticMarkup(createElement(SkillsSettingsSection))).not.toContain('WorkBuddy 插件')
@@ -102,16 +103,16 @@ describe('SkillsSettingsSection', () => {
 
   it('opens on WorkBuddy’s plugins when asked from the accounts page, and points to a sign-in while there is none', () => {
     withPlugins()
-    useCore.setState({ settingsSection: 'workbuddy-plugins' })
+    useWindow.setState({ settingsSection: 'workbuddy-plugins' })
     const render = () => renderToStaticMarkup(createElement(SkillsSettingsSection))
     expect(render()).toContain('浏览插件市场')
     expect(render()).toContain('去登录')
-    useCore.setState({ accounts: { accounts: [{ id: 'default', agent: 'workbuddy', label: null, email: null, plan: null, signedIn: true, createdAt: 0 }], active: {}, autoSwitch: true } })
+    testCore.setState({ accounts: { accounts: [{ id: 'default', agent: 'workbuddy', label: null, email: null, plan: null, signedIn: true, createdAt: 0 }], active: {}, autoSwitch: true } })
     expect(render()).not.toContain('去登录')
   })
 
   it('shows activation when supported without introducing a second navigation level', () => {
-    useCore.setState({ rpc: { features: ['skills-search', 'skills-activation'] } as never, skillRepos: [{ ...repo('https://github.com/team/skills'), skills: [{ name: 'review', description: 'Reviews code.', dir: 'skills/review', problem: null }], activation: { mode: 'selected', skills: ['review'], agents: null } }] })
+    testCore.setState({ rpc: { features: ['skills-search', 'skills-activation'] } as never, skillRepos: [{ ...repo('https://github.com/team/skills'), skills: [{ name: 'review', description: 'Reviews code.', dir: 'skills/review', problem: null }], activation: { mode: 'selected', skills: ['review'], agents: null } }] })
     const html = renderToStaticMarkup(createElement(SkillsSettingsSection))
     expect(html).not.toContain('发现技能')
     expect(html.match(/role="radiogroup"/g)).toHaveLength(1)

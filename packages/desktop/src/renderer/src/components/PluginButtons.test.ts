@@ -1,12 +1,11 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import type { StateCreator } from 'zustand'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRpcClient, type PluginInfo, type RpcConnection } from '@antumi/protocol'
-import { useCore } from '../core-store'
-import { commandKey, usePluginCommandRuns } from '../plugin-command-run'
-import { usePreferences } from '../preferences'
+import { runningKey, usePluginCommandRuns } from '../plugin-command-run'
 import { PluginButtons } from './PluginButtons'
+import { TEST_HOST, testCore, renderToStaticMarkup } from '../test-host'
+import { useHostPreferences } from '../host-preferences'
 
 vi.mock('zustand', async (load) => {
   const zustand = await load<typeof import('zustand')>()
@@ -22,13 +21,13 @@ const plugin = (id: string, commands: string[]): PluginInfo => ({
 })
 const show = (plugins: PluginInfo[], features = ['plugin-commands']) => {
   const rpc: RpcConnection = { ...createRpcClient(() => {}), features, close() {}, closed: new Promise(() => {}) }
-  useCore.setState({ rpc, plugins })
+  testCore.setState({ rpc, plugins })
   return renderToStaticMarkup(createElement(PluginButtons, { place: 'titlebar' }))
 }
 
 beforeEach(() => {
   usePluginCommandRuns.setState({ running: {}, notice: null })
-  usePreferences.setState({ hiddenPluginButtons: [] })
+  useHostPreferences.of(TEST_HOST).setState({ hiddenPluginButtons: [] })
 })
 
 describe('PluginButtons', () => {
@@ -52,14 +51,14 @@ describe('PluginButtons', () => {
   })
 
   it('shows a running command as busy', () => {
-    usePluginCommandRuns.setState({ running: { [commandKey('a', 'sync')]: 'sync' } })
+    usePluginCommandRuns.setState({ running: { [runningKey(TEST_HOST, 'a', 'sync')]: 'sync' } })
     const html = show([plugin('a', ['sync'])])
     expect(html).toContain('aria-busy="true"')
     expect(html).toContain('chat-spinner')
   })
 
   it('leaves out a plugin whose buttons the user put away', () => {
-    usePreferences.setState({ hiddenPluginButtons: ['a'] })
+    useHostPreferences.of(TEST_HOST).setState({ hiddenPluginButtons: ['a'] })
     expect(show([plugin('a', ['sync'])])).toBe('')
   })
 })

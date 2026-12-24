@@ -1,7 +1,7 @@
 import { Fragment } from 'react'
-import { useCore } from '../core-store'
+import { useCore, useHostKey } from '../core-store'
 import { t } from '../i18n'
-import { commandArgs, commandKey, menuGroups, PLUGIN_COMMANDS_FEATURE, runPluginCommand, usePluginCommandRuns, type PluginCommandGroup, type PluginCommandPlace } from '../plugin-command-run'
+import { commandArgs, runningKey, menuGroups, PLUGIN_COMMANDS_FEATURE, runPluginCommand, usePluginCommandRuns, type PluginCommandGroup, type PluginCommandPlace } from '../plugin-command-run'
 import type { PluginCommandTarget } from '@antumi/protocol'
 import { MenuItem } from './ContextMenu'
 import { PlugIcon } from './icons'
@@ -22,14 +22,15 @@ export function PluginCommandMenuItems({ place, target, onClose }: { place: Plug
 
 // Each plugin's name as a muted line over its commands.
 export function PluginCommandGroups({ groups, target, onClose }: { groups: readonly PluginCommandGroup[]; target?: PluginCommandTarget; onClose: () => void }) {
+  const host = useHostKey()
   const running = usePluginCommandRuns((state) => state.running)
   return <>
     {groups.map((group) => <Fragment key={group.pluginId}>
       <div className="menu-label plugin-menu-label">{group.plugin}</div>
       {group.items.map((item) => {
-        const busy = Boolean(running[commandKey(group.pluginId, item.id)])
+        const busy = Boolean(running[runningKey(host, group.pluginId, item.id)])
         return <MenuItem key={item.id} label={item.title} icon={item.icon ? <PluginIconMark icon={item.icon} /> : <PlugIcon />} disabled={busy} hint={busy ? t('PluginCommands.runningShort') : null}
-          onSelect={() => { onClose(); void runPluginCommand({ pluginId: group.pluginId, command: item.id, title: item.title }, commandArgs(target)) }} />
+          onSelect={() => { onClose(); void runPluginCommand(host, { pluginId: group.pluginId, command: item.id, title: item.title }, commandArgs(target)) }} />
       })}
     </Fragment>)}
   </>

@@ -125,7 +125,7 @@ describe('WebGateway', () => {
         // What core tells every client may come before the answer to its first word.
         core.broadcast('git.changed', {})
         if (client?.kind === 'web') service.authorize(connection, client.deviceId)
-        return { protocolVersion: PROTOCOL_VERSION, serverVersion: VERSION, features: [] }
+        return { protocolVersion: PROTOCOL_VERSION, serverVersion: VERSION, features: [], hostId: 'studio-id', hostName: 'Studio' }
       },
       'web.status': () => service.status(),
       'web.revoke': ({ deviceId }, connection) => service.revoke(deviceId, connection),
@@ -364,7 +364,7 @@ describe('WebGateway', () => {
       for (const client of [{ kind: 'web', deviceId }, { kind: 'web', deviceId: 'other' }, { kind: 'mobile', deviceId: 'phone' }, { kind: 'channel-tools', conversationId: CONVERSATION }, null]) {
         expect((await one.call('system.hello', { protocolVersion: PROTOCOL_VERSION, client })).error?.data?.reason).toBe('web-not-allowed')
       }
-      expect((await one.call('system.hello', { protocolVersion: PROTOCOL_VERSION, reads: ['something'] })).result).toBeDefined()
+      expect((await one.call('system.hello', { protocolVersion: PROTOCOL_VERSION, reads: ['something'] })).result).toMatchObject({ hostId: 'studio-id', hostName: 'Studio' })
       expect([...core.connections].map((connection) => connection.web)).toEqual([{ deviceId }])
       expect([...core.connections][0]?.reads).toEqual(new Set(['something']))
       await refused()

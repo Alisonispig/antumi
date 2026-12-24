@@ -4,10 +4,13 @@ import { MAX_ENHANCE_NOTE, MAX_ENHANCE_QUOTE, MAX_ENHANCE_QUOTES, MAX_ENHANCE_TE
 import { draftAskers, draftFailure } from './agent-profile-drafting'
 import { mentionLabel, type Mention, type MentionedText } from './chat-mentions'
 import type { ChatQuote } from './chat-quotes'
-import { useCore } from './core-store'
+import { useCore, useHostKey } from './core-store'
+import { hostPlace } from './host-place'
 import { t } from './i18n'
 import { useInstalledAgents } from './installed-agents'
+import { useHostPreferences } from './host-preferences'
 import { usePreferences } from './preferences'
+import { coreOf } from './hosts'
 
 // What of the input is rewritten: a slash command it opens with stays as typed, and each mention
 // goes as a numbered mark, to be put back where the model leaves it.
@@ -84,10 +87,11 @@ export function usePromptEnhance({ value, setValue, input, agent, modelProvider,
   quotes?: readonly ChatQuote[]
   disabled: boolean
 }) {
+  const host = useHostKey()
   const shown = usePreferences((state) => state.promptEnhance)
   const visible = usePromptEnhanceSupported() && shown && agent !== null
   const installed = useInstalledAgents()
-  const quickModels = usePreferences((state) => state.quickModels)
+  const quickModels = useHostPreferences((state) => state.quickModels)
   const [asked, setAsked] = useState<string | null>(null)
   const [replaced, setReplaced] = useState<{ before: MentionedText; after: string } | null>(null)
   const [notice, setNotice] = useState<Notice | null>(null)
@@ -114,7 +118,7 @@ export function usePromptEnhance({ value, setValue, input, agent, modelProvider,
     })
   }
   const enhance = async () => {
-    const { rpc } = useCore.getState()
+    const { rpc } = coreOf(host).getState()
     const source = enhanceSource(value)
     const requirements = usePreferences.getState().promptEnhanceRequirements.trim()
     if (!rpc || !agent || !source || disabled || asked !== null) return
@@ -140,7 +144,7 @@ export function usePromptEnhance({ value, setValue, input, agent, modelProvider,
     } catch (error) {
       if (mine !== attempt.current) return
       const failure = draftFailure(error)
-      setNotice({ tone: 'warning', text: failure.unsupported ? t('PromptEnhance.unsupported') : t('PromptEnhance.failed', { detail: failure.detail }) })
+      setNotice({ tone: 'warning', text: failure.unsupported ? t('PromptEnhance.unsupported', hostPlace(host)) : t('PromptEnhance.failed', { detail: failure.detail }) })
     }
     setAsked(null)
   }

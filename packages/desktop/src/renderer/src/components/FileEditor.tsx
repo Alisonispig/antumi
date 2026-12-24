@@ -1,7 +1,7 @@
 import { localized, t, tr } from '../i18n'
 import { useEffect, useId, useMemo, useRef, useState, type RefObject } from 'react'
 import type { FileRead, ResolvedFile } from '@antumi/protocol'
-import { useCore } from '../core-store'
+import { useCore, useHostKey } from '../core-store'
 import { canOpenWith } from '../desktop-bridge'
 import { isImagePath, isMarkdownPath } from '../file-links'
 import { chosenFileViewer } from '../plugin-file-viewers'
@@ -115,6 +115,7 @@ function TreeResizer({ width, onWidth }: { width: number; onWidth(width: number)
 // The files panel's body: the folders' files on the left, the open ones on the right. Without
 // core's file-editor it is the earlier preview: read-only, with no tree.
 export function FileEditor({ scope, updatedAt, editor }: { scope: FileScope; updatedAt: number; editor: boolean }) {
+  const host = useHostKey()
   const conversationId = useFileQuoteTarget(scope)
   const saveKey = useShortcutLabel('save-file')
   const findKey = useShortcutLabel('find-content')
@@ -144,22 +145,22 @@ export function FileEditor({ scope, updatedAt, editor }: { scope: FileScope; upd
   const expanded = expandedFolders(state, roots)
 
   useEffect(() => {
-    if (editor && active) updateFileTabs(key, (state) => revealedFile(state, roots, active.file.path))
-  }, [editor, key, active?.file.path, active?.reveal, roots.join('\0')])
+    if (editor && active) updateFileTabs(host, key, (state) => revealedFile(state, roots, active.file.path))
+  }, [editor, key, active?.file.path, active?.reveal, roots.join('\0'), host])
 
   const close = async (tab: FileTab) => {
     if (tab.dirty && !await askConfirm({ message: t('FileEditor.hasUnsavedChangesCloseAndDiscardThem', { value1: tab.file.path.split(/[\\/]/).at(-1) }), confirm: t('ConfirmDialog.discardAndClose'), danger: true })) return
-    updateFileTabs(key, (state) => closedFile(state, tab.file.path))
-    dropFileDraft(key, tab.file.path)
+    updateFileTabs(host, key, (state) => closedFile(state, tab.file.path))
+    dropFileDraft(host, key, tab.file.path)
   }
-  const open = (file: ResolvedFile) => updateFileTabs(key, (state) => openedFile(state, file, null))
-  const showFolder = (folder: string) => updateFileTabs(key, (state) => revealedFolder({ ...state, tree: true }, roots, folder))
+  const open = (file: ResolvedFile) => updateFileTabs(host, key, (state) => openedFile(state, file, null))
+  const showFolder = (folder: string) => updateFileTabs(host, key, (state) => revealedFolder({ ...state, tree: true }, roots, folder))
   // With a tree to browse, the bar stays even with the tree folded away, so it can be opened again.
   if (!active && !browsable) return <p className="inspector-empty muted">{t('FileEditor.clickAFileInTheChatToPreview')}</p>
 
   const writable = editor && active?.file.root != null && Boolean(text)
   const name = (tab: FileTab) => tab.file.path.split(/[\\/]/).at(-1) ?? tab.file.path
-  const setPreview = (preview: boolean) => updateFileTabs(key, (state) => ({ ...state, tabs: state.tabs.map((tab) => tab.file.path === active?.file.path ? { ...tab, preview } : tab) }))
+  const setPreview = (preview: boolean) => updateFileTabs(host, key, (state) => ({ ...state, tabs: state.tabs.map((tab) => tab.file.path === active?.file.path ? { ...tab, preview } : tab) }))
   return <div className="file-editor" onKeyDown={(event) => {
     if (isShortcut('save-file', event.nativeEvent)) { event.preventDefault(); if (!event.repeat) source.current?.save() }
     else if (preview && isShortcut('find-content', event.nativeEvent)) {
@@ -167,11 +168,11 @@ export function FileEditor({ scope, updatedAt, editor }: { scope: FileScope; upd
     }
   }}>
     <div className="file-editor-bar">
-      {browsable && <button type="button" className="tool-button" aria-label={state.tree ? t('FileEditor.collapseFileTree') : t('FileEditor.openFileTree')} aria-pressed={state.tree} title={state.tree ? t('FileEditor.collapseFileTree') : t('FileEditor.openFileTree')} onClick={() => updateFileTabs(key, (state) => ({ ...state, tree: !state.tree }))}><SidebarIcon /></button>}
+      {browsable && <button type="button" className="tool-button" aria-label={state.tree ? t('FileEditor.collapseFileTree') : t('FileEditor.openFileTree')} aria-pressed={state.tree} title={state.tree ? t('FileEditor.collapseFileTree') : t('FileEditor.openFileTree')} onClick={() => updateFileTabs(host, key, (state) => ({ ...state, tree: !state.tree }))}><SidebarIcon /></button>}
       <div className="file-editor-tabs" role="tablist" aria-label={t('FileEditor.openFiles')}>
         {state.tabs.map((tab) => <div className="file-editor-tab" key={tab.file.path} data-active={tab.file.path === state.active || undefined} data-dirty={tab.dirty || undefined}>
           <FileMenu scope={scope} file={tab.file} inPanel>
-            <button type="button" role="tab" aria-selected={tab.file.path === state.active} title={tab.dirty ? t('FileEditor.unsaved', { value1: tab.file.path }) : tab.file.path} onClick={() => updateFileTabs(key, (state) => ({ ...state, active: tab.file.path }))}>
+            <button type="button" role="tab" aria-selected={tab.file.path === state.active} title={tab.dirty ? t('FileEditor.unsaved', { value1: tab.file.path }) : tab.file.path} onClick={() => updateFileTabs(host, key, (state) => ({ ...state, active: tab.file.path }))}>
               {name(tab)}
               {state.tabs.some((other) => other.file.path !== tab.file.path && name(other) === name(tab)) && <span className="muted"> · {tab.file.relative ?? tab.file.path}</span>}
             </button>
@@ -190,10 +191,10 @@ export function FileEditor({ scope, updatedAt, editor }: { scope: FileScope; upd
       }}><MoreIcon /></button>
       {menu && <ContextMenu at={menu} align="end" trigger={more.current} label={t('FileEditor.fileActions')} onClose={() => setMenu(null)}>
         {writable && active?.dirty && <MenuItem label={t('FileEditor.save')} icon={<CheckIcon />} hint={saveKey} onSelect={() => { setMenu(null); source.current?.save() }} />}
-        {text && <MenuItem label={state.wrap ? t('FileEditor.disableWordWrap') : t('FileEditor.wordWrap')} icon={<span aria-hidden>↩</span>} onSelect={() => { setMenu(null); updateFileTabs(key, (state) => ({ ...state, wrap: !state.wrap })) }} />}
+        {text && <MenuItem label={state.wrap ? t('FileEditor.disableWordWrap') : t('FileEditor.wordWrap')} icon={<span aria-hidden>↩</span>} onSelect={() => { setMenu(null); updateFileTabs(host, key, (state) => ({ ...state, wrap: !state.wrap })) }} />}
         {active && viewing && viewer && viewers.length > 1 && <MenuSubmenu label={t('FileEditor.openWith')} icon={<FileChangesIcon />} value={viewer.label} open={pickingViewer} onOpen={() => setPickingViewer(true)} onClose={() => setPickingViewer(false)}>
           {viewers.map((each) => <MenuRadioItem key={`${each.plugin}/${each.viewer}`} label={each.label} checked={each === viewer}
-            onSelect={() => { setMenu(null); updateFileTabs(key, (state) => pickedViewer(state, active.file.path, each)) }} />)}
+            onSelect={() => { setMenu(null); updateFileTabs(host, key, (state) => pickedViewer(state, active.file.path, each)) }} />)}
         </MenuSubmenu>}
         <MenuItem label={t('BrowserPanel.reload')} icon={<RefreshIcon />} onSelect={() => { setMenu(null); setRefreshCount((count) => count + 1) }} />
         {active && <><div className="menu-separator" role="separator" /><FileMenuItems scope={scope} file={active.file} inPanel onClose={() => setMenu(null)} /></>}
@@ -203,7 +204,7 @@ export function FileEditor({ scope, updatedAt, editor }: { scope: FileScope; upd
       {tree && <>
         <div className="file-editor-tree" style={{ width: treeWidth }}>
           <FileTree scope={scope} roots={roots} expanded={expanded} active={active?.file.path ?? null} reveal={active?.reveal ?? 0} refresh={refresh}
-            onToggle={(folder) => updateFileTabs(key, (state) => toggledFolder(state, roots, folder))} onOpen={open} />
+            onToggle={(folder) => updateFileTabs(host, key, (state) => toggledFolder(state, roots, folder))} onOpen={open} />
         </div>
         <TreeResizer width={treeWidth} onWidth={(width) => setPreference('fileTreeWidth', width)} />
       </>}

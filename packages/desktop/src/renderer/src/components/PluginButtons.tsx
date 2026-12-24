@@ -1,10 +1,10 @@
 import { useRef, useState } from 'react'
 import type { PluginCommandTarget } from '@antumi/protocol'
-import { useCore } from '../core-store'
+import { useCore, useHostKey } from '../core-store'
 import { t, useLocale } from '../i18n'
 import { pluginButtons, type PluginButtonPlace } from '../plugin-buttons'
-import { commandArgs, commandKey, PLUGIN_COMMANDS_FEATURE, runPluginCommand, usePluginCommandRuns } from '../plugin-command-run'
-import { usePreferences } from '../preferences'
+import { commandArgs, commandKey, runningKey, PLUGIN_COMMANDS_FEATURE, runPluginCommand, usePluginCommandRuns } from '../plugin-command-run'
+import { useHostPreferences } from '../host-preferences'
 import { ContextMenu, type MenuPoint } from './ContextMenu'
 import { PuzzleIcon } from './icons'
 import { PluginCommandGroups } from './PluginCommandMenuItems'
@@ -16,6 +16,7 @@ import './plugin-buttons.css'
 // and one menu of them all where they do not all fit. Which is which in a narrow window is the
 // stylesheet's: a second button or more gives way to the menu.
 export function PluginButtons({ place, target, side }: { place: PluginButtonPlace; target?: PluginCommandTarget; side?: 'top' | 'top-end' }) {
+  const host = useHostKey()
   const running = usePluginCommandRuns((state) => state.running)
   const trigger = useRef<HTMLButtonElement>(null)
   const [at, setAt] = useState<MenuPoint | null>(null)
@@ -24,11 +25,11 @@ export function PluginButtons({ place, target, side }: { place: PluginButtonPlac
   const start = side === 'top'
   return <span className="plugin-buttons" data-place={place} role="group" aria-label={t('PluginButtons.group')}>
     {inline.map(({ pluginId, plugin, command, title, icon }) => {
-      const busy = Boolean(running[commandKey(pluginId, command)])
+      const busy = Boolean(running[runningKey(host, pluginId, command)])
       // Not disabled while it runs: that would drop the focus, and a second start is refused anyway.
       return <button key={commandKey(pluginId, command)} type="button" className="tool-button" aria-label={t('PluginButtons.of', { title, plugin })}
         aria-busy={busy} aria-disabled={busy} data-tooltip={busy ? t('PluginCommands.running', { title }) : `${title} · ${plugin}`} data-tooltip-side={side}
-        onClick={() => void runPluginCommand({ pluginId, command, title }, commandArgs(target))}>
+        onClick={() => void runPluginCommand(host, { pluginId, command, title }, commandArgs(target))}>
         {busy ? <Spinner /> : <PluginIconMark icon={icon} />}
       </button>
     })}
@@ -60,7 +61,7 @@ export function PluginAddMenuItems({ target, onClose }: { target: PluginCommandT
 function usePluginButtons(place: PluginButtonPlace) {
   const plugins = useCore((state) => state.plugins)
   const supported = useCore((state) => state.rpc?.features.includes(PLUGIN_COMMANDS_FEATURE) ?? false)
-  const hidden = usePreferences((state) => state.hiddenPluginButtons)
+  const hidden = useHostPreferences((state) => state.hiddenPluginButtons)
   useLocale((state) => state.language)
   return pluginButtons(plugins, place, supported, hidden)
 }

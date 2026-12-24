@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { PluginMarket, PluginMarketEntry, ResolvedFile } from '@antumi/protocol'
-import { perform, receivePlugins, useCore } from '../core-store'
+import { receivePlugins, useCore, useHostKey, usePerform } from '../core-store'
 import { canOpenFile } from '../desktop-bridge'
 import { openResolvedFile } from '../file-actions'
 import { t } from '../i18n'
@@ -12,6 +12,8 @@ import './file-unavailable.css'
 // The market's entry for a file nothing here opens. The market is asked for only by this: a file of
 // that kind on screen, with no viewer for it.
 function MarketOffer({ path }: { path: string }) {
+  const host = useHostKey()
+  const perform = usePerform()
   const rpc = useCore((state) => state.rpc)
   const plugins = useCore((state) => state.plugins)
   const served = rpc?.features.includes('plugin-market') ?? false
@@ -40,7 +42,7 @@ function MarketOffer({ path }: { path: string }) {
     setInstalling(true)
     if (await perform((rpc) => installFromMarket(rpc, picked))) {
       const listed = await perform((rpc) => rpc.call('plugins.list', {}))
-      if (listed) receivePlugins(listed)
+      if (listed) receivePlugins(host, listed)
     }
     setInstalling(false)
   }
@@ -53,11 +55,12 @@ function MarketOffer({ path }: { path: string }) {
 
 // A file that is there but cannot be shown: why, and what else opens it. offer: a plugin could too.
 export function FileUnavailable({ file, reason, offer = false }: { file: ResolvedFile; reason: string; offer?: boolean }) {
+  const host = useHostKey()
   return <div className="inspector-empty file-unavailable">
     <p className="muted" role="status">{reason}</p>
     <div className="file-unavailable-actions">
       {offer && <MarketOffer path={file.path} />}
-      {canOpenFile() && <button type="button" className="button" onClick={() => { void openResolvedFile(file) }}>{t('FileMenu.openWithSystemDefaultApp')}</button>}
+      {canOpenFile() && <button type="button" className="button" onClick={() => { void openResolvedFile(host, file) }}>{t('FileMenu.openWithSystemDefaultApp')}</button>}
     </div>
   </div>
 }

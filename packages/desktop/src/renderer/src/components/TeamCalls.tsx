@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { squadCallOpen, squadCallState, type SquadCall } from '@antumi/protocol'
-import { perform, selectTask, useCore } from '../core-store'
+import { selectTask, useCore, usePerform } from '../core-store'
+import { useWindow } from '../window-store'
 import { useTeamCalls } from '../team-calls'
 import { t } from '../i18n'
 import { SquadIcon } from './icons'
@@ -15,8 +16,9 @@ const STATE = {
 } as const
 
 export function TeamCallCard({ call, detail = false }: { call: SquadCall; detail?: boolean }) {
+  const perform = usePerform()
   const [cancelling, setCancelling] = useState(false)
-  const focused = useCore((state) => state.agentCallFocus === call.id)
+  const focused = useWindow((state) => state.agentCallFocus === call.id)
   const record = useRef<HTMLElement>(null)
   useEffect(() => { if (detail && focused) record.current?.scrollIntoView({ block: 'nearest' }) }, [detail, focused])
   const state = squadCallState(call)
@@ -52,7 +54,7 @@ export function TeamCallCard({ call, detail = false }: { call: SquadCall; detail
 
 export function TeamCalls({ conversationId }: { conversationId: string }) {
   const { calls, error } = useTeamCalls(conversationId)
-  const focused = useCore((state) => state.agentCallFocus)
+  const focused = useWindow((state) => state.agentCallFocus)
   if (!calls?.length && !error) return null
   return <section className="delegation-team"><header className="delegation-panel-header"><h3>{t('TeamCalls.title')}</h3></header>
     {error && <p className="modal-error">{error}</p>}

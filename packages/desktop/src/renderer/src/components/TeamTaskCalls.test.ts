@@ -1,9 +1,9 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { SquadCall, TaskCall } from '@antumi/protocol'
-import { useCore } from '../core-store'
+import { useWindow } from '../window-store'
+import { renderToStaticMarkup, testCore } from '../test-host'
 import { useTeamCalls } from '../team-calls'
 import { useTaskCalls } from '../task-calls'
 import { TeamCallCard, TeamCalls } from './TeamCalls'
@@ -95,7 +95,8 @@ const taskCall = (patch: Partial<TaskCall> = {}): TaskCall => TaskCall.parse({
 })
 
 beforeEach(() => {
-  useCore.setState(useCore.getInitialState(), true)
+  testCore.setState(testCore.getInitialState(), true)
+  useWindow.setState(useWindow.getInitialState(), true)
   vi.mocked(useTeamCalls).mockReturnValue({ calls: null, error: null })
   vi.mocked(useTaskCalls).mockReturnValue({ calls: null, error: null })
 })
@@ -131,12 +132,12 @@ describe('TeamCallCard and TaskCallCard state styling and focus', () => {
     vi.mocked(useTeamCalls).mockReturnValue({ calls: [team], error: null })
     vi.mocked(useTaskCalls).mockReturnValue({ calls: [task], error: null })
 
-    useCore.setState({ agentCallFocus: team.id })
+    useWindow.setState({ agentCallFocus: team.id })
     const teamHtml = renderToStaticMarkup(createElement(TeamCalls, { conversationId: parentId }))
     expect(teamHtml).toContain('<li class="delegation-item" data-focused="true">')
     expect(teamHtml).not.toContain('class="delegation-record" data-focused=')
 
-    useCore.setState({ agentCallFocus: task.id })
+    useWindow.setState({ agentCallFocus: task.id })
     const taskHtml = renderToStaticMarkup(createElement(TaskCalls, { conversationId: parentId }))
     expect(taskHtml).toContain('<li class="delegation-item" data-focused="true">')
     expect(taskHtml).not.toContain('class="delegation-record" data-focused=')

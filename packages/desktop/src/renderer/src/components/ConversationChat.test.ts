@@ -1,9 +1,8 @@
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { createRpcClient, handoffMessage, type ChatItem, type Conversation, type RpcConnection } from '@antumi/protocol'
-import { useCore } from '../core-store'
+import { useWindow } from '../window-store'
 import { useChat } from '../chat-state'
 import { useInitialMessages } from '../initial-messages'
 import { keepChatDelivery, useChatDeliveries } from '../chat-deliveries'
@@ -12,6 +11,7 @@ import { ConversationChat } from './ConversationChat'
 import { dismissConversationFailure, resetDismissedPetFailures } from '../pet-dismissed-failures'
 import { conversationSurface, readOnlySurface } from './chat-surface'
 import { ManagedComposer } from './ManagedComposer'
+import { testCore, renderToStaticMarkup } from '../test-host'
 
 vi.hoisted(() => {
   vi.stubGlobal('window', { antumi: undefined, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) })
@@ -36,7 +36,8 @@ const next = message('next', '继续排查')
 const render = (value = conversation) => renderToStaticMarkup(createElement(ConversationChat, { conversation: value }))
 
 beforeEach(() => {
-  useCore.setState(useCore.getInitialState(), true)
+  testCore.setState(testCore.getInitialState(), true)
+  useWindow.setState(useWindow.getInitialState(), true)
   useChat.setState({ [conversation.id]: { items: [first, next], before: null } }, true)
   useInitialMessages.setState({}, true)
   useChatDeliveries.setState({}, true)
@@ -80,7 +81,7 @@ describe('images in a member’s input', () => {
 
   beforeEach(() => {
     const rpc: RpcConnection = { ...createRpcClient(() => {}), features: ['chat-images', 'managed-steer-images'], close() {}, closed: Promise.resolve() }
-    useCore.setState({ rpc })
+    testCore.setState({ rpc })
     saveComposerDraft(draftKey, EMPTY_DRAFT)
   })
 
@@ -101,7 +102,7 @@ describe('images in a member’s input', () => {
   })
   it('keeps text steer available on a core without managed image confirmation', () => {
     const rpc: RpcConnection = { ...createRpcClient(() => {}), features: ['chat-images', 'managed-steer'], close() {}, closed: Promise.resolve() }
-    useCore.setState({ rpc })
+    testCore.setState({ rpc })
     saveComposerDraft(draftKey, { ...EMPTY_DRAFT, text: '继续' })
     const html = renderToStaticMarkup(createElement(ManagedComposer, { conversation: member, way: 'steer' }))
     expect(html).not.toContain('type="file"')
@@ -185,7 +186,7 @@ describe('quoting a whole reply', () => {
 
   it('quotes a reply in a compact helper chat, and not while it streams', () => {
     const helper: Conversation = { ...conversation, id: '44444444-4444-4444-8444-444444444444', helperOf: conversation.id, source: null }
-    useCore.setState({ conversations: { [helper.id]: helper } })
+    testCore.setState({ conversations: { [helper.id]: helper } })
     const renderHelper = () => renderToStaticMarkup(createElement(ConversationChat, { conversation: helper, variant: 'compact' }))
     useChat.setState({ [helper.id]: { items: [first, reply('r1', 'helper answer'), turn('t1')], before: null } }, true)
     const html = renderHelper()
@@ -202,7 +203,7 @@ describe('outgoing messages', () => {
 
   it('shows the skeleton instead of an old failure until the first page arrives', () => {
     const rpc: RpcConnection = { ...createRpcClient(() => {}), features: [], close() {}, closed: Promise.resolve() }
-    useCore.setState({ rpc })
+    testCore.setState({ rpc })
     useChat.setState({}, true)
     useChatDeliveries.setState({ [conversation.id]: [{ ...outgoing, phase: 'failed', error: '网络断开' }] })
     const loading = render()
@@ -263,7 +264,7 @@ it.each([true, false])('negotiates both task turn retry entries (supported=%s)',
     kind: 'notice', id, stageId: 'first', revision: 0, at: 2, level: 'error', text: id, action: { kind: 'retryTurn', userItemId }
   })
   useChat.setState({ [conversation.id]: { items: [first, notice('inline', first.id), notice('history', 'off-page')], before: null } })
-  useCore.setState({ rpc, conversations: { [conversation.id]: taskConversation } })
+  testCore.setState({ rpc, conversations: { [conversation.id]: taskConversation } })
   const html = render(taskConversation)
   expect(html.match(/重新连接并重试/g) ?? []).toHaveLength(supported ? 2 : 0)
   expect(html.match(/请在任务页的输入框发送新消息/g) ?? []).toHaveLength(supported ? 0 : 2)
@@ -591,7 +592,7 @@ describe('unexpected exit recovery notice', () => {
 
   it('offers restart, archive and dismiss actions on a crashed conversation and hides once dismissed', () => {
     const rpc: RpcConnection = { ...createRpcClient(() => {}), features: ['conversation-archive'], close() {}, closed: Promise.resolve() }
-    useCore.setState({ rpc })
+    testCore.setState({ rpc })
 
     const html = render(crashed)
     expect(html).toContain('chat-exit-notice')
@@ -609,7 +610,7 @@ describe('unexpected exit recovery notice', () => {
 
   it('stays hidden for normal exits, archived chats, compact helper views and locked channel chats', () => {
     const rpc: RpcConnection = { ...createRpcClient(() => {}), features: ['conversation-archive'], close() {}, closed: Promise.resolve() }
-    useCore.setState({ rpc })
+    testCore.setState({ rpc })
 
     expect(render({ ...crashed, lastExit: { code: 0, at: 500 } })).not.toContain('chat-exit-notice')
     expect(render({ ...crashed, archivedAt: 600 })).not.toContain('chat-exit-notice')

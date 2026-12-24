@@ -5,6 +5,7 @@ import { t } from '../i18n'
 import { marketRows, type MarketSort } from '../plugin-market-view'
 import { ArrowLeftIcon, CloseIcon, RefreshIcon } from './icons'
 import { PluginMarketCard } from './PluginMarketCard'
+import { NamedTitle } from './HostPicker'
 import { PluginMarketDetail } from './PluginMarketDetail'
 
 // Where an author lists a plugin (the index repository's issue form) and learns to write one.
@@ -49,7 +50,7 @@ export function PluginMarketDialog({ initialId = null, market, loading, installe
     <header className="plugin-market-header">
       <div className="plugin-market-title-row">
         {open && <button type="button" className="icon-button" aria-label={t('PluginMarket.back')} data-tooltip={t('PluginMarket.back')} onClick={back}><ArrowLeftIcon /></button>}
-        <h2 id={titleId}>{t('PluginMarket.title')}</h2>
+        <NamedTitle id={titleId}>{t('PluginMarket.title')}</NamedTitle>
         {!open && <button type="button" className="icon-button" aria-label={loading ? t('PluginMarket.refreshing') : t('PluginMarket.refresh')} data-tooltip={loading ? t('PluginMarket.refreshing') : t('PluginMarket.refresh')} disabled={loading} aria-busy={loading} onClick={() => onLoad(true)}><RefreshIcon /></button>}
         <button type="button" className="icon-button plugin-market-close" aria-label={t('BackdropPicker.close')} onClick={onClose}><CloseIcon /></button>
       </div>

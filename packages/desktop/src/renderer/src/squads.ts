@@ -1,11 +1,14 @@
 import { useEffect } from 'react'
 import { agentDescriptor, agentSupportsReadOnly, squadMemberMode, squadMemberOwnMode, squadReadOnlyIssues, startModes, type AgentKind, type ChatPermissionMode, type AgentProfile, type Squad, type SquadFields, type SquadMember, type SquadReadOnlyIssue, type SquadRun } from '@antumi/protocol'
-import { perform, selectSquad, useCore } from './core-store'
+import { perform, useCore, useHostKey } from './core-store'
+import { selectSquad, useWindow } from './window-store'
 import { isPluginPanel } from './utility-panel-order'
-import { setPreference, usePreferences } from './preferences'
+import { setHostPreference, useHostPreferences } from './host-preferences'
 import { replaySummaryChanges } from './attention-summaries'
 import { t } from './i18n'
 import { agentLabel } from './labels'
+import { coreOf } from './hosts'
+import type { HostKey } from '../../shared/backend-location'
 
 // Mirrors SquadService.resolve: linked roles supply the engine, provider and model while each squad slot keeps its name and capability.
 export function resolveSquadMembers(members: readonly SquadMember[], profiles: Readonly<Record<string, AgentProfile>>): SquadMember[] {
@@ -82,18 +85,18 @@ export function squadModeVersion(squadId: string): number {
   return squadModeWrites.get(squadId) ?? 0
 }
 
-export function rememberSquadMode(squadId: string, mode: ChatPermissionMode): void {
+export function rememberSquadMode(host: HostKey | null, squadId: string, mode: ChatPermissionMode): void {
   squadModeWrites.set(squadId, squadModeVersion(squadId) + 1)
-  setPreference('squadModes', { ...usePreferences.getState().squadModes, [squadId]: mode })
+  setHostPreference(host, 'squadModes', { ...useHostPreferences.of(host).getState().squadModes, [squadId]: mode })
 }
 
 // A squad that started shows its run beside the task's chat, if the user is still there; an open
 // tool panel (terminal, browser…) is left in place, as the user may be watching setup in it.
 export function showSquadRun(taskId: string): void {
-  const state = useCore.getState()
+  const state = useWindow.getState()
   if (state.section !== 'tasks' || state.selectedId !== taskId || state.view !== 'chat') return
   const toolOpen = state.browserPanelOpen || state.terminalPanelOpen || state.portsPanelOpen || state.filesPanelOpen || state.gitPanelOpen || state.utilityPanelOrder.some(isPluginPanel)
-  useCore.setState({ taskInspectorTab: 'squad', ...(toolOpen ? {} : { inspectorOpen: true }) })
+  useWindow.setState({ taskInspectorTab: 'squad', ...(toolOpen ? {} : { inspectorOpen: true }) })
 }
 
 export function squadReadOnlyIssueText(issue: SquadReadOnlyIssue): string {
@@ -102,16 +105,17 @@ export function squadReadOnlyIssueText(issue: SquadReadOnlyIssue): string {
   })
 }
 
-export async function saveSquad(fields: SquadFields, id?: string, shouldOpen: () => boolean = () => true, onError?: (message: string) => void): Promise<Squad | null> {
-  const squad = await perform((rpc) => id ? rpc.call('squads.update', { id, ...fields }) : rpc.call('squads.create', fields), onError)
+export async function saveSquad(host: HostKey, fields: SquadFields, id?: string, shouldOpen: () => boolean = () => true, onError?: (message: string) => void): Promise<Squad | null> {
+  const squad = await perform(host, (rpc) => id ? rpc.call('squads.update', { id, ...fields }) : rpc.call('squads.create', fields), onError)
   if (squad) {
-    useCore.setState((state) => ({ squads: { ...state.squads, [squad.id]: squad } }))
+    coreOf(host).setState((state) => ({ squads: { ...state.squads, [squad.id]: squad } }))
     if (shouldOpen()) selectSquad(squad.id)
   }
   return squad
 }
 
 export function useSquadRuns(taskId: string): SquadRun[] {
+  const host = useHostKey()
   const rpc = useCore((state) => state.rpc)
   const runs = useCore((state) => state.squadRuns)
   useEffect(() => {
@@ -121,12 +125,12 @@ export function useSquadRuns(taskId: string): SquadRun[] {
     const off = rpc.on('squads.runChanged', ({ run }) => { if (run.taskId === taskId) changes.set(run.id, run) })
     void rpc.call('squads.runs', { id: taskId }).then((list) => {
       if (!current) return
-      useCore.setState((state) => ({ squadRuns: { ...state.squadRuns, ...replaySummaryChanges(list, changes) } }))
+      coreOf(host).setState((state) => ({ squadRuns: { ...state.squadRuns, ...replaySummaryChanges(list, changes) } }))
     }, (error: unknown) => {
-      if (current) useCore.setState({ error: error instanceof Error ? error.message : String(error) })
+      if (current) useWindow.setState({ error: error instanceof Error ? error.message : String(error) })
     }).finally(off)
     return () => { current = false; off() }
-  }, [rpc, taskId])
+  }, [rpc, taskId, host])
   return Object.values(runs).filter((run) => run.taskId === taskId).sort((a, b) => b.createdAt - a.createdAt)
 }
 

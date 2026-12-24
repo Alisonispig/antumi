@@ -391,6 +391,9 @@ textarea {
   flex: 1;
   display: flex;
   min-height: 0;
+  /* A panel slides in from beyond the right edge: unclipped, the window has a scrollbar meanwhile,
+     and everything in it is that much shorter. */
+  overflow-x: clip;
 }
 
 /* A maximized utility hides the ordinary workspace but keeps its dock alive. */
@@ -778,6 +781,8 @@ body.stacked-panel-resizing * {
 .conversation-list [data-sidebar-drop="after"]::after { bottom: 0; }
 /* A row held over another project's group: the whole group takes it, as a split pane does. */
 .conversation-list .conversation-group[data-project-drop] { border-radius: var(--radius-sm); outline: 1.5px dashed var(--text-3); outline-offset: -1px; background: var(--fill-2); }
+/* What is held there is on another computer, and nothing moves between them. */
+.conversation-list [data-drop-refused] { border-radius: var(--radius-sm); outline: 1.5px dashed var(--danger); outline-offset: -1px; opacity: 0.55; }
 .conversation-group-title svg { width: 12px; height: 12px; flex-shrink: 0; transition: transform 0.15s; }
 .conversation-group-fold[aria-expanded='false'] > svg { transform: rotate(-90deg); }
 /* A group as a folder: its mark in the rows' icon column, its name as large as theirs and lighter,
@@ -3998,6 +4003,16 @@ div.inspector-empty > p { margin: 0 0 8px; }
 /* What a mouse selection offers, floating by where it ended. */
 .terminal-frame { position: relative; }
 .terminal-frame[hidden] { display: none; }
+.terminal-away {
+  position: absolute;
+  z-index: 1;
+  top: 8px;
+  right: 10px;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-size: 12px;
+}
 .terminal-selection-action {
   position: absolute;
   z-index: 2;
@@ -10936,9 +10951,6 @@ div.inspector-empty > p { margin: 0 0 8px; }
 .backend-location-notice-open > span:first-of-type { flex: 1; min-width: 0; }
 .backend-location-notice svg { width: 16px; height: 16px; flex-shrink: 0; }
 .backend-location-notice-open > svg { margin-top: 1px; }
-.backend-location-notice-dismiss { display: grid; place-items: center; width: 24px; height: 24px; margin: 4px 4px 0 0; padding: 0; border-radius: var(--radius-xs); opacity: 0.8; }
-.backend-location-notice-dismiss:hover { opacity: 1; background: color-mix(in srgb, var(--warning) 14%, transparent); }
-.backend-location-notice-dismiss svg { width: 12px; height: 12px; }
 
 .environment-pill {
   padding: 0 6px;
@@ -12066,6 +12078,7 @@ button.island-compact:focus-visible { outline: 2px solid var(--focus); outline-o
 .request-popup-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text); }
 .request-popup-agent { flex-shrink: 0; display: grid; place-items: center; color: var(--text-3); }
 .request-popup-agent .agent-mark, .request-popup-agent .agent-avatar { width: 16px; height: 16px; }
+.request-popup-header .host-mark { flex-shrink: 0; color: var(--text-3); }
 .request-popup-spacer { flex: 1; }
 .request-popup-pager { display: flex; flex-shrink: 0; align-items: center; gap: 4px; color: var(--text-3); font-variant-numeric: tabular-nums; }
 .request-popup-step,

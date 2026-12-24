@@ -1,8 +1,9 @@
+import { useHostKey } from '../host-scope'
 import { SupportActions } from './ContactAuthor'
 import { useEffect, useId, useRef, useState } from 'react'
 import { AgentKind, AutoInvestigationConfig, ChatPermissionMode, DEFAULT_INVESTIGATION_PROMPT, SOURCE_RUN_AWAITING_REPLY, SOURCE_RUN_STOPPED, agentDescriptor, agentSupportsReadOnly, checkHubProfile, checkHubSquad, hubLeader, isFilterSet, type AutoInvestigationFilter, type Squad, type AgentProfile, type AutoInvestigationInfo, type AutoInvestigationRun } from '@antumi/protocol'
 import { getLanguage, getLocale, t } from '../i18n'
-import { perform, selectConversation, useCore } from '../core-store'
+import { selectConversation, useCore, usePerform } from '../core-store'
 import { useInstalledAgents } from '../installed-agents'
 import { useOccludesBrowser } from '../browser-occlusion'
 import { agentLabel } from '../labels'
@@ -11,8 +12,9 @@ import { agentDefaultModelChoice, resolveEffectiveModelChoice, resolveModel, use
 import { AgentRoutePicker } from './AgentRoutePicker'
 import { effortLabel, modeLabel, modeOptions, modeTone, startModes, useAgentBackend } from './ChatOptionsBar'
 import { ChatPicker } from './ChatPicker'
+import { NamedTitle } from './HostPicker'
 import { ProjectPicker } from './ProjectPicker'
-import { setPreference, usePreferences } from '../preferences'
+import { setHostPreference, useHostPreferences } from '../host-preferences'
 import { SettingsRow, Toggle } from './SettingsControls'
 import { AnalysisStop, SourceFixStatus } from './SourceFixStatus'
 import { AnalysisQuestion } from './SourceQuestion'
@@ -20,6 +22,7 @@ import { sourceRunStopText } from '../source-run-stop'
 import { AgentIcon, BoltIcon, ChevronRightIcon, CloseIcon, SquadIcon } from './icons'
 import { AgentAvatar } from './AgentAvatar'
 import { bareHubRunMode, hubChoices, hubRunMode, withCoordinator, type CoordinatorChoice } from '../source-hub'
+import { useHostPlace } from '../host-place'
 
 const FILTER_FIELDS = [
   { key: 'types', label: 'SourceAutomation.filterTypes', placeholder: 'SourceAutomation.filterTypesHint' },
@@ -61,6 +64,7 @@ export function AutoInvestigationSummary({ info }: { info: AutoInvestigationInfo
 }
 
 export function AutoInvestigationHistory({ provider, instance, onClose }: { provider: string; instance: string; onClose: () => void }) {
+  const perform = usePerform()
   const dialog = useRef<HTMLDialogElement>(null)
   const rpc = useCore((s) => s.rpc)
   const [items, setItems] = useState<AutoInvestigationRun[]>([])
@@ -152,6 +156,7 @@ function CoordinatorDialog({ choice, installed, profiles, squads, catalog, restr
   onClose: () => void
   onApply: () => void
 }) {
+  const host = useHostKey()
   const titleId = useId()
   const dialog = useRef<HTMLDialogElement>(null)
   const providerChanged = useRef(false)
@@ -178,11 +183,11 @@ function CoordinatorDialog({ choice, installed, profiles, squads, catalog, restr
     <form className="modal-body" onSubmit={(event) => {
       event.preventDefault()
       if (!agent || unavailable) return
-      if (providerChanged.current) setPreference('defaultProviders', { ...usePreferences.getState().defaultProviders, [agent]: choice.modelProvider ?? null })
+      if (providerChanged.current) setHostPreference(host, 'defaultProviders', { ...useHostPreferences.of(host).getState().defaultProviders, [agent]: choice.modelProvider ?? null })
       dialog.current?.close()
       onApply()
     }}>
-      <header className="modal-header"><h2 id={titleId}>{t('SourceAutomation.configureCoordinator')}</h2><button type="button" className="icon-button modal-close" aria-label={t('BackdropPicker.close')} onClick={close}><CloseIcon /></button></header>
+      <header className="modal-header"><NamedTitle id={titleId}>{t('SourceAutomation.configureCoordinator')}</NamedTitle><button type="button" className="icon-button modal-close" aria-label={t('BackdropPicker.close')} onClick={close}><CloseIcon /></button></header>
       <div className="source-coordinator-fields">
         <div className="modal-field">
           <span className="modal-label">{t('SourceFix.coordinator')}</span>
@@ -215,7 +220,7 @@ function CoordinatorDialog({ choice, installed, profiles, squads, catalog, restr
             const next = AgentKind.safeParse(value)
             if (!next.success || (next.data === agent && bare)) return
             providerChanged.current = false
-            onChange({ agent: next.data, modelProvider: usePreferences.getState().defaultProviders[next.data] ?? undefined, ...(profiles ? { profileId: null } : {}), ...(squads ? { squadId: null } : {}) })
+            onChange({ agent: next.data, modelProvider: useHostPreferences.of(host).getState().defaultProviders[next.data] ?? undefined, ...(profiles ? { profileId: null } : {}), ...(squads ? { squadId: null } : {}) })
           }} />
         </div>
         {bare && agent && <div className="modal-field">
@@ -299,7 +304,7 @@ function FilterDialog({ filter, onApply, onClose }: { filter: AutoInvestigationF
       dialog.current?.close()
       onApply(draft)
     }}>
-      <header className="modal-header"><h2 id={titleId}>{t('SourceAutomation.filterConfigure')}</h2><button type="button" className="icon-button modal-close" aria-label={t('BackdropPicker.close')} onClick={close}><CloseIcon /></button></header>
+      <header className="modal-header"><NamedTitle id={titleId}>{t('SourceAutomation.filterConfigure')}</NamedTitle><button type="button" className="icon-button modal-close" aria-label={t('BackdropPicker.close')} onClick={close}><CloseIcon /></button></header>
       <p className="settings-field-hint">{t('SourceAutomation.filterHint')}</p>
       <div className="source-filter-fields">
         {FILTER_FIELDS.map(({ key, label, placeholder }) => <FilterWords key={key} label={t(label)} placeholder={t(placeholder)} words={draft[key]} onChange={(words) => setDraft((known) => ({ ...known, [key]: words }))} />)}
@@ -314,6 +319,8 @@ function FilterDialog({ filter, onApply, onClose }: { filter: AutoInvestigationF
 }
 
 export function AutoInvestigationSettings({ provider, instance, info, connected }: { provider: string; instance: string; info: AutoInvestigationInfo | undefined; connected: boolean }) {
+  const at = useHostPlace()
+  const perform = usePerform()
   const id = useId()
   const rpc = useCore((s) => s.rpc)
   const taskFirst = rpc?.features.includes('source-investigation-tasks') ?? false
@@ -366,7 +373,7 @@ export function AutoInvestigationSettings({ provider, instance, info, connected 
     hub && (hubMode ? modeLabel(draft.agent, hubMode) : t('AutoInvestigation.readsAnalysis'))
   ].filter(Boolean).join(' · ') : draft.agent && coordinator ? [
     agentLabel(draft.agent),
-    coordinator.capabilities.modelProviders.length > 0 && (draft.modelProvider ? providerName ?? t('ProviderPicker.unavailable') : t('ProviderPicker.ownAccount')),
+    coordinator.capabilities.modelProviders.length > 0 && (draft.modelProvider ? providerName ?? t('ProviderPicker.unavailable') : t('ProviderPicker.ownAccount', at)),
     model.model?.label ?? draft.model,
     model.effort && effortLabel(model.effort),
     mode ? modeLabel(draft.agent, mode) : configuredPermissions && t('AutoInvestigation.readsAnalysis')
