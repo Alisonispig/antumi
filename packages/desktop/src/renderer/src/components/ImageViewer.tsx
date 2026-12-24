@@ -215,6 +215,8 @@ export function ImageViewer({
             } : { visibility: 'hidden' }}
             onLoad={(event) => setLoaded({ width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight })}
             onError={() => setFailed(true)}
+            // Let the native image menu open without also opening the chat menu behind the dialog.
+            onContextMenu={(event) => event.stopPropagation()}
             onDoubleClick={toggleActualSize}
           />
         ) : (

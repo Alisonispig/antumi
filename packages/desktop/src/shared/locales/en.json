@@ -8695,6 +8695,7 @@
     "appNotFound": "App not found",
     "cannotOpenWith": "Cannot open with {app}: {file}",
     "openLinkInNewTab": "Open Link in New Tab",
+    "copyImage": "Copy Image",
     "copyLinkAddress": "Copy Link Address",
     "back": "Back",
     "forward": "Forward",

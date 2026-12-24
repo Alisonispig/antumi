@@ -16,7 +16,7 @@ import { CloseBehavior, CloseConfirmResponse, DEFAULT_CLOSE_BEHAVIOR, supportsSy
 import { readCloseBehavior, writeCloseBehavior } from './close-behavior-store'
 import { launchesAtLogin, supportsLoginItem, type LoginItemState } from '../shared/login-item'
 import { trayIconPath, trayMenuTemplate, WindowCloseController } from './system-tray'
-import { applicationMenu } from './application-menu'
+import { applicationMenu, imageContextMenu } from './application-menu'
 import { hasNativeText, loadNativeText, nativeText, type NativeArgs, type NativeKey, type NativeLabel } from './native-text'
 import { offeredLanguage } from '../shared/ui-languages'
 import { ShortcutAction, ShortcutSettings } from '../shared/keyboard-shortcuts'
@@ -325,6 +325,14 @@ function loadRenderer(win: BrowserWindow, hash?: string): void {
   const release = () => { visualizationPages.remove(owner); agentPreviewPages.remove(owner); pluginPages.removeOwner(owner) }
   win.webContents.on('destroyed', release)
   win.webContents.on('did-start-navigation', (_event, _url, _inPlace, isMainFrame) => { if (isMainFrame) release() })
+  win.webContents.on('context-menu', (_event, params) => {
+    const contents = win.webContents
+    if (params.frame !== contents.mainFrame) return
+    const items = imageContextMenu(uiLanguage, params, (x, y) => {
+      if (!contents.isDestroyed()) contents.copyImageAt(x, y)
+    })
+    if (items.length) Menu.buildFromTemplate(items).popup({ window: win })
+  })
   // A file dropped outside a drop target would otherwise replace the app with that file.
   win.webContents.on('will-navigate', (event, url) => {
     if (url !== win.webContents.getURL()) {
