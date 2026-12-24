@@ -1511,6 +1511,8 @@ export interface MessageValues {
   "ConversationChat.workedForS": { value1: unknown }
   "ConversationChat.copyReply": NoValues
   "ConversationChat.thisReply": NoValues
+  "ConversationChat.quoteThisReply": NoValues
+  "ConversationChat.originalNotFound": NoValues
   "ConversationChat.quoteInMainConversation": NoValues
   "ConversationChat.model": { model: unknown }
   "ConversationChat.reasoningEffort": { value1: unknown }
