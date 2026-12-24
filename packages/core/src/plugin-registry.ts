@@ -7,6 +7,7 @@ import { resolveUiLocale, type InterfaceLanguage, type PluginBrowserSite, type P
 import { readJsonIfExists, writePrivateJson } from '@antumi/protocol/node'
 import type { BrowserService } from './browser-service'
 import { pluginBrowserKey } from './plugin-browser'
+import type { PluginData } from './plugin-data'
 import { packagePath, readPluginPackage } from './plugin-package'
 import { PluginProcess } from './plugin-process'
 import { PluginProcessSlots } from './plugin-process-slots'
@@ -71,6 +72,7 @@ export type PluginRegistryOptions = {
   memory?: { reset(id: string): void }
   beforeTool?: { reset(id: string): void }
   browser?: Pick<BrowserService, 'pluginSession'>
+  data?: Pick<PluginData, 'refresh'>
   // Whether a package of this id from `to` may take over from the one installed from `from`.
   sameOrigin(id: string, from: Installed['origin'], to: PluginInstallSource): boolean
   hooks: PluginRegistryHooks
@@ -363,7 +365,7 @@ export class PluginRegistry {
   // turns the other off in the same step; its id is returned. Coming in any other way (installed, or
   // updated into declaring memory) beside one that is on, it comes in off.
   async activate(record: Installed, candidate?: Loaded, checked: Loaded | undefined = candidate, switchedOn = false): Promise<string | undefined> {
-    const { settings, lifecycle, promptContext, memory, beforeTool, hooks } = this.options
+    const { settings, data, lifecycle, promptContext, memory, beforeTool, hooks } = this.options
     const id = record.manifest.id
     const before = this.find(id)
     if (before?.manifest.version !== record.manifest.version) record = { ...record, update: undefined }
@@ -412,6 +414,8 @@ export class PluginRegistry {
       promptContext?.reset(id)
       memory?.reset(id)
       beforeTool?.reset(id)
+      // What an earlier install of it left, so that uninstalling asks about it.
+      if (!before) await data?.refresh([id])
       if (this.isOn(record)) await hooks.apply(record)
       else await hooks.withdraw(id, false)
     } finally { this.publish(ids) }

@@ -163,6 +163,15 @@ describe('plugin data through the plugin service', () => {
     expect(await backend.data.get(id, 'kept')).toBe(true)
   })
 
+  it('knows of the data an earlier install left, after a restart too', async () => {
+    const { id } = await install()
+    await backend.data.set(id, 'kept', true)
+    await backend.plugins.uninstall(id)
+    await backend.close()
+    backend = await backendService(root)
+    expect((await install()).hasData).toBe(true)
+  })
+
   it('gives a plugin under development the same data directory', async () => {
     backend.plugins.setDeveloperMode(true)
     const directory = path.join(root, 'dev')

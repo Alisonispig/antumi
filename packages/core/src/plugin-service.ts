@@ -71,7 +71,7 @@ export class PluginService {
     this.memory = options.memory
     this.beforeTool = options.beforeTool
     this.registry = new PluginRegistry(root, antumiVersion, {
-      sources, config, builtins, settings: options.settings, lifecycle: options.events, promptContext: options.promptContext, memory: options.memory, beforeTool: options.beforeTool, browser,
+      sources, config, builtins, settings: options.settings, lifecycle: options.events, promptContext: options.promptContext, memory: options.memory, beforeTool: options.beforeTool, browser, data: options.data,
       sameOrigin: (id, from, to) => this.installer.sameOrigin(id, from, to),
       hooks: {
         apply: (record) => this.contributions.apply(record),
