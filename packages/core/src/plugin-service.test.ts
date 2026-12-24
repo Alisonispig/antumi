@@ -1055,6 +1055,22 @@ describe('plugin installation and activation', () => {
     expect((await plugins.checkUpdates(true))[0]?.update).toMatchObject({ availability: 'current' })
   })
 
+  it('offers the release a refreshed market lists, not the one the last check found', async () => {
+    const one = await marketRelease('1.0.0')
+    serveMarket([one.entry], [one])
+    await plugins.market()
+    await plugins.installMarket('antumi.github')
+    const two = await marketRelease('1.1.0')
+    serveMarket([two.entry], [two])
+    expect((await plugins.checkUpdates(true))[0]?.update?.latestVersion).toBe('1.1.0')
+    const three = await marketRelease('1.2.0', { network: ['https://api.github.com', 'https://b.example.com'] })
+    serveMarket([three.entry], [three])
+    await plugins.market(true)
+    const update = plugins.list()[0]?.update
+    expect(update).toMatchObject({ availability: 'available', latestVersion: '1.2.0', accessAdded: { network: ['https://b.example.com'] } })
+    expect(await plugins.update('antumi.github', true, { id: 'antumi.github', version: '1.2.0', added: update?.accessAdded })).toMatchObject({ version: '1.2.0' })
+  })
+
   it('holds off the contributions of an enabled plugin refused at load until it loads again', async () => {
     const servers = new McpServerStore(path.join(root, 'mcp.json'), credentials)
     await servers.load()

@@ -147,6 +147,7 @@ export class PluginService {
       const skipped = this.registry.isOn(record) ? this.contributions.skippedOf(record.manifest.id) : undefined
       const verified = record.verified?.find((entry) => entry.version === record.manifest.version)
       const flag = flagFor(record.manifest.id, record.manifest.version, flagged)
+      const update = this.installer.updateOf(record)
       const problem = this.registry.problem(record.manifest.id) ?? null
       const manifestRecovery = problem === LEGACY_MANIFEST && this.installer.canVerify(record) ? 'verify'
         : problem !== null && (problem === MANIFEST_CHANGED || problem === LEGACY_MANIFEST || ENGINE_FLOOR_PROBLEMS.has(problem)) ? 'reinstall' : undefined
@@ -158,7 +159,7 @@ export class PluginService {
         id: record.manifest.id, version: record.manifest.version, sources: record.manifest.contributes.sources, pages: record.manifest.contributes.pages,
         enabled: this.registry.isOn(record), ...(this.registry.allOff ? { ownEnabled: record.enabled } : {}), versions: [...record.versions].sort(rcompare), origin: record.origin,
         problem, ...(manifestRecovery ? { manifestRecovery } : {}),
-        ...(record.update ? { update: record.update } : {}),
+        ...(update ? { update } : {}),
         ...described(record.manifest, this.registry.icon(record.manifest.id)),
         contributions: pluginContributions(record.manifest),
         ...(skipped ? { skipped } : {}),

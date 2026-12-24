@@ -51,6 +51,7 @@
 
 ### 修复
 
+- 插件刚发布新版本时，点「更新」不再报「插件包已不是你确认时的」版本，会直接更新到最新版。
 - WorkBuddy 和 CodeBuddy 共用的命令行不再重复提示更新，升级后两边同步显示新版本。（感谢 @Alisonispig 贡献）
 - 用 DeepSeek Harness 当开发成员的团队不再无法保存；设为「自动审查」的成员也不再按「完全权限」运行。
 - Windows 上使用多个 Codex 账号时，会话数据库不再被写坏、报「database disk image is malformed」；更新后请重启正在运行的 Codex 会话。

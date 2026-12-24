@@ -2,6 +2,9 @@ import { RpcError, PluginWidenedRefusal, type PinnedPluginEntry, type PluginAppr
 
 const WIDENED = 'plugin-access-widened'
 
+// Core's refusal of a package that is no longer the one approved.
+export const packageChanged = (error: unknown): boolean => error instanceof RpcError && error.reason === 'plugin-package-changed'
+
 // A package as plugins.inspect or inspectVersion read it, named as what the user is shown.
 export function inspectionApproval(inspection: PluginInspection): PluginApproval {
   return {
