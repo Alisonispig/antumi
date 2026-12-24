@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { MessageAdditions } from './message-additions'
-import type { PromptAddition } from './plugin-prompt-context'
+import { PROMPT_CONTEXT_MS, type PromptAddition } from './plugin-prompt-context'
 
 const addition = (text: string): PromptAddition => ({ text: `\n\n${text}`, references: [{ start: 2, end: 2 + text.length, target: { kind: 'file', path: `/${text}`, relative: null } }] })
 
@@ -55,5 +55,49 @@ describe('what goes after a message', () => {
     await new Promise((resolve) => setTimeout(resolve))
     expect(sent).toEqual(['first', 'second', 'third'])
     expect(additions.prepare('c1', '/later')).toBeNull()
+  })
+
+  it('holds a message until the one before it has gone, or failed to', async () => {
+    let answer = (_value: null) => {}
+    const additions = new MessageAdditions(undefined, { recall: (_id, text) => text === 'first' ? new Promise((resolve) => { answer = resolve }) : text === 'later' ? null : Promise.resolve(null) })
+    const gone: string[] = []
+    const settle = () => new Promise((resolve) => setTimeout(resolve))
+    const ways = new Map<string, { resolve(): void; reject(error: Error): void }>()
+    const send = (text: string) => additions.sending('c1', additions.prepare('c1', text)!, () => new Promise<void>((resolve, reject) => {
+      gone.push(text)
+      ways.set(text, { resolve, reject })
+    }))
+    const first = send('first')
+    const second = send('second')
+    const third = send('third')
+    answer(null)
+    await settle()
+    expect(gone).toEqual(['first'])
+    ways.get('first')!.resolve()
+    await first
+    await settle()
+    expect(gone).toEqual(['first', 'second'])
+    ways.get('second')!.reject(new Error('refused'))
+    await expect(second).rejects.toThrow('refused')
+    await settle()
+    expect(gone).toEqual(['first', 'second', 'third'])
+    ways.get('third')!.resolve()
+    await third
+    await settle()
+    expect(additions.prepare('c1', 'later')).toBeNull()
+  })
+
+  it('lets later messages go when one before them is stuck on its way', async () => {
+    vi.useFakeTimers()
+    try {
+      const additions = new MessageAdditions(undefined, { recall: async () => null })
+      const gone: string[] = []
+      void additions.sending('c1', additions.prepare('c1', 'stuck')!, () => new Promise(() => {}))
+      void additions.sending('c1', additions.prepare('c1', 'next')!, async () => { gone.push('next') })
+      await vi.advanceTimersByTimeAsync(PROMPT_CONTEXT_MS - 1)
+      expect(gone).toEqual([])
+      await vi.advanceTimersByTimeAsync(1)
+      expect(gone).toEqual(['next'])
+    } finally { vi.useRealTimers() }
   })
 })

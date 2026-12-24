@@ -1,6 +1,6 @@
 import type { ChatReference } from '@antumi/protocol'
 import type { MemoryMessageKind, PluginMemory } from './plugin-memory'
-import { withPromptAddition, type PluginPromptContext, type PromptAddition } from './plugin-prompt-context'
+import { PROMPT_CONTEXT_MS, withPromptAddition, type PluginPromptContext, type PromptAddition } from './plugin-prompt-context'
 
 type Asked = Promise<PromptAddition | null> | null | undefined
 
@@ -16,8 +16,8 @@ export async function withAsked(asked: Promise<PromptAddition | null> | null | u
 // What goes after a message a person sends: the context plugins add, then what the memory store
 // remembers. The two are asked together, so the send waits for the slower one rather than for both.
 export class MessageAdditions {
-  // The latest message of each conversation still waiting for its additions.
-  private readonly pending = new Map<string, Promise<PromptAddition | null>>()
+  // The latest message of each conversation still waiting for its additions, or on its way (sending).
+  private readonly pending = new Map<string, Promise<unknown>>()
 
   constructor(private readonly context?: Pick<PluginPromptContext, 'prepare'>, private readonly memory?: Pick<PluginMemory, 'recall'>) {}
 
@@ -38,15 +38,35 @@ export class MessageAdditions {
     return this.inOrder(id, this.memory?.recall(id, text, ref, undefined, kind))
   }
 
+  // Sends a message once ready, what prepare or remembered just gave for it, and holds the
+  // conversation's later ones until it has gone: several let go by one answer would otherwise
+  // overtake each other on the way to the agent. One that will not go holds them no longer than asking may.
+  sending<T>(id: string, ready: Promise<PromptAddition | null>, send: (addition: PromptAddition | null) => Promise<T>): Promise<T> {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let sent!: Promise<T>
+    this.hold(id, new Promise<void>((gone) => {
+      sent = ready.then((addition) => {
+        timer = setTimeout(gone, PROMPT_CONTEXT_MS)
+        return send(addition)
+      }).finally(() => { clearTimeout(timer); gone() })
+    }))
+    return sent
+  }
+
   // Messages go in the order they were sent, however fast each one's answers come. An earlier one
-  // was asked about first, so waiting for it takes no longer than the bound on asking.
+  // was asked about first, so waiting for its answer takes no longer than the bound on asking.
   private inOrder(id: string, asked: Asked): Promise<PromptAddition | null> | null {
     const earlier = this.pending.size === 0 ? undefined : this.pending.get(id)
     if (!asked && !earlier) return null
     const ready = Promise.all([asked ?? null, earlier]).then(([addition]) => addition)
-      .finally(() => { if (this.pending.get(id) === ready) this.pending.delete(id) })
-    this.pending.set(id, ready)
+    this.hold(id, ready)
     return ready
+  }
+
+  private hold(id: string, until: Promise<unknown>): void {
+    this.pending.set(id, until)
+    const done = () => { if (this.pending.get(id) === until) this.pending.delete(id) }
+    void until.then(done, done)
   }
 }
 

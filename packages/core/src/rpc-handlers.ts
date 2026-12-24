@@ -556,7 +556,7 @@ export function createRpcHandlers(
     send: (id, text, ref, check) => {
       const message = { id, text, ref, queue: false, steer: false }
       const adding = additions.remembered(id, text, ref)
-      return adding ? adding.then((addition) => sendUserMessage(message, check, addition ?? undefined)) : sendUserMessage(message, check)
+      return adding ? additions.sending(id, adding, (addition) => sendUserMessage(message, check, addition ?? undefined)) : sendUserMessage(message, check)
     },
     interrupt: interruptUserTurn,
     resume: (id, check, agentId) => {
@@ -1296,7 +1296,7 @@ export function createRpcHandlers(
       // nowhere a plugin, routine, channel, delegation or queue sends from.
       const adding = additions.prepare(params.id, params.text, params.ref, params.references)
       if (!adding) return sendUserMessage(params, check)
-      return adding.then((addition) => sendUserMessage(params, check, addition ?? undefined))
+      return additions.sending(params.id, adding, (addition) => sendUserMessage(params, check, addition ?? undefined))
     },
     'conversations.moveQueued': ({ id, ref, direction }) => { notChannel(id); conversations.moveQueued(id, ref, direction); return OK },
     'conversations.cancelQueued': ({ id, ref, requireQueued }) => { notChannel(id); conversations.cancelQueued(id, ref, requireQueued); return OK },
