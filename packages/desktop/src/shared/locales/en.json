@@ -4274,6 +4274,7 @@
     "autoResumeWhenQuotaResets": "{value1}Auto-resume when quota resets",
     "viewInSchedules": "View in schedules",
     "switchAccountAndRetry": "Switch to {value1} & retry",
+    "switchesActiveAccount": "Other {value1} conversations that follow the active account move to it too",
     "retryNow": "Retry now"
   },
   "ChatWorking": {

@@ -626,7 +626,7 @@ function Item({ conversationId, item, completedAt, blockKey }: { conversationId:
     case 'todos':
       return <ChatTodosLine item={item} />
     case 'usageLimit':
-      return <ChatUsageLimitEntry conversationId={conversationId} item={item} />
+      return <ChatUsageLimitEntry conversationId={conversationId} item={item} spentAccount={byStage.get(item.stageId)?.account ?? null} />
     case 'pluginCard':
       return <PluginChatCard conversationId={conversationId} item={item} />
     case 'state':

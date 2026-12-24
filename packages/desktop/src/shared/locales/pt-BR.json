@@ -4274,6 +4274,7 @@
     "autoResumeWhenQuotaResets": "{value1}Retomada automática quando a cota for redefinida",
     "viewInSchedules": "Ver nos horários",
     "switchAccountAndRetry": "Mudar para {value1} e tentar novamente",
+    "switchesActiveAccount": "As outras conversas do {value1} que seguem a conta ativa também passam a usá-la",
     "retryNow": "Tente novamente agora"
   },
   "ChatWorking": {
