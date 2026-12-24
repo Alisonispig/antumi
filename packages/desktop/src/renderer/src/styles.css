@@ -410,25 +410,22 @@ textarea {
   min-height: 0;
 }
 
-/* Flush with the window's top, its right edge and the status bar, as the chat beside it is: square
-   there, and no border of its own to double the status bar's. */
+/* Flush with the window's top, its right edge and the status bar, as the chat beside it is: square,
+   and no border of its own to double the status bar's. */
 :root:not([data-backdrop][data-backdrop-scope='frame']) .utility-panel-dock > .side-panel {
-  border-right: 0;
-  border-top-right-radius: 0;
-  border-bottom-right-radius: 0;
+  border-width: 0 0 0 1px;
+  border-radius: 0;
 }
 
-:root:not([data-backdrop][data-backdrop-scope='frame']) .utility-panel-dock > .side-panel:first-child {
-  border-top: 0;
-  border-top-left-radius: 0;
-  border-top-right-radius: 0;
-}
-
-:root:not([data-backdrop][data-backdrop-scope='frame']) .utility-panel-dock > .side-panel:last-child {
-  border-bottom: 0;
-  border-bottom-left-radius: 0;
-  border-bottom-right-radius: 0;
-}
+/* Two stacked meet at one line, the lower one's top border. The separator straddles it, taller to
+   grab than it looks, coloured only to drag; drawn from the line down, as the built-in browser's
+   page paints over whatever reaches up into it. */
+:root:not([data-backdrop][data-backdrop-scope='frame']) .utility-panel-dock { --stacked-panel-separator-size: 0px; }
+:root:not([data-backdrop][data-backdrop-scope='frame']) .stacked-panel-separator + .side-panel { border-top-width: 1px; }
+:root:not([data-backdrop][data-backdrop-scope='frame']) .stacked-panel-separator { z-index: 3; }
+:root:not([data-backdrop][data-backdrop-scope='frame']) .stacked-panel-separator::before { content: ''; position: absolute; inset: -4px 0; }
+:root:not([data-backdrop][data-backdrop-scope='frame']) .stacked-panel-separator::after { top: 0; right: 0; left: 0; height: 2px; transform: none; }
+:root:not([data-backdrop][data-backdrop-scope='frame']) .stacked-panel-separator:not(:hover, :focus-visible, [data-dragging='true'])::after { background: transparent; }
 
 /* No gap before the dock either: the panel's own left border is the line, and the grip straddles
    it, wider than it looks, coloured only to drag. Split panes and the inspector keep their gaps. */
@@ -447,7 +444,6 @@ textarea {
 
 :root:not([data-backdrop][data-backdrop-scope='frame']) .utility-panel-dock[data-maximized] > .side-panel {
   border-left: 0;
-  border-radius: 0;
 }
 
 .utility-panel-dock[data-maximized] {
@@ -608,6 +604,8 @@ body.stacked-panel-resizing * {
   border-radius: 0;
   background: transparent;
 }
+
+.terminal-panel-body > .inspector-empty { margin: 12px 16px; }
 
 .terminal-commands {
   width: 360px;
