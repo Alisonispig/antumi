@@ -3285,6 +3285,7 @@ export interface MessageValues {
   "UsageAnalytics.state.pending": NoValues
   "UsageAnalytics.state.completed": NoValues
   "UsageAnalytics.state.failed": NoValues
+  "agentCli.sharedUpdate": { agent: unknown }
   "agentCli.targetNotReached": NoValues
   "agentCli.checking": NoValues
   "agentCli.channelNative": NoValues

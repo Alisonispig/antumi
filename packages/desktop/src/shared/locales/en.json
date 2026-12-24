@@ -3452,6 +3452,7 @@
     "state.failed": "Not completed"
   },
   "agentCli": {
+    "sharedUpdate": "Upgrades with {agent}",
     "targetNotReached": "The version changed but did not reach the target. Review output and check again.",
     "checking": "Checking CLI version…",
     "channelNative": "Official installer",
