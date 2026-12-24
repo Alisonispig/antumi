@@ -17,6 +17,9 @@ async function isDirectory(dir: string): Promise<boolean> {
 
 const inside = (dir: string, parent: string) => dir === parent || dir.startsWith(parent + path.sep)
 
+// Under a folder the user picked, which may hold more, only what is named by a short id is Antumi's.
+export const SHORT_ID = /^[0-9a-f]{8}$/i
+
 // Whether Git ignores the directory at `relative` in `repo`. A pattern with a trailing slash
 // matches the folder's contents, so the folder itself is asked for with a slash to match it too.
 async function ignoredByGit(repo: string, relative: string): Promise<boolean> {
@@ -80,22 +83,27 @@ export class WorktreeRoots {
     return root !== this.defaultRoot
   }
 
-  // The known root `dir` is under, by the path as given or as the root really is.
+  // The known root `dir` was laid out under, by the path as given or as the root really is. A
+  // picked root may hold the user's own folders too, the project itself among them.
   async rootOf(dir: string): Promise<string | null> {
     const target = path.resolve(dir)
     const matches: string[] = []
     for (const root of this.all()) {
       const real = await realpath(root).catch(() => root)
-      if (inside(target, root) || inside(target, real)) matches.push(root)
+      const under = [root, real].find((each) => inside(target, each))
+      if (under === undefined) continue
+      const [first = ''] = path.relative(under, target).split(path.sep)
+      if (!this.strict(root) || SHORT_ID.test(first)) matches.push(root)
     }
     return matches.sort((a, b) => b.length - a.length)[0] ?? null
   }
 
   // The root `id`'s worktrees go under: the one its recorded worktrees are in, else one already
   // holding its folder, else the project's own pick, else the global one, so a task or
-  // conversation never ends up split across two. Refused when a picked root is not there, as when
-  // its disk is not mounted: making it anew would lay worktrees out where the user never meant them.
-  async forId(id: string, recorded: readonly (string | null | undefined)[] = [], project?: string): Promise<string> {
+  // conversation never ends up split across two. Of several `projects`, the first with a pick
+  // counts. Refused when a picked root is not there, as when its disk is not mounted: making it
+  // anew would lay worktrees out where the user never meant them.
+  async forId(id: string, recorded: readonly (string | null | undefined)[] = [], ...projects: (string | undefined)[]): Promise<string> {
     let root: string | null = null
     for (const dir of recorded) {
       root = dir ? await this.rootOf(dir) : null
@@ -109,11 +117,22 @@ export class WorktreeRoots {
         }
       }
     }
-    root ??= (await this.projectRoot(project)) ?? this.current()
+    for (const project of projects) root ??= await this.projectRoot(project)
+    root ??= this.current()
     // The default is made as a worktree is laid out, as it always was.
-    if (root !== this.defaultRoot && !(await isDirectory(root))) throw new Rejection('worktree-root-unavailable', `worktree 存放位置不可用，磁盘可能没有连接：${root}`)
+    if (root !== this.defaultRoot && !(await isDirectory(root)) && !(await this.madeInRepo(root, projects))) throw new Rejection('worktree-root-unavailable', `worktree 存放位置不可用，磁盘可能没有连接：${root}`)
     await this.remember(root)
     return root
+  }
+
+  // A root inside its project's repository goes with a `git clean -x`, and no disk can be missing
+  // while the repository is there, so it is made anew.
+  private async madeInRepo(root: string, projects: readonly (string | undefined)[]): Promise<boolean> {
+    for (const project of projects) {
+      const top = project ? await gitTopLevel(project) : null
+      if (top && inside(root, top)) return mkdir(root, { recursive: true }).then(() => true, () => false)
+    }
+    return false
   }
 
   // The project's own root from ChatSettings.projectWorktreeRoots, matched by the project path as

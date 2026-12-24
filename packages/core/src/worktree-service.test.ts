@@ -509,7 +509,7 @@ describe('WorktreeService', () => {
 
   it('lists and cleans worktrees in a project\'s own ignored folder without removing that folder', async () => {
     writeFileSync(path.join(app, '.gitignore'), '.antumi/worktrees/\n')
-    const projectRoot = path.join(app, '.antumi', 'worktrees')
+    const projectRoot = path.join(realpathSync(app), '.antumi', 'worktrees')
     const roots = new WorktreeRoots(root, { projectRoots: () => ({ [app]: projectRoot }), home: path.join(dir, 'antumi-home') })
     expect(await roots.check('.antumi/worktrees', app)).toBe(projectRoot)
     const at = path.join(projectRoot, id('e').slice(0, 8), 'app')
