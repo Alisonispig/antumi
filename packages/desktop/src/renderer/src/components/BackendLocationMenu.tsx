@@ -5,7 +5,7 @@ import { useBackendLocation } from '../backend-location-state'
 import { setSettingsOpen } from '../window-store'
 import { t } from '../i18n'
 import { ContextMenu, type MenuPoint } from './ContextMenu'
-import { ChevronDownIcon, CloudIcon } from './icons'
+import { ChevronDownIcon, CloudIcon, GearIcon } from './icons'
 import { HostIcon } from './HostIcon'
 import { StatusDot } from './RowStatus'
 import './backend-location-menu.css'
@@ -69,6 +69,7 @@ export function BackendLocationMenu({ compact = false }: { compact?: boolean }) 
           <div className="backend-location-menu-head-title">{t('BackendLocation.title')}</div>
           {hosts.map((host) => (
             <button key={host.key} type="button" role="menuitem" className="menu-item" onClick={() => { setAt(null); openHost(host) }}>
+              <span className="menu-item-icon" aria-hidden="true"><HostIcon kind={host.location.kind} /></span>
               <span className="chat-picker-item-text">
                 <span className="chat-picker-item-label" title={hostLabel(host)}>{hostLabel(host)}</span>
                 <StatusDot status={{ text: hostStatus(host), level: hostLevel(host) }} />
@@ -77,6 +78,7 @@ export function BackendLocationMenu({ compact = false }: { compact?: boolean }) 
           ))}
           <div className="menu-separator" role="separator" />
           <button type="button" role="menuitem" className="menu-item" onClick={() => { setAt(null); openHost(null) }}>
+            <span className="menu-item-icon" aria-hidden="true"><GearIcon /></span>
             <span className="chat-picker-item-text">
               <span className="chat-picker-item-label">{t('BackendLocation.manage')}</span>
             </span>
