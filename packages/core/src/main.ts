@@ -1229,7 +1229,7 @@ conversations.setUserMcpProvider((agent, readOnly, selected) => agentDescriptor(
 // The plugins' tools, whose records among those servers stand for one server they share.
 const pluginTools = new PluginTools(mcpServers, plugins, (id) => conversations.pluginToolUse(id))
 conversations.setPluginTools({
-  server: (id, use) => pluginTools.any(use) ? pluginToolsMcpServer(paths.home, id) : null,
+  server: (id, use) => pluginTools.any(id, use) ? pluginToolsMcpServer(paths.home, id) : null,
   recordNames: (use) => pluginTools.recordNames(use)
 })
 // Explicit activation takes precedence over the legacy, knowledge-base-provided selection.
@@ -1669,6 +1669,8 @@ const pluginRpc = pluginSystem.attachHost({
 if (pluginRpc.additions && pluginRpc.memory) {
   for (const each of [profiles, squads, service, schedules, channels]) each.setMemory(pluginRpc.additions)
   discussions.setMemory(pluginRpc.additions, pluginRpc.memory)
+  const { memory } = pluginRpc
+  pluginTools.setServesOthers((id) => memory.servesOthers(id))
 }
 
 const token = randomBytes(32).toString('hex')

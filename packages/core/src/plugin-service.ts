@@ -405,6 +405,9 @@ export class PluginService {
     return this.calls.toolsOf(id)
   }
 
+  // Whether it is a memory store by its manifest, in use as one or not.
+  declaresMemory(id: string): boolean { return this.registry.find(id)?.manifest.contributes.memory !== undefined }
+
   tool(id: string, name: string, args: PluginToolArgs, conversationId: string, ended?: AbortSignal): Promise<PluginToolResult> {
     return this.calls.tool(id, name, args, conversationId, ended)
   }

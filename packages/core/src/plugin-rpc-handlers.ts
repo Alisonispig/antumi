@@ -31,7 +31,7 @@ export type PluginRpcParts = {
   // Context plugins add to a message a person sends (feature plugin-prompt-context).
   promptContext?: Pick<PluginPromptContext, 'prepare'>
   // The plugin that is the memory store (feature plugin-memory).
-  memory?: Pick<PluginMemory, 'recall' | 'said' | 'active'>
+  memory?: Pick<PluginMemory, 'recall' | 'said' | 'active' | 'servesOthers'>
   // What both put after a message, in one line per conversation with what services send agents.
   additions?: MessageAdditions
   // Plugins asked before an agent acts (feature plugin-before-tool), which ConversationService does.

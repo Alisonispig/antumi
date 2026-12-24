@@ -156,6 +156,12 @@ export class PluginMemory {
     if (!this.handing) void this.handOver()
   }
 
+  // Whether what a conversation does serves others than the user, so that nothing in it may look the
+  // user's memory up, by recall or by a store's own tools. One that is gone counts as theirs.
+  servesOthers(conversationId: string): boolean {
+    try { return servesOthers(this.deps.roots.conversation(conversationId), this.deps.roots) } catch { return true }
+  }
+
   private applies(conversationId: string, kind: MemoryMessageKind): { recall: boolean; remember: boolean } {
     try { return memoryApplies(this.deps.roots.conversation(conversationId), kind, this.deps.roots) } catch { return { recall: false, remember: false } }
   }
