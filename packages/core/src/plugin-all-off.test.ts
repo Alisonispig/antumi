@@ -7,7 +7,7 @@ import type { PluginContributor } from './plugin-contributor'
 import { backendService, packFixture, pluginFixture, systemFixture } from './plugin-fixtures'
 import { PluginProcess } from './plugin-process'
 
-const LOADED = { contributes: {
+const LOADED = { engines: { antumi: '>=0.23.4-beta.4' }, contributes: {
   commands: [{ id: 'go', title: 'Go' }], events: ['task.created'], schedules: [{ id: 'tick', every: 15 }], promptContext: { label: 'Tracker', match: { keywords: ['tracker'] } },
   memory: { label: 'Mem0' }, beforeTool: { label: 'Guard', match: { kinds: ['command'] } },
   views: [{ id: 'side', slot: 'panel', render: 'declarative', title: 'Side' }], mentions: [{ id: 'docs', label: 'Docs' }]
@@ -29,7 +29,7 @@ describe('turning every plugin off', () => {
   const flags = (list: readonly PluginInfo[]) => Object.fromEntries(list.map((plugin) => [plugin.id, [plugin.enabled, plugin.ownEnabled]]))
 
   it('stops them all, keeps each one\'s own switch across a restart, and brings them back', async () => {
-    const first = await systemFixture(root)
+    const first = await systemFixture(root, undefined, '0.23.4-beta.4')
     await install(first.plugins, 'demo.full', { source: 'demo', extra: LOADED, behavior: { features: ['context', 'memoryRecall', 'mention', 'beforeTool'] } })
     await install(first.plugins, 'demo.quiet')
     await first.plugins.setEnabled('demo.quiet', false)
@@ -44,7 +44,7 @@ describe('turning every plugin off', () => {
 
     calls.mockClear()
     const listed: PluginInfo[][] = []
-    const second = await systemFixture(root, (list) => listed.push(list))
+    const second = await systemFixture(root, (list) => listed.push(list), '0.23.4-beta.4')
     const { plugins, sources } = second
     expect(plugins.state()).toEqual({ allOff: true })
     expect(sources.list()).toEqual([])

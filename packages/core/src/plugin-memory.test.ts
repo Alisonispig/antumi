@@ -34,7 +34,7 @@ describe('the memory store through real plugin processes', () => {
     backend = await backendService(root, {
       memory: { paused: (id) => memory?.paused(id) ?? null, reset: (id) => memory?.reset(id) },
       targets: (manifest) => manifest.access?.antumi.some(({ scope }) => scope === 'conversations:read') ? null : 'access-denied'
-    }, () => { memory?.rebuild() })
+    }, () => { memory?.rebuild() }, '0.23.4-beta.4')
     memory = make()
     conversation = { ...CONVERSATION }
     kept = []
@@ -44,6 +44,7 @@ describe('the memory store through real plugin processes', () => {
   const install = async (id: string, options: { behavior?: Record<string, unknown>; remember?: boolean; scopes?: string[]; settings?: unknown[] } = {}) => {
     const from = path.join(root, `input-${id}`)
     await pluginFixture(from, { id, source: null, behavior: { features: ['memoryRecall', 'memoryRemember'], ...options.behavior }, extra: {
+      engines: { antumi: '>=0.23.4-beta.4' },
       access: { antumi: [...SCOPES, ...options.scopes ?? []].map((scope) => ({ scope })) },
       contributes: { memory: { label: 'Mem0', ...(options.remember ? { remember: true } : {}) }, ...(options.settings ? { settings: options.settings } : {}) }
     } })

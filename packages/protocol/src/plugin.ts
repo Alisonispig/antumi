@@ -9,7 +9,7 @@ import { PluginBrowserRequest, PluginBrowserResult, PluginBrowserSite } from './
 import { PluginAccess, PluginAccessAdded, readableAccess, readableAccessAdded } from './plugin-access'
 import { ChatCommandFields } from './chat-commands'
 import { McpServerName } from './mcp'
-import { PluginSettingField } from './plugin-settings'
+import { PluginSettingField, unlessProblem } from './plugin-settings'
 import { MAX_PLUGIN_EVENT_BATCH, PLUGIN_EVENT_SCOPES, PLUGIN_EVENTS, PluginEvent, PluginEventName } from './plugin-events'
 import { PluginSchedule, PluginScheduleId } from './plugin-schedules'
 import { PLUGIN_MENU_PLACES, PluginCommand, PluginCommandId, PluginCommandResult, PluginMenus } from './plugin-commands'
@@ -19,7 +19,8 @@ import { MAX_PLUGIN_VIEWS, PluginView, PluginViewDeclaration, PluginViewId, Plug
 import { MAX_PLUGIN_FILE_VIEWERS, PluginFileViewer, readableFileViewers } from './plugin-file-viewers'
 import { MAX_PLUGIN_MENTION_SOURCES, PluginMentionAnswer, PluginMentionRequest, PluginMentionSource } from './plugin-mentions'
 import { MAX_PLUGIN_QUOTAS, PluginQuotaDeclaration, PluginQuotaId, PluginQuotaReading } from './plugin-quotas'
-import { checkinEnginesReady, MAX_PLUGIN_CHECKINS, PLUGIN_CHECKINS_ENGINES, PluginCheckinClaim, PluginCheckinDeclaration, PluginCheckinId, PluginCheckinInspection, PluginCheckinReceipt } from './plugin-checkins'
+import { unmetEngineFloor } from './plugin-engines'
+import { MAX_PLUGIN_CHECKINS, PluginCheckinClaim, PluginCheckinDeclaration, PluginCheckinId, PluginCheckinInspection, PluginCheckinReceipt } from './plugin-checkins'
 import { MAX_PLUGIN_STYLE_FILES } from './plugin-styles'
 import { MAX_PLUGIN_TOOLS, PluginTool, PluginToolArgs, PluginToolName, PluginToolResult, pluginToolsRecordName } from './plugin-tools'
 import { PluginBeforeToolAnswer, PluginBeforeToolDeclaration, PluginToolCall, BeforeToolKind, BEFORE_TOOL_SCOPES } from './plugin-before-tool'
@@ -166,7 +167,8 @@ export const PluginManifest = z.object({
   for (const checkin of checkins) {
     if (!quotas.some((quota) => quota.id === checkin.target.quota)) context.addIssue({ code: 'custom', path: ['contributes', 'checkins'], message: `Check-in ${checkin.id} is for undeclared quota ${checkin.target.quota}` })
   }
-  if (checkins.length > 0 && !checkinEnginesReady(manifest.engines.antumi)) context.addIssue({ code: 'custom', path: ['engines', 'antumi'], message: PLUGIN_CHECKINS_ENGINES })
+  const floor = unmetEngineFloor(manifest.contributes, manifest.engines.antumi)
+  if (floor) context.addIssue({ code: 'custom', path: ['engines', 'antumi'], message: `A plugin with ${floor.name} needs engines.antumi to start with >=${floor.since} or later` })
   // Its tools are one more record among its MCP servers.
   if (tools.length > 0) {
     const record = pluginToolsRecordName(manifest.id)
@@ -182,6 +184,8 @@ export const PluginManifest = z.object({
   for (const scope of beforeTool ? BEFORE_TOOL_SCOPES : []) {
     if (!manifest.access?.antumi.some((grant) => grant.scope === scope)) context.addIssue({ code: 'custom', path: ['contributes', 'beforeTool'], message: `beforeTool needs ${scope} in access.antumi` })
   }
+  const unless = unlessProblem(settings)
+  if (unless) context.addIssue({ code: 'custom', path: ['contributes', 'settings'], message: unless })
   if (pages.filter((page) => page.placement === 'settings').length > 1) context.addIssue({ code: 'custom', path: ['contributes', 'pages'], message: 'At most one page may be the settings page' })
   for (const view of views) if (pages.some((page) => page.id === view.id)) context.addIssue({ code: 'custom', path: ['contributes', 'views'], message: `View ${view.id} has the id of a page` })
   for (const viewer of fileViewers) if ([...pages, ...views].some((each) => each.id === viewer.id)) context.addIssue({ code: 'custom', path: ['contributes', 'fileViewers'], message: `File viewer ${viewer.id} has the id of a page or view` })

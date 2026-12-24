@@ -614,9 +614,11 @@ worker-src blob:; connect-src 'none'; frame-src 'none'; base-uri 'none'; form-ac
 | `type` | `text`、`url`（只接受 http 和 https 地址）、`textarea`、`select`、`boolean`、`secret` |
 | `label` | 表单里的名字，必填，最多 200 字符 |
 | `required` | 必填，写 `true` 或 `false`（`boolean` 类型不受它限制） |
+| `requiredUnless` | 可选，和 `required: true` 一起写，值是本插件另一个设置项的 `key`：那一项也空着时才算必填。不能指向自己或 `boolean` 类型的项，自己也不能是 `boolean` |
 | `default` | 默认值：字符串，`boolean` 用 `true`/`false`。`secret` 不能有默认值，也就是插件包不能自带密钥 |
 | `options` | `select` 必须有、其他类型不能有：`[{ "value", "label" }]`，1 到 100 项 |
 | `placeholder`、`hint`、`mono` | 占位文字（最多 200 字符）、说明（最多 1000 字符）、是否用等宽字体 |
+| `bindsCredential` | 可选，写 `true` 表示密钥是给这个值用的，通常标在服务器地址上：保存时它的值变了，这个插件的密钥全部清除，同一次保存里新填的除外，旧密钥就不会发到新地址。不能标在 `secret` 上 |
 | `translations` | 按语言给的 `label`、`hint`、`placeholder`，如 `{ "en": { … }, "pt-BR": { … } }`，见[翻译](#翻译) |
 
 一个插件最多 32 个设置项。文本最多 4096 字符，`textarea` 最多 32000 字符。
@@ -629,6 +631,19 @@ worker-src blob:; connect-src 'none'; frame-src 'none'; base-uri 'none'; form-ac
 - `secrets`：已设置的密钥，字段名到值；没设置的密钥不在里面。
 
 必填字段没填时，Antumi 在这个插件的行上标出「需要设置」，但不拦住调用：后台要自己检查，缺了就给用户一句明白话（见[抛出的错误](#抛出的错误)）。更新插件后，不再有对应字段、或不再符合新字段的旧值会被丢掉，其余保留；停用再启用不影响设置，卸载时设置和密钥一起删除。
+
+这两个可选字段常一起用。比如一个既有云端、又能自己部署的服务：填了服务器地址，密钥就可以不填；地址改了，原来的密钥随即清除：
+
+```json
+[
+  { "key": "server", "type": "url", "label": "服务器地址", "required": false, "bindsCredential": true },
+  { "key": "token", "type": "secret", "label": "访问令牌", "required": true, "requiredUnless": "server" }
+]
+```
+
+表单里，访问令牌的必填标记会随着服务器地址填没填出现和消失；地址和保存的不一样时，表单会要求重新填写令牌。它们只用在 `contributes.settings`，视图里的表单不接受。
+
+用了其中任何一个，`engines.antumi` 的每一段都要用 `>=` 写出最低版本，而且不低于 `0.23.4-beta.4`，否则拒绝安装。更早的 Antumi 不认识它们，会装上插件却丢掉这两项：地址改了，旧密钥照样交给后台；等 Antumi 升级后，安装记录又和 manifest 对不上。
 
 最小的例子，一个命令读一个设置和一个密钥：
 
@@ -1382,7 +1397,9 @@ SDK 0.11.0 在此之上加了视图、引用来源、补充上下文和页面订
 
 文件查看器（`fileViewers`）要 SDK 0.20.0，页面端多了 `host.onFile` 和 `pageWorker`，`runPlugin` 没有变化。只有查看器的插件，不认识它的旧 Antumi 会拒绝安装；还带别的内容的可以装上，只是没有查看器，而且升级 Antumi 后要重新安装一次才会出现。所以 `engines.antumi` 要从 `>=0.23.4-beta.4` 写起。
 
-记忆库（`memory`）要 SDK 0.21.0，`runPlugin` 多一个可选参数 `memory`。只有记忆库的插件，不认识它的旧 Antumi 会拒绝安装；还带别的内容的可以装上，只是不会被问，升级 Antumi 后也要重新安装一次才会生效，所以 `engines.antumi` 同样要从 `>=0.23.4-beta.4` 写起。旧的桌面端连着新的 core 时，附上的记忆显示成普通的补充上下文。
+记忆库（`memory`）要 SDK 0.21.0，`runPlugin` 多一个可选参数 `memory`。`engines.antumi` 必须从 `>=0.23.4-beta.4` 或更高写起，见[记忆库](#记忆库)。旧的桌面端连着新的 core 时，附上的记忆显示成普通的补充上下文。
+
+插件设置的 `bindsCredential` 和 `requiredUnless` 也是 SDK 0.21.0 加的。用了其中任何一个，`engines.antumi` 也必须从 `>=0.23.4-beta.4` 或更高写起，见[插件设置](#插件设置)。旧的桌面端连着新的 core 时，密钥仍由 core 清除，只是表单里不提前说明，`requiredUnless` 的那一项在它的表单里也一直必填。
 
 ## 插件界面：视图、徽标和聊天卡片
 
@@ -1706,8 +1723,11 @@ runPlugin({
 
 `memory` 让一个插件充当外部记忆库，例如 Mem0 这样的服务：你发消息、派活之前，Antumi 先问它记得什么相关的，附在消息后面；你说的话发出后，可以交给它保存。它和 Antumi 自带的智能体记忆是两回事，互不影响：自带的跟着某个智能体走，记忆库对所有会话是同一个。这一项需要 SDK 0.21.0 和 core 声明的 `plugin-memory`。
 
+`engines.antumi` 的每一段都要用 `>=` 写出最低版本，而且不低于 `0.23.4-beta.4`，否则拒绝安装。更早的 Antumi 不认识记忆库，会装上插件却丢掉这项声明，等 Antumi 升级后，安装记录又和 manifest 对不上；`^` 和 `~` 也不行，它们会放进更早的预发布版本。
+
 ```json
 {
+  "engines": { "antumi": ">=0.23.4-beta.4 <1.0.0" },
   "contributes": {
     "memory": { "label": "Mem0", "translations": { "en": { "label": "Mem0" } }, "remember": true }
   },

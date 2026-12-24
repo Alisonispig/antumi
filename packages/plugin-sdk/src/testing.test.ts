@@ -61,7 +61,7 @@ describe('testPlugin calls', () => {
   it('asks a memory store and hands it a message, with the conversation only where it may read it', async () => {
     const seen: unknown[] = []
     const make = (...scopes: Parameters<typeof access>) => testPlugin({
-      manifest: manifest({ memory: { label: 'Mem0', remember: true } }, { access: access('conversations:content', 'conversations:send', ...scopes) }),
+      manifest: manifest({ memory: { label: 'Mem0', remember: true } }, { access: access('conversations:content', 'conversations:send', ...scopes), engines: { antumi: '>=0.23.4-beta.4' } }),
       memory: { recall: ({ text, conversationId }) => ({ text: `${text} ${conversationId}` }), remember: (message) => { seen.push(message) } }
     })
     expect(await make('conversations:read').recall({ text: 'hi', conversationId: 'c1' })).toEqual({ text: 'hi c1' })

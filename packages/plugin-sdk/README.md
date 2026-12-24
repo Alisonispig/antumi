@@ -130,6 +130,7 @@ runPlugin({
 - `recall`：用户的消息交给智能体之前调用，最多 3 秒。返回 `{ title?, text }`（`text` 最多 4000 字符），没有相关的就返回 `null`。
 - `remember`：用户的消息发出之后调用，最多 15 秒，不重试。只有 manifest 写了 `remember: true` 时才能给，也必须给。
 - 两者都收到 `{ text, conversationId }`，`conversationId` 只有插件有 `conversations:read` 时才给。manifest 要有 `conversations:content` 和 `conversations:send` 两个范围。
+- 声明了 `memory`，或插件设置里用了 `bindsCredential`、`requiredUnless` 的 manifest，`engines.antumi` 要从 `>=0.23.4-beta.4` 或更高写起，否则 `PluginManifest` 校验不通过。
 - 测试用 `testPlugin(…).recall({ text })` 和 `.remember({ text })`。
 
 什么时候会问、只有一个记忆库、失败后的暂停，见 [插件文档](https://github.com/flyhero/antumi/blob/main/docs/PLUGINS.md) 的「记忆库」。

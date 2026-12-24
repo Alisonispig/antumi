@@ -8378,6 +8378,7 @@
     "invalidValue": "This value is not valid",
     "secretSet": "Set",
     "secretWillClear": "Cleared when you save",
+    "secretRebound": "{name} changed. The saved value is cleared when you save and never used with the new one. Enter it again if it is needed.",
     "secretPlaceholder": "Enter a value",
     "replace": "Replace",
     "clear": "Clear",

@@ -30,7 +30,7 @@ describe('tools plugins give agents, through a real plugin process', { timeout: 
   const targets = (manifest: PluginManifest, target: PluginViewTarget) => !manifest.access?.antumi.some((grant) => grant.scope === 'conversations:read') ? 'access-denied' : target.id === chat ? null : 'not-found'
   beforeEach(async () => {
     root = await mkdtemp(path.join(os.tmpdir(), 'antumi-plugin-tools-'))
-    backend = await backendService(root, { targets })
+    backend = await backendService(root, { targets }, undefined, '0.23.4-beta.4')
     servers = new McpServerStore(path.join(root, 'mcp-servers.json'), backend.credentials)
     await servers.load()
     backend.plugins.addContributor(new PluginMcpServers(servers))
@@ -126,7 +126,7 @@ describe('tools plugins give agents, through a real plugin process', { timeout: 
     const plain = { channel: null, helperOf: null, taskId: null, archivedAt: null }
     let conversation: PluginSendTarget = plain
     const { memory } = memoryFixture({ conversation: (id) => id === 'above' ? { ...plain, channel: colleague } : conversation })
-    await install('acme.mem', { features: ['tool', 'memoryRecall'] }, { access: { antumi: [{ scope: 'conversations:content' }, { scope: 'conversations:send' }] }, contributes: { memory: { label: 'Mem' } } })
+    await install('acme.mem', { features: ['tool', 'memoryRecall'] }, { engines: { antumi: '>=0.23.4-beta.4' }, access: { antumi: [{ scope: 'conversations:content' }, { scope: 'conversations:send' }] }, contributes: { memory: { label: 'Mem' } } })
     await install('other.tracker')
     // Until the judge is there, nothing of the store's is given out.
     expect(names()).toEqual(['other_tracker-find_issue', 'other_tracker-add_note'])

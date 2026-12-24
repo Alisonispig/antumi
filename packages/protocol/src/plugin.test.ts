@@ -226,7 +226,7 @@ it('takes `@` sources and prompt context on a plugin with an entry, prompt conte
 it('takes a memory store, which needs an entry and both conversation scopes', () => {
   const memory = { label: '记忆', translations: { en: { label: 'Memory' } }, remember: true }
   const access = { antumi: [{ scope: 'conversations:content' }, { scope: 'conversations:send' }] }
-  const only = { ...manifest, contributes: { memory }, access }
+  const only = { ...manifest, engines: { antumi: '>=0.23.4-beta.4' }, contributes: { memory }, access }
   expect(PluginManifest.parse(only).contributes).toMatchObject({ memory })
   const problems = (fields: Record<string, unknown>) => {
     const result = PluginManifest.safeParse({ ...only, ...fields })

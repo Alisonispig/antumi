@@ -522,7 +522,7 @@ const composerManifest = PluginManifest.parse({
 })
 describe('plugin SDK memory store', () => {
   const storing = (remember?: boolean) => PluginManifest.parse({
-    ...manifest, contributes: { memory: { label: 'Mem0', ...(remember === undefined ? {} : { remember }) } },
+    ...manifest, engines: { antumi: '>=0.23.4-beta.4' }, contributes: { memory: { label: 'Mem0', ...(remember === undefined ? {} : { remember }) } },
     access: { antumi: [{ scope: 'conversations:content' }, { scope: 'conversations:send' }] }
   })
   const recall = () => null
