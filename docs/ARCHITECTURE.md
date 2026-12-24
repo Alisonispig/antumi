@@ -667,6 +667,8 @@ Claude Code 以 `claude -p --input-format stream-json --output-format stream-jso
 
 会话和新会话的输入框在发送按钮旁有「增强提示词」（`prompt-enhance.ts` → `prompts.enhance` → `prompt-enhancer.ts`）：小模型改写输入框里的文字（最多 4000 字，因为全文要重新输出一遍），填回去给用户看，不发送。问谁按 `draftAskers` 的顺序：先是会话的 Agent（或它的模型服务商），它不支持一次性请求时换下一个已安装的。会话最近 6 条消息（最多 6000 字）和随消息发送的引用（最多 10 段、共 6000 字，只读不改）只在由会话自己的 Agent 和模型服务商改写时才附上，用来弄清「它」指什么；换别的 Agent 代劳时只发这条消息。开头的斜杠命令不参与改写；@ 引用写成 `⟦1:名称⟧` 标记再还原，模型漏掉的补在末尾。等待时改动或发出文字，结果就丢弃；「设置 → 会话」可以关掉按钮，也可以写增强要求（最多 1000 字），附加在内置规则之后，不替换它们。改写后文字没动过之前可以一键恢复原文，⌘Z 也行。用量记在小模型统计的「增强提示词」，通过 `includePromptEnhanceCosts` 显式请求。手机端没有这个方法。
 
+插件的命令也能改写草稿（`plugin-draft.ts` → `plugins.command` 的 `args.draft`，命令要声明 `draft` 和范围 `composer:draft`，由 core 核对）。标记 @ 引用、丢弃过时的结果和恢复原文，两者共用 `draft-rewrite.ts`。
+
 ### 小模型用量与节省估算
 
 深度用量分析、额度预测和按账号自动化见 [用量账本与额度自动化](USAGE-ANALYTICS.md)。它在总览统计中单独汇总 Antumi 内外的消耗，不改变任务验收率等工作指标。

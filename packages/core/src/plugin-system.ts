@@ -87,7 +87,7 @@ export type PluginHostDeps = {
   profiles: Pick<AgentProfileService, 'saved' | 'heldMode' | 'list' | 'cancel' | 'cancelForParent'>
   projects: Pick<ProjectRegistry, 'recent'>
   chatSettings: Pick<ChatSettingsStore, 'current'>
-  conversations: Pick<ConversationService, 'setBeforeTool' | 'list' | 'get' | 'chatPage' | 'attend' | 'continue' | 'send' | 'create' | 'startModesFor' | 'rename' | 'setArchived' | 'interrupt' | 'delegatesOf' | 'addPluginCard' | 'changes' | 'diff' | 'chatCatalog'>
+  conversations: Pick<ConversationService, 'setBeforeTool' | 'list' | 'get' | 'chatPage' | 'attend' | 'continue' | 'send' | 'create' | 'startModesFor' | 'rename' | 'setArchived' | 'interrupt' | 'delegatesOf' | 'addPluginCard' | 'changes' | 'diff' | 'chatCatalog' | 'quickProviderFor'>
   terminals: Pick<TerminalService, 'list'>
   worktrees: Pick<WorktreeService, 'list'>
   sources: Pick<SourceService, 'list' | 'inbox'>
@@ -267,6 +267,7 @@ export async function startPlugins(deps: PluginStartDeps): Promise<PluginSystem>
       host.register(pluginModelMethods({
         quick: new QuickRequests(accountQuickDeps((agent) => core.conversations.chatCatalog(agent), core.smallModels, core.accounts, (facts) => core.analytics.quick(facts))),
         smallJobModel: (agent) => chatSettings.current().titleModels?.[agent], defaultAgent: core.defaultAgent,
+        quickProvider: (id, agent) => core.conversations.quickProviderFor(id, agent),
         disabledAgents: () => chatSettings.current().disabledAgents ?? [], limits
       }))
       host.register(pluginNotifyMethods({ clients: deps.clients, task: (id) => core.tasks.find(id), conversation: (id) => core.conversations.get(id), limits }))

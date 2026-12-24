@@ -8559,6 +8559,13 @@
     "hide": "Ocultar seus botões",
     "show": "Mostrar seus botões"
   },
+  "PluginDraft": {
+    "rewritten": "“{title}” reescreveu sua mensagem",
+    "restore": "Restaurar original",
+    "unchanged": "O plugin deixou sua mensagem como estava.",
+    "empty": "Escreva algo primeiro e depois use “{title}”.",
+    "tooLong": "Sua mensagem é longa demais para “{title}”: no máximo {max} caracteres"
+  },
   "PluginCommands": {
     "ran": "Executei “{title}”",
     "failed": "{plugin}: “{title}” não foi executado: {message}",

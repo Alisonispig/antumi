@@ -8559,6 +8559,13 @@
     "hide": "Hide its buttons",
     "show": "Show its buttons"
   },
+  "PluginDraft": {
+    "rewritten": "“{title}” rewrote your message",
+    "restore": "Restore original",
+    "unchanged": "The plugin left your message as it was.",
+    "empty": "Write something first, then use “{title}”.",
+    "tooLong": "Your message is too long for “{title}”: {max} characters at most"
+  },
   "PluginCommands": {
     "ran": "Ran “{title}”",
     "failed": "{plugin}: “{title}” did not run: {message}",
