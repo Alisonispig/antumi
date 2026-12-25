@@ -1,11 +1,24 @@
 import { createElement } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { ChatImageStrip } from './ChatImages'
+import { ImageViewer } from './ImageViewer'
 import { renderToStaticMarkup } from '../test-host'
 
 vi.hoisted(() => {
   vi.stubGlobal('window', { antumi: undefined, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }), addEventListener() {}, removeEventListener() {} })
   vi.stubGlobal('navigator', { userAgent: 'Mac', platform: 'MacIntel' })
+})
+
+it('opens every image viewer toolbar tooltip upward so it cannot extend below the dialog', () => {
+  const html = renderToStaticMarkup(createElement(ImageViewer, {
+    images: [{ id: 'photo', name: 'photo.png', width: 1600, height: 900 }],
+    index: 0,
+    onIndex: () => {},
+    onClose: () => {}
+  }))
+  const buttons = html.match(/<button\b[^>]*data-tooltip="[^"]*"[^>]*>/g) ?? []
+  expect(buttons.length).toBeGreaterThan(0)
+  for (const button of buttons) expect(button).toContain('data-tooltip-side="top"')
 })
 
 const images = [
