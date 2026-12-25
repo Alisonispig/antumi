@@ -1,6 +1,7 @@
 import { createElement } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { ChatImageStrip } from './ChatImages'
+import { DiagramViewer } from './DiagramViewer'
 import { ImageViewer } from './ImageViewer'
 import { renderToStaticMarkup } from '../test-host'
 
@@ -9,14 +10,26 @@ vi.hoisted(() => {
   vi.stubGlobal('navigator', { userAgent: 'Mac', platform: 'MacIntel' })
 })
 
-it('opens every image viewer toolbar tooltip upward so it cannot extend below the dialog', () => {
-  const html = renderToStaticMarkup(createElement(ImageViewer, {
+const viewers = {
+  image: () => createElement(ImageViewer, {
     images: [{ id: 'photo', name: 'photo.png', width: 1600, height: 900 }],
     index: 0,
     onIndex: () => {},
     onClose: () => {}
-  }))
-  const buttons = html.match(/<button\b[^>]*data-tooltip="[^"]*"[^>]*>/g) ?? []
+  }),
+  // Shares the image viewer's frame, which clips what hangs below it.
+  diagram: () => createElement(DiagramViewer, {
+    title: 'Diagram',
+    svg: '<svg></svg>',
+    source: 'graph TD',
+    natural: { width: 800, height: 500 },
+    onClose: () => {}
+  })
+}
+
+it.each(['image', 'diagram'] as const)('opens every %s viewer toolbar tooltip upward so it cannot extend below the dialog', (kind) => {
+  const footer = renderToStaticMarkup(viewers[kind]()).split('<footer')[1] ?? ''
+  const buttons = footer.match(/<button\b[^>]*data-tooltip="[^"]*"[^>]*>/g) ?? []
   expect(buttons.length).toBeGreaterThan(0)
   for (const button of buttons) expect(button).toContain('data-tooltip-side="top"')
 })
