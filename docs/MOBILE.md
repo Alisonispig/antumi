@@ -285,6 +285,7 @@ core 也按序列化后的 UTF-8 字节数限制手机收到的聊天页，给 R
 | 打开 Agent 展示的网页 | `mobile.openPreview` `mobile.readPreview`（只限会话里 `show_preview` 展示过的文件），需 `mobile-previews` | ✓ | ✓ |
 | 查看委派 | `agentCalls.list`（不传 `read`）、`agentCalls.changed`，需 `mobile-agent-calls`；查看不消费待交回主会话的结果 | ✓ | ✓ |
 | 查看账号 | `mobile.accounts`、`mobile.accountsChanged`：每个 Agent 有哪些账号（名称，没起名的给邮箱）、登录没有、当前是哪个；不含积分、签到和凭据状态。需 `mobile-accounts` | ✓ | ✓ |
+| 查看自定义 ACP 智能体 | `acpAgents.list`、`acpAgents.changed`：名称、图标、可用的权限模式、是否只发送用户写的内容、能否启动。需 `acp-agents` | ✓ | ✓ |
 | 查看智能体 | `agentProfiles.list` `work`、`agentProfiles.changed`；会话派出的任务 `taskCalls.list`（不传 `read`）、`taskCalls.changed`。需 `agent-mobile` | ✓ | ✓ |
 | 查看智能体的记忆 | `agentMemories.list` `pending`、`agentMemories.changed`。需 `mobile-agent-memories` | ✓ | ✓ |
 | 处理智能体的记忆 | `agentMemories.accept`（接受待确认的）`remove`（删除）。需 `mobile-agent-memories`；新增和编辑、历史与撤回、清空、清除历史、开关都不给手机 | ✓ | |
@@ -300,10 +301,11 @@ core 也按序列化后的 UTF-8 字节数限制手机收到的聊天页，给 R
 | 任务 | `tasks.create`（只能用最近项目）、`start`、`resumeChat`（core 声明 `mobile-task-chat-resume` 时）、`move`（只到完成）、`cancel` | ✓ | |
 | 推送 | `mobile.pushKey` `mobile.setPush`（只能由手机调用，登记它自己的推送地址） | ✓ | ✓ |
 | 撤销自己 | `mobile.revoke`（只能撤销自己的 `deviceId`；core 声明 `mobile-self-revoke` 时手机才提供这个选项） | ✓ | ✓ |
-| 通知 | `conversations.changed` `deleted` `chatItems` `chatDelta`、`tasks.changed` `deleted`、`usage.changed`、`todos.changed`、`agentCalls.changed`、`agentProfiles.changed`、`agentMemories.changed`、`taskCalls.changed` | ✓ | ✓ |
+| 通知 | `conversations.changed` `deleted` `chatItems` `chatDelta`、`tasks.changed` `deleted`、`usage.changed`、`todos.changed`、`agentCalls.changed`、`agentProfiles.changed`、`agentMemories.changed`、`taskCalls.changed`、`acpAgents.changed` | ✓ | ✓ |
 
 说明：
 
+- [自定义 ACP 智能体](CUSTOM-ACP.md)（`acp-agents`）：手机能看和用（新建会话、移交、聊天、停止、审批），不能添加、修改、测试或删除。`acpAgents.config` / `save` / `remove` / `test` 不在 `MOBILE_METHODS` 里；Antumi 不向手机下发启动命令和参数、环境变量的名和值，错误信息里与它们相同的文字显示为「•••」（智能体在正常回复里自己说出的内容不遮）。名称、图标、模式都由电脑下发，新增一个实例不用发手机版本。图标是用户给的内容，手机（Android 和鸿蒙）只画 PNG 的 data URL，其他一律退回通用图标。打开了「只发送我写的内容」的实例，手机发出的文字照输入框原样传（不去首尾空白、不展开自己的命令），也不带附件文件。手机在握手里声明 `agent-acp`，没声明的旧版本列表里看不到这类会话，单独访问返回 `agent-client-unsupported`。
 - 会话列表左滑露出「归档」「删除」，长按打开同样的菜单；仅在可操作且 core 声明 `mobile-conversation-actions` 时提供。core 声明 `mobile-conversation-pin` 时，菜单里另有「置顶 / 取消置顶」（`conversations.setPinned`）。正在工作的会话等本轮结束才能归档，删除前确认并提示会同时删除委派、停止 Agent，项目文件和 worktree 保留。任务会话、委派成员、小队和群聊成员不提供。归档后底部出现「撤销」，几秒内点它就取消归档（`conversations.setArchived` 传 `false`）；过后在电脑端恢复。
 
 - 回答请求的选项照着请求里给出的画（`choices`，没有时按 `decisions`），执行计划时可以选它给出的权限模式（`runModes`）。问答卡按电脑上的方式回答（`allow` 加 `answers`）。

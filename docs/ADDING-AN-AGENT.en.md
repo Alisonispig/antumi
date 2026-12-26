@@ -2,6 +2,8 @@
 
 [中文](ADDING-AN-AGENT.md)
 
+If you only want to use an Agent that speaks ACP yourself, you don't need to change the source: add it in the app, see [Custom ACP agents](CUSTOM-ACP.md) (Chinese).
+
 This guide walks contributors through making Antumi support a new Agent (a coding CLI), step by step. Adding an Agent means changing Antumi's source code. Task sources are different: they are plugins and need no source changes, see [Writing a plugin](PLUGIN-DEVELOPMENT.en.md).
 
 Before you start, open an issue on GitHub (Settings → External agents → Open an issue prefills the template). Say which Agent you want and how its CLI can be driven by a program, so nobody duplicates the work and the approach can be agreed first. The full reference for every registry is in [Architecture → 新增 Agent](ARCHITECTURE.md#新增-agent) (Chinese).

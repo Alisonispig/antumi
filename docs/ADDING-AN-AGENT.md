@@ -2,6 +2,8 @@
 
 [English](ADDING-AN-AGENT.en.md)
 
+只想自己用一个说 ACP 的智能体，不用改源码，见 [自定义 ACP 智能体](CUSTOM-ACP.md)。
+
 这份文档写给想让 Antumi 支持某个新 Agent（编程 CLI）的贡献者，按步骤走一遍。接入 Agent 要改 Antumi 的源码，和任务来源插件不同：来源插件不用改源码，见 [任务来源插件](PLUGINS.md)。
 
 动手前先在 GitHub 开一个 Issue（设置 → 外部智能体底部的「提 Issue」会预填好模板），写清楚想接哪个 Agent、它的 CLI 怎么被程序驱动，避免和别人重复，也方便先对齐做法。实现细节和各注册表的完整说明在 [技术架构 → 新增 Agent](ARCHITECTURE.md#新增-agent)。
