@@ -7965,7 +7965,6 @@ export interface MessageValues {
   "PluginMarket.unscanned": NoValues
   "PluginMarket.by": { author: unknown }
   "PluginMarket.install": NoValues
-  "PluginMarket.authorPrompt": NoValues
   "PluginMarket.submit": NoValues
   "PluginMarket.search": NoValues
   "PluginMarket.empty": NoValues
@@ -7982,8 +7981,6 @@ export interface MessageValues {
   "PluginMarket.browseDescription": NoValues
   "PluginMarket.browseRecommendedDescription": NoValues
   "PluginMarket.shown": { count: unknown }
-  "PluginMarket.installedOnly": NoValues
-  "PluginMarket.back": NoValues
   "PluginMarket.repository": NoValues
   "PluginMarket.updatedOn": { date: unknown }
   "PluginMarket.downloads": { count: number }
@@ -7998,6 +7995,25 @@ export interface MessageValues {
   "PluginMarket.unsupported": NoValues
   "PluginMarket.unsupportedOn": { platforms: unknown; platform: unknown }
   "PluginMarket.flaggedMark": NoValues
+  "PluginMarket.details": NoValues
+  "PluginMarket.manage": NoValues
+  "PluginMarket.elsewhere": NoValues
+  "PluginMarket.update": NoValues
+  "PluginMarket.actionOn": { action: unknown; name: unknown }
+  "PluginMarket.focus": NoValues
+  "PluginMarket.unfocus": NoValues
+  "PluginMarket.featured": NoValues
+  "PluginMarket.featuredLine": NoValues
+  "PluginMarket.viewPlugin": NoValues
+  "PluginMarket.categories": NoValues
+  "PluginMarket.categoryAll": NoValues
+  "PluginMarket.categoryTasks": NoValues
+  "PluginMarket.categoryMemory": NoValues
+  "PluginMarket.categoryTools": NoValues
+  "PluginMarket.categoryCheckins": NoValues
+  "PluginMarket.sortRecommended": NoValues
+  "PluginMarket.showAll": NoValues
+  "PluginMarket.notServed": NoValues
   "PluginDev.switch": NoValues
   "PluginDev.switchDescription": NoValues
   "PluginDev.load": NoValues

@@ -11,7 +11,7 @@ type Seen = { visit: string | null; plugins: readonly PluginInfo[] | null; split
 function inFront(): Seen & { arrive: () => void } {
   const w = useWindow.getState()
   // These lie over what is selected, and the user is looking at them.
-  const covered = w.settingsOpen || w.overviewOpen || w.inboxOpen || w.worktreesOpen || w.routinesOpen
+  const covered = w.settingsOpen || w.marketOpen || w.overviewOpen || w.inboxOpen || w.worktreesOpen || w.routinesOpen
   const id = covered ? null : w.section === 'tasks' ? w.selectedId : w.section === 'conversations' ? w.selectedConversationId : null
   const host = hostOf(id)
   const { tasks, conversations, rpc, plugins: listed } = coreOf(host).getState()

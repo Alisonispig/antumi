@@ -21,7 +21,6 @@ import { pluginPanelKind } from '../utility-panel-order'
 import { setPreference, usePreferences } from '../preferences'
 import { usePorts } from '../port-state'
 import { PluginButtons } from './PluginButtons'
-import { PluginMarketButton } from './PluginMarketButton'
 import { UsageBar } from './UsageBar'
 import { ProviderQuotaAlert } from './ProviderQuotaAlert'
 import { useFolderChanges } from './ConversationInspector'
@@ -504,7 +503,7 @@ function WorktreeButton() {
   const supported = useWorktreesSupported()
   const list = useWorktrees((s) => s.list)
   const tasks = useCore((s) => s.tasks)
-  const open = useWindow((s) => s.worktreesOpen)
+  const open = useWindow((s) => s.worktreesOpen && !s.marketOpen)
   if (!supported || !list || list.length === 0) return null
   const { count, bytes, cleanable } = worktreeSummary(worktreeRows(list, tasks))
   return (
@@ -625,7 +624,6 @@ export function StatusBar({ panelsInTitleBar }: { panelsInTitleBar: boolean }) {
       <SettingsButton />
       <HelpButton />
       <StatsButton />
-      <PluginMarketButton />
       <EachHost><ConnectionStatus /></EachHost>
       <UpdatesButton />
       <BarHostMark />

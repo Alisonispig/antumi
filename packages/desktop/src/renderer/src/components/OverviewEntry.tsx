@@ -5,7 +5,7 @@ import { CountBadge } from './CountBadge'
 import { DashboardIcon } from './icons'
 
 export function OverviewEntry() {
-  const open = useWindow((s) => s.overviewOpen)
+  const open = useWindow((s) => s.overviewOpen && !s.marketOpen)
   const count = useOverview().counts.mine
   return (
     <button type="button" className="inbox-entry overview-entry" aria-current={open} data-tour-target="overview"

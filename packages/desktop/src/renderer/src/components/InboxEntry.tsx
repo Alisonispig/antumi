@@ -15,7 +15,7 @@ const inboxSeen = (state: HostPreferences) => state.inboxSeen
 // brings a source (before it is signed in, the inbox says how). A failed sync shows in place of
 // the count; once the user has looked the issues over, the count turns grey.
 export function InboxEntry() {
-  const open = useWindow((s) => s.inboxOpen)
+  const open = useWindow((s) => s.inboxOpen && !s.marketOpen)
   const inboxes = useHosts((s) => s.inboxes)
   const locked = useHosts((s) => s.sources).some(({ value }) => inboxLocked(value))
   const active = inboxes.flatMap(({ value }) => Object.values(value)).filter((inbox) => inbox.active)
