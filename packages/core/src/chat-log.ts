@@ -11,6 +11,7 @@ const LogLine = z.discriminatedUnion('dir', [
   z.object({ dir: z.literal('receipt'), at: z.number(), ref: z.string() }),
   z.object({ dir: z.literal('undelivered'), at: z.number(), ref: z.string(), requeued: z.boolean().optional() }),
   z.object({ dir: z.literal('retry'), at: z.number(), noticeId: z.string(), ref: z.string() }),
+  z.object({ dir: z.literal('written'), at: z.number(), ref: z.string(), text: z.string(), references: z.array(ChatReference).optional() }),
   // end: the output offset just past this frame's line, so a restart knows where to pick up.
   z.object({ dir: z.literal('in'), at: z.number(), frame: z.unknown(), end: z.number().optional() }),
   z.object({ dir: z.literal('out'), at: z.number(), frame: z.unknown(), ref: z.string().optional(), images: Images, references: z.array(ChatReference).optional(), strict: z.boolean().optional(), deliveryAttempt: z.string().optional(), literalSlashPrompt: z.boolean().optional() }),

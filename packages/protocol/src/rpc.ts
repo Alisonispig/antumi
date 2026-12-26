@@ -1240,11 +1240,12 @@ export const rpcMethods = {
     params: ConversationRef.extend({
       stageId: z.string().uuid(),
       itemId: z.string().min(1),
-      text: z.string().trim().max(100000),
+      // As conversations.send takes it.
+      text: z.string().max(100000),
       images: z.array(AttachmentId).max(MAX_CHAT_IMAGES).optional(),
       references: z.array(ChatReference).max(1000).optional(),
       restoreFiles: z.boolean().optional()
-    }).refine((params) => params.text !== '' || (params.images?.length ?? 0) > 0, { message: 'a message needs text or an image' }),
+    }).refine((params) => params.text.trim() !== '' || (params.images?.length ?? 0) > 0, { message: 'a message needs text or an image' }),
     result: z.object({ files: FileRewind.nullable() })
   },
   // A message for the agent, text and/or images already uploaded (attachments.commit),
@@ -1255,14 +1256,15 @@ export const rpcMethods = {
   // it, so a sender that cannot know the state calls that first, then sends with queue.
   'conversations.send': {
     params: ConversationRef.extend({
-      text: z.string().trim().max(100000),
+      // Just as typed: core trims it, except for an agent set to get the user's words alone (AcpAgent.messageOnly).
+      text: z.string().max(100000),
       images: z.array(AttachmentId).max(MAX_CHAT_IMAGES).optional(),
       queue: z.boolean().optional(),
       ref: z.string().uuid().optional(),
       deliveryAttempt: z.string().uuid().optional(),
       steer: z.boolean().optional(),
       references: z.array(ChatReference).max(1000).optional()
-    }).refine((params) => params.text !== '' || (params.images?.length ?? 0) > 0, { message: 'a message needs text or an image' }),
+    }).refine((params) => params.text.trim() !== '' || (params.images?.length ?? 0) > 0, { message: 'a message needs text or an image' }),
     result: Ok
   },
   // Moves a waiting message one place without releasing held messages.
@@ -1319,7 +1321,8 @@ export const rpcMethods = {
       choice: z.string().min(1).max(200).optional(),
       // For a plan carried out: the permission mode to carry it out in, one the stage offers.
       mode: ChatPermissionMode.optional(),
-      message: z.string().trim().max(2000).optional(),
+      // Trimmed by core, as conversations.send's text is.
+      message: z.string().max(2000).optional(),
       answers: z.record(z.string().max(500), z.array(z.string().max(2000)).max(20)).optional(),
       // The client showed the user all a proposal would make (feature proposals), without which core
       // takes no yes to one. An older client never says so.

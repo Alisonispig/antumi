@@ -195,6 +195,14 @@ export class ConversationStore {
 
   setAcpAgent(id: string, acpAgentId: string | null): void {
     this.db.prepare('UPDATE conversations SET acp_agent_id = ? WHERE id = ?').run(acpAgentId, id)
+    this.acpConversationIds = null
+  }
+
+  private acpConversationIds: ReadonlySet<string> | null = null
+
+  // The conversations that run one of the user's own agents now. Kept, as it is asked of every message sent out.
+  acpConversations(): ReadonlySet<string> {
+    return this.acpConversationIds ??= new Set(this.db.prepare('SELECT id FROM conversations WHERE acp_agent_id IS NOT NULL').all().map((row) => String(row.id)))
   }
 
   // Whether a conversation runs it now, or a stage of one did.
@@ -505,8 +513,11 @@ export class ConversationStore {
     return row ? stage(row) : null
   }
 
-  latestStage(id: string, agent: AgentKind): ConversationStage | null {
-    const row = this.db.prepare(`${STAGE_SELECT} WHERE conversation_id = ? AND agent = ? ORDER BY rowid DESC LIMIT 1`).get(id, agent)
+  // acpAgentId: only of this one of the user's own agents, for a kind that stands for several.
+  latestStage(id: string, agent: AgentKind, acpAgentId?: string | null): ConversationStage | null {
+    const row = acpAgentId
+      ? this.db.prepare(`${STAGE_SELECT} WHERE conversation_id = ? AND agent = ? AND acp_agent_id = ? ORDER BY rowid DESC LIMIT 1`).get(id, agent, acpAgentId)
+      : this.db.prepare(`${STAGE_SELECT} WHERE conversation_id = ? AND agent = ? ORDER BY rowid DESC LIMIT 1`).get(id, agent)
     return row ? stage(row) : null
   }
 
@@ -520,6 +531,11 @@ export class ConversationStore {
   latestChatStage(agent: AgentKind, isolatedHistory = false): ConversationStage | null {
     const row = this.db.prepare(`${STAGE_SELECT} WHERE agent = ? AND provider_route IS NULL AND isolated_history = ? ORDER BY started_at DESC, rowid DESC LIMIT 1`).get(agent, Number(isolatedHistory))
     return row ? stage(row) : null
+  }
+
+  // The newest stages one of the user's own agents ran, in any conversation.
+  recentAcpStages(acpAgentId: string, limit: number): ConversationStage[] {
+    return this.db.prepare(`${STAGE_SELECT} WHERE acp_agent_id = ? ORDER BY started_at DESC, rowid DESC LIMIT ?`).all(acpAgentId, limit).map((row) => stage(row))
   }
 
   // The agent's newest chat stages across accounts and providers, for reusing observed model efforts.
@@ -777,6 +793,7 @@ export class ConversationStore {
 
   delete(id: string): void {
     this.db.prepare('DELETE FROM conversations WHERE id = ?').run(id)
+    this.acpConversationIds = null
   }
 
   // Every agent session a stage here ran or resumed, by agent: imported ones among them.

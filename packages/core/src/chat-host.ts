@@ -1,3 +1,4 @@
+import { maskedValue, WholeLines, type LaunchMask } from './acp-agent-output'
 import { stripAnsi } from './ansi-text'
 import { existsSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
@@ -28,6 +29,8 @@ const STDERR_HEAD_CHARS = 4 * 1024
 // Ended stages kept rebuilt in memory, most recently read last.
 const HISTORY_CACHE = 20
 const MESSAGE_INDEX_CACHE = 4096
+// The daemon keeps no more of a process's error output than this.
+const DAEMON_STDERR_CHARS = 64 * 1024
 const SILENCE_NOTICE_MS = 5 * 60_000
 // How a message sent into a turn for it alone (steerInto) is waited on. settleMs: how long a turn
 // that took one is held as maybe not the last, once it ends: Claude says nothing of a message it
@@ -46,6 +49,13 @@ export type ChatStage = {
   cutAt?: number | null
   accountHome?: string
   route?: { providerId: string; baseUrl: string } | null
+  // What of its launch may not show, for an agent the user added.
+  mask?: LaunchMask
+}
+
+// How the user knows a stage's agent: one they added goes by the name they gave it.
+function agentName(stage: ChatStage): string {
+  return stage.options.acpAgent?.name ?? agentDescriptor(stage.agent).label
 }
 
 // Where a chat stage's news goes: to the clients watching it, and into the conversation's records.
@@ -104,6 +114,7 @@ type Live = ChatStage & {
   queued: Array<{ offset: number; data: string }>
   exitedEarly: { code: number | null } | null
   stderr: string
+  stderrLines: WholeLines
   stderrHead: string
   // All the stderr seen since the process started; null for one core attached to partway.
   stderrTotal: number | null
@@ -280,6 +291,7 @@ export class ChatHost {
       queued: [],
       exitedEarly: null,
       stderr: '',
+      stderrLines: new WholeLines(),
       stderrHead: '',
       stderrTotal: null,
       activity: driver.activity(),
@@ -354,12 +366,14 @@ export class ChatHost {
   private async catchUp(live: Live): Promise<void> {
     live.attached = false
     const snapshot = await this.daemon.request('attach', { sessionId: live.sessionId })
-    live.stderr = (snapshot.stderr ?? '').slice(-STDERR_TAIL_CHARS)
+    live.stderrLines = new WholeLines()
+    const stderr = this.shownStderr(live, snapshot.stderr ?? '', true)
+    live.stderr = stderr.slice(-STDERR_TAIL_CHARS)
     if (live.freshStderr) {
-      live.stderrHead = (snapshot.stderr ?? '').slice(0, STDERR_HEAD_CHARS)
-      live.stderrTotal = snapshot.stderr?.length ?? 0
+      live.stderrHead = stderr.slice(0, STDERR_HEAD_CHARS)
+      live.stderrTotal = stderr.length
     }
-    if (live.freshStderr && snapshot.stderr) this.tap(live, [{ dir: 'stderr', text: snapshot.stderr }])
+    if (live.freshStderr && stderr) this.tap(live, [{ dir: 'stderr', text: stderr }])
     live.freshStderr = false
     this.feed(live, snapshot.bufferStart, snapshot.buffer)
     live.queued.sort((a, b) => a.offset - b.offset).forEach((event) => this.feed(live, event.offset, event.data))
@@ -386,7 +400,20 @@ export class ChatHost {
 
   handleStderr(sessionId: string, data: string): void {
     const live = this.lives.get(sessionId)
-    if (!live) return
+    // Until attached, the snapshot on its way holds this too.
+    if (live && (live.attached || !live.mask)) this.addStderr(live, this.shownStderr(live, data))
+  }
+
+  // What may be kept of it. first: it is all the daemon still has, whose first line may be the end of one.
+  private shownStderr(live: Live, data: string, first = false): string {
+    if (!live.mask) return data
+    const whole = first && data.length >= DAEMON_STDERR_CHARS ? data.slice(data.indexOf('\n') + 1 || data.length) : data
+    const lines = live.stderrLines.add(whole)
+    return lines && live.mask.launch(lines)
+  }
+
+  private addStderr(live: Live, data: string): void {
+    if (!data) return
     live.stderr = (live.stderr + data).slice(-STDERR_TAIL_CHARS)
     if (live.attached && live.stderrTotal !== null) {
       if (live.stderrTotal < STDERR_HEAD_CHARS) live.stderrHead += data.slice(0, STDERR_HEAD_CHARS - live.stderrTotal)
@@ -651,11 +678,29 @@ export class ChatHost {
     const state = this.items(previous).find((item) => item.kind === 'state')
     for (const entry of state?.queue ?? []) {
       if (!canRestoreChatQueueEntry(records, entry.ref)) continue
+      const written = records.findLast((record) => record.dir === 'written' && record.ref === entry.ref)
+      if (written) this.record(live, { ...written, at: this.now() })
       this.record(live, { dir: 'queue', at: this.now(), ...entry, held: true })
       source.append([{ dir: 'queue', at: this.now(), ref: entry.ref, text: null }])
     }
     this.invalidateHistory(previous.stageId)
     this.flush(live)
+  }
+
+  // Kept beside a message Antumi added to, before it is sent.
+  keepWritten(conversationId: string, ref: string, text: string, references?: ChatReference[]): void {
+    this.record(this.running(conversationId), { dir: 'written', at: this.now(), ref, text, ...(references?.length ? { references } : {}) })
+  }
+
+  // The words the user wrote of a message this stage was sent; null where nothing was added to it.
+  writtenOf(stage: Pick<ChatStage, 'conversationId' | 'stageId'>, ref: string): { text: string; references?: ChatReference[] } | null {
+    const record = ChatLog.of(this.sessionsRoot, stage.conversationId, stage.stageId).read().records.findLast((each) => each.dir === 'written' && each.ref === ref)
+    return record?.dir === 'written' ? { text: record.text, references: record.references } : null
+  }
+
+  // A message that waited, as it may go now: the agent may since have been set to get the user's words alone.
+  private asAllowed(live: Live, entry: ChatQueued | Omit<ChatQueued, 'held'>): { text: string; references?: ChatReference[] } {
+    return (live.options.acpAgent?.messageOnly() ? this.writtenOf(live, entry.ref) : null) ?? entry
   }
 
   // While a turn runs: with steer, the message goes into it (an agent that takes none rejects);
@@ -687,8 +732,7 @@ export class ChatHost {
   // go, so the turn cannot end in between.
   async steerInto(conversationId: string, text: string, images: readonly ChatImage[] = [], ref: string = randomUUID(), references?: ChatReference[], deliveryAttempt?: string, literalSlashPrompt?: boolean): Promise<void> {
     const live = this.running(conversationId)
-    const { label, capabilities } = agentDescriptor(live.agent)
-    if (!capabilities.managedSteer) throw new Rejection('chat-no-steer', `${label} 不能在这类会话里接收插话`)
+    if (!agentDescriptor(live.agent).capabilities.managedSteer) throw new Rejection('chat-no-steer', `${agentName(live)} 不能在这类会话里接收插话`)
     this.assertDelivery(live, ref)
     if (live.driver.items.delivery(ref) === 'submitted' || live.driver.items.get(`u:${ref}`)) return
     const files = this.files(images)
@@ -788,9 +832,10 @@ export class ChatHost {
       this.record(live, { dir: 'queue', at: this.now(), text: null, ref: entry.ref })
       try {
         const files = this.files(entry.images)
-        const message = inTurn(live.driver) ? live.driver.steer(entry.text, files, entry.references, entry.literalSlashPrompt)
-          : live.driver.send(entry.text, files, entry.references, entry.literalSlashPrompt)
-        const sent = this.dispatch(live, message, entry.ref, entry.images, entry.references, false, entry.deliveryAttempt, entry.literalSlashPrompt)
+        const { text, references } = this.asAllowed(live, entry)
+        const message = inTurn(live.driver) ? live.driver.steer(text, files, references, entry.literalSlashPrompt)
+          : live.driver.send(text, files, references, entry.literalSlashPrompt)
+        const sent = this.dispatch(live, message, entry.ref, entry.images, references, false, entry.deliveryAttempt, entry.literalSlashPrompt)
         this.flush(live)
         await sent
       }
@@ -1129,6 +1174,7 @@ export class ChatHost {
         // Not a frame: a CLI that prints a warning on stdout, say.
         continue
       }
+      if (live.mask) frame = maskedError(frame, live.mask)
       const at = this.now()
       const before = live.driver.activity()
       const previousRef = live.driver.activeTurnRef?.()
@@ -1186,7 +1232,8 @@ export class ChatHost {
         this.pump(live)
         return
       }
-      void this.dispatch(live, live.driver.send(queued.text, this.files(queued.images), queued.references, queued.literalSlashPrompt), queued.ref, queued.images, queued.references, false, queued.deliveryAttempt, queued.literalSlashPrompt).catch(ignore)
+      const { text, references } = this.asAllowed(live, queued)
+      void this.dispatch(live, live.driver.send(text, this.files(queued.images), references, queued.literalSlashPrompt), queued.ref, queued.images, references, false, queued.deliveryAttempt, queued.literalSlashPrompt).catch(ignore)
     } catch (error) {
       // Keep the message and its attachments for an explicit retry, including offline sends.
       this.holdQueued(live, queued, queue)
@@ -1311,7 +1358,8 @@ export class ChatHost {
   }
 
   private tap(live: Live, entries: Parameters<WireTap['record']>[2]): void {
-    this.wire?.record(live.conversationId, live.stageId, entries)
+    const { mask } = live
+    this.wire?.record(live.conversationId, live.stageId, mask ? entries.map((entry) => ({ ...entry, text: mask.secrets(entry.text) })) : entries)
   }
 
   private expireRequests(live: Live): void {
@@ -1420,6 +1468,8 @@ export class ChatHost {
   private end(live: Live, code: number | null): void {
     if (live.silence) clearTimeout(live.silence.timer)
     this.clearWatchTimer(live)
+    const lastError = live.mask ? live.stderrLines.end() : ''
+    if (live.mask && lastError) this.addStderr(live, live.mask.launch(lastError))
     const last = live.framer.flush()
     if (last) this.read(live, [last], false)
     const at = this.now()
@@ -1539,7 +1589,7 @@ export class ChatHost {
       if (live.silence) live.silence.noticed = true
       this.record(live, {
         dir: 'note', at: this.now(), id: `silent:${ref}`, level: 'warning',
-        text: `${agentDescriptor(live.agent).label} 已有 5 分钟没有新的可见进展（上次进展：${new Date(at).toISOString()}）。它可能仍在思考或等待服务响应；可以继续等待，也可以停止本轮。Antumi 不会自动重发。`
+        text: `${agentName(live)} 已有 5 分钟没有新的可见进展（上次进展：${new Date(at).toISOString()}）。它可能仍在思考或等待服务响应；可以继续等待，也可以停止本轮。Antumi 不会自动重发。`
       })
       this.flush(live)
     }, SILENCE_NOTICE_MS)
@@ -1581,7 +1631,7 @@ export class ChatHost {
     watch.timer = null
     this.trace(live, 'first-frame', watch)
     if (watch.noticed) {
-      this.stallNotice(live, watch, 'info', `${agentDescriptor(live.agent).label} 过了 ${Math.round((at - watch.promptSentAt) / 1000)} 秒才开始回应。`, null)
+      this.stallNotice(live, watch, 'info', `${agentName(live)} 过了 ${Math.round((at - watch.promptSentAt) / 1000)} 秒才开始回应。`, null)
     }
   }
 
@@ -1595,7 +1645,7 @@ export class ChatHost {
     live.watch = null
     // Stopped by the user while it was still silent: what is left to offer is a retry.
     if (watch.noticed && !watch.stalled && watch.firstFrameAt === null) {
-      this.stallNotice(live, watch, 'warning', `${agentDescriptor(live.agent).label} 一直没有回应，这一轮已停止。Antumi 不会自动重发，以免重复执行已经开始的操作。`, 'retry')
+      this.stallNotice(live, watch, 'warning', `${agentName(live)} 一直没有回应，这一轮已停止。Antumi 不会自动重发，以免重复执行已经开始的操作。`, 'retry')
     }
   }
 
@@ -1606,7 +1656,7 @@ export class ChatHost {
     watch.noticed = true
     watch.timer = setTimeout(() => this.stalled(live, watch, timeout), timeout - after)
     watch.timer.unref()
-    const label = agentDescriptor(live.agent).label
+    const label = agentName(live)
     this.stallNotice(live, watch, 'info', `${label} ${Math.round(after / 1000)} 秒还没有回应，可能是它那边较慢。可以再等等，${Math.round(timeout / 1000)} 秒仍没有回应会自动停止；也可以现在停止并重试。`, 'stop')
     this.trace(live, 'first-frame-waiting', watch)
     this.flush(live)
@@ -1616,7 +1666,7 @@ export class ChatHost {
     if (this.lives.get(live.sessionId) !== live || live.watch !== watch || watch.firstFrameAt !== null) return
     watch.timer = null
     watch.stalled = true
-    this.stallNotice(live, watch, 'warning', `${agentDescriptor(live.agent).label} ${Math.round(timeout / 1000)} 秒没有回应，本轮正在停止。Antumi 不会自动重发，以免重复执行已经开始的操作。`, 'retry')
+    this.stallNotice(live, watch, 'warning', `${agentName(live)} ${Math.round(timeout / 1000)} 秒没有回应，本轮正在停止。Antumi 不会自动重发，以免重复执行已经开始的操作。`, 'retry')
     this.trace(live, 'first-frame-timeout', watch)
     let frames: unknown[] = []
     try {
@@ -1664,6 +1714,12 @@ export class ChatHost {
       })
     }])
   }
+}
+
+// An agent's error may repeat what it was started with; its other frames are what it says, the chat's own.
+function maskedError(frame: unknown, mask: LaunchMask): unknown {
+  if (typeof frame !== 'object' || frame === null || !Reflect.get(frame, 'error')) return frame
+  return { ...frame, error: maskedValue(Reflect.get(frame, 'error'), mask.launch) }
 }
 
 // What an ended stage left open when its agent went (one killed with core down leaves no exit to

@@ -2982,7 +2982,7 @@ describe('ConversationService', () => {
     expect(daemon.spawns).toHaveLength(0)
     expect(store.workspacePreparation(created.id)).toMatchObject({ worktree: false, projects: [] })
     const starting = service.continue(created.id)
-    expect(validate).toHaveBeenCalledWith('claude', expect.objectContaining({ model: 'chosen' }), undefined, undefined)
+    expect(validate).toHaveBeenCalledWith('claude', expect.objectContaining({ model: 'chosen' }), undefined, undefined, undefined)
     expect(service.get(created.id).starting).toBe(true)
     expect(daemon.spawns).toHaveLength(0)
     finish()

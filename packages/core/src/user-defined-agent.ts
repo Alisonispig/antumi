@@ -1,0 +1,23 @@
+import { AgentKind, agentDescriptor } from '@antumi/protocol'
+import { Rejection } from './rejection'
+
+// The kinds that stand for whatever the user added: they work in the user's own conversations alone,
+// so everything else that takes an agent refuses them.
+const USER_DEFINED: ReadonlySet<unknown> = new Set(AgentKind.options.filter((kind) => agentDescriptor(kind).userDefined))
+
+export function userDefinedRefusal(): Rejection {
+  return new Rejection('agent-user-defined', '自定义 ACP 智能体只能用于你自己的会话')
+}
+
+// Whether a request's params name such a kind where an agent goes, on its own or in a list.
+export function namesUserDefined(params: unknown): boolean {
+  if (Array.isArray(params)) return params.some(namesUserDefined)
+  if (typeof params !== 'object' || params === null) return false
+  return Object.entries(params).some(([key, value]) => (key === 'agent' && USER_DEFINED.has(value))
+    || (key === 'agents' && Array.isArray(value) && value.some((each) => USER_DEFINED.has(each)))
+    || namesUserDefined(value))
+}
+
+export function refuseUserDefined(agent: AgentKind | null | undefined): void {
+  if (agent && USER_DEFINED.has(agent)) throw userDefinedRefusal()
+}

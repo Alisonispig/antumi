@@ -132,6 +132,7 @@ import { productHelpSkill } from './product-help-skill'
 import { PluginPets } from './plugin-pets'
 import { PluginSkills } from './plugin-skills'
 import { McpServerStore } from './mcp-servers'
+import { UnreadAgentFilter } from './unread-agent-filter'
 import { AcpAgentStore } from './acp-agents'
 import { ModelProviderStore, modelProvidersFor } from './model-providers'
 import { PLAN_USAGE_READERS, PlanUsageService } from './plan-usage'
@@ -1295,10 +1296,12 @@ const modelProviders = new ModelProviderStore(paths.modelProviders, credentials,
 await modelProviders.load()
 const acpAgents = new AcpAgentStore(paths.acpAgents, credentials, {
   used: (id) => conversationsStore.usesAcpAgent(id),
-  changed: (agent) => server?.broadcast('acpAgents.changed', { agent })
+  changed: (agent) => server?.broadcast('acpAgents.changed', { agent }),
+  removed: (id) => conversations.stopAcpAgent(id)
 })
 await acpAgents.load()
 conversationsStore.nameAcpAgents((id) => acpAgents.get(id)?.name ?? null)
+conversations.setAcpAgents(acpAgents)
 const configTransfer = new ConfigTransferService({
   profiles, squads, presets: discussionPresets, chatCommands, providers: modelProviders, mcp: mcpServers,
   registry: new ConfigImportStore(path.join(paths.home, 'config-imports.json')),
@@ -1766,6 +1769,7 @@ const token = randomBytes(32).toString('hex')
 server = await startRpcServer({
   port: Number(process.env.ANTUMI_PORT ?? 0),
   token,
+  unread: new UnreadAgentFilter(() => conversationsStore.acpConversations()),
   handlers: createRpcHandlers(service, conversations, projects, gitFavorites, daemon, usage, sources, {
     store: attachments,
     uploads: new AttachmentUploads(attachments),

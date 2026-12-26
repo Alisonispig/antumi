@@ -2,6 +2,7 @@ import { PromptEnhanceAsk, type AgentKind, type Conversation, type ConversationM
 import { adapterOf } from './agents'
 import type { QuickProvider, QuickRequests } from './quick-request'
 import { Rejection } from './rejection'
+import { refuseUserDefined } from './user-defined-agent'
 import { EMPTY_BASELINE } from './small-model-store'
 
 // Enough of the conversation to tell what "it" or "the second one" is, and no more: this is sent
@@ -97,6 +98,7 @@ export class PromptEnhancer {
       if (!enhanced) throw new Rejection('quick-failed', 'the answer was empty')
       return { text: enhanced, agent, model: answer.model }
     }
+    agents.forEach(({ agent }) => refuseUserDefined(agent))
     throw new Rejection('quick-unsupported', 'no agent takes quick requests')
   }
 }

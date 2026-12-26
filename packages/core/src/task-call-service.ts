@@ -15,6 +15,7 @@ import { readWorktreeOutcome } from './delegation-worktree'
 import { PLAN_RUN } from './plan-replies'
 import { findProject, unknownProject } from './project-choice'
 import { Rejection } from './rejection'
+import { refuseUserDefined } from './user-defined-agent'
 import type { TaskCallStore } from './task-call-store'
 import type { TaskService } from './task-service'
 import { gitTopLevel } from './workspace'
@@ -126,6 +127,7 @@ export class TaskCallService {
 
   async dispatch(id: string, input: TaskDispatch): Promise<TaskCall> {
     return this.serially(async () => {
+      refuseUserDefined(input.agent)
       if (this.closed) throw new Rejection('core-stopping')
       const title = input.title.trim()
       const brief = input.brief.trim()

@@ -48,6 +48,8 @@ export class AcpAgentStore {
       // Whether a conversation still names it, which keeps its name and icon once it is removed.
       used: (id: string) => boolean
       changed?: (agent: AcpAgent) => void
+      // Once it is gone from the list: what still runs it is to stop.
+      removed?: (id: string) => Promise<void>
     }
   ) {}
 
@@ -89,6 +91,11 @@ export class AcpAgentStore {
     return saved ? record(saved) : null
   }
 
+  // One that can still be used; rejects one that never was, or was removed.
+  available(id: string): AcpAgentRecord {
+    return record(this.require(id))
+  }
+
   config(id: string): AcpAgentConfig {
     return this.configured(this.require(id))
   }
@@ -128,8 +135,8 @@ export class AcpAgentStore {
     })
   }
 
-  remove(id: string): Promise<void> {
-    return this.serially(async () => {
+  async remove(id: string): Promise<void> {
+    await this.serially(async () => {
       this.checkWritable()
       const saved = this.require(id)
       const now = Date.now()
@@ -138,6 +145,8 @@ export class AcpAgentStore {
       if (saved.keyRef) await this.drop(saved.keyRef)
       this.host.changed?.(this.shown(removed))
     })
+    // It is removed either way; a process that would not stop is refused every message from here on.
+    await this.host.removed?.(id).catch((error: unknown) => console.error('[antumi-core] stopping a removed ACP agent failed:', error instanceof Error ? error.message : error))
   }
 
   // As the form has it now, saved or not.

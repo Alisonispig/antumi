@@ -6,6 +6,7 @@ import {
 } from '@antumi/protocol'
 import type { TaskCreationLink } from './task-store'
 import { Rejection } from './rejection'
+import { refuseUserDefined } from './user-defined-agent'
 import { normalizeRepoPath } from './workspace'
 import { SourceInvestigationStore, investigationInstance, type InvestigationRun, type InvestigationSettings } from './source-investigation-store'
 import { CONTINUE_INSTRUCTION, continueRefFor, reconcile, runFacts, type SourceRunChecks, type SourceRunFacts } from './source-run-reconcile'
@@ -238,6 +239,7 @@ export class SourceInvestigationService {
     return { items, nextCursor: offset + items.length < runs.length ? items.at(-1)?.id ?? null : null }
   }
   async save(provider: string, instance: string, config: AutoInvestigationConfig): Promise<void> {
+    refuseUserDefined(config.agent)
     const previous = this.store.setting(provider, instance)
     // Older clients cannot edit repair policy; saving their investigation fields must keep it.
     if (config.autoFix === undefined && previous?.config.autoFix) config = { ...config, autoFix: previous.config.autoFix }

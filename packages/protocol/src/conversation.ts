@@ -7,6 +7,7 @@ import { ConversationRoute, ModelProviderId, ProviderRoute } from './model-provi
 import { ConversationChannel, isLocked } from './channel'
 import { TaskSource } from './source'
 import { AgentKind } from './task'
+import { agentDescriptor } from './agents'
 
 export const ConversationRequest = z.object({
   requestId: z.string(),
@@ -397,7 +398,8 @@ export function helperAllowsMode(mode: string): boolean {
   return mode !== 'plan'
 }
 
-// An open platform conversation may have one: the helper is the owner's, in Antumi only.
+// An open platform conversation may have one: the helper is the owner's, in Antumi only. An agent the
+// user added answers in the user's own conversation alone, so it is nobody's helper.
 export function canHaveHelper(conversation: Conversation): boolean {
-  return !isHelper(conversation) && !conversation.parentConversationId && !conversation.discussionId && !conversation.squadRunId && !conversation.routineId && !isLocked(conversation) && conversation.archivedAt == null
+  return !agentDescriptor(conversation.agent).userDefined && !isHelper(conversation) && !conversation.parentConversationId && !conversation.discussionId && !conversation.squadRunId && !conversation.routineId && !isLocked(conversation) && conversation.archivedAt == null
 }

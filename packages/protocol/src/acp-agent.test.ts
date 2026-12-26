@@ -70,3 +70,15 @@ describe('acpAgents', () => {
     expect(ConversationStage.parse(stage).acpAgentId).toBeUndefined()
   })
 })
+
+describe('a message as typed', () => {
+  const id = '00000000-0000-4000-8000-000000000001'
+
+  it('keeps the space around it for core to decide on, and is still not blank', () => {
+    const text = ' \n x \n'
+    expect(rpcSchemas['conversations.send'].params.parse({ id, text }).text).toBe(text)
+    expect(rpcSchemas['conversations.rewind'].params.parse({ id, stageId: id, itemId: 'u:1', text }).text).toBe(text)
+    expect(rpcSchemas['conversations.respond'].params.parse({ id, requestId: 'r', decision: 'deny', message: text }).message).toBe(text)
+    expect(rpcSchemas['conversations.send'].params.safeParse({ id, text: ' \n' }).success).toBe(false)
+  })
+})

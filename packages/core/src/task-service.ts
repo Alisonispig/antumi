@@ -63,6 +63,7 @@ import { needsSlug } from './branch-slug'
 import { withAsked, type InstructionMemory } from './message-additions'
 import type { PromptAddition } from './plugin-prompt-context'
 import { Rejection } from './rejection'
+import { refuseUserDefined } from './user-defined-agent'
 import { fileDiff, repoChanges } from './task-changes'
 import type { TaskPatch, TaskStore } from './task-store'
 import type { TrustedSetup } from './project-config'
@@ -417,6 +418,7 @@ export class TaskService {
 
   // plugin: the plugin creating it (Task.plugin).
   create({ title, details, repos, dependsOn, agent, squadId, profileId, launch }: RpcParsedParams<'tasks.create'>, images?: TaskImage[], draft?: TaskDraftSource, plugin?: string, link?: TaskCreationLink): Task {
+    refuseUserDefined(agent)
     // Validate before the row exists, so a bad repo path or id leaves nothing behind.
     const repoPaths = repos && [...new Set(repos.map(normalizeRepoPath))]
     const dependencyIds = dependsOn && this.resolveIds(dependsOn)
@@ -536,6 +538,7 @@ export class TaskService {
   }
 
   update({ id, title, details, repos, dependsOn, agent, squadId, profileId, starts, references, launch, autoRun }: RpcParsedParams<'tasks.update'>): Task {
+    refuseUserDefined(agent)
     const task = this.get(id)
     if ((squadId !== undefined && squadId !== task.squadId) || (profileId && task.squadId)) {
       if (this.isLaunching(task.id) || task.status !== 'pending' || this.squads?.busy(task.id)) throw new Rejection('squad-busy', '开发开始后不能更换团队')
@@ -1034,6 +1037,7 @@ export class TaskService {
 
   // Gives a chat task to another agent, which goes on at once from a handoff of what was said.
   async handoff(id: string, agent: AgentKind, note: string, allowBypass?: boolean, choice: HandoffChoice = {}): Promise<Task> {
+    refuseUserDefined(agent)
     const chats = this.requireChats()
     const task = this.get(id)
     if (task.squadId) throw new Rejection('squad-managed')

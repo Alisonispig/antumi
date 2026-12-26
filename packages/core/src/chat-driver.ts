@@ -18,6 +18,9 @@ export type ChatRecord =
   // requeued: the agent turned the message down and it waits in the queue for the turn's end.
   | { dir: 'undelivered'; at: number; ref: string; requeued?: boolean }
   | { dir: 'retry'; at: number; noticeId: string; ref: string }
+  // The user's own words of a message Antumi added to, for an agent set to get nothing else
+  // (ChatStageOptions.acpAgent) while the message still waits. No driver reads it.
+  | { dir: 'written'; at: number; ref: string; text: string; references?: ChatReference[] }
   | { dir: 'in'; at: number; frame: unknown }
   // ref names the item an outgoing user message becomes, images what it showed the agent.
   // strict: a message for the running turn alone (ChatHost.steerInto): an agent that refuses it
