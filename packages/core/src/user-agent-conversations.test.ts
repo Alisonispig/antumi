@@ -12,6 +12,7 @@ import { AcpAgentStore } from './acp-agents'
 import { AttachmentStore } from './attachment-store'
 import { ConversationService } from './conversation-service'
 import { ConversationStore } from './conversation-store'
+import { DelegationDeliveryService, type DelegationEntry } from './delegation-delivery-service'
 import { CredentialStore } from './credential-store'
 import type { SessionHost } from './daemon-client'
 import { forgetTestChats } from './fake-chat-agent'
@@ -610,6 +611,31 @@ describe('where such an agent may not go', () => {
     const member = { name: 'n', agent: 'acp' as const }
     await expect(core.desktop.call('discussions.create', { topic: 't', projectPaths: [], members: [member, { ...member, name: 'm' }], chair: 0 })).rejects.toMatchObject(refused)
     expect(prompts('One')).toHaveLength(0)
+  })
+
+  it('is not started for what is not the user\'s: a plugin\'s or an issue\'s message, a delegation\'s result', async () => {
+    const made = await create(await add('One'))
+    await core.desktop.call('conversations.stop', { id: made.id })
+    await gone(starts('One')[0]?.pid)
+    const refused = { reason: 'agent-user-defined' }
+    // What a plugin's message and an issue's comments go through.
+    await expect(core.service.continue(made.id)).rejects.toMatchObject(refused)
+    await expect(core.service.resumeDelegation(made.id)).rejects.toMatchObject(refused)
+
+    const pending: DelegationEntry[] = [{ source: 'agent', key: crypto.randomUUID(), version: 1, body: { result: 'done' } }]
+    const delivery = new DelegationDeliveryService(path.join(dir, 'core.db'), core.service)
+    delivery.register({ name: 'agent', parents: () => [made.id], pending: () => pending, acknowledge() {}, active: () => false, writing: () => false })
+    try {
+      delivery.tick()
+      await until(() => delivery.status(made.id) ?? undefined, WAIT)
+      expect(delivery.status(made.id)).toMatchObject({ state: 'paused', reason: 'agent-user-defined' })
+    } finally { await delivery.close() }
+    expect(starts('One')).toHaveLength(1)
+
+    await core.desktop.call('conversations.continue', { id: made.id })
+    await send(made.id, 'hi')
+    await until(() => promptText('One').length || undefined, WAIT)
+    expect(starts('One')).toHaveLength(2)
   })
 
   it('has no helper, and no other conversation sends to it', async () => {

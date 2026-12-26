@@ -1095,12 +1095,12 @@ export class ConversationService {
   }
   // The listed conversations opened for an issue, with what watching its comments reads of each.
   // That asks on every change, so it gets neither the others nor the chat state `list` reads.
-  issueConversations(): Array<Pick<Conversation, 'id' | 'archivedAt' | 'preparing'> & { source: TaskSource }> {
+  issueConversations(): Array<Pick<Conversation, 'id' | 'agent' | 'archivedAt' | 'preparing'> & { source: TaskSource }> {
     return this.store.ofIssues().flatMap((conversation) => {
       // An issue the store could not read comes back as none.
       if (!conversation.source || !this.listed(conversation)) return []
       const preparing = this.preparingOf(conversation)
-      return [{ id: conversation.id, source: conversation.source, archivedAt: conversation.archivedAt, ...(preparing ? { preparing } : {}) }]
+      return [{ id: conversation.id, agent: conversation.agent, source: conversation.source, archivedAt: conversation.archivedAt, ...(preparing ? { preparing } : {}) }]
     })
   }
   helper(parentId: string): Conversation | null {
@@ -1876,10 +1876,12 @@ export class ConversationService {
     return conversation
   }
 
-  // Readies the agent for a message: one already up stays as it is. byUser: see setSquadGuard.
+  // Readies the agent for a message: one already up stays as it is. byUser: see setSquadGuard; one
+  // of the user's own agents starts for nobody else.
   async continue(id: string, allowBypass?: boolean, readable?: readonly string[], skipProjectSetup = false, byUser = false, beforeStart?: () => void): Promise<Conversation> {
     this.writable(id)
     const current = this.free(id)
+    if (!byUser) refuseUserDefined(current.agent)
     this.checkUserAgent(current)
     if (this.configurationChanges.has(id)) throw new Rejection('chat-busy')
     if (this.launching.has(id)) throw new Rejection('conversation-running')
@@ -1897,6 +1899,7 @@ export class ConversationService {
 
   async resumeDelegation(id: string): Promise<Conversation> {
     const current = this.writable(id)
+    refuseUserDefined(current.agent)
     if (await this.leaveChangedSignIn(id)) return this.resumeDelegation(id)
     if (!current.taskId) return this.continue(id)
     if (current.sessionId && this.chats.activity(id) !== null) return current

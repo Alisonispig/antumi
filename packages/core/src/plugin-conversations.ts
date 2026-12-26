@@ -113,7 +113,13 @@ export function itemsPage(read: (stage?: string, item?: string) => ChatPage, map
 // what is said is not the user's to say (a chat platform's, a run core drives, one being fetched).
 // Null where it may.
 export type PluginSendTarget = Pick<Conversation, 'channel' | 'taskId' | 'archivedAt' | 'helperOf' | 'parentConversationId' | 'agentCallId' | 'squadRunId' | 'discussionId' | 'autoInvestigationId' | 'preparing'>
-export function pluginSendBlocker(conversation: PluginSendTarget): string | null {
+export function pluginSendBlocker(conversation: PluginSendTarget & Pick<Conversation, 'agent'>): string | null {
+  // One of the user's own agents takes nobody's messages but theirs.
+  return pluginCardBlocker(conversation) ?? (agentDescriptor(conversation.agent).userDefined ? 'agent-user-defined' : null)
+}
+
+// The same for a card, which is for the user alone: no agent is sent it.
+export function pluginCardBlocker(conversation: PluginSendTarget): string | null {
   if (conversation.channel) return 'channel-managed'
   if (conversation.taskId) return 'task-conversation'
   return pluginContextBlocker(conversation)
@@ -180,7 +186,7 @@ export type PluginConversationDeps = {
   limits: Pick<PluginRateLimits, 'take'>
 }
 
-// What a refused send or card says, by pluginSendBlocker's reason.
+// What a refused send or card says, by its blocker's reason.
 export const SEND_BLOCKED: Record<string, string> = {
   'channel-managed': '这个会话属于聊天平台',
   'task-conversation': '任务的会话请从任务继续',
@@ -190,12 +196,13 @@ export const SEND_BLOCKED: Record<string, string> = {
   'squad-managed': '团队成员的会话由团队管理',
   'discussion-member': '群聊成员的会话由群聊管理',
   'source-run-managed': '自动分析的会话由 Antumi 管理',
-  'conversation-preparing': '问题仍在准备中'
+  'conversation-preparing': '问题仍在准备中',
+  'agent-user-defined': '自定义 ACP 智能体只接收用户自己发的消息'
 }
 
 const reads = (manifest: PluginManifest) => Boolean(manifest.access?.antumi.some((grant) => grant.scope === 'conversations:read'))
 
-// A refused send or card, by pluginSendBlocker's reason. To a plugin that may not read
+// A refused send or card, by its blocker's reason. To a plugin that may not read
 // conversations, one it did not open is not described by why it was refused: one reason for all.
 export function sendRefusal(blocker: string, conversation: Pick<Conversation, 'plugin'>, manifest: PluginManifest): PluginRefusal {
   return conversation.plugin === manifest.id || reads(manifest) ? refusal(blocker, SEND_BLOCKED[blocker]) : refusal('conversation-unavailable', '这个会话不接受插件消息')

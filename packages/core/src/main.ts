@@ -24,7 +24,7 @@ import { investigationRef, SourceInvestigationService } from './source-investiga
 import { hubAgent, proposalExecutor, sourceExecutorStart, sourceHubLaunch } from './source-hub'
 import { SourceInvestigationStore, type InvestigationRun } from './source-investigation-store'
 import { Rejection } from './rejection'
-import { SourceUpdates, type SourceUpdateOwner } from './source-updates'
+import { issueSendBlocker, SourceUpdates, type SourceUpdateOwner } from './source-updates'
 import { SourceUpdateStore, transferSourceUpdates } from './source-update-store'
 import { SourceWritebackStore } from './source-writeback-store'
 import { SourceWriteback } from './source-writeback'
@@ -548,7 +548,7 @@ sourceUpdates = new SourceUpdates(sourceUpdateStore, sources, {
     for (const conversation of conversations.issueConversations()) {
       owners.push({ target: { kind: 'conversation', id: conversation.id }, source: conversation.source, snapshot: null,
         active: conversation.archivedAt == null && !conversation.preparing, conversationId: conversation.id,
-        sendBlocker: conversation.archivedAt != null ? '请先取消归档' : conversation.preparing ? '问题仍在准备中' : null })
+        sendBlocker: issueSendBlocker(conversation) })
     }
     return owners
   },

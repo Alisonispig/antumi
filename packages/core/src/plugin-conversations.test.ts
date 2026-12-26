@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { PluginConversation, PluginManifest, PLUGIN_TEXT_LIMIT, PLUGIN_TOOL_EXCERPT, type AgentProfile, type ChatItem, type Conversation } from '@antumi/protocol'
-import { itemsPage, pluginChatItem, pluginConversation, pluginConversationMethods, pluginSendBlocker, pluginStartMode, type PluginConversationDeps } from './plugin-conversations'
+import { itemsPage, pluginChatItem, pluginConversation, pluginCardBlocker, pluginConversationMethods, pluginSendBlocker, pluginStartMode, type PluginConversationDeps } from './plugin-conversations'
 import { PluginHost } from './plugin-host'
 import { PluginRateLimits } from './plugin-rate-limits'
 import { Rejection } from './rejection'
@@ -150,10 +150,19 @@ describe('plugin conversations', () => {
     { patch: { discussionId: ID }, reason: 'discussion-member' },
     { patch: { autoInvestigationId: ID }, reason: 'source-run-managed' },
     { patch: { preparing: { step: 'issue' as const, error: null } }, reason: 'conversation-preparing' },
+    { patch: { agent: 'acp' as const }, reason: 'agent-user-defined' },
     { patch: { routineId: ID }, reason: null },
     { patch: {}, reason: null }
   ])('refuses to send where the user could not type: $reason', ({ patch, reason }) => {
     expect(pluginSendBlocker(conversation(patch))).toBe(reason)
+  })
+
+  it('starts nothing for a message one of the user\'s own agents would not take, and may still show a card there', async () => {
+    const own = conversation({ agent: 'acp', sessionId: null })
+    const { order, call } = setup(own)
+    expect(await call('conversations.send', { id: ID, text: 'hi' })).toMatchObject({ result: { ok: false, reason: 'agent-user-defined', message: expect.stringContaining('自定义 ACP 智能体') } })
+    expect(order).toEqual([])
+    expect(pluginCardBlocker(own)).toBeNull()
   })
 
   it('sends in the conversation\'s own mode, waiting for the user, never as a run nobody watches', async () => {
