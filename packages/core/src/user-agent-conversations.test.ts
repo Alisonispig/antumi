@@ -31,6 +31,7 @@ import { SourceService } from './source-service'
 import { TaskService } from './task-service'
 import { TaskStore } from './task-store'
 import { UnreadAgentFilter } from './unread-agent-filter'
+import { UserQuestions } from './user-questions'
 import { UsageLimitResumes } from './usage-limit-resume'
 import { WireLog } from './wire-log'
 import { WorktreeService } from './worktree-service'
@@ -606,6 +607,42 @@ describe('an agent that gets the user\'s words alone', () => {
     expect(promptText('Two')[0]).toContain('go onREMEMBERED')
     const stage = core.service.stages(made.id).at(-1)?.id ?? ''
     expect(ChatLog.of(path.join(dir, 'sessions'), made.id, stage).read().records.filter((record) => record.dir === 'written')).toMatchObject([{ text: 'go on' }])
+  })
+
+  it('is not sent the answer to a question an agent before it left', async () => {
+    const questions = new UserQuestions(path.join(dir, 'core.db'), {
+      chats: core.service, ready: async ({ id }) => { if (!core.service.get(id).sessionId) await core.service.continue(id, undefined, undefined, false, true) }
+    })
+    core.service.setUserQuestions(questions)
+    vi.spyOn(core.service, 'mayAskUser').mockReturnValue(true)
+    try {
+      const made = await core.desktop.call('conversations.create', { agent: 'penguin', projectPaths: [project] })
+      await send(made.id, 'hi')
+      await wait(made.id, 'Builtin', 1)
+      const ask = () => {
+        questions.ask(made.id, { questions: [{ question: 'Which branch?', options: [{ label: 'main' }, { label: 'beta' }] }] })
+        const card = questions.cards(made.id)[0]
+        if (!card) throw new Error('no question')
+        return { requestId: card.requestId, answer: { decision: 'allow' as const, answers: { [card.questions[0]?.id ?? '']: ['main'] } } }
+      }
+      const { requestId, answer } = ask()
+      const agent = await handedOver(made.id)
+      await only(agent, true)
+      expect(() => questions.respond(made.id, requestId, answer)).toThrow(expect.objectContaining(UNSURE))
+      expect(questions.isOpen(made.id, requestId)).toBe(true)
+
+      // Answered while it still took one, but not there yet as that changed.
+      await only(agent, false)
+      questions.respond(made.id, requestId, answer)
+      await only(agent, true)
+      questions.tick()
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      const early = promptText('Plain').length
+      await only(agent, false)
+      questions.tick()
+      await until(() => promptText('Plain').some((text) => text.includes('Which branch?')) || undefined, WAIT)
+      expect(early).toBe(1)
+    } finally { await questions.stop() }
   })
 
   it('still trims what goes to any other', async () => {
