@@ -10,6 +10,7 @@ import { daemonSchemas } from '@antumi/protocol/node'
 import { createSessionHost } from '../../daemon/src/session-host'
 import { AcpAgentStore } from './acp-agents'
 import { AttachmentStore } from './attachment-store'
+import { ChatLog } from './chat-log'
 import { ConversationService } from './conversation-service'
 import { ConversationStore } from './conversation-store'
 import { DelegationDeliveryService, type DelegationEntry } from './delegation-delivery-service'
@@ -44,12 +45,17 @@ const TYPED = ' \n  look at @src/a.ts and /hello  \n\n\t'
 type Frame = { id?: unknown; method?: string; params?: { sessionId?: string; cwd?: string; mcpServers?: unknown[]; additionalDirectories?: unknown[]; prompt?: { type: string; text?: string }[] }; result?: unknown }
 type Logged = { event?: string; dir?: 'in' | 'out'; frame?: Frame; pid?: number; args?: string[]; env?: string[] }
 
-// The daemon's session host in this process, answering as it does over its socket.
-function hostedDaemon(): SessionHost & { killAll(): void } {
+// The daemon's session host in this process, answering as it does over its socket. PenguinHarness,
+// standing for any agent of Antumi's own, is the fake one too. lost: a write with this in it finds
+// the process gone.
+function hostedDaemon(): SessionHost & { killAll(): void; lost: string | null } {
   const listeners = new Set<(event: DaemonEvent) => void>()
   const host = createSessionHost((event) => listeners.forEach((listener) => listener(event)))
-  return {
+  const hosted: ReturnType<typeof hostedDaemon> = {
+    lost: null,
     async request<M extends DaemonMethod>(method: M, params: DaemonParams<M>): Promise<DaemonResult<M>> {
+      if (method === 'write' && hosted.lost && JSON.stringify(params).includes(hosted.lost)) throw new Rejection('session-not-found')
+      if ('agent' in params && params.agent === 'penguin') params = { ...params, command: process.execPath, args: [FAKE, `--log=${logOf('Builtin')}`, '--ask-mode'] }
       try {
         return daemonSchemas[method].result.parse(await host.handlers[method](daemonSchemas[method].params.parse(params)))
       } catch (error) {
@@ -62,6 +68,7 @@ function hostedDaemon(): SessionHost & { killAll(): void } {
     },
     killAll: () => host.killAll()
   }
+  return hosted
 }
 
 let dir: string
@@ -495,6 +502,110 @@ describe('an agent that gets the user\'s words alone', () => {
     const handoffs = path.join(dir, 'sessions', made.id, 'handoffs')
     expect(readdirSync(handoffs).map((file) => readFileSync(path.join(handoffs, file), 'utf8')).join()).toContain('remember the tulips')
     await gone(starts('One')[0]?.pid)
+  })
+
+  // Whether it gets the user's words alone, as the settings switch it.
+  const only = (agent: AcpAgentConfig, messageOnly: boolean) => add(agent.name, [], { id: agent.id, messageOnly })
+  const kill = async (id: string, name: string) => {
+    process.kill(starts(name).at(-1)?.pid ?? 0, 'SIGKILL')
+    await until(() => core.service.get(id).sessionId === null || undefined, WAIT)
+  }
+  const waiting = async (id: string) => {
+    const state = (await items(id)).findLast((item) => item.kind === 'state')
+    return state?.kind === 'state' ? state.queue : []
+  }
+  // Its turn over, whatever is held behind it.
+  const wait = (id: string, name: string, count: number) => until(() => promptText(name).length === count && core.service.get(id).chat?.turn === 'idle' ? true : undefined, WAIT)
+  // A chat of an agent of Antumi's own, given to the user's while it takes one.
+  async function handedOver(id: string): Promise<AcpAgentConfig> {
+    const agent = await add('Plain')
+    await core.desktop.call('conversations.handoff', { id, agent: 'acp', acpAgent: agent.id, note: 'go on', stopRunning: true })
+    await wait(id, 'Plain', 1)
+    return agent
+  }
+  const UNSURE = { reason: 'acp-agent-words-unsure' }
+
+  it('is not sent what waited for an agent before it, which stays waiting', async () => {
+    const made = await core.desktop.call('conversations.create', { agent: 'penguin', projectPaths: [project] })
+    await send(made.id, '[slow]')
+    await until(() => promptText('Builtin').length || undefined, WAIT)
+    await core.desktop.call('conversations.send', { id: made.id, text: 'waited', queue: true })
+    await kill(made.id, 'Builtin')
+    const agent = await handedOver(made.id)
+    await only(agent, true)
+    const [held] = await waiting(made.id)
+    if (!held) throw new Error('nothing waits')
+    await expect(core.desktop.call('conversations.sendQueued', { id: made.id, ref: held.ref, now: true })).rejects.toMatchObject(UNSURE)
+    await core.desktop.call('conversations.sendQueued', { id: made.id, ref: held.ref })
+    expect(await waiting(made.id)).toMatchObject([{ ref: held.ref, text: held.text, held: true }])
+    expect(promptText('Plain')).toHaveLength(1)
+    // Its own go on as ever.
+    await send(made.id, TYPED)
+    await wait(made.id, 'Plain', 2)
+    expect(prompts('Plain')[1]).toEqual(plain)
+    await only(agent, false)
+    await core.desktop.call('conversations.sendQueued', { id: made.id, ref: held.ref })
+    await wait(made.id, 'Plain', 3)
+    expect(promptText('Plain')[2]).toContain('waited')
+  })
+
+  it.each([['had nothing added', true], ['had something added', false]])('gets its own that waited as typed, where they %s', async (_name, messageOnly) => {
+    const agent = await add('Plain', [], { messageOnly })
+    const made = await create(agent)
+    await send(made.id, '[slow]')
+    await until(() => promptText('Plain').length || undefined, WAIT)
+    await core.desktop.call('conversations.send', { id: made.id, text: 'waited', queue: true })
+    await kill(made.id, 'Plain')
+    await core.desktop.call('conversations.continue', { id: made.id })
+    await only(agent, true)
+    const sent = promptText('Plain').length
+    await core.desktop.call('conversations.sendQueued', { id: made.id })
+    await wait(made.id, 'Plain', sent + 1)
+    expect(promptText('Plain').at(-1)).toBe('waited')
+    expect(await waiting(made.id)).toEqual([])
+  })
+
+  const retry = async (id: string) => {
+    const point = (await items(id)).flatMap((item) => (item.kind === 'notice' && item.action?.kind === 'retryTurn' ? [{ id, stageId: item.stageId, itemId: item.id }] : []))[0]
+    if (!point) throw new Error('nothing to retry')
+    return core.desktop.call('conversations.retryTurn', point)
+  }
+
+  it('is not sent again what never reached an agent before it, nor started for that', async () => {
+    const made = await core.desktop.call('conversations.create', { agent: 'penguin', projectPaths: [project] })
+    daemon.lost = 'never arrived'
+    await expect(send(made.id, 'never arrived')).rejects.toThrow()
+    daemon.lost = null
+    const agent = await handedOver(made.id)
+    await only(agent, true)
+    await expect(retry(made.id)).rejects.toMatchObject(UNSURE)
+    expect(starts('Plain')).toHaveLength(1)
+    expect(promptText('Plain')).toHaveLength(1)
+    await only(agent, false)
+    await retry(made.id)
+    await until(() => promptText('Plain').some((text) => text.includes('never arrived')) || undefined, WAIT)
+  })
+
+  it('is sent again its own that never reached it, as typed', async () => {
+    const made = await create(await add('Plain', [], { messageOnly: true }))
+    daemon.lost = 'hello'
+    await expect(send(made.id, TYPED)).rejects.toThrow()
+    daemon.lost = null
+    await retry(made.id)
+    await until(() => prompts('Plain').length || undefined, WAIT)
+    expect(prompts('Plain')).toEqual([plain])
+  })
+
+  it('has the user\'s part of a handoff kept apart from what the memory store added', async () => {
+    const [one, two] = [await add('One'), await add('Two')]
+    const made = await create(one)
+    const remembered = vi.spyOn(MessageAdditions.prototype, 'remembered').mockReturnValue(Promise.resolve({ text: 'REMEMBERED', references: [] }))
+    try { await core.desktop.call('conversations.handoff', { id: made.id, agent: 'acp', acpAgent: two.id, note: 'go on', stopRunning: true }) }
+    finally { remembered.mockRestore() }
+    await wait(made.id, 'Two', 1)
+    expect(promptText('Two')[0]).toContain('go onREMEMBERED')
+    const stage = core.service.stages(made.id).at(-1)?.id ?? ''
+    expect(ChatLog.of(path.join(dir, 'sessions'), made.id, stage).read().records.filter((record) => record.dir === 'written')).toMatchObject([{ text: 'go on' }])
   })
 
   it('still trims what goes to any other', async () => {

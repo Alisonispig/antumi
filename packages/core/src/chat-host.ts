@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto'
 import { agentDescriptor, isUserQuestion, ANTUMI_REQUEST_PREFIX, BACKGROUND_ASSISTANT_PREFIX, CONTEXT_COMPACTED, isAntumiRequest, isQuietReply, type AgentKind, type ChatReference, type ChatImage, type ChatItem, type ChatModelRequest, type ChatOption, type ChatQueued, type ChatTurnActivity, type Conversation, type ConversationDoing, type ConversationRequest, type FileRewind, type PluginRemark } from '@antumi/protocol'
 import type { AttachmentStore } from './attachment-store'
 import { NO_FILES_TO_REWIND, QUESTION_REPLY_PREFIX, type ChatAnswer, type ChatDriver, type ChatImageFile, type ChatOutgoing, type ChatRecord, type ChatStageOptions, type HeldCall, type StageMessage } from './chat-driver'
-import { ChatLog, type LoggedRecord } from './chat-log'
+import { ChatLog, type LoggedRecord, writtenIn, type WrittenMessage } from './chat-log'
 import { ChatStageSnapshot, summarize, type StageSummary } from './chat-stage-snapshot'
 import { stderrExcerpt, type ChatStartSnapshot } from './chat-start-report'
 import { canRestoreChatQueueEntry, chatDeliveryStatus } from './chat-delivery-status'
@@ -20,6 +20,7 @@ import type { SessionHost } from './daemon-client'
 import { LineFramer } from './line-framer'
 import { Rejection } from './rejection'
 import type { UsageReport } from './usage-source'
+import { unsureWordsRefusal } from './user-defined-agent'
 import type { WireLog } from './wire-log'
 
 const START_TIMEOUT_MS = 30_000
@@ -678,8 +679,8 @@ export class ChatHost {
     const state = this.items(previous).find((item) => item.kind === 'state')
     for (const entry of state?.queue ?? []) {
       if (!canRestoreChatQueueEntry(records, entry.ref)) continue
-      const written = records.findLast((record) => record.dir === 'written' && record.ref === entry.ref)
-      if (written) this.record(live, { ...written, at: this.now() })
+      const written = writtenIn(records, previous.agent, entry.ref)
+      if (written || (written === null && agentDescriptor(live.agent).userDefined)) this.keepWritten(conversationId, entry.ref, written)
       this.record(live, { dir: 'queue', at: this.now(), ...entry, held: true })
       source.append([{ dir: 'queue', at: this.now(), ref: entry.ref, text: null }])
     }
@@ -687,20 +688,22 @@ export class ChatHost {
     this.flush(live)
   }
 
-  // Kept beside a message Antumi added to, before it is sent.
-  keepWritten(conversationId: string, ref: string, text: string, references?: ChatReference[]): void {
-    this.record(this.running(conversationId), { dir: 'written', at: this.now(), ref, text, ...(references?.length ? { references } : {}) })
+  // Kept beside a message that is not the user's words alone, before it is sent; null where theirs cannot be told.
+  keepWritten(conversationId: string, ref: string, written: WrittenMessage | null): void {
+    this.record(this.running(conversationId), { dir: 'written', at: this.now(), ref, text: written?.text ?? null, ...(written?.references?.length ? { references: written.references } : {}) })
   }
 
-  // The words the user wrote of a message this stage was sent; null where nothing was added to it.
-  writtenOf(stage: Pick<ChatStage, 'conversationId' | 'stageId'>, ref: string): { text: string; references?: ChatReference[] } | null {
-    const record = ChatLog.of(this.sessionsRoot, stage.conversationId, stage.stageId).read().records.findLast((each) => each.dir === 'written' && each.ref === ref)
-    return record?.dir === 'written' ? { text: record.text, references: record.references } : null
+  // The words the user wrote of a message this stage was sent (writtenIn).
+  writtenOf(stage: Pick<ChatStage, 'agent' | 'conversationId' | 'stageId'>, ref: string): WrittenMessage | null | undefined {
+    return writtenIn(ChatLog.of(this.sessionsRoot, stage.conversationId, stage.stageId).read().records, stage.agent, ref)
   }
 
   // A message that waited, as it may go now: the agent may since have been set to get the user's words alone.
-  private asAllowed(live: Live, entry: ChatQueued | Omit<ChatQueued, 'held'>): { text: string; references?: ChatReference[] } {
-    return (live.options.acpAgent?.messageOnly() ? this.writtenOf(live, entry.ref) : null) ?? entry
+  private asAllowed(live: Live, entry: ChatQueued | Omit<ChatQueued, 'held'>): WrittenMessage {
+    if (!live.options.acpAgent?.messageOnly()) return entry
+    const written = this.writtenOf(live, entry.ref)
+    if (written === null) throw unsureWordsRefusal()
+    return written ?? entry
   }
 
   // While a turn runs: with steer, the message goes into it (an agent that takes none rejects);

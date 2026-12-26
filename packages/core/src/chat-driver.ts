@@ -20,7 +20,8 @@ export type ChatRecord =
   | { dir: 'retry'; at: number; noticeId: string; ref: string }
   // The user's own words of a message Antumi added to, for an agent set to get nothing else
   // (ChatStageOptions.acpAgent) while the message still waits. No driver reads it.
-  | { dir: 'written'; at: number; ref: string; text: string; references?: ChatReference[] }
+  // text: null where it cannot be told which words are the user's.
+  | { dir: 'written'; at: number; ref: string; text: string | null; references?: ChatReference[] }
   | { dir: 'in'; at: number; frame: unknown }
   // ref names the item an outgoing user message becomes, images what it showed the agent.
   // strict: a message for the running turn alone (ChatHost.steerInto): an agent that refuses it

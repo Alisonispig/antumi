@@ -10,6 +10,7 @@
 //   --name=NAME      agentInfo.name (default fake-acp)
 //   --version=V      agentInfo.version (default 1.0.0)
 //   --models=a,b     list these models, the first selected, as the session's model option
+//   --ask-mode       list one permission mode, ask, as the agents Antumi knows do
 //   --images         take images
 //   --commands       announce one slash command, /hello
 //
@@ -85,8 +86,12 @@ function serve() {
   const update = (sessionId, body) => send({ method: 'session/update', params: { sessionId, update: body } })
   const say = (sessionId, text) => update(sessionId, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text } })
   const save = () => { if (stateFile) writeFileSync(stateFile, JSON.stringify(Object.fromEntries(sessions))) }
-  const config = (session) => models.length === 0 ? {} : {
-    configOptions: [{ id: 'model', name: 'Model', category: 'model', type: 'select', currentValue: session.model, options: models.map((value) => ({ value, name: value })) }]
+  const config = (session) => {
+    const configOptions = [
+      ...(option('ask-mode') ? [{ id: 'mode', name: 'Mode', category: 'mode', type: 'select', currentValue: 'ask', options: [{ value: 'ask', name: 'Ask' }] }] : []),
+      ...(models.length ? [{ id: 'model', name: 'Model', category: 'model', type: 'select', currentValue: session.model, options: models.map((value) => ({ value, name: value })) }] : [])
+    ]
+    return configOptions.length ? { configOptions } : {}
   }
   const opened = (sessionId) => {
     if (option('commands')) setImmediate(() => update(sessionId, { sessionUpdate: 'available_commands_update', availableCommands: [{ name: 'hello', description: 'Say hello' }] }))
@@ -177,6 +182,7 @@ function serve() {
     },
     'session/set_config_option'(id, { sessionId, configId, value }) {
       const session = sessions.get(sessionId)
+      if (option('ask-mode') && configId === 'mode' && value === 'ask') return send({ id, result: config(session) })
       if (configId !== 'model' || !models.includes(value)) return send({ id, error: { code: -32602, message: `No such option: ${configId}=${value}` } })
       session.model = value
       save()

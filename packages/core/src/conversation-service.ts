@@ -20,7 +20,7 @@ import type { Made } from './proposals'
 import type { AntumiAsk } from './antumi-requests'
 import { catalogOf, probeChatCatalog, probeChatCommands } from './chat-catalog'
 import { ChatHost, type ChatStage } from './chat-host'
-import { ChatLog, type LoggedRecord } from './chat-log'
+import { ChatLog, type LoggedRecord, type WrittenMessage } from './chat-log'
 import { ChatStartReports, type ChatStartFailure, type ChatStartSnapshot } from './chat-start-report'
 import { skippedSkillsNotice, type SkippedSkill } from './skill-bundle'
 import packageJson from '../package.json' with { type: 'json' }
@@ -52,7 +52,7 @@ import type { ProjectRegistry } from './project-registry'
 import { Rejection } from './rejection'
 import type { AcpAgentLaunch, AcpAgentStore } from './acp-agents'
 import { HIDE_ALL, launchMask, maskedValue, type LaunchMask } from './acp-agent-output'
-import { refuseUserDefined, userDefinedRefusal } from './user-defined-agent'
+import { refuseUserDefined, unsureWordsRefusal, userDefinedRefusal } from './user-defined-agent'
 import { isolatedHistoryHome } from './agents/isolated-history'
 import type { UsageReport } from './usage-source'
 import { normalizeRepoPath, prepareConversationWorktrees, projectHead, restoreWorktree } from './workspace'
@@ -126,7 +126,8 @@ export type ModelChoice = Pick<TaskLaunchOptions, 'model' | 'effort'>
 // What an agent takes over with on a handoff; each left out stays as the chat last had it.
 // modelProvider: the provider it runs on from here, null its own account.
 // serviceTier and account: the speed tier and the agent's own account it starts on, null its default.
-export type HandoffChoice = Pick<TaskLaunchOptions, 'permissionMode' | 'model' | 'effort'> & { references?: ChatReference[]; images?: readonly string[]; modelProvider?: string | null; acpAgent?: string } & StageRoute
+// written: the user's own note, where the one given has more than that.
+export type HandoffChoice = Pick<TaskLaunchOptions, 'permissionMode' | 'model' | 'effort'> & { written?: WrittenMessage; references?: ChatReference[]; images?: readonly string[]; modelProvider?: string | null; acpAgent?: string } & StageRoute
 // What a stage starts on besides its model and effort; each left out stays as the chat last had it.
 type StageRoute = { serviceTier?: string | null; account?: string | null }
 
@@ -165,7 +166,7 @@ export type TaskChatLaunch = TaskLaunchOptions & StageRoute & {
 // brief: a file written for the first stage to read before anything else, sent as a handoff is.
 // handoffWithNext: a handoff whose file goes with the next message rather than in a turn of its own.
 // acpAgent: which of the user's own agents; left out, the one the conversation has.
-type StageLaunch = { acpAgent?: string; byUser?: boolean; handoffWithNext?: boolean; notice?: string; beforeStart?: () => void; providerSwitch?: boolean; skipProjectSetup?: boolean; ref?: string; fresh?: boolean; moved?: boolean; rerouted?: boolean; planOnly?: boolean; backend?: string | null; account?: string | null; readable?: readonly string[]; fork?: ForkPoint; opening?: TaskChatLaunch['opening']; deferOpening?: boolean; brief?: string; references?: ChatReference[]; images?: readonly ChatImage[]; profile?: AgentProfile }
+type StageLaunch = { acpAgent?: string; written?: WrittenMessage; byUser?: boolean; handoffWithNext?: boolean; notice?: string; beforeStart?: () => void; providerSwitch?: boolean; skipProjectSetup?: boolean; ref?: string; fresh?: boolean; moved?: boolean; rerouted?: boolean; planOnly?: boolean; backend?: string | null; account?: string | null; readable?: readonly string[]; fork?: ForkPoint; opening?: TaskChatLaunch['opening']; deferOpening?: boolean; brief?: string; references?: ChatReference[]; images?: readonly ChatImage[]; profile?: AgentProfile }
 // What a chat start had got to when it failed: the command built, the environment set, and when
 // the process was asked for.
 type StartAttempt = { command: { command: string; args: readonly string[] }; env: Record<string, string> | null; unsetEnv: readonly string[]; spawnedAt: number | null; preferred: ChatStageOptions['preferred']; backend: string | null; userAgent?: UserAgentLaunch }
@@ -192,8 +193,6 @@ function messageItems(items: ChatItem[]) {
   }
   return messages
 }
-
-type WrittenMessage = { text: string; references?: ChatReference[] }
 
 // How a fork's first stage takes the source's session over on the route it runs on: whole (the
 // point is the session's latest turn, for an agent that forks only whole), at the point, or not at
@@ -1979,7 +1978,7 @@ export class ConversationService {
     const rerouted = choice.modelProvider !== undefined
     if (rerouted) this.store.setModelProvider(id, choice.modelProvider ?? null)
     try {
-      return await this.start(id, agent, note, true, { references: choice.references, images, rerouted, ...(acpAgent ? { acpAgent } : {}) })
+      return await this.start(id, agent, note, true, { written: choice.written, references: choice.references, images, rerouted, ...(acpAgent ? { acpAgent } : {}) })
     } catch (error) {
       if (otherChoice && this.store.get(id) && this.acpChoiceOwner(id, agent) !== acpAgent) this.store.setChatOptions(id, { [agent]: ownChoice })
       // The route could not be released, so the handoff did not happen, and the provider it would have taken
@@ -2797,7 +2796,7 @@ export class ConversationService {
     const stage = this.store.startStage(id, agent, providerSessionId, this.store.maxSequence(id), stageId, launch.planOnly ?? false, route, account?.id ?? null, backend, null, isolatedHistory, launch.acpAgent)
     if (saved) await this.importHooks?.before(id, agent, saved)
     const provider = decision.kind === 'provider' ? providerLaunch(decision.route, decision.apiKey) : undefined
-    const transfer = handoffPath === null || renewalWaits ? null : { path: handoffPath, note, references: launch.references, images: launch.images, ref: launch.ref, deferred: launch.deferOpening || leaderWaits || memberWaits }
+    const transfer = handoffPath === null || renewalWaits ? null : { path: handoffPath, note, written: launch.written, references: launch.references, images: launch.images, ref: launch.ref, deferred: launch.deferOpening || leaderWaits || memberWaits }
     const started = await this.startChat(current, stage, saved !== null, transfer, launch.readable ?? [], null, provider, account, launch.beforeStart)
     if ((leaderWaits || memberWaits) && transfer) this.renewalHandoffs.set(id, handoffMessage.bind(null, transfer.path))
     const live = notice ? this.store.activeStage(id) : null
@@ -2860,7 +2859,7 @@ export class ConversationService {
     stage: ConversationStage,
     resume: boolean,
     // The file a new agent reads first, and what the user added for it.
-    handoff: { path: string; note: string; references?: ChatReference[]; images?: readonly ChatImage[]; ref?: string; deferred?: boolean } | null,
+    handoff: { path: string; note: string; written?: WrittenMessage; references?: ChatReference[]; images?: readonly ChatImage[]; ref?: string; deferred?: boolean } | null,
     readable: readonly string[],
     forkAt: string | null = null,
     // The model provider the stage runs on, with its key; the stage's route says which.
@@ -3116,7 +3115,7 @@ export class ConversationService {
       if (handoff && !handoff.deferred) {
         const message = handoffMessage(handoff.path, handoff.note)
         const ref = handoff.ref ?? randomUUID()
-        if (userAgent) this.chats.keepWritten(id, ref, handoff.note, handoff.references)
+        if (userAgent) this.chats.keepWritten(id, ref, handoff.written ?? { text: handoff.note, references: handoff.references })
         await this.chats.send(id, message, handoff.images ?? [], false, false, ref, chatReferencesFor(handoff.note, message, handoff.references))
       }
     } catch (error) {
@@ -4168,10 +4167,11 @@ export class ConversationService {
     }
   }
 
-  // written: the user's own words, where the text has more than those already.
+  // written: the user's own words, where the text has more than those already; null where it is not
+  // theirs, or that cannot be told.
   // A retry may resume in a new stage; its ref still names the original message. byUser: the user
   // sent it themselves, see setSquadGuard.
-  async send(id: string, text: string, imageIds: readonly string[] = [], queue = false, steer = false, ref?: string, references?: ChatReference[], byUser = false, beforeSend?: () => void, deliveryAttempt?: string, written?: WrittenMessage): Promise<void> {
+  async send(id: string, text: string, imageIds: readonly string[] = [], queue = false, steer = false, ref?: string, references?: ChatReference[], byUser = false, beforeSend?: () => void, deliveryAttempt?: string, written?: WrittenMessage | null): Promise<void> {
     const conversation = this.writable(id)
     if (!byUser) refuseUserDefined(conversation.agent)
     this.checkUserAgent(conversation)
@@ -4220,14 +4220,14 @@ export class ConversationService {
 
   // strict: into the running turn or not at all. writing: the members editing the directories it
   // shares, which the message tells its agent of.
-  private async sendNow(id: string, given: string, imageIds: readonly string[], how: { queue?: boolean; steer?: boolean; byUser?: boolean; strict?: boolean; writing?: string[] | null; beforeSend?: () => void; deliveryAttempt?: string; retry?: { literalSlashPrompt: boolean }; written?: WrittenMessage }, ref?: string, references?: ChatReference[]): Promise<void> {
+  private async sendNow(id: string, given: string, imageIds: readonly string[], how: { queue?: boolean; steer?: boolean; byUser?: boolean; strict?: boolean; writing?: string[] | null; beforeSend?: () => void; deliveryAttempt?: string; retry?: { literalSlashPrompt: boolean }; written?: WrittenMessage | null }, ref?: string, references?: ChatReference[]): Promise<void> {
     this.gitSending.set(id, (this.gitSending.get(id) ?? 0) + 1)
     try {
       await this.gitGuard?.(this.get(id).projectPaths)
       if (ref && this.checkSentRef(id, ref, 0, true)) return
       const { agent, acpAgent } = this.get(id)
-      const own = agentDescriptor(agent).userDefined ? how.written ?? { text: given, references } : null
-      if (own && this.messageOnly(acpAgent?.id)) return await this.sendWritten(id, own, imageIds, how, ref)
+      const own = !agentDescriptor(agent).userDefined ? undefined : how.written === undefined ? { text: given, references } : how.written
+      if (own !== undefined && this.messageOnly(acpAgent?.id)) return await this.sendWritten(id, own, imageIds, how, ref)
       // The questions the user put aside, said once, ahead of everything else. A retry holds its own.
       const again = how.retry ? splitUserQuestionNote(given) : { note: '', text: given }
       const saidRuns = how.retry ? splitRoutineRunsNote(again.text) : { note: '', text: again.text }
@@ -4277,9 +4277,9 @@ export class ConversationService {
         // The client sends unqueued only when it saw the agent idle; a turn begun since (a
         // delegation's result, an automation) would make the agent refuse it, so it waits instead.
         const queue = how.queue || (how.byUser && !how.steer)
-        if (own && own.text !== message) {
+        if (own === null || (own && own.text !== message)) {
           ref ??= randomUUID()
-          this.chats.keepWritten(id, ref, own.text, own.references)
+          this.chats.keepWritten(id, ref, own)
         }
         await this.chats.send(id, message, images, queue, how.steer, ref, placed, how.deliveryAttempt, literal)
       }
@@ -4297,7 +4297,9 @@ export class ConversationService {
 
   // To an agent set to get the user's words alone: just as they wrote them, none of the notes above.
   // What those would have said of a branch switched is dropped, not kept for later.
-  private async sendWritten(id: string, { text, references }: WrittenMessage, imageIds: readonly string[], how: { queue?: boolean; steer?: boolean; byUser?: boolean; beforeSend?: () => void; deliveryAttempt?: string }, ref?: string): Promise<void> {
+  private async sendWritten(id: string, own: WrittenMessage | null, imageIds: readonly string[], how: { queue?: boolean; steer?: boolean; byUser?: boolean; beforeSend?: () => void; deliveryAttempt?: string }, ref?: string): Promise<void> {
+    if (!own) throw unsureWordsRefusal()
+    const { text, references } = own
     // A handoff's first message, retried, with nothing of the user's in it.
     if (!text && !imageIds.length) throw messageOnlyRefusal()
     const images = await this.chatImages(imageIds)
@@ -5100,8 +5102,7 @@ export class ConversationService {
       if (user?.kind !== 'user') throw new Rejection('chat-item-not-found', 'the message to retry is no longer available')
       const ref = user.id.slice(2)
       const undelivered = this.chats.undelivered(origin, ref)
-      // As the message of another agent's, it was not this one's to go wrong.
-      const written = agentDescriptor(agent).userDefined ? this.chats.writtenOf(origin, ref) ?? undefined : undefined
+      const written = agentDescriptor(agent).userDefined ? this.chats.writtenOf(origin, ref) : undefined
       if (!adapterOf(agent).turns?.retryByRestart && !undelivered) throw new Rejection('chat-option-invalid', `${agent} turns cannot reconnect this way`)
       if (undelivered) {
         const delivery = this.delegationReceipt(id, ref)
@@ -5113,6 +5114,7 @@ export class ConversationService {
       }
       this.writable(id)
       this.checkUserAgent(conversation)
+      if (written === null && this.sendsPlain(id)) throw unsureWordsRefusal()
       if (conversation.taskId && !task) throw new Rejection('task-conversation')
 
       // A notice owns one attempt, including across stops and restarts of core.
@@ -5133,7 +5135,7 @@ export class ConversationService {
         // Old logs can still identify quotes and leading references after removing core's notes.
         const originalText = withoutMessageNotes(user.text)
         const literalSlashPrompt = literal ?? isLiteralSlashPrompt(originalText, chatReferencesIn(user.text, originalText, user.references))
-        await this.sendNow(id, user.text, user.images.map((image) => image.id), { beforeSend: task?.checkSend, retry: { literalSlashPrompt }, ...(written ? { written } : {}) }, attemptRef, user.references)
+        await this.sendNow(id, user.text, user.images.map((image) => image.id), { beforeSend: task?.checkSend, retry: { literalSlashPrompt }, written }, attemptRef, user.references)
       } catch (error) {
         if (error instanceof Rejection && error.reason === 'delivery-uncertain') {
           this.chats.updateNotice(origin, {

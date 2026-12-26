@@ -1388,7 +1388,7 @@ export function createRpcHandlers(
     'conversations.handoff': async ({ id, agent, acpAgent, note, stopRunning, allowBypass, permissionMode, model, effort, references, images, modelProvider, serviceTier, account }) => {
       sources.automatic?.takeover(id)
       const said = await withAsked(conversations.messageOnly(acpAgent) ? null : additions.remembered(id, note, undefined, references), note, references)
-      return conversations.handoff(id, agent, said.text, stopRunning, allowBypass, { permissionMode, model, effort, references: said.references, images, modelProvider, serviceTier, account, ...(acpAgent ? { acpAgent } : {}) })
+      return conversations.handoff(id, agent, said.text, stopRunning, allowBypass, { written: { text: note, references }, permissionMode, model, effort, references: said.references, images, modelProvider, serviceTier, account, ...(acpAgent ? { acpAgent } : {}) })
     },
     'conversations.fork': ({ id, stageId, itemId }) => conversations.fork(id, stageId, itemId),
     'conversations.rewindCheck': ({ id, stageId, itemId }) => conversations.rewindCheck(id, stageId, itemId),
