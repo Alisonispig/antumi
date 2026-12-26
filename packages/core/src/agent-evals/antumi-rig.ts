@@ -163,7 +163,9 @@ export class AntumiRig {
         return this.chats.runScheduled(this.id, step.note, [], MODE, ready, ref, undefined, false, { permission: rule.permission, waits: true, wake: true })
       }
       case 'result':
-        this.delivering = [{ source: 'agent', key: step.callId, version: 0, body: { kind: 'agent', callId: step.callId, name: step.name, state: 'completed', result: step.result, error: null } }]
+        this.delivering = [step.team
+          ? { source: 'squad', key: step.callId, version: 1, body: { kind: 'squad', callId: step.callId, name: step.name, state: 'review', result: step.result, error: null, version: 1, outcomes: [] } }
+          : { source: 'agent', key: step.callId, version: 0, body: { kind: 'agent', callId: step.callId, name: step.name, state: 'completed', result: step.result, error: null } }]
         this.delivery.tick()
     }
   }

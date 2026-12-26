@@ -24,7 +24,8 @@ export type Step =
   | { from: 'routine'; title: string; text: string; lookOnly?: boolean }
   | { from: 'wake'; note: string }
   | { from: 'caller'; instruction: string }
-  | { from: 'result'; callId: string; name: string; result: string }
+  // team: a team hands its work back, rather than a delegated member.
+  | { from: 'result'; callId: string; name: string; result: string; team?: boolean }
 
 // What a tool answers: always this, or by the call's turn, the last for every one after.
 // refused: the tool's error, as a refusal of core's reads.

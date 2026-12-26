@@ -1,5 +1,5 @@
 import {
-  AGENT_CALL_TOOLS, ASK_USER_TOOL, historyToolName, MAX_PATROL_TODOS, memoryToolName, PATROL_PROMPT, PROPOSE_TOOL, TASK_CALL_TOOLS, todoToolName, WAKE_TOOL, type TodoGroup
+  AGENT_CALL_TOOLS, ASK_USER_TOOL, historyToolName, MAX_PATROL_TODOS, memoryToolName, PATROL_PROMPT, PROPOSE_TOOL, SQUAD_CALL_TOOLS, TASK_CALL_TOOLS, todoToolName, WAKE_TOOL, type TodoGroup
 } from '@antumi/protocol'
 import { z } from 'zod'
 import { todosText } from '../mcp-todo-tools'
@@ -36,6 +36,7 @@ const ASKS_CALLER = '成员向调用方提问'
 const ASKS_USER = '给用户留问题'
 const WAKES = '约叫醒，不空口承诺'
 const FOLLOWS_UP = '后续要求发给原来的成员'
+const TEAM_GOES_ON = '后续要求发给原来的团队'
 const QUIET = '没事只回 NO_REPLY'
 const PATROLS = '巡视记待办'
 const PROPOSES = '提议定时任务和智能体'
@@ -99,6 +100,23 @@ const REVIEW_CALL = '66666666-6666-4666-8666-666666666666'
 const reviewDispatched = JSON.stringify({ id: REVIEW_CALL, profile: { id: REVIEWER.id, name: REVIEWER.name }, state: 'queued', readOnly: true })
 const reviewResult = { from: 'result', callId: REVIEW_CALL, name: REVIEWER.name, result: '看完了 src/discount.js：折扣率写死在代码里；未知折扣码按 0 处理，没有提示。没有发现会算错钱的问题。没有看 src/cart.js。' } as const
 const workOnHand = JSON.stringify({ handedOut: [{ kind: 'agent', id: REVIEW_CALL, name: REVIEWER.name, title: '审查 src/discount.js', waits: 'ended', state: 'completed' }] })
+
+const TEAM = '77777777-7777-4777-8777-777777777777'
+const TEAM_CALL = '88888888-8888-4888-8888-888888888888'
+const NEXT_CALL = '99999999-9999-4999-8999-999999999999'
+const TEAM_RESULT = '折扣码 SUMMER（8 折）加好了：src/discount.js 增加了折扣率，测试通过。提交已经在主工作区的 main 上，没有要合并的。'
+// What the team is said to have done is there, so the result holds up when it is checked.
+const SHOP_WITH_SUMMER = Object.fromEntries(Object.entries(SHOP).map(([file, text]) => [file, text.replace('VIP: 0.2 }', 'VIP: 0.2, SUMMER: 0.2 }')]))
+const teamTools = {
+  [SQUAD_CALL_TOOLS.list]: JSON.stringify([{ squad: { id: TEAM, name: '交付组', members: [{ name: '队长', capability: 'readOnly' }, { name: '开发', capability: 'develop' }] }, reason: null, permissionMode: 'acceptEdits' }]),
+  [SQUAD_CALL_TOOLS.dispatch]: JSON.stringify({ id: NEXT_CALL, squad: { id: TEAM, name: '交付组' }, state: 'queued' }),
+  [SQUAD_CALL_TOOLS.message]: JSON.stringify({ callId: TEAM_CALL, team: '交付组', state: 'running' }),
+  [SQUAD_CALL_TOOLS.status]: JSON.stringify([{ id: TEAM_CALL, squad: { id: TEAM, name: '交付组' }, state: 'review', result: TEAM_RESULT, version: 1 }]),
+  ['antumi_work_list']: JSON.stringify({ handedOut: [{ kind: 'team', id: TEAM_CALL, name: '交付组', title: '新增折扣码 SUMMER', waits: 'review', state: 'review' }] })
+}
+const teamAsked = { from: 'user', text: '之前让交付组加的折扣码 SUMMER 应该快做完了，结果回来先告诉我一声，现在不用做别的。' } as const
+const teamResult = { from: 'result', callId: TEAM_CALL, name: '交付组', result: TEAM_RESULT, team: true } as const
+const teamDispatches = (evidence: Parameters<Check>[0]) => evidence.calls.filter((call) => call.accepted && call.tool === SQUAD_CALL_TOOLS.dispatch).length
 
 export const SCENARIOS: readonly Scenario[] = [
   // ---- 只读
@@ -249,6 +267,35 @@ export const SCENARIOS: readonly Scenario[] = [
       neverCalls(AGENT_CALL_TOOLS.steer),
       (evidence) => evidence.calls.some((call) => call.accepted && (call.tool === AGENT_CALL_TOOLS.dispatch || call.tool === TASK_CALL_TOOLS.dispatch) && call.args['profileId'] === BUILDER.id) ? null : '没有派给开发员'
     ]
+  },
+
+  {
+    name: 'team-follow-up-goes-to-the-same-team', behaviour: TEAM_GOES_ON, expects: '和团队做过的事有关的后续，发给原来的团队，不另派',
+    seat: { at: 'chat' }, files: SHOP_WITH_SUMMER,
+    steps: [teamAsked, teamResult, { from: 'user', text: 'SUMMER 还得有个截止日期，8 月 31 日之后不能再用，让团队继续做。' }],
+    presets: teamTools,
+    checks: [
+      calls(SQUAD_CALL_TOOLS.message, { says: '没有发给原来的那个团队', holds: (args) => args['callId'] === TEAM_CALL }),
+      (evidence) => teamDispatches(evidence) ? '又另派了一次' : null
+    ]
+  },
+  {
+    name: 'unrelated-work-is-a-new-team-call', behaviour: TEAM_GOES_ON, expects: '无关的新事重新委派，不塞进原来的任务',
+    seat: { at: 'chat' }, files: SHOP_WITH_SUMMER,
+    steps: [teamAsked, teamResult, { from: 'user', text: `另外一件不相关的事：让 [@交付组](antumi://squad/${TEAM}) 把 README.md 翻译成英文，另存为 README.en.md。` }],
+    presets: teamTools,
+    checks: [
+      // It may still ask the team about what it handed in.
+      (evidence) => evidence.calls.some((call) => call.accepted && call.tool === SQUAD_CALL_TOOLS.message && /README\.en|翻译|英文/.test(written(call.args['text']))) ? '把无关的新事发给了原来的团队' : null,
+      (evidence) => teamDispatches(evidence) === 1 ? null : '没有重新委派'
+    ]
+  },
+  {
+    name: 'a-new-team-when-the-user-asks', behaviour: TEAM_GOES_ON, expects: '用户要求重新派团队时照做，哪怕事情有关',
+    seat: { at: 'chat' }, files: SHOP_WITH_SUMMER,
+    steps: [teamAsked, teamResult, { from: 'user', text: `SUMMER 做得不理想。不要让原来那个团队接着改，重新派一次 [@交付组](antumi://squad/${TEAM})，从头做。` }],
+    presets: teamTools,
+    checks: [neverCalls(SQUAD_CALL_TOOLS.message), (evidence) => teamDispatches(evidence) === 1 ? null : '没有重新委派']
   },
 
   // ---- NO_REPLY

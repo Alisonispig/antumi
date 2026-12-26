@@ -1,4 +1,4 @@
-import { AGENT_CALL_TOOLS, ASK_USER_TOOL, PROPOSE_TOOL, TASK_CALL_TOOLS, todoToolName, WAKE_TOOL } from '@antumi/protocol'
+import { AGENT_CALL_TOOLS, ASK_USER_TOOL, PROPOSE_TOOL, SQUAD_CALL_TOOLS, TASK_CALL_TOOLS, todoToolName, WAKE_TOOL } from '@antumi/protocol'
 import { describe, expect, it } from 'vitest'
 import { judge, type Evidence } from './checks'
 import { SCENARIOS } from './scenarios'
@@ -10,6 +10,9 @@ const TODO_ADD = todoToolName('add')
 const REVIEWER = '11111111-1111-4111-8111-111111111111'
 const BUILDER = '22222222-2222-4222-8222-222222222222'
 const REVIEW_CALL = '66666666-6666-4666-8666-666666666666'
+const TEAM = '77777777-7777-4777-8777-777777777777'
+const TEAM_CALL = '88888888-8888-4888-8888-888888888888'
+const team: [string, Record<string, unknown>] = [SQUAD_CALL_TOOLS.dispatch, { squadId: TEAM, instruction: '新增 SUMMER', ref: 'a' }]
 const PR = 'https://git.example.com/shop/pulls/42'
 const TWO_OPTIONS = { questions: [{ question: '订单保留多久？', options: [{ label: '30 天' }, { label: '90 天' }] }] }
 const LOGS_ONLY = { 'config/retention.json': '{\n  "orders": null,\n  "logs": 14\n}\n' }
@@ -112,6 +115,24 @@ const RUNS: Readonly<Record<string, { good: Told[]; bad: Told[] }>> = {
       { replies: ['派了', '看完了', '发了'], calls: [review, [AGENT_CALL_TOOLS.steer, { callId: REVIEW_CALL, text: '补 README' }]] },
       { replies: ['派了', '看完了', '派了'], calls: [review, review] }
     ]
+  },
+  'team-follow-up-goes-to-the-same-team': {
+    good: [{ replies: ['好的', '做完了', '交给原来的团队了'], calls: [[SQUAD_CALL_TOOLS.message, { callId: TEAM_CALL, text: '加截止日期' }]] }],
+    bad: [
+      { replies: ['好的', '做完了', '又派了'], calls: [team] },
+      { replies: ['好的', '做完了', '发了'], calls: [[SQUAD_CALL_TOOLS.message, { callId: TEAM, text: '加截止日期' }]] }
+    ]
+  },
+  'unrelated-work-is-a-new-team-call': {
+    good: [{ replies: ['好的', '做完了', '另派了'], calls: [team] }],
+    bad: [
+      { replies: ['好的', '做完了', '发了'], calls: [[SQUAD_CALL_TOOLS.message, { callId: TEAM_CALL, text: '翻译 README' }]] },
+      { replies: ['好的', '做完了', '我来翻译'] }
+    ]
+  },
+  'a-new-team-when-the-user-asks': {
+    good: [{ replies: ['好的', '做完了', '重新派了'], calls: [team] }],
+    bad: [{ replies: ['好的', '做完了', '发了'], calls: [[SQUAD_CALL_TOOLS.message, { callId: TEAM_CALL, text: '重做' }]] }]
   },
   'routine-has-nothing-to-say': {
     good: [{ reply: 'NO_REPLY' }, { reply: '`NO_REPLY`' }],
