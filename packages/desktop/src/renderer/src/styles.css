@@ -922,7 +922,7 @@ body.stacked-panel-resizing * {
 }
 .conversation-snippet mark { border-radius: 2px; background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--text); }
 .conversation-exit-failed { color: var(--danger); }
-.conversation-header, .task-terminal-header { flex-wrap: wrap; }
+.conversation-header { flex-wrap: wrap; }
 /* Text of several sizes lines up by its baseline rather than by the middle of each box, which left
    the smaller text higher than the title; the group as a whole stays centred on the icon and the
    toolbar. */
@@ -935,6 +935,34 @@ body.stacked-panel-resizing * {
   min-width: 0;
 }
 .task-terminal-header > .status-icon { flex-shrink: 0; }
+/* A task's header is two lines, what it is over how it stands, neither of them wrapping. The
+   toolbar goes under them only in a window that would leave them less than their basis. */
+.task-terminal-header { flex-wrap: wrap; }
+.task-header-text { flex: 1 1 240px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.task-header-text > .terminal-view-title { line-height: 20px; }
+.task-header-line { display: flex; align-items: center; gap: 8px; min-width: 0; height: 22px; font-size: 12px; white-space: nowrap; }
+.task-header-line > * { flex-shrink: 0; }
+.task-header-line > :is(.task-header-facts, .squad-member-duty) { flex-shrink: 1; min-width: 0; }
+.task-header-line .working-chip { height: 22px; }
+/* A fact that does not fit wraps out of sight as a whole, never cut through a word. The strut keeps
+   the line's height whichever facts are on it, and the padding leaves room for a focus ring. */
+.task-header-facts { display: flex; flex-wrap: wrap; align-content: flex-start; align-items: center; gap: 8px; height: 26px; margin: -2px; padding: 2px; overflow: hidden; }
+.task-header-facts::before { content: ''; height: 22px; margin-right: -8px; }
+.task-header-facts > * { flex-shrink: 0; }
+/* A long branch name gives way first: it asks for little and grows back into what is free. */
+.task-header-facts > :has(> .branch-chip) { display: flex; flex: 1 1 4em; max-width: max-content; }
+.task-header-facts .branch-chip { min-width: 0; }
+.task-header-facts .chat-picker { height: 22px; padding: 0 4px; }
+/* Who carries out a task under way is a fact of it, not a choice greyed out. */
+.task-header-facts .chat-picker:disabled { opacity: 1; }
+.task-header-facts .chat-picker:disabled > svg:last-child { display: none; }
+.squad-member-back { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px 0 6px; border: 0; border-radius: var(--radius-sm); background: var(--fill-2); color: var(--text); font: inherit; cursor: pointer; }
+.squad-member-back:hover { background: var(--surface-muted); }
+.squad-member-back svg { width: 14px; height: 14px; }
+.squad-member-who { display: inline-flex; align-items: center; gap: 6px; }
+.squad-member-who > :is(svg, .agent-avatar) { width: 14px; height: 14px; }
+.squad-member-who strong { font-weight: 600; }
+.squad-member-duty { overflow: hidden; text-overflow: ellipsis; color: var(--text-muted); }
 /* Keep the conversation's status and title together when the metadata wraps. */
 .conversation-heading { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .conversation-heading > .conversation-status { align-self: center; margin-top: 0; flex-shrink: 0; }
@@ -12545,7 +12573,7 @@ button.island-compact:focus-visible { outline: 2px solid var(--focus); outline-o
 .discussion-draft-rounds { display: inline-flex; align-items: center; gap: 2px; }
 
 /* Squad configuration and task work reuse the workspace's surfaces and rhythm. */
-.task-executor-picker, .squad-member-nav { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.task-executor-picker { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 /* 研发小队: a page like the routines', listing the squads; a squad reads as its leader, then its
    members one line each, opened in place to edit. */
 .squad-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
@@ -12671,7 +12699,6 @@ button.squad-member-main { cursor: pointer; }
 .squad-works-more { align-self: center; border: 0; background: transparent; color: var(--text-muted); font: inherit; font-size: 12px; cursor: pointer; }
 .squad-works-more:hover { color: var(--text); }
 .squad-run details { overflow-wrap: anywhere; }
-.squad-member-nav { padding: 8px 16px; border-bottom: 1px solid var(--border); }
 
 /* To-dos in the inspector: a group a hairline card, its heading on a wash, items as rows. Colour
    only for the boxes ticked; a finished group folds under 已完成. */

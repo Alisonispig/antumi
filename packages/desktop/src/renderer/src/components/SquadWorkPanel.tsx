@@ -27,7 +27,7 @@ const RUN_STATE: Record<SquadRun['state'], string> = localized(() => ({ running:
 const MEMBER_STATE: Record<MemberState, string> = localized(() => ({ awaiting: t('ChatWorking.waitingForYourAnswer'), running: t('SquadWorkPanel.working'), starting: t('SquadWorkPanel.preparing'), queued: t('SquadWorkPanel.queued'), idle: t('SquadWorkPanel.idle') }))
 
 // A state as the panel says it, one way everywhere: only what runs moves.
-function StateMark({ state, since, now }: { state: MemberState | SquadWork['state'] | 'retried'; since?: number | null; now: number }) {
+export function StateMark({ state, since, now }: { state: MemberState | SquadWork['state'] | 'retried'; since?: number | null; now: number }) {
   switch (state) {
     case 'running':
     case 'starting':

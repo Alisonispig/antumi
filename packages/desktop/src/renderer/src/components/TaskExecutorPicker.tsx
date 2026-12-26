@@ -66,7 +66,7 @@ export function executorOptions(agents: readonly AgentKind[], squads: Readonly<R
 }
 
 // Who carries a pending task out: a saved agent, one agent, or a squad, picked as the app's other pickers pick.
-export function TaskExecutorPicker({ task, size }: { task: Task; size?: PickerSize }) {
+export function TaskExecutorPicker({ task, size, bare = false }: { task: Task; size?: PickerSize; bare?: boolean }) {
   const squads = useCore((state) => state.squads)
   const agents = useInstalledAgents()
   const profiles = useTaskProfiles()
@@ -74,7 +74,7 @@ export function TaskExecutorPicker({ task, size }: { task: Task; size?: PickerSi
   const recommended = useRecommendation(agents)?.agent ?? null
   return (
     <span className="task-executor-picker">
-      <span className="muted">{t('NewTaskDialog.assignee')}</span>
+      {!bare && <span className="muted">{t('NewTaskDialog.assignee')}</span>}
       <ChatPicker
         label={t('TaskExecutorPicker.taskAssignee')}
         value={executorValue(task)}

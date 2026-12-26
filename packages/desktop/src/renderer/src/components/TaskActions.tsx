@@ -709,6 +709,12 @@ function InspectorToggle({ view, conversationId }: { view: TaskView; conversatio
 // Who carries the task out and what moves it on. Icons in the chat's header; in the details, a row of
 // labelled buttons under the title, led by the one step the task waits for. There, closing a task by
 // hand is left to its status, unless it is the accepting that a task under review waits for.
+// Whether a task names who carries it out, which may be a squad or a saved agent, beyond its agent.
+export function useExecutorShown(task: Task | undefined): boolean {
+  const squadsSupported = useCore((state) => state.rpc?.features.includes('squads') ?? false)
+  return Boolean(squadsSupported && task && (task.status === 'pending' || task.squadId || task.profileId))
+}
+
 export function TaskSteps({ task, labelled = false }: { task: Task; labelled?: boolean }) {
   const tasks = useCore((s) => s.tasks)
   const dependencies = task.dependsOn.map((id) => tasks[id]).filter((dependency) => dependency !== undefined)
@@ -716,11 +722,11 @@ export function TaskSteps({ task, labelled = false }: { task: Task; labelled?: b
   // A running task's agent changes only by handing its chat over; otherwise the next start or
   // message takes the new one, which a chat already begun is handed to.
   const handsOff = task.status === 'running' && handoff.available
-  const squadsSupported = useCore((state) => state.rpc?.features.includes('squads') ?? false)
   // In the chat the composer's own agent picker switches agents, and hands the chat over as this one
-  // would; only the assignee, which may be a squad or a saved agent, stays in the header.
-  const executor = squadsSupported && (task.status === 'pending' || task.squadId || task.profileId)
-  const agent = executor ? <TaskExecutorPicker task={task} size={labelled ? 'large' : undefined} /> : (labelled || !handoff.available) && (
+  // would; only the assignee, which may be a squad or a saved agent, stays in the header, which
+  // shows it among the task's facts rather than with these.
+  const executor = useExecutorShown(task)
+  const agent = executor ? labelled && <TaskExecutorPicker task={task} size="large" /> : (labelled || !handoff.available) && (
     <AgentPicker
       agent={task.agent}
       locked={task.status === 'abandoned' || (task.status === 'running' && !handsOff)}
