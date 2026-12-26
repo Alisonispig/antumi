@@ -886,6 +886,7 @@ export function createRpcHandlers(
     'squadCalls.targets': ({ id }) => teamCalls().targets(id),
     'squadCalls.dispatch': ({ id, squadId, instruction, ref, images, permissionMode, projects }) => teamCalls().dispatch(id, squadId, instruction, ref, images, permissionMode, projects),
     'squadCalls.list': ({ id, read }) => teamCalls().list(id, read),
+    'squadCalls.message': ({ id, callId, text }) => teamCalls().message(id, callId, text),
     'squadCalls.cancel': ({ id, callId }) => teamCalls().cancel(id, callId),
     'taskCalls.dispatch': ({ id, ...input }) => handedOutTasks().dispatch(id, input),
     'taskCalls.list': ({ id, read }, connection) => {

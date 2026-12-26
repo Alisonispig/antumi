@@ -1,7 +1,7 @@
 import type { AgentCall } from './agent-profile'
 import { AGENT_CALL_TOOLS } from './agent-profile'
 import { openQuestion } from './caller-question'
-import { squadCallState, type SquadCall } from './squad-call'
+import { SQUAD_CALL_TOOLS, squadCallState, type SquadCall } from './squad-call'
 import { sendBackOf, type TaskCall } from './task-call'
 import { headline } from './headline'
 
@@ -9,8 +9,8 @@ import { headline } from './headline'
 // owner, waiting on the user (an approval or a question only the user may answer); caller, on the
 // caller's answer to its question; running, queued or at work; review, handed back and not
 // accepted; ended, nothing more to come. sentBack: on a task not ended, what the user said sending
-// it back onto the go it is on. doneGo: on a delegation lately done that may be asked for more
-// (recentlyDone), the go it was done on.
+// it back onto the go it is on. doneGo: on a delegation or a team lately done that may be asked for
+// more (recentlyDone, recentlyDoneTeam), the go it was done on.
 export type HandedOutWaits = 'owner' | 'caller' | 'running' | 'review' | 'ended'
 export type HandedOutKind = 'agent' | 'team' | 'task'
 export type HandedOutItem = { kind: HandedOutKind; id: string; name: string; title: string; state: string; waits: HandedOutWaits; updatedAt: number; sentBack?: string; doneGo?: number }
@@ -21,14 +21,15 @@ const titleOf = (text: string) => {
 }
 
 // recent: those of calls lately done and there to be asked for more, where that is to be told.
-export function handedOutItems({ calls = [], teams = [], tasks = [], recent = [] }: { calls?: readonly AgentCall[]; teams?: readonly SquadCall[]; tasks?: readonly TaskCall[]; recent?: readonly Pick<AgentCall, 'id'>[] }): HandedOutItem[] {
+export function handedOutItems({ calls = [], teams = [], tasks = [], recent = [] }: { calls?: readonly AgentCall[]; teams?: readonly SquadCall[]; tasks?: readonly TaskCall[]; recent?: readonly { id: string }[] }): HandedOutItem[] {
   const done = new Set(recent.map((call) => call.id))
   return [
     ...calls.map((call): HandedOutItem => ({ kind: 'agent', id: call.id, name: call.profile.name, title: titleOf(call.instruction), state: call.state, updatedAt: call.updatedAt,
       waits: call.state === 'awaiting' ? (openQuestion(call) ? 'caller' : 'owner') : ['queued', 'starting', 'running'].includes(call.state) ? 'running' : 'ended',
       ...(done.has(call.id) ? { doneGo: call.attempt } : {}) })),
     ...teams.map((call): HandedOutItem => ({ kind: 'team', id: call.id, name: call.squad.name, title: titleOf(call.instruction), state: squadCallState(call), updatedAt: call.updatedAt,
-      waits: call.completed ? 'ended' : call.state === 'awaiting' || call.state === 'paused' ? 'owner' : call.state === 'review' ? 'review' : ['queued', 'starting', 'running'].includes(call.state) ? 'running' : 'ended' })),
+      waits: call.completed ? 'ended' : call.state === 'awaiting' || call.state === 'paused' ? 'owner' : call.state === 'review' ? 'review' : ['queued', 'starting', 'running'].includes(call.state) ? 'running' : 'ended',
+      ...(done.has(call.id) ? { doneGo: call.version } : {}) })),
     ...tasks.map((call): HandedOutItem => {
       const waits: HandedOutWaits = call.state === 'awaiting' ? (openQuestion(call) ? 'caller' : 'owner') : call.state === 'review' ? 'review' : ['queued', 'starting', 'running'].includes(call.state) ? 'running' : 'ended'
       const sentBack = waits === 'ended' ? null : sendBackOf(call)
@@ -41,7 +42,7 @@ export function handedOutItems({ calls = [], teams = [], tasks = [], recent = []
 // last told (told: the signature then, null for never): nothing when it stands as it did. What
 // waits on the user comes first, then what waits on the caller, what runs, and what came back; a
 // task the user sent back says what they said. A task the user accepted since is told once, as
-// its caller is handed nothing for it. A member lately done is named once for each go it was done
+// its caller is handed nothing for it. A member or team lately done is named once for each go it was done
 // on; one no longer recent goes unsaid.
 export function workNote(items: readonly HandedOutItem[], told: string | null): { text: string; signature: string } | null {
   const open = items.filter((item) => item.waits !== 'ended')
@@ -57,16 +58,18 @@ export function workNote(items: readonly HandedOutItem[], told: string | null): 
   const accepted = items.filter((item) => item.kind === 'task' && item.state === 'done' && toldOpen.has(`task:${item.id}`))
   const label = (item: HandedOutItem) => item.kind === 'task' ? `任务「${item.title}」（交给 ${item.name}，callId ${item.id}）${item.sentBack ? `；用户验收时打回了它（不是你提的），说：「${clip(item.sentBack)}」` : ''}`
     : item.kind === 'team' ? `团队 ${item.name}：${item.title}（callId ${item.id}）` : `${item.name}：${item.title}（callId ${item.id}）`
-  const sections: [HandedOutWaits | 'accepted' | 'done', string][] = [
+  const sections: [HandedOutWaits | 'accepted' | 'done' | 'doneTeams', string][] = [
     ['owner', '在等用户处理（要用户确认的操作或只有用户能答的问题，你答不了，可以提醒用户去处理）：'],
     ['caller', `在等你回答（用 ${AGENT_CALL_TOOLS.reply} 回答）：`],
     ['running', '在进行：'],
     ['review', '交回了、等用户验收：'],
     ['accepted', '用户已经验收（已结束）：'],
-    ['done', `最近完成、子会话还在（对同一件事的后续要求，用 ${AGENT_CALL_TOOLS.steer} 带 callId 发给它）：`]
+    ['done', `最近完成、子会话还在（对同一件事的后续要求，用 ${AGENT_CALL_TOOLS.steer} 带 callId 发给它）：`],
+    ['doneTeams', `最近由用户验收的团队（对同一件事的后续要求，用 ${SQUAD_CALL_TOOLS.message} 带 callId 发给它）：`]
   ]
+  const named = fresh.slice(0, MAX_DONE)
   const lines = sections.flatMap(([waits, heading]) => {
-    const listed = waits === 'accepted' ? accepted : waits === 'done' ? fresh.slice(0, MAX_DONE) : open.filter((item) => item.waits === waits)
+    const listed = waits === 'accepted' ? accepted : waits === 'done' ? named.filter((item) => item.kind !== 'team') : waits === 'doneTeams' ? named.filter((item) => item.kind === 'team') : open.filter((item) => item.waits === waits)
     return listed.length ? [heading, ...listed.map((item) => `- ${label(item)}`)] : []
   })
   return { signature, text: open.length ? lines.join('\n') : [...lines, '派出的活都已经结束，没有还在进行的。'].join('\n') }
@@ -74,7 +77,7 @@ export function workNote(items: readonly HandedOutItem[], told: string | null): 
 
 const clip = (text: string) => text.length > 500 ? `${text.slice(0, 500)}…` : text
 
-// How many members lately done a note names, the latest first.
+// How many members and teams lately done a note names, the latest first.
 const MAX_DONE = 5
 const DONE = 'done#'
 const doneEntry = (item: HandedOutItem) => [item.kind, item.id, `${DONE}${item.doneGo ?? 0}`]

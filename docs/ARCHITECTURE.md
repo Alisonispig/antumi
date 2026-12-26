@@ -346,6 +346,10 @@ OpenCode 发消息时不告诉 Antumi 用户消息的 ID，只有回复的块带
 
 主智能体收到有效团队成果后，先检查最新调用版本、来源目录和当前授权，再合并对应提交并重新验证；有未提交改动、无法判断的冲突或授权不足时报告阻碍。不自动 push 或代用户接受任务，任务仍待验收。聊天卡片和委派检查器可查看状态、结果并进入团队任务处理成员审批。团队里谁在等你（core 声明 `team-call-waiting`）：`SquadCall.waiting` 列出队长或成员中停在审批或提问上的会话（按成员，`SquadCallService.waitingIn`，只看这次调用当前的运行），core 在列出和推送调用时算出，状态没变而等的人变了也推送一次。主会话输入框上方的「等你处理」卡片把它们和委派、派出的任务排在一起（`teamCallsWaitingOnUser`），可以就地批。`SquadCallService.handedOutBy` 由队长或成员的会话找到派这个团队的会话，`ownerWaits` 说派出的团队里有没有人在等你，和派出的看板任务一起交给例程（运行记成在等你）和聊天平台（提问的人收到一次「需要主人确认」）。团队被暂停、或队长停下但没有具体请求时，例程和聊天平台不算（没有能就地处理的东西），输入框上方另列一条（`teamCallsStopped`）：写明队长停下了或团队已暂停，按钮是「打开团队任务」，不像别的那样展开审批卡片（`Waiter.note`）。手机不能列出团队调用，那里还看不到。协议和调用记录保留内部 `Squad` 命名，主会话工具用 `antumi_team_*` 区分团队内部的 `antumi_squad_*`。
 
+**后续要求**（core 声明 `team-call-message`）：`antumi_team_message`（`squadCalls.message`，不向手机开放）把后续要求发给原来的团队，由同一个队长在原会话、工作区和分支里接着做，不另建任务；成员仍是每次派活新开会话。能不能发由 protocol 的 `checkSquadMessage` 判断：交回待验收、用户已验收、暂停和进行中都可以；已取消、没启动成功、队长还没收到最初指令、正在提交这一版、或上一版结果主会话还没读到时拒绝并说明原因。主会话此时要仍能调用这个团队、不是只读或规划，重新开始的也计入同时最多 10 个的上限。团队交回后主会话切换过权限的，先换到运行上再接着做，换不成就不开始。`SquadService.followUp` 在这次运行自己的队列里恢复队长并送出消息，队长正忙时排在这一轮之后；有消息在排队时队长不能提交成果（`squad-message-waiting`），免得漏掉。做完照常交回新的结果版本。
+
+该发给原团队还是另派由主智能体判断，规则写在 `teamCallsNote`：和团队做过的事有关的（补测试、按意见改、修它引入的问题、在它的成果上扩展）发给原团队；无关的新事、用户明确要求新团队或重做、需要没参与过的人审查时另派，可以还是同一个团队。用户 48 小时内验收的团队在工作说明里提一次（`recentlyDoneTeam`），提醒它可以接着找。
+
 #### 聊天中派出看板任务
 
 （core 声明 `task-calls`。）能委派的会话可以把一件代码活派成普通的看板任务：`antumi_task_dispatch`（标题、带验收标准的说明、交给谁、可选的项目和 `plan`、幂等 `ref`），另有 `antumi_task_status`、`antumi_task_message`、`antumi_task_cancel`，走 `taskCalls.*`（手机只能调 `taskCalls.list` 和验收时打回的 `taskCalls.message`，见 MOBILE.md）。`TaskCallService` 是 `SquadCallService` 的兄弟而不是它的一部分：团队调用冻结名单、由队长提交，这里由 core 自己开始任务、接着做规划、转答问题、在回合结束时提交验收，共用的只有 `TaskStore` 的事务内关联写入和 `DelegationDeliveryService`。关联存在 `task_calls` 表（`TaskCall`，与任务同一事务写入，按会话和 `ref` 唯一）。

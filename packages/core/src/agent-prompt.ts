@@ -296,14 +296,15 @@ export const unattendedAskUserNote = (tool: string) => `真要用户决定的事
 
 // Likewise for calling a team.
 export function teamCallsNote(tool: (name: string) => string): string {
-  return `用户 @团队（含 antumi://squad/<id> 引用）时，用 ${tool(SQUAD_CALL_TOOLS.list)} 查找准确团队，再用 ${tool(SQUAD_CALL_TOOLS.dispatch)} 交给该团队，不代替团队完成。指令须带必要背景、项目范围和验收标准。团队在独立任务工作区开发，按当前授权直接执行。派出后结束回合，结果会自动交回；收到有效提交后检查主工作区并在当前授权内合并、解决冲突和重新验证，不自动 push 或接受任务。`
+  return `用户 @团队（含 antumi://squad/<id> 引用）时，用 ${tool(SQUAD_CALL_TOOLS.list)} 查找准确团队，再用 ${tool(SQUAD_CALL_TOOLS.dispatch)} 交给该团队，不代替团队完成。指令须带必要背景、项目范围和验收标准。团队在独立任务工作区开发，按当前授权直接执行。派出后结束回合，结果会自动交回；收到有效提交后检查主工作区并在当前授权内合并、解决冲突和重新验证，不自动 push 或接受任务。` +
+    `团队做过的事有后续（补测试、按意见改、修它引入的问题、在它的成果上扩展），用 ${tool(SQUAD_CALL_TOOLS.message)} 发给原来的团队，队长还记得之前的内容；和它无关的新事、用户明确要求新团队或重新做、需要没参与过的人来审查时，才重新委派。拿不准就看这件事是否要接着它的分支或结论做：要就发给原团队，不要就另派。自己判断，不必问用户，在回复里说一句交给了谁。`
 }
 
 // What a caller is told of the work it hands out: code work as board tasks where it may, follow-ups
 // to what has it, and ending the turn once it is handed out. tasks: whether it may hand out tasks.
 export function handedOutNote(tool: (name: string) => string, tasks: boolean): string {
   return `${tasks ? `一件代码活要在独立分支上做、做完由用户验收的，用 ${tool(TASK_CALL_TOOLS.dispatch)} 派成看板任务，写清验收标准；互不相关的几件可以各派一个。` : ''}` +
-    `用 ${tool(WORK_LIST_TOOL)} 查看派出去的活现在怎样。对还开着的活的后续要求，发给原来的那个：成员用 ${tool(AGENT_CALL_TOOLS.steer)} 或 ${tool(AGENT_CALL_TOOLS.resume)}${tasks ? `，任务用 ${tool(TASK_CALL_TOOLS.message)}` : ''}，不要另派一个新的。` +
+    `用 ${tool(WORK_LIST_TOOL)} 查看派出去的活现在怎样。对还开着的活的后续要求，发给原来的那个：成员用 ${tool(AGENT_CALL_TOOLS.steer)} 或 ${tool(AGENT_CALL_TOOLS.resume)}，团队用 ${tool(SQUAD_CALL_TOOLS.message)}${tasks ? `，任务用 ${tool(TASK_CALL_TOOLS.message)}` : ''}，不要另派一个新的。` +
     '派出之后就结束这一轮，结果会作为新消息回来。消息前面有时附着 Antumi 写的「派出的活现在的情况」：在等用户处理的那些你答不了，可以提醒用户去处理。'
 }
 

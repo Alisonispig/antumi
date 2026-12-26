@@ -56,6 +56,20 @@ describe('what a conversation handed out', () => {
   })
 })
 
+describe('a team lately accepted', () => {
+  it('is named once as one to ask for more, under its own tool', () => {
+    const done = { ...teamCall('review'), completed: true, version: 1 }
+    const items = handedOutItems({ teams: [done], recent: [done] })
+    const first = workNote(items, null)
+    expect(first?.text).toContain('antumi_team_message')
+    expect(first?.text).toContain(done.id)
+    expect(first?.text).not.toContain('antumi_agent_steer')
+    expect(workNote(items, first!.signature)).toBeNull()
+    const again = { ...done, version: 2 }
+    expect(workNote(handedOutItems({ teams: [again], recent: [again] }), first!.signature)?.text).toContain(done.id)
+  })
+})
+
 const item = (over: Partial<HandedOutItem>): HandedOutItem => ({ kind: 'task', id: 'a', name: 'Claude Code', title: '修登录', state: 'running', waits: 'running', updatedAt: 1, ...over })
 
 describe('the note a caller\'s message carries', () => {
