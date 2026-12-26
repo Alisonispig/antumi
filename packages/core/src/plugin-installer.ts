@@ -3,9 +3,10 @@ import path from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { rcompare } from 'semver'
 import { z } from 'zod'
-import { accessCovered, isPinnedPluginEntry, PluginId, PluginVersion, pluginAccessAdded, pluginHasCode, pluginRunsOn, type PinnedPluginEntry, type PluginAccessAdded, type PluginApproval, type PluginInfo, type PluginInspection, type PluginInstallSource, type PluginKeptDataChoice, type PluginKeptDataRefusal, type PluginManifest, type PluginMarket, type PluginMarketEntry, type PluginSwitched, type PluginWidenedRefusal, type RecommendedPlugin } from '@antumi/protocol'
+import { accessCovered, isPinnedPluginEntry, PluginId, PluginVersion, pluginAccessAdded, pluginEntryAuthor, pluginHasCode, pluginRunsOn, type PinnedPluginEntry, type PluginAccessAdded, type PluginApproval, type PluginInfo, type PluginInspection, type PluginInstallSource, type PluginKeptDataChoice, type PluginKeptDataRefusal, type PluginManifest, type PluginMarket, type PluginMarketEntry, type PluginSwitched, type PluginWidenedRefusal, type RecommendedPlugin } from '@antumi/protocol'
 import { renameWhenFree } from './patient-rename'
 import type { PluginData } from './plugin-data'
+import { PluginAuthorAvatars } from './plugin-author-avatars'
 import { flagFor, marketEntryFor, marketUpdate, PluginMarketIndex, sameAccess, sameMarketAccess } from './plugin-market'
 import { githubPluginPackages, readManifest, readPluginPackage, stagePinnedPlugin, stagePlugin } from './plugin-package'
 import { inspection, type Installed } from './plugin-record'
@@ -48,6 +49,7 @@ export class PluginInstaller {
   private readonly root: string
   private readonly interfaceVersion: string
   private readonly index: PluginMarketIndex
+  private readonly avatars: PluginAuthorAvatars
   private readonly listing: PluginInstallerOptions['listing']
   private readonly requireDevMode: () => void
   private readonly lifecycle?: PluginInstallerOptions['lifecycle']
@@ -70,6 +72,7 @@ export class PluginInstaller {
     this.sweepAfterMs = options.sweepAfterMs ?? SWEEP_AFTER_MS
     // A new index can flag or clear an installed version.
     this.index = new PluginMarketIndex(this.root, snapshot, () => { if (this.registry.plugins.length > 0) this.listing.changed(this.listing.list()) })
+    this.avatars = new PluginAuthorAvatars(this.root, () => this.index.current().entries.map(pluginEntryAuthor))
   }
 
   // The versions the market flags, as the listing shows them.
@@ -147,6 +150,11 @@ export class PluginInstaller {
   async market(refresh = false): Promise<PluginMarket> {
     const { platform } = this.registry
     return { ...await this.index.market(refresh), ...(platform ? { platform } : {}) }
+  }
+
+  async authorAvatar(author: string): Promise<string | null> {
+    await this.index.ready()
+    return this.avatars.avatar(author)
   }
 
   // For clients from before the market: its entries, as the recommended list showed them.

@@ -7,6 +7,7 @@ import { accessView, type AccessLine } from '../plugin-access-view'
 import { useBackendLocationShown } from '../backend-location-state'
 import { NamedTitle } from './HostPicker'
 import { CloseIcon, CodeIcon, FileChangesIcon, GlobeIcon, ShieldCheckIcon, TerminalIcon } from './icons'
+import { PluginAuthorAvatar } from './PluginAuthorAvatar'
 import { PluginIconMark } from './PluginIconMark'
 import { PluginRepositoryLink } from './PluginRepositoryLink'
 import './plugin-market.css'
@@ -52,6 +53,8 @@ export type PluginMarketDetailProps = {
 function PluginMarketDetail({ row, busy, working, status, onInstall, onUpdate, onManage }: PluginMarketDetailProps) {
   const { entry } = row
   const remote = useBackendLocationShown()
+  // The picture goes right before the name, wherever the language puts that.
+  const [beforeAuthor, afterAuthor] = t('PluginMarket.by', { author: '\0' }).split('\0')
   const view = isPinnedPluginEntry(entry) ? accessView(entry.access) : null
   return <div className="plugin-market-detail">
     <div className="plugin-market-detail-head">
@@ -59,7 +62,7 @@ function PluginMarketDetail({ row, busy, working, status, onInstall, onUpdate, o
         <span className="market-logo" data-image={row.icon && 'data' in row.icon ? '' : undefined}><PluginIconMark icon={row.icon} /></span>
         <div>
         <h3 className="plugin-market-detail-name">{row.name}</h3>
-        <p className="plugin-market-detail-meta">{t('PluginMarket.by', { author: row.author })} · {t('PluginMarket.repository')} <PluginRepositoryLink repository={entry.repository} /> · <a className="plugin-repository" href={`https://github.com/${entry.repository}/issues`} target="_blank" rel="noreferrer">{t('PluginMarket.feedback')}</a></p>
+        <p className="plugin-market-detail-meta">{beforeAuthor}<PluginAuthorAvatar author={row.author} />{row.author}{afterAuthor} · {t('PluginMarket.repository')} <PluginRepositoryLink repository={entry.repository} /> · <a className="plugin-repository" href={`https://github.com/${entry.repository}/issues`} target="_blank" rel="noreferrer">{t('PluginMarket.feedback')}</a></p>
         </div>
       </div>
       <div className="plugin-market-detail-action">

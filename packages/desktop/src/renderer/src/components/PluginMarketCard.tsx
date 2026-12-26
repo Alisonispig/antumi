@@ -1,6 +1,7 @@
 import { t } from '../i18n'
 import type { MarketCategory, MarketRow } from '../plugin-market-view'
 import { BoltIcon, BrainIcon, CalendarCheckIcon, CheckIcon, PullRequestIcon } from './icons'
+import { PluginAuthorAvatar } from './PluginAuthorAvatar'
 import { PluginIconMark } from './PluginIconMark'
 
 export function categoryLabel(category: MarketCategory): string {
@@ -35,7 +36,7 @@ export function PluginMarketCard({ row, busy, working, onOpen, onInstall, onUpda
       <span className="market-logo" data-image={icon && 'data' in icon ? '' : undefined}><PluginIconMark icon={icon} /></span>
       <span className="market-card-who">
         <button type="button" className="market-card-name" aria-haspopup="dialog" onClick={onOpen}>{row.name}</button>
-        <span className="market-card-author">{row.author}</span>
+        <span className="market-card-author"><PluginAuthorAvatar author={row.author} /><span className="market-card-author-name">{row.author}</span></span>
       </span>
       {row.update !== null
         ? <button type="button" className="market-get" disabled={busy} aria-label={t('PluginMarket.actionOn', { action: t('PluginMarket.update'), name: row.name })} onClick={onUpdate}>{working ? t('PluginSettings.processing') : t('PluginMarket.update')}</button>

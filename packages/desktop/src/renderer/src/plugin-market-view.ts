@@ -1,4 +1,4 @@
-import { isPinnedPluginEntry, PLUGIN_PLATFORM_NAMES, PLUGIN_PLATFORMS, pluginRunsOn, type PluginDisplayIcon, type PluginFlag, type PluginInfo, type PluginMarketEntry, type PluginMarketStats, type PluginPlatform } from '@antumi/protocol'
+import { isPinnedPluginEntry, PLUGIN_PLATFORM_NAMES, PLUGIN_PLATFORMS, pluginEntryAuthor, pluginRunsOn, type PluginDisplayIcon, type PluginFlag, type PluginInfo, type PluginMarketEntry, type PluginMarketStats, type PluginPlatform } from '@antumi/protocol'
 import { contentText, getLanguage, t } from './i18n'
 import { FEATURED_PLUGIN, RECOMMENDED_PLUGINS } from './plugin-market-picks'
 
@@ -76,8 +76,6 @@ export type MarketRow = {
   entry: PluginMarketEntry
 }
 
-const entryAuthor = (entry: PluginMarketEntry): string => isPinnedPluginEntry(entry) ? entry.author : entry.repository.split('/')[0] ?? entry.repository
-
 export const MARKET_SORTS = ['recommended', 'updated', 'name'] as const
 export type MarketSort = (typeof MARKET_SORTS)[number]
 
@@ -118,7 +116,7 @@ export function marketRows(entries: readonly PluginMarketEntry[], installedIds: 
   const needle = query.trim().toLocaleLowerCase()
   return entries
     .map((entry): MarketRow => ({
-      id: entry.id, name: entry.name, author: entryAuthor(entry), description: contentText({ zh: entry.description, en: entry.descriptionEn }),
+      id: entry.id, name: entry.name, author: pluginEntryAuthor(entry), description: contentText({ zh: entry.description, en: entry.descriptionEn }),
       kinds: isPinnedPluginEntry(entry) ? contributesLabels(entry.contributes) : [], code: isPinnedPluginEntry(entry) ? entry.code : null, status: marketStatus(entry),
       category: marketCategory(entry), version: isPinnedPluginEntry(entry) ? entry.version : null, installed: installedIds.has(entry.id), update: updates?.get(entry.id) ?? null,
       downloads: stats[entry.id]?.downloads ?? null, updatedAt: updatedAt(entry, stats[entry.id]), icon: isPinnedPluginEntry(entry) ? entry.icon ?? null : null, ...platformLimit(entry, platform), entry

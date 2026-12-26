@@ -268,6 +268,10 @@ export class PluginService {
     return this.installer.market(refresh)
   }
 
+  authorAvatar(author: string): Promise<string | null> {
+    return this.installer.authorAvatar(author)
+  }
+
   recommended(): Promise<RecommendedPlugin[]> {
     return this.installer.recommended()
   }

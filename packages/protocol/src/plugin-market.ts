@@ -35,6 +35,9 @@ const pinnedFields = {
   platforms: PluginPlatforms.optional().catch(undefined)
 }
 
+// A GitHub account's name, which an entry's repository starts with.
+export const PluginAuthor = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,38}$/)
+
 // The index's own rules (market/index.mjs) that the download address and the author column rest on.
 function checkPinned(entry: { id: string; author: string; repository: string; tagPrefix?: string | undefined; tag: string; version: string; asset: string }, context: z.RefinementCtx): void {
   const tagged = entry.tagPrefix !== undefined ? entry.tag === entry.tagPrefix + entry.version : entry.tag === entry.version || entry.tag === `v${entry.version}`
@@ -82,3 +85,5 @@ export const PluginMarket = z.object({
   platform: PluginPlatform.optional().catch(undefined)
 })
 export type PluginMarket = z.infer<typeof PluginMarket>
+
+export const pluginEntryAuthor = (entry: PluginMarketEntry): string => isPinnedPluginEntry(entry) ? entry.author : entry.repository.split('/')[0] ?? entry.repository

@@ -5,6 +5,7 @@ import { prerelease, rcompare, satisfies, valid, validRange } from 'semver'
 import { createHash } from 'node:crypto'
 import { PLUGIN_ENGINE_FLOORS, PLUGIN_MARKET_INDEX_URL, PLUGIN_MARKET_STATS_URL, PluginManifest, unmetEngineFloor, type PluginEngineFloor, type PluginIconImage, type PluginInstallSource } from '@antumi/protocol'
 import { z } from 'zod'
+import { IMAGE_MIME, inspectImage } from './image-file'
 import { networkFailure } from './network-failure'
 import { pluginEnvironment } from './plugin-process'
 import { packageEntry, packagePath } from './plugin-package-path'
@@ -406,4 +407,21 @@ export async function fetchMarketIndex(etag: string | null): Promise<{ unchanged
 export async function fetchMarketStats(): Promise<unknown> {
   const response = await request(PLUGIN_MARKET_STATS_URL, { redirect: 'error', headers: { Accept: 'application/json' } }, 5_000)
   return JSON.parse((await read(PLUGIN_MARKET_STATS_URL, response, MAX_INDEX_BYTES)).toString('utf8'))
+}
+
+const MAX_AVATAR_BYTES = 64 * 1024
+const MAX_AVATAR_SIDE = 512
+// A GitHub account's picture as a data URL. github.com answers with a redirect to its picture host,
+// the only place followed, and once; what counts as a picture is decided from the bytes.
+export async function fetchAuthorAvatar(owner: string): Promise<string> {
+  const page = `https://github.com/${encodeURIComponent(owner)}.png?size=64`
+  const answer = await request(page, { redirect: 'manual' }, 10_000)
+  await answer.body?.cancel()
+  const location = answer.headers.get('location')
+  const target = location && answer.status >= 300 && answer.status < 400 ? new URL(location, page) : null
+  if (target?.origin !== 'https://avatars.githubusercontent.com') throw new Error(`获取作者头像失败：HTTP ${answer.status}`)
+  const response = await request(target.href, { redirect: 'error' }, 10_000)
+  const image = inspectImage(await read(target.href, response, MAX_AVATAR_BYTES))
+  if (image.width > MAX_AVATAR_SIDE || image.height > MAX_AVATAR_SIDE) throw new Error('作者头像尺寸过大')
+  return `data:${IMAGE_MIME[image.format]};base64,${Buffer.from(image.bytes).toString('base64')}`
 }

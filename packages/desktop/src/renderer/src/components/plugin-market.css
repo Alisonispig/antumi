@@ -71,7 +71,14 @@
 .market-card-name { padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: 16px; font-weight: 600; line-height: 1.35; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
 .market-card-name::after { content: ''; position: absolute; inset: 0; border-radius: 16px; }
 .market-card-name:focus-visible { outline: none; }
-.market-card-author { overflow: hidden; color: var(--text-3); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.market-card-author { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--text-3); font-size: 12px; }
+.market-card-author-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The author's picture, or their initial in the same circle. Round, where a plugin's icon is square. */
+.market-author-avatar { flex: none; display: inline-grid; place-items: center; width: 16px; height: 16px; overflow: hidden; border-radius: 50%; background: var(--fill-2); color: var(--text-muted); font-size: 10px; font-weight: 600; line-height: 1; user-select: none; }
+.market-author-avatar[data-image] { background: var(--logo-plate); }
+.market-author-avatar img { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* By its middle, not its baseline: a letter and a picture have different ones, and the line would move. */
+.plugin-market-detail-meta .market-author-avatar { margin-right: 4px; vertical-align: middle; }
 .market-get { position: relative; z-index: 1; flex: none; height: 32px; padding: 0 14px; border: 0; border-radius: var(--radius); background: var(--accent-bg); color: var(--accent); font: inherit; font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer; }
 .market-get:hover:not(:disabled) { background: var(--accent); color: var(--accent-text); }
 .market-get:disabled { opacity: 0.55; cursor: default; }
