@@ -444,6 +444,8 @@ export const ChatItem = z.discriminatedUnion('kind', [
     // limit, or background work the user stopped. Older cores leave it out.
     stopReason: z.enum(['timeLimit', 'user']).optional().catch(undefined),
     diffs: z.array(ChatDiff).default([]),
+    // The model a subagent runs on, as its agent reports it. Older cores leave it out.
+    model: z.string().optional(),
     // What a subagent did, once it reports back: its calls, tokens and time. Older cores leave it out.
     metrics: z.object({ tools: z.number(), tokens: z.number(), durationMs: z.number() }).nullable().optional(),
     // Images the call returned (a browser screenshot), from core's attachment store. Older cores leave it out.

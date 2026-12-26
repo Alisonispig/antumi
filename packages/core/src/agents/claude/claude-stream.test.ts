@@ -122,6 +122,32 @@ describe('ClaudeStream', () => {
     expect(ofKind(driver.items.list(), 'state')[0]).toMatchObject({ activity: null })
   })
 
+  it('names the model each subagent runs on, while it works and after, the same when rebuilt from its log', () => {
+    const at = 1_790_000_000_000
+    const call = (id: string) => ({ type: 'tool_use', id, name: 'Agent', input: { subagent_type: 'web-fetch', description: 'Read docs', prompt: 'p' } })
+    const answered = (id: string, result: Record<string, unknown>) => ({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: [{ type: 'text', text: 'ok' }] }] }, tool_use_result: result })
+    const spoke = (id: string, model: string) => ({ type: 'assistant', parent_tool_use_id: id, message: { id: `s-${id}-${model}`, model, content: [{ type: 'text', text: 'reading' }] } })
+    const started = [
+      { type: 'system', subtype: 'init', session_id: 's-1', model: 'claude-opus-5-6' },
+      { type: 'assistant', message: { id: 'm1', content: [call('back'), call('front')] } },
+      answered('back', { isAsync: true, status: 'async_launched', resolvedModel: 'claude-haiku-5-5' }),
+      // A stand-in the CLI wrote itself names no model.
+      spoke('front', '<synthetic>'),
+      spoke('front', 'claude-sonnet-5-6')
+    ]
+    const frames = [...started, answered('front', { status: 'completed', resolvedModel: 'claude-sonnet-5-6', totalToolUseCount: 1, totalTokens: 10, totalDurationMs: 100 })]
+    const driver = new ClaudeStream('stage-1', OPTIONS)
+    const apply = (frame: unknown) => driver.apply({ dir: 'in', at, frame })
+    const models = (from: ClaudeStream) => ofKind(from.items.list(), 'tool').map((tool) => [tool.status, tool.model])
+
+    started.forEach(apply)
+    expect(models(driver)).toEqual([['running', 'claude-haiku-5-5'], ['running', 'claude-sonnet-5-6']])
+    frames.slice(started.length).forEach(apply)
+    expect(models(driver)).toEqual([['running', 'claude-haiku-5-5'], ['done', 'claude-sonnet-5-6']])
+    const logged = frames.flatMap((frame) => { const kept = driver.logged(frame); return kept ? [{ dir: 'in' as const, at, frame: kept }] : [] })
+    expect(models(replay(logged))).toEqual(models(driver))
+  })
+
   it('settles a background subagent from the result\'s count when no hand-back frame comes', () => {
     const at = 1_790_000_000_000
     const records: ChatRecord[] = [

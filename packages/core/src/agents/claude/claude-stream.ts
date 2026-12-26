@@ -205,7 +205,9 @@ const SubagentResult = z.looseObject({
   content: Blocks.optional().catch(undefined),
   totalToolUseCount: z.number().optional(),
   totalTokens: z.number().optional(),
-  totalDurationMs: z.number().optional()
+  totalDurationMs: z.number().optional(),
+  // The id the CLI ran it on, whether the call, the subagent's type or the session picked it.
+  resolvedModel: z.string().optional().catch(undefined)
 })
 const SUBAGENT_TOOLS: ReadonlySet<string> = new Set(['Agent', 'Task'])
 // The hand-back's report is framed and indented by the CLI; the report itself is what shows.
@@ -1233,6 +1235,10 @@ export class ClaudeStream implements ChatDriver {
     if (parsed.data.parent_tool_use_id) {
       const text = parsed.data.message.content.flatMap((block) => (block.type === 'text' && block.text?.trim() ? [block.text.trim()] : [])).at(-1)
       if (text) this.subagentText.set(`t:${parsed.data.parent_tool_use_id}`, text)
+      // Its own messages name its model while it still runs, before the call has a result.
+      const { model } = parsed.data.message
+      const call = this.items.get(`t:${parsed.data.parent_tool_use_id}`)
+      if (model && model !== '<synthetic>' && call?.kind === 'tool' && SUBAGENT_TOOLS.has(call.name) && !call.model) this.items.put({ ...call, model }, at)
       return
     }
     const { id: message, content, usage, model } = parsed.data.message
@@ -1309,6 +1315,7 @@ export class ClaudeStream implements ChatDriver {
       output: earlier?.output ?? null,
       diffs: inputDiffs(name, input),
       ...(earlier?.images?.length ? { images: earlier.images } : {}),
+      ...(earlier?.model ? { model: earlier.model } : {}),
       ...((display ?? earlier?.display) ? { display: display ?? earlier?.display } : {})
     }, at)
   }
@@ -1357,9 +1364,10 @@ export class ClaudeStream implements ChatDriver {
         : { id, kind: 'tool' as const, name: 'tool', title: '', description: null, input: null, status: 'running' as const, output: null, diffs: [], metrics: null }
       // A subagent sent to the background answers at once that it runs, and again when it is done.
       const subagent = SUBAGENT_TOOLS.has(tool.name) ? SubagentResult.safeParse(parsed.data.tool_use_result) : null
+      const model = (subagent?.success ? subagent.data.resolvedModel : undefined) ?? ('model' in tool ? tool.model : undefined)
       const launched = !block.is_error && subagent?.success && (subagent.data.status === 'async_launched' || subagent.data.isAsync === true)
       if (launched) {
-        this.items.put({ ...tool, status: 'running', output: null, background: true }, at)
+        this.items.put({ ...tool, status: 'running', output: null, background: true, ...(model ? { model } : {}) }, at)
         continue
       }
       // A command sent to the background answers at once with where its output goes; it runs on
@@ -1394,6 +1402,7 @@ export class ClaudeStream implements ChatDriver {
         output: output ? clip(output) : null,
         diffs: status === 'done' ? resultDiffs(tool.diffs, parsed.data.tool_use_result) : tool.diffs,
         ...(metrics ? { metrics } : {}),
+        ...(model ? { model } : {}),
         ...(images?.length ? { images } : {}),
         ...('display' in tool && tool.display ? { display: tool.display } : {})
       }, at)

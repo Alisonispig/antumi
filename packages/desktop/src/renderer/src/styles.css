@@ -8223,12 +8223,14 @@ div.inspector-empty > p { margin: 0 0 8px; }
   to { stroke-dashoffset: -7; }
 }
 .chat-subagents-wires path:is([data-hover], [data-chosen]) { stroke-width: 1.5; opacity: 1; }
-.chat-subagents-lanes { display: flex; flex-direction: column; min-width: 0; width: 360px; max-width: 100%; }
-.chat-subagent-lane { flex: 1; display: flex; align-items: center; min-width: 0; padding: 4px 0; }
+/* Rows of one height, the tallest card's, which the wires count on. */
+.chat-subagents-lanes { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: 1fr; min-width: 0; width: 360px; max-width: 100%; }
+.chat-subagent-lane { display: flex; align-items: center; min-width: 0; padding: 4px 0; }
 .chat-subagent-card {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
   align-items: center;
-  gap: 8px;
+  gap: 2px 8px;
   width: 100%;
   min-width: 0;
   min-height: 32px;
@@ -8246,7 +8248,7 @@ div.inspector-empty > p { margin: 0 0 8px; }
 .chat-subagent-card:hover,
 .chat-subagent-card:focus-visible { background: var(--fill); }
 .chat-subagent-card[aria-expanded='true'] { border-color: var(--border-2); background: var(--fill-2); }
-.chat-subagent-card .chat-tool-icon { flex-shrink: 0; }
+.chat-subagent-head { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .chat-subagent-kind { flex-shrink: 0; font-weight: 500; }
 .chat-subagent-title { flex: 1; min-width: 0; overflow: hidden; color: var(--text-muted); text-overflow: ellipsis; white-space: nowrap; }
 .chat-subagent-card:is(:hover, [aria-expanded='true']) .chat-subagent-title { color: var(--text); }
@@ -8265,8 +8267,10 @@ div.inspector-empty > p { margin: 0 0 8px; }
 @keyframes chat-lane-in {
   from { opacity: 0; transform: translateX(-8px); }
 }
-.chat-subagent-metrics { flex-shrink: 0; display: inline-flex; align-items: center; gap: 4px; color: var(--text-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
-.chat-subagent-metrics-dot { color: var(--text-3); }
+/* The second line, under the kind and task. */
+.chat-subagent-metrics { grid-column: 3; display: flex; gap: 4px; min-width: 0; color: var(--text-muted); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.chat-subagent-metrics > span + span::before { content: '·'; margin-right: 4px; color: var(--text-3); }
+.chat-subagent-model { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .chat-subagent-mark { flex-shrink: 0; display: grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; background: var(--status-done); color: var(--palette-surface); }
 .chat-subagent-mark[data-failed] { background: var(--danger); transform: scale(0.75); }
 .chat-subagent-mark svg { width: 9px; height: 9px; stroke-width: 2.6; }
