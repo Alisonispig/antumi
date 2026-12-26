@@ -937,7 +937,7 @@ export class CodexAppServer implements ChatDriver {
     if (!this.turn.turnId) throw new Rejection('chat-turn-not-started', 'the turn has not started yet')
     const cancels = [...this.pending.values()].filter((pending) => pending.kind !== 'plan').map((pending) => ({
       id: pending.rawId,
-      result: pending.kind === 'question' ? { answers: {} } : { decision: 'cancel' }
+      result: pending.kind === 'question' ? { answers: {} } : pending.elicitation ? { action: 'cancel', content: null, _meta: null } : { decision: 'cancel' }
     }))
     const request = { id: `antumi-interrupt-${this.interrupts + 1}`, method: 'turn/interrupt', params: { threadId: this.threadId, turnId: this.turn.turnId } }
     return [...cancels, request]
@@ -1974,7 +1974,7 @@ export class CodexAppServer implements ChatDriver {
       const answers = Object.fromEntries(Object.entries(decision.data.answers ?? {}).map(([question, value]) => [question, Answers.parse(value).answers]))
       this.resolve(requestId, Object.keys(answers).length ? 'answered' : 'cancelled', answers, at)
     } else {
-      const choice = codexChoiceOf(pending.choices ?? [], decision.data.decision)
+      const choice = codexChoiceOf(pending.choices ?? [], pending.elicitation ? frame.result : decision.data.decision)
       const resolution = choice ? RESOLUTIONS[choice.decision] : (DECISIONS[String(decision.data.decision)] ?? (codexAnswerAllows(decision.data.decision) ? 'allowedForSession' : 'denied'))
       this.resolve(requestId, resolution, null, at, choice?.id ?? null)
     }
