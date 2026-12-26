@@ -1,4 +1,4 @@
-import { AGENT_KINDS, compareConversations, conversationAsking, conversationOrigin, conversationProject, conversationWaiting, nestByOrigin, taskOrigin, type AgentKind, type Conversation, type ConversationSort as SortBy, type Discussion, type ItemOrigin, type LineageNode, type Task } from '@antumi/protocol'
+import { agentOrder, compareConversations, conversationAsking, conversationOrigin, conversationProject, conversationWaiting, nestByOrigin, taskOrigin, type AgentKind, type Conversation, type ConversationSort as SortBy, type Discussion, type ItemOrigin, type LineageNode, type Task } from '@antumi/protocol'
 import { shallow } from 'zustand/shallow'
 import { getLanguage, getLocale, t } from './i18n'
 import { agentLabel } from './labels'
@@ -155,8 +155,8 @@ export function groupOf(item: ListItem, by: Exclude<GroupBy, 'none'>): { label: 
     }
     case 'agent':
       return item.kind !== 'discussion'
-        ? { label: agentLabel(item.conversation.agent), rank: AGENT_KINDS.indexOf(item.conversation.agent) }
-        : { label: t('DiscussionView.groupChat_910'), rank: AGENT_KINDS.length }
+        ? { label: agentLabel(item.conversation.agent), rank: agentOrder(item.conversation.agent) }
+        : { label: t('DiscussionView.groupChat_910'), rank: Number.MAX_SAFE_INTEGER }
     case 'status':
       // An agent waiting on its pull request's checks is not done, though its turn is.
       return itemRunning(item) || (item.kind !== 'discussion' && item.pull?.state === 'waiting') ? { label: t('ConversationList.running'), rank: 0 } : { label: t('ConversationList.stopped'), rank: 1 }

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { AGENT_CALL_TOOLS, AGENT_KINDS } from '@antumi/protocol'
+import { AGENT_CALL_TOOLS, AGENT_KINDS, isAgentKind } from '@antumi/protocol'
 
 // What an agent's MCP host is handed for each tool, measured in tokens it pays every turn and against
 // budgets some hosts share across all servers (dropping the largest tools once over). Only the
@@ -73,7 +73,8 @@ function compactNode(node: Record<string, unknown>): Record<string, unknown> {
   }
   if (isAgentEnum(node.enum)) {
     const { enum: values, type: _type, description, ...rest } = node
-    const hint = values.length > AGENT_KINDS.length ? `${AGENT_HINT}，或 ${values.filter((value) => !AGENT_KINDS.some((kind) => kind === value)).join('、')}` : AGENT_HINT
+    const others = values.filter((value) => typeof value !== 'string' || !isAgentKind(value))
+    const hint = others.length ? `${AGENT_HINT}，或 ${others.join('、')}` : AGENT_HINT
     return compactNode({ type: 'string', ...rest, description: typeof description === 'string' ? `${description}（${hint}）` : hint })
   }
   const out: Record<string, unknown> = {}

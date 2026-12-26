@@ -91,6 +91,9 @@ export type ChatAnswer = { plugin?: string; decision: ChatDecision; choice?: str
 export const WHOLE_SESSION_FORK = 'whole-session'
 
 export type ChatStageOptions = {
+  // Which of the user's own agents it is (AgentLaunch.acpAgent). messageOnly is asked at each use:
+  // the user may switch it while the stage runs.
+  acpAgent?: { name: string; messageOnly: () => boolean }
   // The runtime backend selected for this stage.
   backend?: string | null
   // An external asker's conversation: only the channel tools, with no local environment access.

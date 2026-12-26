@@ -19,7 +19,7 @@ export const TASK_STATUSES = ['pending', 'running', 'review', 'done', 'abandoned
 export const TaskStatus = z.enum(TASK_STATUSES)
 export type TaskStatus = z.infer<typeof TaskStatus>
 
-export { AGENT_KINDS, AgentKind, isAgentKind } from './agent'
+export { AGENT_KINDS, AgentKind, agentOrder, isAgentKind, isBuiltInAgent } from './agent'
 
 export { MAX_TASK_REPOS } from './task-limits'
 export const MAX_DETAILS_LENGTH = 100_000

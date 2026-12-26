@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
 import { z } from 'zod'
-import { AGENT_KINDS, AgentKind, isFinished, type AgentStats, type Task } from '@antumi/protocol'
+import { agentOrder, AgentKind, isFinished, type AgentStats, type Task } from '@antumi/protocol'
 import { median } from './median'
 
 // run: the first time an agent worked on the task · continue: picked up again in the same worktree
@@ -159,7 +159,7 @@ export function summarizeRuns(runs: readonly AgentRun[]): AgentStats[] {
   })
   return stats.sort(
     (a, b) =>
-      AGENT_KINDS.indexOf(a.agent) - AGENT_KINDS.indexOf(b.agent) ||
+      agentOrder(a.agent) - agentOrder(b.agent) ||
       Number(a.model === null) - Number(b.model === null) ||
       b.runs - a.runs
   )

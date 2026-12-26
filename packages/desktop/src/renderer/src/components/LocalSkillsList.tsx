@@ -8,7 +8,7 @@ import { useHostPlace } from '../host-place'
 // Which of Antumi's skills each agent is given, by name: a skill of the user's own by the same name
 // reaches that agent twice.
 export function antumiSkillAgents(repos: readonly SkillRepo[], fallback: readonly SkillRef[]): Map<string, Set<AgentKind>> {
-  const takers = AGENT_KINDS.filter((kind) => agentDescriptor(kind).capabilities.skills)
+  const takers: readonly AgentKind[] = AGENT_KINDS.filter((kind) => agentDescriptor(kind).capabilities.skills)
   const byName = new Map<string, Set<AgentKind>>()
   for (const repo of repos) {
     const agents = (repo.activation?.agents ?? takers).filter((agent) => takers.includes(agent))

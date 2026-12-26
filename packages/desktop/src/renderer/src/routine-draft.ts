@@ -1,4 +1,4 @@
-import { agentDescriptor, AgentKind, checkRoutineProfile, PRECHECK_TIMEOUT_SECONDS, takesWork, type ChatImage, type UnattendedMode, type Routine, type RoutineAgent, type RoutineConversationMode, type RoutineFields, type RoutineSchedule } from '@antumi/protocol'
+import { agentDescriptor, AgentKind, checkRoutineProfile, isBuiltInAgent, PRECHECK_TIMEOUT_SECONDS, takesWork, type ChatImage, type UnattendedMode, type Routine, type RoutineAgent, type RoutineConversationMode, type RoutineFields, type RoutineSchedule } from '@antumi/protocol'
 import type { HostKey } from '../../shared/backend-location'
 import { counterpart, moveChatImages, moveProjects, routeThere } from './host-change'
 import { useHostPreferences } from './host-preferences'
@@ -132,11 +132,11 @@ export async function moveRoutine(from: HostKey, to: HostKey, draft: RoutineDraf
   const [projects, images] = await Promise.all([moveProjects(from, to, draft.projectPaths), moveChatImages(from, to, draft.images)])
   if (!images) return null
   const profile = draft.profileId ? coreOf(from).getState().agentProfiles[draft.profileId] ?? null : null
-  const unattended = currentInstalledAgents(to).filter((agent) => agentDescriptor(agent).capabilities.unattended)
+  const unattended = currentInstalledAgents(to).filter(isBuiltInAgent).filter((agent) => agentDescriptor(agent).capabilities.unattended)
   const wanted = profile?.agent ?? (draft.agent === 'auto' ? null : draft.agent)
   const route = routeThere(from, to, { agent: wanted, profile, provider: profile ? null : draft.modelProvider },
     (each) => has(to, 'routine-profiles') && checkRoutineProfile(each, { into: 'new' }) === null, unattended[0] ?? null)
-  const agent = route.agent && unattended.includes(route.agent) ? route.agent : 'auto'
+  const agent = unattended.find((each) => each === route.agent) ?? 'auto'
   // Who runs it is whichever agent has quota, on any host.
   const auto = draft.agent === 'auto' && !draft.profileId
   const kept = !route.profile && !profile && !route.changed

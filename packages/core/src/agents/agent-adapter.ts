@@ -73,6 +73,8 @@ export type AgentLaunch = {
   // user's own configuration still loads. Set only for an adapter that has skipsProjectConfig.
   skipProjectConfig?: boolean
   isolatedHistory?: boolean
+  // Which of the user's own agents to run, for a kind that is userDefined, as its form has it now.
+  acpAgent?: { name: string; command: string; args: readonly string[]; env: Readonly<Record<string, string>> }
 }
 
 // How an agent signs in to more than one account (its descriptor's capabilities.accounts): each in
