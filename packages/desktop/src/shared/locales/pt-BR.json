@@ -1133,7 +1133,7 @@
     "sourceNote": "—— Da tarefa agendada “{title}”",
     "noProjects": "Esta conversa não tem projetos, portanto, uma tarefa transferida não teria nenhum para trabalhar. Adicione um à conversa primeiro.",
     "hint": "Entrega a resposta mais recente desta conversa ao agente ou equipe escolhida para retirada.",
-    "submit": "Não interferir"
+    "submit": "Transferir"
   },
   "AgentProfiles": {
     "chatHome": "Conversar",
@@ -1342,7 +1342,7 @@
     "useSuggestion": "{value1} Usar sugestão",
     "imagesAreStillUploading": "As imagens ainda estão sendo enviadas",
     "thisCoreCannotScheduleMessagesWithImagesYet": "Este núcleo ainda não pode agendar mensagens com imagens",
-    "handOff": "Não interferir",
+    "handOff": "Transferir",
     "handOffTo": "Passe para {value1}",
     "cannotHandOffYet": "Ainda não é possível entregar: {value1}",
     "handOffToEnter": "{stops, select, yes {Pare {from}, passe para {value2}} other {Passe para {value2}}}{keys}",
@@ -1724,7 +1724,7 @@
     "new": "Novo",
     "collapseFileList": "Recolher lista de arquivos",
     "showMoreFiles": "Mostrar {hidden} mais arquivos",
-    "handoff": "(Não interferir)",
+    "handoff": "(Transferência)",
     "loadEarlierMessages": "Carregar mensagens anteriores",
     "jumpToLatest": "{value1}Pular para o mais recente",
     "withMainContext": "Com conversa principal"
@@ -4446,7 +4446,7 @@
     "rename": "Renomear",
     "copyConversationId": "Copiar ID da conversa",
     "newWithSameConfiguration": "Nova conversa com as mesmas configurações",
-    "handOff": "Não interferir…",
+    "handOff": "Transferir…",
     "summarizeToSkill": "Resumir em habilidade",
     "stopConversation": "Pare a conversa",
     "restartConversation": "Reiniciar",
