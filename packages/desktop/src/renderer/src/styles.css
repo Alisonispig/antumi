@@ -10184,6 +10184,7 @@ div.inspector-empty > p { margin: 0 0 8px; }
   position: relative;
   display: flex;
   flex: 0 0 92px;
+  min-width: 0;
   flex-direction: column;
   align-items: center;
   justify-content: center;

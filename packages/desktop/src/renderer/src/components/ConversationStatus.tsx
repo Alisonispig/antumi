@@ -1,10 +1,9 @@
+import { ConversationAgentIcon, useConversationAgentLabel } from './ConversationAgentIcon'
 import { localized, t } from '../i18n'
 import { sourceLabel, type Conversation } from '@antumi/protocol'
 import { useCore } from '../core-store'
 import { conversationGlyph, conversationState } from '../conversation-state'
-import { agentLabel } from '../labels'
 import { AgentAvatar } from './AgentAvatar'
-import { AgentIcon } from './icons'
 import { SourceMark } from './SourceMark'
 import { Spinner } from './Spinner'
 
@@ -35,10 +34,11 @@ export function ConversationMark({ conversation, waiting = false }: { conversati
   const glyph = own === 'idle' && waiting ? 'waiting' : own
   const { profile, source } = conversation
   const saved = useCore((s) => Boolean(profile && s.agentProfiles[profile.id]))
-  const identity = [source ? sourceLabel(source) : null, profile?.name ?? agentLabel(conversation.agent)].filter(Boolean).join(' · ')
+  const agent = useConversationAgentLabel(conversation)
+  const identity = [source ? sourceLabel(source) : null, profile?.name ?? agent].filter(Boolean).join(' · ')
   return (
     <span className="agent-status-mark" data-glyph={glyph} role="img" aria-label={`${identity} · ${label}`} title={source ? `${identity} · ${detail ?? label}` : detail ?? label}>
-      {source ? <span className="conversation-source-icon" aria-hidden="true"><SourceMark provider={source.provider} /></span> : profile && saved ? <AgentAvatar id={profile.id} /> : <AgentIcon agent={conversation.agent} />}
+      {source ? <span className="conversation-source-icon" aria-hidden="true"><SourceMark provider={source.provider} /></span> : profile && saved ? <AgentAvatar id={profile.id} /> : <ConversationAgentIcon conversation={conversation} />}
       {glyph !== 'idle' && <span className="agent-status-ring" aria-hidden="true" />}
     </span>
   )

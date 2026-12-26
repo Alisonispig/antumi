@@ -671,3 +671,20 @@
 .web-access-link-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
 .web-access-link-row a.button { text-decoration: none; }
 .web-access-address { overflow-wrap: anywhere; user-select: text; }
+
+/* The user's own agents (Settings → 外部智能体): a row with nothing to unfold, and their form. */
+.acp-agent-row { cursor: default; }
+.acp-agent-row:hover { background: none; }
+.acp-agent-row .settings-row-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acp-agent-row .agent-row-pill { flex-shrink: 0; }
+.acp-agent-icon-field { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.acp-agent-arg { display: flex; align-items: center; gap: 4px; }
+.acp-agent-arg > .input { flex: 1; min-width: 0; }
+/* Unlike the provider's form it stands inside the page's card. */
+.settings-card > .acp-agent-form { padding-top: 14px; }
+.acp-agent-form .provider-form-heading .link-button { margin-left: 0; }
+.acp-agent-form .provider-form-actions { background: color-mix(in srgb, var(--bg) 45%, var(--surface)); }
+.acp-agent-form .provider-form-section > .settings-row { padding-block: 0; }
+.acp-agent-test { margin-right: auto; }
+.acp-agent-test-result { display: flex; flex-direction: column; gap: 4px; padding-top: 12px; }
+.acp-agent-test-result .git-problem-output { overflow-wrap: anywhere; white-space: pre-wrap; }

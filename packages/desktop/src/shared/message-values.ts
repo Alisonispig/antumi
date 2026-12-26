@@ -8618,4 +8618,83 @@ export interface MessageValues {
   "Letters.author": NoValues
   "Letters.countedHere": NoValues
   "Letters.putAway": NoValues
+  "AcpAgents.title": NoValues
+  "AcpAgents.add": NoValues
+  "AcpAgents.hint": NoValues
+  "AcpAgents.listFailed": NoValues
+  "AcpAgents.retry": NoValues
+  "AcpAgents.messageOnlyPill": NoValues
+  "AcpAgents.commandMissing": { place: string; host: unknown }
+  "AcpAgents.ready": NoValues
+  "AcpAgents.editNamed": { name: unknown }
+  "AcpAgents.removeNamed": { name: unknown }
+  "AcpAgents.removeTitle": { name: unknown }
+  "AcpAgents.removeWarning": NoValues
+  "AcpAgents.back": NoValues
+  "AcpAgents.addTitle": NoValues
+  "AcpAgents.formHint": { place: string; host: unknown }
+  "AcpAgents.name": NoValues
+  "AcpAgents.icon": NoValues
+  "AcpAgents.chooseIcon": NoValues
+  "AcpAgents.replaceIcon": NoValues
+  "AcpAgents.removeIcon": NoValues
+  "AcpAgents.iconHint": NoValues
+  "AcpAgents.iconType": NoValues
+  "AcpAgents.iconSize": NoValues
+  "AcpAgents.iconUnreadable": NoValues
+  "AcpAgents.launch": NoValues
+  "AcpAgents.command": NoValues
+  "AcpAgents.commandHint": NoValues
+  "AcpAgents.commandRelative": NoValues
+  "AcpAgents.commandLine": NoValues
+  "AcpAgents.args": NoValues
+  "AcpAgents.arg": { index: unknown }
+  "AcpAgents.addArg": NoValues
+  "AcpAgents.moveArgUp": { index: unknown }
+  "AcpAgents.moveArgDown": { index: unknown }
+  "AcpAgents.removeArg": { index: unknown }
+  "AcpAgents.argsHint": NoValues
+  "AcpAgents.env": NoValues
+  "AcpAgents.addEnv": NoValues
+  "AcpAgents.envName": NoValues
+  "AcpAgents.envValue": NoValues
+  "AcpAgents.envValueOf": { name: unknown }
+  "AcpAgents.envStored": NoValues
+  "AcpAgents.clearEnv": NoValues
+  "AcpAgents.removeEnv": NoValues
+  "AcpAgents.removeEnvNamed": { name: unknown }
+  "AcpAgents.envBadName": NoValues
+  "AcpAgents.envDuplicate": NoValues
+  "AcpAgents.envHint": { place: string; host: unknown }
+  "AcpAgents.messageOnly": NoValues
+  "AcpAgents.messageOnlyHint": NoValues
+  "AcpAgents.testing": NoValues
+  "AcpAgents.testRunning": NoValues
+  "AcpAgents.testOk": NoValues
+  "AcpAgents.testOkNamed": { name: unknown }
+  "AcpAgents.testCanResume": NoValues
+  "AcpAgents.testCannotResume": NoValues
+  "AcpAgents.testImages": NoValues
+  "AcpAgents.testNoImages": NoValues
+  "AcpAgents.testNotFound": { command: unknown }
+  "AcpAgents.testExited": { code: unknown }
+  "AcpAgents.testKilled": NoValues
+  "AcpAgents.testTimeout": NoValues
+  "AcpAgents.testNotAcp": NoValues
+  "AcpAgents.testFailed": NoValues
+  "AcpAgents.testDetail": NoValues
+  "AcpAgents.refusedUnknown": NoValues
+  "AcpAgents.refusedRemoved": NoValues
+  "AcpAgents.refusedEnvMissing": NoValues
+  "AcpAgents.refusedEnvDuplicate": NoValues
+  "AcpAgents.refusedUnreadable": NoValues
+  "AcpAgents.refusedUnavailable": NoValues
+  "AcpAgents.refusedHere": NoValues
+  "AcpAgents.refusedClient": NoValues
+  "AcpAgents.handoffMessageOnly": NoValues
+  "AcpAgents.removedNotice": { name: unknown }
+  "AcpAgents.removedPlaceholder": NoValues
+  "AcpAgents.filesRefused": { name: unknown }
+  "AcpAgents.modelless": NoValues
+  "AcpAgents.missingTag": NoValues
 }

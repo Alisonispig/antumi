@@ -1,8 +1,8 @@
+import { conversationAgentLabel } from './acp-agents'
 import { getLanguage, t } from './i18n'
 import { useMemo } from 'react'
 import type { AgentKind, Conversation, SquadRun, Task } from '@antumi/protocol'
 import { useCore } from './core-store'
-import { agentLabel } from './labels'
 import { conversationState, delegationNeedsInput, type ConversationGlyph } from './conversation-state'
 import { doingText, memberProgress } from './squad-progress'
 import { labelValue } from './text-punctuation'
@@ -16,8 +16,9 @@ export type WorkActivity = {
   detail: string | null
 }
 
-export function conversationActivity(conversation: Conversation | undefined, agent: AgentKind, name = agentLabel(agent)): WorkActivity | null {
+export function conversationActivity(conversation: Conversation | undefined, agent: AgentKind): WorkActivity | null {
   if (!conversation) return null
+  const name = conversationAgentLabel({ id: conversation.id, agent, acpAgent: conversation.acpAgent })
   const turn = conversation.chat?.turn
   if (conversation.sessionId && turn === 'awaiting') return { state: 'awaiting', workers: [{ agent, name }], detail: conversation.chat?.request?.title || null }
   if (delegationNeedsInput(conversation)) return { state: 'awaiting', workers: [{ agent, name }], detail: t('conversationState.delegationNeedsInput') }

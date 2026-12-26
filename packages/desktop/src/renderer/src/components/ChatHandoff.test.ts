@@ -1,7 +1,7 @@
 import { createElement } from 'react'
 import type { StateCreator } from 'zustand'
 import { beforeEach, expect, it, vi } from 'vitest'
-import { AgentAccounts, AgentProfile, Conversation, ModelProvider, SquadRun, Task, RpcRequest, createRpcClient, type ChatImage, type RpcConnection } from '@antumi/protocol'
+import { AgentAccounts, AgentProfile, Conversation, ModelProvider, SquadRun, Task, RpcRequest, createRpcClient, type AcpAgent, type ChatImage, type RpcConnection } from '@antumi/protocol'
 import { useWindow } from '../window-store'
 import { chooseHandoffAccount, chooseHandoffModel, chooseHandoffProvider, proposeHandoff, useHandoffs } from '../chat-handoff'
 import { handoffKept, handoffModelChoice, handoffTier, pickedTier, useComposerHandoff, type ComposerHandoff } from './ChatHandoff'
@@ -237,4 +237,27 @@ it('offers a saved agent’s team member a handoff too, and a saved agent’s ow
   expect(readHandoff(conversation, [])).toMatchObject({ blocker: null, target: { agent: 'codex', modes: [] } })
   expect(readHandoff(conversation, []).targets).toContain('codex')
   expect(readHandoff({ ...conversation, squadRunId: null }, []).targets).toEqual([])
+})
+
+it('offers the user’s own agents for a free conversation, by their id, and says why one cannot be picked', async () => {
+  const own = (n: number, patch: Partial<AcpAgent> = {}): AcpAgent => ({ id: `${n}0000000-0000-4000-8000-000000000000`, name: `Mine ${n}`, icon: null, modes: ['ask'], messageOnly: false, status: 'ready', createdAt: n, updatedAt: n, removedAt: null, ...patch })
+  const conversation = Conversation.parse({ id: '22222222-2222-4222-8222-222222222222', title: 'Chat', titleLocked: false, agent: 'acp', acpAgent: { id: own(1).id, name: 'Mine 1' }, workspacePath: '/project', projectPaths: ['/project'], managedWorkspace: false, sessionId: null, createdAt: 1, updatedAt: 1 })
+  const sent: ReturnType<typeof RpcRequest.parse>[] = []
+  const client = createRpcClient((wire) => sent.push(RpcRequest.parse(JSON.parse(wire))))
+  const rpc: RpcConnection = { ...client, features: ['handoff-mode', 'handoff-model'], close() {}, closed: new Promise(() => {}) }
+  testCore.setState({ rpc, acpAgents: [own(1), own(2), own(3, { messageOnly: true }), own(4, { status: 'missing' }), own(5, { removedAt: 9 })] })
+  proposeHandoff(conversation.id, 'acp', own(2).id)
+  const handoff = readHandoff(conversation, [])
+  expect(handoff.agents[0]).toMatchObject({ value: own(1).id, label: 'Mine 1' })
+  expect(handoff.targets).toContain('claude')
+  expect(handoff.targets.filter((value) => value.startsWith('2') || value.startsWith('1') || value.startsWith('3') || value.startsWith('4'))).toEqual([own(2).id])
+  expect(handoff.agents.filter((each) => each.disabled).map((each) => [each.value, Boolean(each.description)])).toEqual([[own(3).id, true], [own(4).id, true]])
+  expect(handoff.agents.some((each) => each.value === own(5).id)).toBe(false)
+  expect(handoff.target).toMatchObject({ name: 'Mine 2', modes: ['ask'], mode: 'ask' })
+  void handoff.send('go on')
+  await vi.waitFor(() => expect(sent.some((each) => each.method === 'conversations.handoff')).toBe(true))
+  expect(sent.find((each) => each.method === 'conversations.handoff')?.params).toMatchObject({ agent: 'acp', acpAgent: own(2).id, note: 'go on' })
+  // A team's member goes to the agents Antumi knows only.
+  testCore.setState({ rpc: { ...rpc, features: ['squad-member-handoff'] } })
+  expect(readHandoff({ ...conversation, agent: 'claude', acpAgent: null, squadRunId: '33333333-3333-4333-8333-333333333333' }, []).agents.some((each) => each.value === own(2).id)).toBe(false)
 })

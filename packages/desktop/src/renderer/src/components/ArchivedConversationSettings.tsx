@@ -1,13 +1,14 @@
 import { useId, useMemo, useState } from 'react'
 import type { Conversation } from '@antumi/protocol'
+import { ConversationAgentIcon } from './ConversationAgentIcon'
+import { conversationAgentLabel } from '../acp-agents'
 import { t } from '../i18n'
 import { selectConversation, useCore, useHostKey } from '../core-store'
-import { agentLabel } from '../labels'
 import { timeAgo } from '../conversation-state'
 import { archivedByProject, type ArchivedGroup } from '../archived-conversations'
 import { deleteConversations } from './ConversationActions'
 import { ProfileAvatar } from './AgentAvatar'
-import { AgentIcon, ChevronRightIcon } from './icons'
+import { ChevronRightIcon } from './icons'
 import { Spinner } from './Spinner'
 import { projectName } from './ProjectPicker'
 import { coreOf } from '../hosts'
@@ -132,7 +133,7 @@ function ArchivedRow({ conversation, checked, busy, toggle }: { conversation: Co
     <li className="settings-project session-import-row">
       <input type="checkbox" checked={checked} disabled={busy} onChange={(event) => toggle([conversation.id], event.target.checked)}
         aria-label={t('SessionImportSettings.select', { value1: conversation.title })} />
-      <span className="session-import-agent" title={conversation.profile?.name ?? agentLabel(conversation.agent)}>{conversation.profile ? <ProfileAvatar profile={conversation.profile} /> : <AgentIcon agent={conversation.agent} />}</span>
+      <span className="session-import-agent" title={conversation.profile?.name ?? conversationAgentLabel(conversation)}>{conversation.profile ? <ProfileAvatar profile={conversation.profile} /> : <ConversationAgentIcon conversation={conversation} />}</span>
       <span className="session-import-title" title={conversation.title}>{conversation.title}</span>
       <span className="muted session-import-time" title={t('ArchivedConversationSettings.archivedAt')}>{timeAgo(conversation.archivedAt ?? conversation.updatedAt, Date.now())}</span>
       <button type="button" className="button ghost" onClick={() => selectConversation(conversation.id)}>{t('SessionImportSettings.open')}</button>

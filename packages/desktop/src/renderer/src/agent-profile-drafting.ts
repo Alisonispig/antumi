@@ -1,3 +1,4 @@
+import { isUserDefined } from './acp-agents'
 import { RpcError, type AgentKind, type AgentProfileDraft, type AgentProfileFields, type RpcConnection } from '@antumi/protocol'
 import { reasonText } from './labels'
 
@@ -21,7 +22,8 @@ export function draftAskers(first: { agent: AgentKind; modelProvider: string | n
     const model = quickModels[agent]
     return model ? { agent, model } : { agent }
   })
-  return [lead, ...rest].slice(0, MAX_ASKERS)
+  // One of the user's own only holds conversations.
+  return [...(isUserDefined(first.agent) ? [] : [lead]), ...rest].slice(0, MAX_ASKERS)
 }
 
 export function draftFailure(error: unknown): DraftFailure {

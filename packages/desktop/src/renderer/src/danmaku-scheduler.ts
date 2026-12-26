@@ -31,6 +31,8 @@ export type DanmakuRenderItem = {
   spark: boolean
   badge?: string
   agent?: AgentKind
+  // Whose mark it is, where the agent is one of the user's own.
+  conversationId?: string
   sourceLabel?: string
   jumpTarget?: DanmakuJumpTarget
   // Present on serialized background confirmation banners so stage updates/dismissals stay surgical.
@@ -197,6 +199,7 @@ export class DanmakuScheduler {
             badge: banner && event.kind === 'completed' ? t('Danmaku.badgeBackgroundDone') : draft.badge,
             spark: banner,
             agent: event.activity.agent,
+            conversationId: event.activity.conversationId,
             sourceLabel: banner ? event.activity.title : undefined,
             jumpTarget: banner ? event.activity.target : undefined,
             pinned: banner ? (event.kind === 'completed' ? 'top' : 'bottom') : null,
@@ -220,6 +223,7 @@ export class DanmakuScheduler {
             badge: draft.badge,
             spark: Boolean(draft.spark),
             agent: event.activity.agent,
+            conversationId: event.activity.conversationId,
             sourceLabel: event.fromBackground ? event.activity.title : undefined,
             pinned: null,
             now
@@ -325,6 +329,7 @@ export class DanmakuScheduler {
             badge: draft.badge,
             spark: Boolean(draft.spark),
             agent: picked.agent,
+            conversationId: picked.conversationId,
             sourceLabel: !picked.isCurrent ? picked.title : undefined,
             pinned: null,
             now
@@ -399,6 +404,7 @@ export class DanmakuScheduler {
           badge: draft.badge,
           spark: true,
           agent: event.activity.agent,
+            conversationId: event.activity.conversationId,
           sourceLabel: event.activity.title,
           jumpTarget: event.activity.target,
           awaitingKey: event.activity.key,
@@ -595,6 +601,7 @@ export class DanmakuScheduler {
     badge?: string
     spark: boolean
     agent?: AgentKind
+    conversationId?: string
     sourceLabel?: string
     jumpTarget?: DanmakuJumpTarget
     awaitingKey?: string
@@ -624,6 +631,7 @@ export class DanmakuScheduler {
       spark: input.spark || (input.variant === 'chatter' && popAccent === 2),
       badge: input.badge,
       agent: input.agent,
+      ...(input.conversationId ? { conversationId: input.conversationId } : {}),
       sourceLabel: input.sourceLabel,
       jumpTarget: input.jumpTarget,
       ...(input.awaitingKey ? { awaitingKey: input.awaitingKey } : {}),

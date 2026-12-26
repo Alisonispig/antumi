@@ -1,7 +1,7 @@
 import { agentOrder, compareConversations, conversationAsking, conversationOrigin, conversationProject, conversationWaiting, nestByOrigin, taskOrigin, type AgentKind, type Conversation, type ConversationSort as SortBy, type Discussion, type ItemOrigin, type LineageNode, type Task } from '@antumi/protocol'
 import { shallow } from 'zustand/shallow'
+import { type RunBy, conversationAgentLabel } from './acp-agents'
 import { getLanguage, getLocale, t } from './i18n'
-import { agentLabel } from './labels'
 import { conversationState, delegationNeedsInput } from './conversation-state'
 import { primaryProjectName, projectName } from './components/ProjectPicker'
 import { hostOf } from './hosts'
@@ -155,7 +155,7 @@ export function groupOf(item: ListItem, by: Exclude<GroupBy, 'none'>): { label: 
     }
     case 'agent':
       return item.kind !== 'discussion'
-        ? { label: agentLabel(item.conversation.agent), rank: agentOrder(item.conversation.agent) }
+        ? { label: conversationAgentLabel(item.conversation), rank: agentOrder(item.conversation.agent) }
         : { label: t('DiscussionView.groupChat_910'), rank: Number.MAX_SAFE_INTEGER }
     case 'status':
       // An agent waiting on its pull request's checks is not done, though its turn is.
@@ -169,6 +169,8 @@ export function groupOf(item: ListItem, by: Exclude<GroupBy, 'none'>): { label: 
 
 export function groupKey(item: ListItem, by: Exclude<GroupBy, 'none'>): string {
   if (by === 'month') return activityMonth(item).key
+  // Two agents of the user's may share a name, with each other or with one of Antumi's.
+  if (by === 'agent' && item.kind !== 'discussion' && item.conversation.acpAgent) return `agent:${item.conversation.acpAgent.id}`
   const project = by === 'project' ? primaryProject(item) : undefined
   return project ? `project:${project}` : `group:${groupOf(item, by).label}`
 }
@@ -203,9 +205,10 @@ export function itemFamilies(items: readonly ListItem[], { nest, sort }: { nest:
 
 // `project`: the primary project a project's group stands for, where its ＋ starts a conversation.
 // `agent`: the agent an agent's group stands for, whose mark its heading carries for its rows.
+// `runBy`: a conversation of its, where the agent is one of the user's own.
 // `families`: its top-level rows, each with what came from it; flat outside a project's group.
 // `items` keeps every row, for its activity.
-export type ItemGroup = { key: string; label: string | null; rank: number; items: ListItem[]; families: LineageNode<ListItem>[]; project?: string; agent?: AgentKind; discussions?: true }
+export type ItemGroup = { key: string; label: string | null; rank: number; items: ListItem[]; families: LineageNode<ListItem>[]; project?: string; agent?: AgentKind; runBy?: RunBy; discussions?: true }
 
 // Pinned ones come first, in a group of their own, whatever the grouping. Only a project's group
 // nests rows under their source, and not while searching (`flat`), where each hit stands alone.
@@ -220,7 +223,7 @@ export function arrangeItems(items: readonly ListItem[], by: GroupBy, sort: Sort
     const { label, rank } = groupOf(item, by)
     const project = by === 'project' ? primaryProject(item) : undefined
     const key = groupKey(item, by)
-    const mark = by === 'agent' ? (item.kind !== 'discussion' ? { agent: item.conversation.agent } : { discussions: true as const }) : {}
+    const mark = by === 'agent' ? (item.kind !== 'discussion' ? { agent: item.conversation.agent, ...(item.conversation.acpAgent ? { runBy: item.conversation } : {}) } : { discussions: true as const }) : {}
     const group = groups.get(key) ?? { key, label, rank, items: [], families: [], ...(project ? { project } : {}), ...mark }
     group.items.push(item)
     groups.set(key, group)

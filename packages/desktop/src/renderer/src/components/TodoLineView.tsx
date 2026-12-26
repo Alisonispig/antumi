@@ -1,4 +1,5 @@
 import { createContext, useContext, useState } from 'react'
+import { ConversationAgentIcon } from './ConversationAgentIcon'
 import { addQuote } from '../chat-quotes'
 import { receiveTodos } from '../conversation-todos'
 import { selectConversation, selectTask, showView, useHostKey, usePerform } from '../core-store'
@@ -10,7 +11,6 @@ import { labelValue } from '../text-punctuation'
 import { handOver, useCanHandOver } from '../todo-hand-over'
 import { setConversationInspectorOpen, setConversationInspectorTab, setInspectorOpen, setTaskInspectorTab } from '../window-store'
 import { Mark, spokenMark } from './HostMark'
-import { AgentIcon } from './icons'
 import { TodoMarks } from './TodoMarks'
 
 // Where a conversation's (or its task's) to-dos are: its chat, with the inspector on them.
@@ -104,7 +104,7 @@ export function TodoLineView({ entry, line, batch = NO_BATCH, markOf = () => nul
               title={t('OverviewView.openSourceConversation', { value1: entry.title })}
               onClick={open}
             >
-              <span className="overview-todo-source-icon" aria-hidden="true"><AgentIcon agent={entry.agent} /></span>
+              <span className="overview-todo-source-icon" aria-hidden="true"><ConversationAgentIcon conversation={{ id: entry.conversationId, agent: entry.agent }} /></span>
               <span>{entry.title}</span>
             </button>
             <Mark mark={markOf(host)} interrupted={interrupted(host)} />

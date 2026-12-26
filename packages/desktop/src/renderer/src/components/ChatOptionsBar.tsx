@@ -1,4 +1,6 @@
 import { useState, type ReactNode } from 'react'
+import { isUserDefined } from '../acp-agents'
+import { ConversationAgentIcon, useConversationAgentLabel } from './ConversationAgentIcon'
 import { getLocale, localized, t } from '../i18n'
 import { accountsSupported, agentBypassMode, agentDescriptor, permissionModesForClient, agentModeText, hasReadOnlyFence, helperAllowsMode, isHelper, readOnlyManaged, squadTakesMode, startModes, ChatPermissionMode, type AgentKind, type ChatItem, type ChatModel, type ChatOption, type Conversation } from '@antumi/protocol'
 import { setConversationAccount, useCore, useHostKey, usePerform } from '../core-store'
@@ -7,7 +9,7 @@ import { openHostSettings } from '../front-host'
 import { agentDefaultModelChoice, useAgentCatalogState } from '../agent-models'
 import { providerFor, servingProviders } from '../model-provider-choice'
 import { beginPermissionSwitch, endPermissionSwitch, usePermissionSwitching } from '../permission-switching'
-import { cancelHandoff, chooseHandoffMode, proposeHandoff } from '../chat-handoff'
+import { agentChoiceValue, agentOfChoice, cancelHandoff, chooseHandoffMode, proposeHandoff } from '../chat-handoff'
 import type { ComposerHandoff } from './ChatHandoff'
 import { providerOptions } from './ProviderPicker'
 import { askConfirm } from '../confirm-dialog'
@@ -16,11 +18,10 @@ import { ChatPicker, modelMeta, type PickerOption } from './ChatPicker'
 import { ContextUsage } from './ContextUsage'
 import { ModelRoutePicker } from './ModelRoutePicker'
 import { RouteBadge, routeText } from './RouteBadge'
-import { agentLabel } from '../labels'
 import { useHostPlace } from '../host-place'
 import { usePreferences } from '../preferences'
 import { useNow } from '../usage-format'
-import { AgentIcon, LockIcon, ShieldCheckIcon, ShieldEllipsisIcon, ShieldIcon, ShieldOffIcon, ShieldPlusIcon, ShieldXIcon } from './icons'
+import { LockIcon, ShieldCheckIcon, ShieldEllipsisIcon, ShieldIcon, ShieldOffIcon, ShieldPlusIcon, ShieldXIcon } from './icons'
 
 export type StateItem = Extract<ChatItem, { kind: 'state' }>
 // The fixed provider's row in the route's column; never sent, as nothing there can be picked.
@@ -177,6 +178,8 @@ export function ChatOptionsBar({ conversation, state, compact = false, repairPer
   const host = useHostKey()
   const perform = usePerform()
   const { id, agent, chatOptions: next } = conversation
+  const agentName = useConversationAgentLabel(conversation)
+  const atWork = agentChoiceValue({ agent, acpAgentId: conversation.acpAgent?.id })
   // One of an agent that only reads, told so rather than fenced, is the user's to switch.
   const managed = Boolean(conversation.squadRunId || conversation.parentConversationId) || (conversation.readOnlyByInstruction ? readOnlyManaged(conversation) : Boolean(conversation.workspaceReadOnly))
   // A team member's mode, not its model, is the user's to adjust for the rest of its run.
@@ -205,7 +208,7 @@ export function ChatOptionsBar({ conversation, state, compact = false, repairPer
   // A stage's list is its provider's models when it started; on a provider the next turn takes the
   // ones saved now, models added or removed since included.
   const onProviderCatalog = Boolean(activeProvider) && providerModelsCurrent
-  const { catalog, refreshing: refreshingCatalog, refreshFailed: refreshCatalogFailed, refresh: refreshCatalog } = useAgentCatalogState(agent, optionsSupported && (fromCatalog || onProviderCatalog), activeProvider, conversation.modelProvider, next?.account ?? undefined)
+  const { catalog, refreshing: refreshingCatalog, refreshFailed: refreshCatalogFailed, refresh: refreshCatalog } = useAgentCatalogState(agent, optionsSupported && !isUserDefined(agent) && (fromCatalog || onProviderCatalog), activeProvider, conversation.modelProvider, next?.account ?? undefined)
   const stageModels = state?.models ?? []
   const availableModels = conversation.providerChangePending
     ? catalog?.models ?? []
@@ -307,6 +310,7 @@ export function ChatOptionsBar({ conversation, state, compact = false, repairPer
     account: accountChoice?.picked ?? '',
     onAccount: (account: string) => void setConversationAccount(id, account || null),
     onManage: providerSwitchable ? () => openHostSettings(host, 'model-providers') : undefined,
+    modelless: isUserDefined(agent) && models.length === 0,
     placeholder: refreshingCatalog ? t('AgentModelPicker.loadingModels') : t('ChatPicker.defaultModel'),
     models: models.map((each) => {
       const tiers = tiersFor(each)
@@ -332,12 +336,12 @@ export function ChatOptionsBar({ conversation, state, compact = false, repairPer
   }
   const route = (
     <ModelRoutePicker
-      agents={handoff?.agents.length ? handoff.agents : [{ value: agent, label: agentLabel(agent), icon: <AgentIcon agent={agent} /> }]}
-      agent={target?.agent ?? agent}
+      agents={handoff?.agents.length ? handoff.agents : [{ value: atWork, label: agentName, icon: <ConversationAgentIcon conversation={conversation} /> }]}
+      agent={target ? agentChoiceValue(target) : handoff?.agents[0]?.value ?? atWork}
       onAgent={handoff && ((value) => {
-        const picked = handoff.targets.find((each) => each === value)
-        if (picked) proposeHandoff(id, picked)
-        else cancelHandoff(id)
+        if (!handoff.targets.includes(value)) return cancelHandoff(id)
+        const picked = agentOfChoice(value)
+        proposeHandoff(id, picked.agent, picked.acpAgentId)
       })}
       {...(target ? target.route : own)}
       providerFixed={!target && Boolean(fixedRoute)}

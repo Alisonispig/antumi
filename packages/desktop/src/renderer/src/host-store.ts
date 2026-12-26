@@ -1,5 +1,5 @@
 import type {
-  AgentAccounts, AgentCliStatus, AgentGroup, AgentKind, AgentProfile, AgentUsage, AutoInvestigationRun, Bookmark, BrowserStatus, ChatSettings, CodingRule, ComputerAwakeStatus, DevicesStatus, Conversation, ConversationRuleSnapshots, Discussion, DiscussionPreset, Environment, LoginNotice, LoginPrompt, McpServer, ModelProvider, PluginInfo, PluginNotification, PluginsState, PullRequestLink, QuotaAlert, Routine, RpcConnection, RpcResult, SavedChatCommand, ScheduledRun, SkillRepo, SourceDescriptor, SourceInbox, SourceProblem, SourceUpdateSummary, SourceWriteback, Squad, SquadRun, Task, Terminal, TerminalCommand, WorkFailureNotice
+  AcpAgent, AgentAccounts, AgentCliStatus, AgentGroup, AgentKind, AgentProfile, AgentUsage, AutoInvestigationRun, Bookmark, BrowserStatus, ChatSettings, CodingRule, ComputerAwakeStatus, DevicesStatus, Conversation, ConversationRuleSnapshots, Discussion, DiscussionPreset, Environment, LoginNotice, LoginPrompt, McpServer, ModelProvider, PluginInfo, PluginNotification, PluginsState, PullRequestLink, QuotaAlert, Routine, RpcConnection, RpcResult, SavedChatCommand, ScheduledRun, SkillRepo, SourceDescriptor, SourceInbox, SourceProblem, SourceUpdateSummary, SourceWriteback, Squad, SquadRun, Task, Terminal, TerminalCommand, WorkFailureNotice
 } from '@antumi/protocol'
 import { create, type StoreApi, type UseBoundStore } from 'zustand'
 import type { AttentionSummaryMode } from './attention-summaries'
@@ -124,6 +124,11 @@ export type CoreState = {
   mcpServers: McpServer[]
   // The user's model providers (Settings → 模型服务商), on a core that keeps them.
   modelProviders: ModelProvider[]
+  // The agents the user added by a command, removed ones that conversations still name included. Null
+  // until this core has said; empty from one that keeps none.
+  acpAgents: readonly AcpAgent[] | null
+  // Why they could not be read; null once they were.
+  acpAgentsError: string | null
   // Model provider ids currently running an on-demand New API quota refresh.
   refreshingProviderQuotas: string[]
   // Here though it shows as a dialog: the flow lives in core, and is dropped with the connection.
@@ -191,6 +196,8 @@ export const createHostStore = (): HostStore => create<CoreState>()(() => ({
   skillRepos: [],
   mcpServers: [],
   modelProviders: [],
+  acpAgents: null,
+  acpAgentsError: null,
   refreshingProviderQuotas: [],
   login: null
 }))

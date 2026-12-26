@@ -1,4 +1,6 @@
 import { useRef, useState } from 'react'
+import { ConversationAgentIcon } from './ConversationAgentIcon'
+import { agentMarkKey, oneOfEachAgent } from '../acp-agents'
 import { t } from '../i18n'
 import { useOverview } from '../core-store'
 import { hostForNew } from '../front-host'
@@ -7,7 +9,7 @@ import { useShortcutLabel } from '../keyboard-shortcuts'
 import { useCompactToolbar } from '../toolbar-layout'
 import { ContextMenu, MenuItem, type MenuPoint } from './ContextMenu'
 import { newConversation } from './ConversationActions'
-import { AgentIcon, BoardIcon, ChatIcon, PlusIcon, SearchIcon } from './icons'
+import { BoardIcon, ChatIcon, PlusIcon, SearchIcon } from './icons'
 import { PluginButtons } from './PluginButtons'
 import { UtilityPanelButtons } from './StatusBar'
 import './window-frame.css'
@@ -46,14 +48,14 @@ function SearchField() {
 function Activity() {
   const { running, counts } = useOverview()
   if (counts.running === 0 && counts.mine === 0) return null
-  const agents = [...new Set(running.map((row) => row.agent))].slice(0, 3)
+  const agents = oneOfEachAgent(running.flatMap((row) => row.agent ? [{ id: row.conversationId, agent: row.agent }] : [])).slice(0, 3)
   const working = counts.running > 0 ? t('TitleBar.running', { count: counts.running }) : null
   const waiting = counts.mine > 0 ? t('TitleBar.waiting', { count: counts.mine }) : null
   return (
     <button type="button" className="title-bar-activity" aria-label={[working, waiting, t('TitleBar.openOverview')].filter(Boolean).join(' · ')}
       data-tooltip={t('TitleBar.openOverview')} onClick={openOverview}>
       {working && <span className="working-summary" data-state="running">
-        <span className="working-stack" aria-hidden="true">{agents.map((agent, index) => <AgentIcon key={agent ?? index} agent={agent} />)}</span>
+        <span className="working-stack" aria-hidden="true">{agents.map((by) => <ConversationAgentIcon key={agentMarkKey(by)} conversation={by} />)}</span>
         <span className="working-label">{working}</span>
       </span>}
       {working && waiting && <span className="title-bar-activity-divider" aria-hidden="true" />}

@@ -648,7 +648,7 @@ export type DraftIssue = { provider: string; instance: string; key: string; titl
 
 export type DraftMode = 'single' | 'group'
 // format: the group chat format the page is to start set to, where one is asked for.
-export type DraftCarry = { text: string; projects: readonly string[]; agent: AgentKind | null; modelProvider?: string | null; model: string | null; format?: DiscussionFormat; productHelp?: true; moved?: MovedPicks; movedGroup?: MovedDiscussion }
+export type DraftCarry = { text: string; projects: readonly string[]; agent: AgentKind | null; acpAgentId?: string | null; modelProvider?: string | null; model: string | null; format?: DiscussionFormat; productHelp?: true; moved?: MovedPicks; movedGroup?: MovedDiscussion }
 
 // The new page switching between one agent and a group chat, taking along what was written.
 export function switchDraftMode(mode: DraftMode, carry: DraftCarry): void {
