@@ -677,7 +677,7 @@ function TurnHead({ conversationId, at, stageId, live }: { conversationId: strin
   return (
     <div className="chat-turn-head">
       <span className="chat-turn-head-icon" data-live={live ?? undefined} aria-hidden="true">{saved && profile ? <AgentAvatar id={profile.id} /> : <ConversationAgentIcon conversation={by} />}</span>
-      <span className="chat-turn-head-name">{saved && profile ? profile.name : name}</span>
+      <span className="chat-turn-head-name" title={saved && profile ? profile.name : name}>{saved && profile ? profile.name : name}</span>
       {model && <span className="chat-turn-head-model" title={t('ConversationChat.model', { model: model })}>{model}</span>}
       {model && effort && <span className="chat-turn-head-effort" title={t('ConversationChat.reasoningEffort', { value1: effortLabel(effort) })}>{effortLabel(effort)}</span>}
       {provider && <span className="chat-turn-head-provider" title={t('RouteBadge.onProvider', { value1: provider })}>{provider}</span>}

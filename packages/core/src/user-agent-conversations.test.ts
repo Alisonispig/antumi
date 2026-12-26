@@ -699,6 +699,7 @@ describe('what is told of such an agent', () => {
       await phone.call('conversations.send', { id: made.id, text: 'from a phone' })
       await until(() => promptText('One').length === 1 && core.service.agentIdle(made.id) ? true : undefined, WAIT)
       const failure = await phone.call('conversations.create', { agent: 'acp', acpAgent: lost.id, projectPaths: [] }).then(() => null, (error: unknown) => error)
+      expect(failure).toMatchObject({ reason: 'acp-agent-command-missing' })
       expect(String(failure)).toContain('找不到「Lost」的启动命令，请在电脑的设置里检查')
       await add('One', ['--private-arg'], { id: agent.id, env: [{ name: 'MY_TOKEN' }] })
       await until(() => heard.some((note) => note.includes('"status"')) || undefined, WAIT)

@@ -14,7 +14,8 @@ import { StatusDot } from './RowStatus'
 import { SettingsRow, Toggle } from './SettingsControls'
 
 // The agents the user added by their command, among the ones found here (Settings → 外部智能体).
-export function AcpAgentGroup({ onOpen }: { onOpen: (draft: AcpAgentDraft) => void }) {
+// left: the form just closed, by its agent, whose button takes the keyboard back.
+export function AcpAgentGroup({ onOpen, left }: { onOpen: (draft: AcpAgentDraft) => void; left: Pick<AcpAgentDraft, 'id'> | null }) {
   const at = useHostPlace()
   const host = useHostKey()
   const perform = usePerform()
@@ -41,7 +42,7 @@ export function AcpAgentGroup({ onOpen }: { onOpen: (draft: AcpAgentDraft) => vo
       <div className="agent-group-head acp-agent-group-head">
         <span className="agent-group-title">{t('AcpAgents.title')}</span>
         {agents.length > 0 && <span className="agent-list-count">{agents.length}</span>}
-        <button type="button" className="button ghost agent-list-refresh" disabled={error !== null} onClick={() => onOpen(newAcpAgentDraft())}><PlusIcon />{t('AcpAgents.add')}</button>
+        <button type="button" className="button ghost agent-list-refresh" disabled={error !== null} autoFocus={left?.id === null} onClick={() => onOpen(newAcpAgentDraft())}><PlusIcon />{t('AcpAgents.add')}</button>
       </div>
       <p className="settings-row-description agent-list-note">{t('AcpAgents.hint')}</p>
       {error !== null && (
@@ -63,7 +64,7 @@ export function AcpAgentGroup({ onOpen }: { onOpen: (draft: AcpAgentDraft) => vo
               <StatusDot status={agent.status === 'missing' ? { level: 'warning', text: t('AcpAgents.commandMissing', at) } : { level: 'ok', text: t('AcpAgents.ready') }} />
             </div>
             <div className="agent-item-actions">
-              <button type="button" className="button ghost" disabled={busy !== null} aria-label={t('AcpAgents.editNamed', { name: agent.name })} onClick={() => void edit(agent)}>{t('SkillsSettingsSection.edit')}</button>
+              <button type="button" className="button ghost" disabled={busy !== null} autoFocus={left?.id === agent.id} aria-label={t('AcpAgents.editNamed', { name: agent.name })} onClick={() => void edit(agent)}>{t('SkillsSettingsSection.edit')}</button>
               <button type="button" className="button ghost" disabled={busy !== null} aria-label={t('AcpAgents.removeNamed', { name: agent.name })} onClick={() => void remove(agent)}>{t('ChatCommandSettings.delete')}</button>
             </div>
           </div>

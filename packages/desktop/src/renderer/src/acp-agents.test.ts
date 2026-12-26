@@ -44,6 +44,11 @@ describe('what a conversation’s agent is called', () => {
     expect(renderToStaticMarkup(createElement(AcpAgentIcon, { agent: undefined }))).toContain('<svg')
   })
 
+  it('draws its icon as an svg like the built-in marks, which the places showing one size by', () => {
+    const icon = 'data:image/png;base64,AAAA'
+    expect(renderToStaticMarkup(createElement(AcpAgentIcon, { agent: agent(1, { icon }) }))).toMatch(/^<svg class="agent-mark [^>]*viewBox="0 0 24 24"[^>]*><image [^>]*width="24" height="24"/)
+  })
+
   it('tells two of the user’s agents apart', () => {
     const marks = oneOfEachAgent([chat(50), chat(51), chat(52, { acpAgent: { id: id(2), name: 'B' } })])
     expect(marks).toHaveLength(2)

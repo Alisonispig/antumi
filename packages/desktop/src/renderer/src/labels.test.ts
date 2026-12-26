@@ -143,3 +143,12 @@ it('uses consistent English and Chinese labels for Agents group chat configs tab
   expect(t('AgentProfiles.discussions')).toBe('群聊配置')
   expect(t('AgentProfiles.discussions')).toBe(t('DiscussionPresets.title'))
 })
+
+it('says why an agent of the user\'s own did not start or was not sent a message, in the interface\'s language', () => {
+  const forPhone = '找不到「Lost」的启动命令，请在电脑的设置里检查'
+  expect(reasonText('acp-agent-command-missing', forPhone)).toBe('找不到这个自定义智能体的启动命令，请到「设置 → 外部智能体」检查。')
+  expect(reasonText('acp-agent-words-unsure', '')).toContain('没有发送')
+  setLocale('en')
+  for (const reason of ['acp-agent-command-missing', 'acp-agent-words-unsure']) expect(reasonText(reason, forPhone)).not.toMatch(/[一-龥]|Claude|Codex/iu)
+  setLocale('zh-CN')
+})

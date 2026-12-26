@@ -685,6 +685,7 @@ export function InstalledAgentsSettings() {
   const [checking, setChecking] = useState(false)
   // The form of one of the user's own agents takes the page, for the host it was opened on.
   const [form, setForm] = useState<{ host: HostKey; draft: AcpAgentDraft } | null>(null)
+  const [left, setLeft] = useState<AcpAgentDraft | null>(null)
   const [drag, setDrag] = useState<{ from: AgentKind; over: AgentKind | null } | null>(null)
   const checkOf = (kind: AgentKind) => environment?.checks.find((each) => each.tool === kind)
   const found = agentsInOrder(AGENT_KINDS, savedOrder).flatMap((kind) => {
@@ -741,7 +742,7 @@ export function InstalledAgentsSettings() {
       setChecking(false)
     }
   }
-  if (form?.host === host) return <AcpAgentForm initial={form.draft} onDone={() => setForm(null)} />
+  if (form?.host === host) return <AcpAgentForm initial={form.draft} onDone={() => { setLeft(form.draft); setForm(null) }} />
   return (
     <div className="agent-list">
       <div className="agent-list-head">
@@ -784,7 +785,7 @@ export function InstalledAgentsSettings() {
           />
         ))}
       </Group>
-      <AcpAgentGroup onOpen={(draft) => setForm({ host, draft })} />
+      <AcpAgentGroup left={left} onOpen={(draft) => setForm({ host, draft })} />
       <Group title={t('InstalledAgentsSettings.availableToInstall')} count={missing.length} collapsible={found.length > 0}>
         <div className="agent-install-cards">
           {missing.map((kind) => <MissingAgentCard key={kind} kind={kind} installation={installationSupported ? environment?.cliInstallations?.find((each) => each.agent === kind) : undefined} />)}

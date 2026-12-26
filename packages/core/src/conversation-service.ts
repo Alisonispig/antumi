@@ -5705,7 +5705,7 @@ function messageOnlyRefusal(): Rejection {
 // Why one of the user's own agents did not start, with nothing of its launch in it: a phone may be told.
 function userAgentStartError(error: unknown, { name, mask }: UserAgentLaunch): unknown {
   if (!(error instanceof Rejection)) return new Rejection('chat-start-failed', mask.launch(error instanceof Error ? error.message : String(error)))
-  if (error.reason === 'command-not-found' || error.reason === 'command-needs-shell') return new Rejection(error.reason, `找不到「${name}」的启动命令，请在电脑的设置里检查`)
+  if (error.reason === 'command-not-found' || error.reason === 'command-needs-shell') return new Rejection('acp-agent-command-missing', `找不到「${name}」的启动命令，请在电脑的设置里检查`)
   return error.message === error.reason ? error : new Rejection(error.reason, mask.launch(error.message))
 }
 

@@ -673,7 +673,8 @@
 .web-access-address { overflow-wrap: anywhere; user-select: text; }
 
 /* The user's own agents (Settings → 外部智能体): a row with nothing to unfold, and their form. */
-.acp-agent-row { cursor: default; }
+/* Its icon lines up with the rows above, past the room their grip takes. */
+.acp-agent-row { padding-left: 38px; cursor: default; }
 .acp-agent-row:hover { background: none; }
 .acp-agent-row .settings-row-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .acp-agent-row .agent-row-pill { flex-shrink: 0; }

@@ -4011,6 +4011,7 @@ export interface MessageValues {
   "ChatRequestCards.denyWithAReason": NoValues
   "ChatRequestCards.denyAndTellAgentWhyOptional": NoValues
   "ChatRequestCards.noRuleCanBeSavedForThisRequest": NoValues
+  "ChatRequestCards.noRuleCanBeSavedOnlyMode": NoValues
   "ChatRequestCards.memberModeFollowsCaller": { mode: unknown }
   "ChatRequestCards.memberModePicked": { mode: unknown }
   "ChatRequestCards.memberModeFromAgent": { mode: unknown }
@@ -8685,6 +8686,7 @@ export interface MessageValues {
   "AcpAgents.testDetail": NoValues
   "AcpAgents.refusedUnknown": NoValues
   "AcpAgents.refusedRemoved": NoValues
+  "AcpAgents.refusedCommandMissing": NoValues
   "AcpAgents.refusedEnvMissing": NoValues
   "AcpAgents.refusedEnvDuplicate": NoValues
   "AcpAgents.refusedUnreadable": NoValues
@@ -8692,6 +8694,7 @@ export interface MessageValues {
   "AcpAgents.refusedHere": NoValues
   "AcpAgents.refusedClient": NoValues
   "AcpAgents.handoffMessageOnly": NoValues
+  "AcpAgents.refusedWordsUnsure": NoValues
   "AcpAgents.removedNotice": { name: unknown }
   "AcpAgents.removedPlaceholder": NoValues
   "AcpAgents.filesRefused": { name: unknown }

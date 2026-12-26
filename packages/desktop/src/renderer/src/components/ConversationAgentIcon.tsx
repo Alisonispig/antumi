@@ -10,7 +10,12 @@ export function AcpAgentIcon({ agent }: { agent: Pick<AcpAgent, 'icon'> | undefi
   const [broken, setBroken] = useState<string | null>(null)
   const icon = agent?.icon
   if (!icon || icon === broken) return <AgentIcon agent={USER_AGENT_KIND} />
-  return <img className="agent-mark acp-agent-icon" src={icon} alt="" draggable={false} onError={() => setBroken(icon)} />
+  // Inside an svg, as the built-in marks are: what sizes those, by class or by tag, sizes this too.
+  return (
+    <svg className="agent-mark acp-agent-icon" viewBox="0 0 24 24" aria-hidden="true">
+      <image href={icon} width="24" height="24" onError={() => setBroken(icon)} />
+    </svg>
+  )
 }
 
 // The mark of the agent a conversation runs, on whichever host has the conversation.

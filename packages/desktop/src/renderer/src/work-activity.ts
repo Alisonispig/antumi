@@ -11,7 +11,8 @@ import { labelValue } from './text-punctuation'
 // the inspector: waiting on the user outranks working, as it is what the user can act on.
 export type WorkActivity = {
   state: 'running' | 'awaiting'
-  workers: { agent: AgentKind; name: string }[]
+  // id: the conversation one works in, which says whose icon it has.
+  workers: { id?: string; agent: AgentKind; name: string }[]
   // What the first of them is doing, or asked.
   detail: string | null
 }
@@ -20,10 +21,10 @@ export function conversationActivity(conversation: Conversation | undefined, age
   if (!conversation) return null
   const name = conversationAgentLabel({ id: conversation.id, agent, acpAgent: conversation.acpAgent })
   const turn = conversation.chat?.turn
-  if (conversation.sessionId && turn === 'awaiting') return { state: 'awaiting', workers: [{ agent, name }], detail: conversation.chat?.request?.title || null }
-  if (delegationNeedsInput(conversation)) return { state: 'awaiting', workers: [{ agent, name }], detail: t('conversationState.delegationNeedsInput') }
+  if (conversation.sessionId && turn === 'awaiting') return { state: 'awaiting', workers: [{ id: conversation.id, agent, name }], detail: conversation.chat?.request?.title || null }
+  if (delegationNeedsInput(conversation)) return { state: 'awaiting', workers: [{ id: conversation.id, agent, name }], detail: t('conversationState.delegationNeedsInput') }
   if (!conversation.sessionId) return null
-  if (turn === 'running' || conversation.starting) return { state: 'running', workers: [{ agent, name }], detail: doingText(conversation.chat?.doing) }
+  if (turn === 'running' || conversation.starting) return { state: 'running', workers: [{ id: conversation.id, agent, name }], detail: doingText(conversation.chat?.doing) }
   return null
 }
 
