@@ -20,6 +20,7 @@ import {
   DiscussionMemberFields,
   DiscussionPost,
   hasDiscussionAttachments,
+  headline,
   MAX_CHAT_IMAGES,
   PLAN_TOOLS,
   repeatedDiscussionProfile,
@@ -84,7 +85,7 @@ type Ask = Pick<DiscussionPost, 'stage' | 'version'> & { visible?: (post: Discus
 
 // What a group chat is called until the user names it: its topic's first line.
 function titleOf(topic: string): string {
-  return [...(topic.split(/\r?\n/).find((line) => line.trim()) ?? '群聊').trim()].slice(0, 40).join('')
+  return [...(headline(topic) || '群聊')].slice(0, 40).join('')
 }
 
 export type DiscussionEvents = {

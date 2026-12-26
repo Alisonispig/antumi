@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { canDelegate, callerReadOnly, handedOutMode, type DelegationMode, MAX_OPEN_HANDED_OUT, ChatPermissionMode, squadCallOpen, squadCallState, squadMemberOwnMode, squadTeamModes, workingMode, type AgentKind, type Conversation, type DelegationQuota, type Squad, type SquadCall, type SquadCallTarget, type SquadRun } from '@antumi/protocol'
+import { canDelegate, callerReadOnly, handedOutMode, headline, type DelegationMode, MAX_OPEN_HANDED_OUT, ChatPermissionMode, squadCallOpen, squadCallState, squadMemberOwnMode, squadTeamModes, workingMode, type AgentKind, type Conversation, type DelegationQuota, type Squad, type SquadCall, type SquadCallTarget, type SquadRun } from '@antumi/protocol'
 import type { AgentProfileService } from './agent-profile-service'
 import { requirePickedMode } from './agent-profile-service'
 import type { ConversationService } from './conversation-service'
@@ -170,7 +170,7 @@ export class SquadCallService {
         instruction: instruction.trim(), images, sources, permissionMode, allowBypass: parentAllowsBypass && bypassing(target.squad, permissionMode), ...(picked ? { pickedMode: picked } : {}),
         runId: null, state: 'queued', result: null, error: null, version: 0, deliveredVersion: 0, outcomes: [], createdAt: at, updatedAt: at }
       await this.tasks.createLinkedTask({
-        title: call.instruction.split('\n')[0]!.slice(0, 100), details: call.instruction, agent: call.squad.members.find((member) => member.id === call.squad.leaderId)!.agent,
+        title: headline(call.instruction).slice(0, 100) || call.squad.name, details: call.instruction, agent: call.squad.members.find((member) => member.id === call.squad.leaderId)!.agent,
         squadId: call.squad.id, images, repos: call.sources.map((source) => ({ path: source.path, worktreePath: null, branch: null, startRef: null, start: null, reference: source.reference }))
       }, this.store.link(call))
       this.options.changed(call)

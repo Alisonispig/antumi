@@ -1,5 +1,5 @@
 import { t } from './i18n'
-import { ChatPermissionMode, restorePermissionMode, squadTakesMode, squadWorkActive, squadWorkOpen, type Conversation, type ConversationDoing, type SquadMember, type SquadRun, type SquadWork } from '@antumi/protocol'
+import { ChatPermissionMode, headline, restorePermissionMode, squadTakesMode, squadWorkActive, squadWorkOpen, type Conversation, type ConversationDoing, type SquadMember, type SquadRun, type SquadWork } from '@antumi/protocol'
 import { toolLabel } from './chat-tools'
 
 // How a squad's run reads at a glance: who works now and at what, and its work in the order the
@@ -22,12 +22,6 @@ export type MemberProgress = {
 export function doingText(doing: ConversationDoing | null | undefined): string | null {
   if (!doing) return null
   return doing.tool ? `${toolLabel(doing.tool)} ${doing.title}`.trim() : doing.title
-}
-
-// A work's instruction as one line: its first that says anything, without Markdown's marks.
-export function workHeadline(text: string): string {
-  const line = text.split('\n').find((each) => each.trim()) ?? ''
-  return line.replace(/^\s*(?:#+|[-*>]|\d+\.)\s+/, '').replace(/`+/g, '').replace(/(\*\*|__)(.+?)\1/g, '$2').trim()
 }
 
 // A turn the conversation says waits on the user outranks the work's own state: the member asked
@@ -57,10 +51,10 @@ export function memberProgress(run: SquadRun, conversations: Readonly<Record<str
     if (active) {
       const seen = memberConversationProgress(active.conversationId ? conversations[active.conversationId] : undefined)
       const state: MemberState = seen?.state ?? (active.state === 'awaiting' ? 'awaiting' : active.state === 'starting' ? 'starting' : 'running')
-      return { member, leader, state, detail: seen?.detail ?? workHeadline(active.instruction), conversationId, since: active.updatedAt }
+      return { member, leader, state, detail: seen?.detail ?? headline(active.instruction), conversationId, since: active.updatedAt }
     }
     const [next] = queued
-    if (live && next) return { member, leader, state: 'queued', detail: queued.length > 1 ? t('squadProgress.assignmentsQueued', { value1: queued.length }) : workHeadline(next.instruction), conversationId, since: null }
+    if (live && next) return { member, leader, state: 'queued', detail: queued.length > 1 ? t('squadProgress.assignmentsQueued', { value1: queued.length }) : headline(next.instruction), conversationId, since: null }
     return { member, leader, state: 'idle', detail: null, conversationId, since: null }
   })
 }

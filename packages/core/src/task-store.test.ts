@@ -237,6 +237,30 @@ describe('TaskStore migrations', () => {
     expect(read('as-was')).toEqual(target(FIRST_PATROL_PROMPT))
   })
 
+  it('takes the heading marks off the titles a team dispatch and a first message gave, and no others', () => {
+    const raw = new DatabaseSync(file)
+    const before = MIGRATIONS.findIndex((sql) => sql.includes("ltrim(title, '#')"))
+    applyLegacyMigrations(raw, MIGRATIONS.slice(0, before))
+    const task = raw.prepare("INSERT INTO tasks (id, title, details, status, created_at, updated_at) VALUES (?, ?, '', 'running', 0, 0)")
+    task.run('handed', '## Add agents')
+    task.run('typed', '# Mine')
+    task.run('issue', '#12 fails')
+    const call = raw.prepare("INSERT INTO squad_calls (id, parent_id, ref, task_id, data) VALUES (?, 'p', ?, ?, '{}')")
+    for (const id of ['handed', 'issue']) call.run(`call-${id}`, id, id)
+    const chat = raw.prepare("INSERT INTO conversations (id, title, title_locked, task_id, agent, workspace_path, managed_workspace, created_at, updated_at) VALUES (?, ?, ?, ?, 'claude', '/code/app', 0, 0, 0)")
+    chat.run('of-handed', '## Add agents', 1, 'handed')
+    chat.run('auto', '# Notes', 0, null)
+    chat.run('renamed', '# Keep', 1, null)
+    raw.close()
+
+    new TaskStore(file).close()
+    const db = new DatabaseSync(file)
+    const titles = (table: string) => Object.fromEntries(db.prepare(`SELECT id, title FROM ${table}`).all().map((row) => [row.id, row.title]))
+    expect(titles('tasks')).toEqual({ handed: 'Add agents', typed: '# Mine', issue: '#12 fails' })
+    expect(titles('conversations')).toEqual({ 'of-handed': 'Add agents', auto: 'Notes', renamed: '# Keep' })
+    db.close()
+  })
+
   it('moves the usage-limit resumes still waiting over to scheduled runs, and drops the ones turned off', () => {
     const raw = new DatabaseSync(file)
     raw.exec('PRAGMA foreign_keys = ON')

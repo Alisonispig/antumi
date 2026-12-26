@@ -786,7 +786,15 @@ export const MIGRATIONS = [
      PRIMARY KEY(owner, repo_path)
    );`,
   // When this home was first used (MilestoneStore), one row written once.
-  `CREATE TABLE first_use (id INTEGER PRIMARY KEY CHECK (id = 1), at INTEGER NOT NULL);`
+  `CREATE TABLE first_use (id INTEGER PRIMARY KEY CHECK (id = 1), at INTEGER NOT NULL);`,
+  // A team dispatch named its task by the instruction's first line, a Markdown heading's marks and
+  // all, and the task's conversation after it; a conversation could name itself the same way. A
+  // title the user chose stays. Conversations go first, while a task's old title still matches.
+  `UPDATE conversations SET title = trim(ltrim(title, '#'))
+     WHERE title GLOB '#*' AND ltrim(title, '#') GLOB ' *'
+       AND (title_locked = 0 OR title = (SELECT title FROM tasks WHERE tasks.id = conversations.task_id AND tasks.id IN (SELECT task_id FROM squad_calls)));
+   UPDATE tasks SET title = trim(ltrim(title, '#'))
+     WHERE title GLOB '#*' AND ltrim(title, '#') GLOB ' *' AND id IN (SELECT task_id FROM squad_calls);`
 ]
 
 

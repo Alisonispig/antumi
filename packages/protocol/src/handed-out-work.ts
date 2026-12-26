@@ -3,6 +3,7 @@ import { AGENT_CALL_TOOLS } from './agent-profile'
 import { openQuestion } from './caller-question'
 import { squadCallState, type SquadCall } from './squad-call'
 import { sendBackOf, type TaskCall } from './task-call'
+import { headline } from './headline'
 
 // What a conversation handed out, each by where it stands for the caller (feature agent-work-tools):
 // owner, waiting on the user (an approval or a question only the user may answer); caller, on the
@@ -15,7 +16,7 @@ export type HandedOutKind = 'agent' | 'team' | 'task'
 export type HandedOutItem = { kind: HandedOutKind; id: string; name: string; title: string; state: string; waits: HandedOutWaits; updatedAt: number; sentBack?: string; doneGo?: number }
 
 const titleOf = (text: string) => {
-  const line = text.trim().split('\n')[0] ?? ''
+  const line = headline(text)
   return line.length > 80 ? `${line.slice(0, 80)}…` : line
 }
 
