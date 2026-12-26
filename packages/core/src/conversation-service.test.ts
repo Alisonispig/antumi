@@ -3810,8 +3810,8 @@ describe('ConversationService', () => {
     database.close()
 
     const issues = service.issueConversations()
-    expect(issues).toEqual(service.list().filter((each) => each.source).map((each) => ({ id: each.id, source: each.source, archivedAt: each.archivedAt, ...(each.preparing ? { preparing: each.preparing } : {}) })))
-    expect(issues.find((each) => each.id === preparing.id)).toEqual({ id: preparing.id, source: { ...source, title: 'Crash' }, archivedAt: null, preparing: { step: 'issue', error: null } })
+    expect(issues).toEqual(service.list().filter((each) => each.source).map((each) => ({ id: each.id, agent: each.agent, source: each.source, archivedAt: each.archivedAt, ...(each.preparing ? { preparing: each.preparing } : {}) })))
+    expect(issues.find((each) => each.id === preparing.id)).toEqual({ id: preparing.id, agent: 'claude', source: { ...source, title: 'Crash' }, archivedAt: null, preparing: { step: 'issue', error: null } })
     expect(issues.find((each) => each.id === other.id)).toMatchObject({ source: { key: 'D-3' }, archivedAt: expect.any(Number) })
     expect(issues).toHaveLength(2)
   })
