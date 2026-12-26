@@ -20,7 +20,7 @@ import { ConversationList } from './components/ConversationList'
 import { Sidebar } from './components/Sidebar'
 import { TitleBar } from './components/TitleBar'
 import { canShowPet, compactTitleBar } from './desktop-bridge'
-import { COLLAPSED_NAVIGATION_WIDTH } from './sidebar-width'
+import { COLLAPSED_NAVIGATION_WIDTH, NAMED_NAVIGATION_WIDTH } from './sidebar-width'
 import { ConversationView } from './components/ConversationView'
 import { ConversationSplit } from './components/ConversationSplit'
 import { ConversationDraft } from './components/ConversationDraft'
@@ -36,6 +36,9 @@ import { RoutinesView } from './components/RoutinesView'
 import { RoutinesEntry } from './components/RoutinesEntry'
 import { PluginPageEntries } from './components/PluginPageEntries'
 import { PluginPageStack } from './components/PluginPageStack'
+import { MarketEntry } from './components/MarketEntry'
+import { PluginMarketPage } from './components/PluginMarketPage'
+import { useMenuCollapsed } from './components/SidebarNavigation'
 import { DiscussionView } from './components/DiscussionView'
 import { DiscussionDraft } from './components/DiscussionDraft'
 import { SaveDiscussionPresetDialog } from './components/SaveDiscussionPresetDialog'
@@ -51,7 +54,6 @@ import { FeatureTour } from './components/FeatureTour'
 import { PluginCommandNotice } from './components/PluginCommandNotice'
 import { TaskLaunchDialog } from './components/TaskLaunchDialog'
 import { useHostPreferences, type HostPreferences } from './host-preferences'
-import { usePreferences } from './preferences'
 import { usePortPolling } from './port-state'
 import { useUpdateFeed } from './update-state'
 import { useMaintenancePolling } from './maintenance-updates'
@@ -60,7 +62,7 @@ import { useBackendLocationFeed } from './backend-location-state'
 import { useStaleDaemonFeed } from './stale-daemon-state'
 import { AppPet } from './components/AppPet'
 import { AppDanmaku } from './components/AppDanmaku'
-import { closesSettings, modalOverlayOpen, recordingPanelShortcut, usePanelShortcuts } from './panel-shortcuts'
+import { closesSettings, escapesMarket, modalOverlayOpen, recordingPanelShortcut, usePanelShortcuts } from './panel-shortcuts'
 
 // Esc goes from a task's details back to the board (its chat stays, as any chat does), unless it is
 // meant for what has the focus: typing, a terminal, or a menu or dialog, which close first.
@@ -68,7 +70,7 @@ function leavesTask(event: KeyboardEvent): boolean {
   const s = useWindow.getState()
   const w = useWindow.getState()
   if (event.defaultPrevented || s.section !== 'tasks' || s.selectedId === null || s.view === 'chat') return false
-  if (s.settingsOpen || w.newTaskOpen || w.taskLaunchId || s.worktreesOpen || s.routinesOpen || s.overviewOpen || s.inboxOpen) return false
+  if (s.settingsOpen || s.marketOpen || w.newTaskOpen || w.taskLaunchId || s.worktreesOpen || s.routinesOpen || s.overviewOpen || s.inboxOpen) return false
   const typing = event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable="true"], .xterm, [role="menu"], dialog')
   return !typing && !modalOverlayOpen()
 }
@@ -134,12 +136,16 @@ export function App() {
   const devicesPanelOpen = useWindow((s) => s.devicesPanelOpen)
   const search = useWindow((s) => s.search)
   const utilityPanelOrder = useWindow((s) => s.utilityPanelOrder)
-  const menuCollapsed = usePreferences((s) => s.sidebarMenuCollapsed)
+  const marketOpen = useWindow((s) => s.marketOpen)
+  const marketMenuWide = useWindow((s) => s.marketMenuWide)
+  // The market given the whole window: no sidebar, title bar or status bar.
+  const focused = useWindow((s) => s.marketOpen && s.marketFocused && !s.settingsOpen)
+  const menuCollapsed = useMenuCollapsed()
   const maximizedUtility = useWindow(maximizedUtilityPanel)
 
   // With the menu collapsed to icons, the title bar, the icons and the status bar frame the pages,
   // which sit on a card below the title bar.
-  const framed = menuCollapsed && !settingsOpen && !maximizedUtility
+  const framed = menuCollapsed && !settingsOpen && !focused && !maximizedUtility
   useEffect(() => { compactTitleBar(framed) }, [framed])
 
   useEffect(() => {
@@ -147,6 +153,8 @@ export function App() {
       if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.repeat || recordingPanelShortcut()) return
       if (event.key === 'Escape' && closesSettings(event)) {
         setSettingsOpen(false)
+      } else if (event.key === 'Escape' && escapesMarket(event)) {
+        event.preventDefault()
       } else if (event.key === 'Escape' && leavesTask(event)) {
         selectTask(null)
       }
@@ -171,7 +179,7 @@ export function App() {
   }, [])
 
   return (
-    <div className="app" data-framed={framed || undefined} style={{ '--sidebar-navigation-width': `${menuCollapsed ? COLLAPSED_NAVIGATION_WIDTH : 0}px` }}>
+    <div className="app" data-framed={framed || undefined} data-focused={focused || undefined} style={{ '--sidebar-navigation-width': `${!menuCollapsed ? 0 : marketOpen && marketMenuWide ? NAMED_NAVIGATION_WIDTH : COLLAPSED_NAVIGATION_WIDTH}px` }}>
       <main className="workspace" data-utility-maximized={maximizedUtility}>
         {settingsOpen ? (
           <ConfigurationScope><SettingsPage /></ConfigurationScope>
@@ -190,8 +198,11 @@ export function App() {
               <StaleDaemonNotice />
               {!menuCollapsed && <SidebarTasks />}
               <ConversationList />
+              {!menuCollapsed && <MarketEntry />}
             </Sidebar>
-            {overviewOpen ? (
+            {marketOpen ? (
+              <ConfigurationScope><PluginMarketPage /></ConfigurationScope>
+            ) : overviewOpen ? (
               guideOpen ? <FrontScope><GuideView /></FrontScope> : <OverviewView />
             ) : inboxOpen ? (
               <SourceInboxView />
@@ -229,7 +240,7 @@ export function App() {
             )}
           </>
         )}
-        <PluginPageStack open={!settingsOpen && !overviewOpen && !inboxOpen && !worktreesOpen && !routinesOpen && section === 'plugin' ? pluginPage : null} />
+        <PluginPageStack open={!settingsOpen && !marketOpen && !overviewOpen && !inboxOpen && !worktreesOpen && !routinesOpen && section === 'plugin' ? pluginPage : null} />
         {(portsPanelOpen || browserPanelOpen || terminalPanelOpen || filesPanelOpen || gitPanelOpen || devicesPanelOpen || utilityPanelOrder.some(isPluginPanel)) && (
           <FrontScope><UtilityPanelDock
             open={{ browser: browserPanelOpen, terminal: terminalPanelOpen, ports: portsPanelOpen, files: filesPanelOpen, git: gitPanelOpen, devices: devicesPanelOpen }}
@@ -244,8 +255,8 @@ export function App() {
       {/* After the workspace: where drag regions overlap, the later one wins, and the sidebar and
           pane headers under it are drag regions. */}
       {framed && <FrontScope><TitleBar /></FrontScope>}
-      {!settingsOpen && !maximizedUtility && <WindowBrand />}
-      <FrontScope><StatusBar panelsInTitleBar={framed} /></FrontScope>
+      {!settingsOpen && !focused && !maximizedUtility && <WindowBrand />}
+      {!focused && <FrontScope><StatusBar panelsInTitleBar={framed} /></FrontScope>}
       {search && <FrontScope><SearchPalette initial={search} /></FrontScope>}
       {newTaskOpen && <OpenedScope host={newTaskHost}><NewTaskDialog /></OpenedScope>}
       {taskLaunchId && <ItemScope id={taskLaunchId}><TaskLaunchDialog key={taskLaunchId} taskId={taskLaunchId} /></ItemScope>}

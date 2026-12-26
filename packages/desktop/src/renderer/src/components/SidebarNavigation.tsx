@@ -10,6 +10,7 @@ import { ChatIcon, ConversationListIcon } from './icons'
 import { BackendLocationMenu } from './BackendLocationMenu'
 import { CountBadge } from './CountBadge'
 import { InboxEntry } from './InboxEntry'
+import { MarketEntry } from './MarketEntry'
 import { OverviewEntry } from './OverviewEntry'
 import { RoutinesEntry } from './RoutinesEntry'
 import { SidebarTasks } from './SidebarTasks'
@@ -22,20 +23,27 @@ export function openSidebarConversations(): void {
   // Return without clearing the selected chat, draft or split panes.
   useWindow.setState((s) => ({
     section: s.section === 'discussions' ? 'discussions' : 'conversations',
-    settingsOpen: false, overviewOpen: false, inboxOpen: false, worktreesOpen: false, routinesOpen: false
+    settingsOpen: false, marketOpen: false, overviewOpen: false, inboxOpen: false, worktreesOpen: false, routinesOpen: false
   }))
+}
+
+// Whether the menu is the column of icons: the user's choice, and always in the market, which puts the
+// lists away without touching that choice.
+export function useMenuCollapsed(): boolean {
+  const collapsed = usePreferences((s) => s.sidebarMenuCollapsed)
+  return useWindow((s) => s.marketOpen) || collapsed
 }
 
 // A task's chat is a chat too: its row is in the list, which stays beside it.
 export function useConversationsOpen(): boolean {
   return useWindow((s) => (s.section === 'conversations' || s.section === 'discussions' || (s.section === 'tasks' && s.selectedId !== null && s.view === 'chat'))
-    && !s.settingsOpen && !s.overviewOpen && !s.inboxOpen && !s.worktreesOpen && !s.routinesOpen)
+    && !s.settingsOpen && !s.marketOpen && !s.overviewOpen && !s.inboxOpen && !s.worktreesOpen && !s.routinesOpen)
 }
 
 // Beside the icons the list belongs to the conversations entry: another page puts it away for as
 // long as it shows, without touching the user's own choice to hide it.
 export function useConversationListHidden(): boolean {
-  const collapsed = usePreferences((s) => s.sidebarMenuCollapsed)
+  const collapsed = useMenuCollapsed()
   const hidden = usePreferences((s) => s.sidebarHidden)
   const open = useConversationsOpen()
   return collapsed && (hidden || !open)
@@ -58,10 +66,10 @@ export function SidebarNavigation() {
   const unread = useHosts(unreadListed).reduce((sum, { value }) => sum + value, 0)
   const conversationLabel = unread > 0 ? t('sidebar.conversationsUnread', { count: unread }) : t('sidebar.conversations')
   const listLabel = t(hidden ? 'Sidebar.showConversations' : 'Sidebar.hideConversations')
-  const collapsed = usePreferences((s) => s.sidebarMenuCollapsed)
-  return <nav id="sidebar-navigation" className="sidebar-navigation" aria-label={t('Sidebar.mainMenu')}>
+  const named = useWindow((s) => s.marketOpen && s.marketMenuWide)
+  return <nav id="sidebar-navigation" className="sidebar-navigation" data-named={named || undefined} aria-label={t('Sidebar.mainMenu')}>
     <div className="sidebar-navigation-items">
-      <BackendLocationMenu compact={collapsed} />
+      <BackendLocationMenu compact={!named} />
       <OverviewEntry />
       <InboxEntry />
       <RoutinesEntry />
@@ -78,6 +86,7 @@ export function SidebarNavigation() {
       <button type="button" className="inbox-entry" aria-label={listLabel} aria-expanded={!hidden} aria-controls="sidebar-conversation-panel" data-tooltip={listLabel} data-tooltip-side="right" onClick={() => hidden && !open ? openSidebarConversations() : setPreference('sidebarHidden', !hidden)}>
         <ConversationListIcon shown={!hidden} /><span className="sidebar-navigation-label">{listLabel}</span>
       </button>
+      <MarketEntry />
     </div>
   </nav>
 }

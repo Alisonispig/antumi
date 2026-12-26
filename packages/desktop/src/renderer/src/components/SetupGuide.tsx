@@ -44,7 +44,7 @@ export function SetupGuide() {
   const taskLaunchId = useWindow((state) => state.taskLaunchId)
   const newTaskOpen = useWindow((state) => state.newTaskOpen)
   const settingsOpen = useWindow((state) => state.settingsOpen)
-  const readingGuide = useWindow((state) => state.guideOpen && state.overviewOpen && !state.settingsOpen)
+  const readingGuide = useWindow((state) => state.guideOpen && state.overviewOpen && !state.settingsOpen && !state.marketOpen)
   // The tour shows the interface around; the guide's card would talk over it.
   const touring = useFeatureTour((state) => state.step !== null)
   const features = useCore((state) => state.rpc?.features)

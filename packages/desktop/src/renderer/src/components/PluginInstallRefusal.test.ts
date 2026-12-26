@@ -1,6 +1,7 @@
 import { createElement, type ComponentProps } from 'react'
 import { describe, expect, it, vi } from 'vitest'
-import { PluginMarketDialog } from './PluginMarketDialog'
+import { marketRows } from '../plugin-market-view'
+import { PluginMarketDetailDialog } from './PluginMarketDetail'
 import { PluginRecommendedDialog } from './PluginRecommendedDialog'
 import { renderToStaticMarkup } from '../test-host'
 
@@ -13,19 +14,16 @@ vi.hoisted(() => {
 const reason = 'needs a newer Antumi'
 const alert = `<p class="modal-error" role="alert">${reason}</p>`
 const nothing = () => {}
-const market = (props: Partial<ComponentProps<typeof PluginMarketDialog>>) => renderToStaticMarkup(createElement(PluginMarketDialog, {
-  market: null, loading: false, installedIds: new Set<string>(), ready: true, busy: false, installing: false, status: null,
-  refusal: { id: 'demo.one', reason }, onLoad: nothing, onInstall: nothing, onClose: nothing, ...props
+const [row] = marketRows([{ id: 'demo.one', name: 'One', description: '说明', descriptionEn: 'About', repository: 'acme/one' }], new Set())
+if (!row) throw new Error('no row')
+const details = (props: Partial<ComponentProps<typeof PluginMarketDetailDialog>>) => renderToStaticMarkup(createElement(PluginMarketDetailDialog, {
+  row, busy: false, working: false, status: null, refusal: reason, onInstall: nothing, onClose: nothing, ...props
 }))
 
 describe('why an install was refused', () => {
-  it('is said in the market, over the list and that entry', () => {
-    expect(market({})).toContain(alert)
-    expect(market({ initialId: 'demo.one' })).toContain(alert)
-  })
-
-  it('is not said over another entry', () => {
-    expect(market({ initialId: 'demo.two' })).not.toContain(reason)
+  it('is said in the details of the entry', () => {
+    expect(details({})).toContain(alert)
+    expect(details({ refusal: null })).not.toContain('modal-error')
   })
 
   it('is said in the recommended list', () => {

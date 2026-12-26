@@ -1063,17 +1063,6 @@ export function ImageIcon() {
 // A plug: an MCP server plugged into the agents.
 // A puzzle piece, for what plugins add: Lucide's "puzzle" (ISC), drawn on its own 24 grid with the
 // stroke scaled to match the 20-grid icons here.
-export function ShopIcon() {
-  return (
-    <svg {...solarStroked}>
-      <path d="M21 22H3" />
-      <path d="M19 22V15" />
-      <path d="M5 22V15" />
-      <path d="M7.47214 2H16.5278C17.7306 2 18.332 2 18.8153 2.2987C19.2986 2.5974 19.5676 3.13531 20.1055 4.21114L21.5091 7.75929C21.8334 8.57905 22.1171 9.54525 21.5712 10.2375C21.205 10.7019 20.6373 11 19.9999 11C18.8953 11 17.9999 10.1046 17.9999 9C17.9999 10.1046 17.1045 11 15.9999 11C14.8953 11 13.9999 10.1046 13.9999 9C13.9999 10.1046 13.1045 11 11.9999 11C10.8953 11 9.99991 10.1046 9.99991 9C9.99991 10.1046 9.10448 11 7.99991 11C6.89534 11 5.99991 10.1046 5.99991 9C5.99991 10.1046 5.10448 11 3.99991 11C3.36257 11 2.79489 10.7019 2.42867 10.2375C1.88279 9.54525 2.16652 8.57905 2.49081 7.75929L3.89443 4.21114C4.43234 3.13531 4.7013 2.5974 5.18461 2.2987C5.66791 2 6.26932 2 7.47214 2Z" />
-    </svg>
-  )
-}
-
 export function PuzzleIcon() {
   return (
     <svg {...stroked} viewBox="0 0 24 24" strokeWidth={1.9}>
@@ -1656,6 +1645,48 @@ export function PowerIcon() {
   return (
     <svg {...stroked}>
       <path d="M10 3v7M6.3 5.3a6.2 6.2 0 1 0 7.4 0" />
+    </svg>
+  )
+}
+
+// Lucide's (ISC), on its own 24 grid with the stroke scaled as the puzzle piece's is.
+const lucideStroked = { ...stroked, viewBox: '0 0 24 24', strokeWidth: 1.9 } as const
+
+// Blocks: the plugin market.
+export function BlocksIcon() {
+  return (
+    <svg {...lucideStroked}>
+      <path d="M10 22V7a1 1 0 0 0-1-1H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5a1 1 0 0 0-1-1H2" />
+      <rect className="nav-motion-tile" x="14" y="2" width="8" height="8" rx="1" />
+    </svg>
+  )
+}
+
+// A box ticked off: what is installed.
+export function PackageCheckIcon() {
+  return (
+    <svg {...lucideStroked}>
+      <path d="m16 16 2 2 4-4" />
+      <path d="M21 10V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l2-1.14" />
+      <path d="m7.5 4.27 9 5.15M3.29 7 12 12l8.71-5M12 22V12" />
+    </svg>
+  )
+}
+
+export function CalendarCheckIcon() {
+  return (
+    <svg {...lucideStroked}>
+      <path d="M8 2v4M16 2v4M3 10h18" />
+      <rect x="3" y="4" width="18" height="18" rx="2" />
+      <path d="m9 16 2 2 4-4" />
+    </svg>
+  )
+}
+
+export function SortIcon() {
+  return (
+    <svg {...lucideStroked}>
+      <path d="m3 16 4 4 4-4M7 20V4M11 4h10M11 8h7M11 12h4" />
     </svg>
   )
 }
