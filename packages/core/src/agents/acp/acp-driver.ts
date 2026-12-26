@@ -673,7 +673,9 @@ export class AcpDriver implements ChatDriver {
       const bare = answer.decision === 'allow' || (pending.planRunMode && answer.decision === 'allowForSession') ? 'allow_once' : answer.decision === 'allowForSession' ? 'allow_always' : this.dialect.denialPicksOption && !pending.planRunMode ? 'reject_once' : null
       const selected = pending.options?.find((option) => answer.choice ? option.optionId === answer.choice : option.kind === bare)
       if (answer.choice && !selected) throw new Rejection('chat-option-invalid', `${this.name} 未提供这个审批选项`)
-      if (!selected && answer.decision !== 'deny') throw new Rejection('chat-option-invalid', `请选择 ${this.name} 提供的具体审批选项`)
+      // Refusing for good is the user's to pick, and cancelling is not refusing.
+      const onlyForGood = bare === 'reject_once' && pending.options?.some((option) => option.kind === 'reject_always')
+      if (!selected && (answer.decision !== 'deny' || onlyForGood)) throw new Rejection('chat-option-invalid', `请选择 ${this.name} 提供的具体审批选项`)
       const answered = result(pending.rawId, { outcome: selected ? { outcome: 'selected', optionId: selected.optionId } : { outcome: 'cancelled' } })
       if (pending.planRunMode && selected?.kind.startsWith('allow') && this.dialect.planApprovalSetsMode) return [answered, this.change('permissionMode', pending.planRunMode, this.id(`plan-run-${encodeURIComponent(requestId)}`))]
       return [answered]

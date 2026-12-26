@@ -7,7 +7,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createLineDecoder } from '@antumi/protocol/node'
 import type { ChatDriver } from '../../chat-driver'
 import { until } from '../../fake-connection'
+import { AcpDriver } from './acp-driver'
 import { acp } from './user-agent-adapter'
+import { userAgentDialect } from './user-agent-dialect'
 
 const FAKE = fileURLToPath(new URL('../../fixtures/fake-acp-agent.mjs', import.meta.url))
 const launch = { providerSessionId: null, resume: false, handoffPath: null, extraProjects: [] }
@@ -41,6 +43,30 @@ describe('an agent the user added', () => {
     return { driver, items, say: (text: string) => write([driver.send(text).wire], text), write, shows: (text: string) => until(() => items().includes(text) ? true : undefined, 10_000), ready: () => until(() => driver.ready() || undefined, 10_000), idle: () => until(() => driver.activity() === 'idle' || undefined, 10_000) }
   }
   const received = () => readFileSync(path.join(dir, 'log'), 'utf8').trim().split('\n').map((line): { dir?: string; frame?: { method?: string } } => JSON.parse(line)).flatMap((entry) => entry.dir === 'in' ? entry.frame?.method ?? 'answer' : [])
+
+  it('leaves refusing for good to the user where the agent offers no other way to refuse', () => {
+    const driver = new AcpDriver(userAgentDialect('Mine'), 'stage', { cwd: dir, extraDirs: [], resume: null })
+    const receive = (frame: object) => driver.apply({ dir: 'in', at: 1, frame: { jsonrpc: '2.0', ...frame } })
+    const send = (frames: readonly unknown[]) => frames.forEach((frame) => driver.apply({ dir: 'out', at: 1, frame }))
+    send(driver.due())
+    receive({ id: 'acp-init', result: { protocolVersion: 1, agentCapabilities: {} } })
+    send(driver.due())
+    receive({ id: 'acp-session', result: { sessionId: 's' } })
+    send([driver.send('go').wire])
+    const yes = { optionId: 'yes', name: 'Allow', kind: 'allow_once' }
+    const ask = (id: number, options: object[]) => {
+      receive({ id, method: 'session/request_permission', params: { sessionId: 's', toolCall: { toolCallId: `call-${id}`, title: 'Run', kind: 'execute' }, options } })
+      const item = driver.items.list().findLast((each) => each.kind === 'approval')
+      if (item?.kind !== 'approval') throw new Error('no approval')
+      return item.requestId
+    }
+    const outcome = (answer: object) => [expect.objectContaining({ result: { outcome: answer } })]
+    const never = ask(7, [yes, { optionId: 'never', name: 'Always reject', kind: 'reject_always' }])
+    expect(() => driver.respond(never, { decision: 'deny' })).toThrow(expect.objectContaining({ reason: 'chat-option-invalid' }))
+    expect(driver.respond(never, { decision: 'deny', choice: 'never' })).toEqual(outcome({ outcome: 'selected', optionId: 'never' }))
+    expect(driver.respond(ask(8, [yes, { optionId: 'no', name: 'Reject', kind: 'reject_once' }]), { decision: 'deny' })).toEqual(outcome({ outcome: 'selected', optionId: 'no' }))
+    expect(driver.respond(ask(9, [yes]), { decision: 'deny' })).toEqual(outcome({ outcome: 'cancelled' }))
+  })
 
   it('needs to be told which one', () => {
     expect(() => acp.command(launch)).toThrow(expect.objectContaining({ reason: 'acp-agent-unknown' }))
