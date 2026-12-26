@@ -107,10 +107,11 @@ Entries from top to bottom:
 | Agents | Three tabs: My agents, Teams, Group chat configs |
 | Tasks | The board; the + beside it creates a task |
 | Chats | The list of every chat: search, group and sort, new; pinned group chats and agents' home conversations are on top |
+| Plugin market | At the bottom of the sidebar. Browse by category or filter by installed plugins. Click the entry again to return. |
 
 ### The status bar at the bottom
 
-- Left: Settings (gear), Help (question mark; its menu has **User guide**, **Feature tour**, **Check your setup**, **Ask AI about Antumi**), Usage statistics (bar chart, opens **Overview → Statistics** directly), Plugin market (shop front, opens over the current page), and “N updates available”.
+- Left: Settings (gear), Help (question mark; its menu has **User guide**, **Feature tour**, **Check your setup**, **Ask AI about Antumi**), Usage statistics (bar chart, opens **Overview → Statistics** directly), and “N updates available”.
 - Middle: the current account's quota, for example the 5-hour and weekly windows, so you see how long it can still run; accounts can be switched here.
 - Right: entries for the Files, Git, Browser, Terminal and Ports panels (Files, Terminal and Browser can each be dragged into their own window); the coffee cup is **Keep computer awake**; “N schedules” opens the list to view, reschedule or cancel.
 
@@ -417,7 +418,7 @@ Available modes depend on the version, backend and model. Check **Settings → E
 
 **Optional,** to import tasks from GitHub, Jira, Linear or ZenTao.
 
-1. In [**Settings → Plugins**](antumi:settings/plugins), click **Install plugin** and install the source from the plugin market. The market marks whether each plugin has been scanned, and lists what it will access before you install.
+1. Open **Plugin market** at the bottom of the sidebar, choose **Task sync** and install the plugin for your platform. Review its scan status and requested access before confirming.
 2. Open **Settings → Task sources**, expand the source, fill in the site and filters, click **Sign in** with your token, and turn on **Sync to inbox**.
 3. In **Inbox** in the sidebar, click **Sync now**, then **Import task** on an issue. The inbox can be filtered by type.
 
