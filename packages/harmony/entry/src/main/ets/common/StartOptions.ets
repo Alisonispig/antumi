@@ -1,5 +1,5 @@
 import { Session } from '../session/session';
-import { ModeNote, StartModeChoice, StartModel, defaultModel, modeNote, resolveStartMode, startModes } from '../model/start';
+import { AgentChoice, ModeNote, StartModeChoice, StartModel, choiceKey, defaultModel, modeNote, resolveStartMode, startModes } from '../model/start';
 import { ModelProvider, agentTakesProviders, effortDetail, effortName } from '../model/usage';
 import { providerChoiceShown, servingProviders } from '../model/conversation-options';
 import { agentName } from '../model/conversation';
@@ -9,7 +9,7 @@ import { AccountChoices, accountChoices, activeAccount } from '../model/accounts
 import { ServiceTierChoice, keptStartTier, serviceTierChoices, serviceTierName } from '../model/service-tier';
 import { PALETTE_KEY, Radius, Space, Type, currentColors } from './Theme';
 import { PaletteColors } from '../model/palettes';
-import { agentMark, markTint, hasAgentMark } from './Ui';
+import { AgentMark } from './Ui';
 import { ChoiceList, SheetChoice, sheetOptions } from './Sheet';
 import { ListGroup, ListRow } from './ListGroup';
 import { LOCKED_KEY } from '../platform/AppLock';
@@ -19,6 +19,14 @@ import { LOCKED_KEY } from '../platform/AppLock';
 @Observed
 export class StartPick {
   agent: string | null = null;
+  // Where one of the user's own agents is picked (model/start.ts's AgentChoice): which, its name and
+  // icon, the modes it starts in, and whether it takes only what the user writes.
+  acpAgent: string = '';
+  ownName: string = '';
+  icon: string = '';
+  ownModes: string[] | null = null;
+  messageOnly: boolean = false;
+  updatedAt: number = 0;
   provider: string | null = null;
   // The account picked here, null for the active one (a new conversation only).
   account: string | null = null;
@@ -44,7 +52,27 @@ export class StartPick {
     return models.find((each: StartModel) => each.id === this.model) ?? defaultModel(models);
   }
 
+  take(choice: AgentChoice): void {
+    this.agent = choice.agent;
+    this.acpAgent = choice.acpAgent;
+    this.ownName = choice.acpAgent.length > 0 ? choice.name : '';
+    this.icon = choice.icon;
+    this.ownModes = choice.modes;
+    this.messageOnly = choice.messageOnly;
+    this.updatedAt = choice.updatedAt;
+  }
+
+  key(): string {
+    return this.agent === null ? '' : choiceKey(this.agent, this.acpAgent);
+  }
+
+  shownName(): string {
+    if (this.agent === null) return '';
+    return this.acpAgent.length > 0 ? this.ownName : agentName(this.agent);
+  }
+
   modes(): string[] {
+    if (this.ownModes !== null) return this.ownModes;
     return this.agent === null ? [] : startModes(this.agent, this.shownModel(), this.nativeDshPresets)
       .filter((mode: string) => this.nativeModes || (mode !== 'dontAsk' && mode !== 'fullAccess'));
   }
@@ -59,7 +87,7 @@ export class StartPick {
   }
 
   note(): ModeNote {
-    return this.agent === null ? { text: '', tone: 'muted' } : modeNote(this.agent, this.modeChoice());
+    return this.agent === null ? { text: '', tone: 'muted' } : modeNote(this.agent, this.modeChoice(), this.shownName());
   }
 
   efforts(): string[] {
@@ -105,7 +133,7 @@ export async function loadModels(session: Session, pick: StartPick): Promise<voi
   const asked = catalogAccount(session, pick);
   pick.loading = true;
   pick.modelsAccount = asked;
-  const models = await session.agentModels(agent, provider, account);
+  const models = await session.agentModels(agent, provider, account, pick.acpAgent);
   if (pick.agent !== agent || pick.provider !== provider || pick.modelsAccount !== asked) return;
   pick.models = models ?? [];
   pick.loading = false;
@@ -287,37 +315,39 @@ export struct StartOptionSheet {
 @Component
 export struct AgentChips {
   @StorageProp(PALETTE_KEY) colors: PaletteColors = currentColors();
-  @Prop agents: string[] = [];
+  @Prop choices: AgentChoice[] = [];
   @Prop picked: string = '';
-  onPick: (agent: string) => void = () => {};
+  // Whether one taking only what the user writes stands dimmed, as in a hand-off, which it cannot take.
+  @Prop blocksMessageOnly: boolean = false;
+  onPick: (choice: AgentChoice) => void = () => {};
+
+  private blocked(choice: AgentChoice): boolean {
+    return this.blocksMessageOnly && choice.messageOnly;
+  }
 
   build() {
     Scroll() {
       Row({ space: Space.sm }) {
-        ForEach(this.agents, (agent: string) => {
+        ForEach(this.choices, (choice: AgentChoice) => {
           Row({ space: Space.sm }) {
-            if (hasAgentMark(agent)) {
-              Image(agentMark(agent))
-                .width(16)
-                .height(16)
-                .objectFit(ImageFit.Contain)
-                .fillColor(markTint(agent, agent === this.picked ? this.colors.accent : this.colors.text))
-                .draggable(false)
-            }
-            Text(agentName(agent))
+            AgentMark({ agent: choice.agent, icon: choice.icon, side: 16, letterSize: 12,
+              ink: choice.key === this.picked ? this.colors.accent : this.colors.text })
+            Text(choice.name)
               .fontSize(Type.rowSub.size + 1)
               .fontWeight(600)
-              .fontColor(agent === this.picked ? this.colors.accent : this.colors.text)
+              .fontColor(choice.key === this.picked ? this.colors.accent : this.colors.text)
           }
           .padding({ left: 14, right: 14, top: 9, bottom: 9 })
           .borderRadius(Radius.pill)
-          .backgroundColor(agent === this.picked ? this.colors.accentSoft : this.colors.surface)
-          .border({ width: 1, color: agent === this.picked ? this.colors.accent : this.colors.border })
+          .backgroundColor(choice.key === this.picked ? this.colors.accentSoft : this.colors.surface)
+          .border({ width: 1, color: choice.key === this.picked ? this.colors.accent : this.colors.border })
+          .opacity(this.blocked(choice) ? 0.45 : 1)
+          .enabled(!this.blocked(choice))
           .accessibilityGroup(true)
-          .accessibilityText(agentName(agent))
-          .accessibilityDescription(agent === this.picked ? say('current') : '')
-          .onClick(() => this.onPick(agent))
-        }, (agent: string) => `${agent}:${agent === this.picked}`)
+          .accessibilityText(choice.name)
+          .accessibilityDescription(choice.key === this.picked ? say('current') : '')
+          .onClick(() => this.onPick(choice))
+        }, (choice: AgentChoice) => `${choice.key}:${choice.updatedAt}:${choice.key === this.picked}`)
       }
       .padding({ left: Space.inset, right: Space.inset })
     }

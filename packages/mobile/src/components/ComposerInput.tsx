@@ -11,7 +11,7 @@ export { expandSaved }
 
 // Both phone keyboards insert the same plain text, including native @paths and team links.
 const NO_COMMANDS: ChatCommand[] = []
-const NO_SAVED: SavedCommand[] = []
+export const NO_SAVED: SavedCommand[] = []
 
 export function useSavedCommands(projects: string[]) {
   const welcome = useSession((s) => s.welcome)
@@ -30,6 +30,8 @@ export function useSavedCommands(projects: string[]) {
 type Props = TextInputProps & {
   id?: string
   agent: AgentKind | null
+  // Which of the user's own agents, for a chat not yet made.
+  acpAgent?: string
   projects: string[]
   provider?: string | null
   mode?: ChatPermissionMode
@@ -39,7 +41,7 @@ type Props = TextInputProps & {
   onChangeText: (text: string) => void
 }
 
-export function ComposerInput({ id, agent, projects, provider, mode, commands = NO_COMMANDS, saved, value, onChangeText, ...props }: Props) {
+export function ComposerInput({ id, agent, acpAgent, projects, provider, mode, commands = NO_COMMANDS, saved, value, onChangeText, ...props }: Props) {
   const theme = useTheme()
   const input = useRef<React.ComponentRef<typeof TextInput>>(null)
   const welcome = useSession((s) => s.welcome)
@@ -50,7 +52,7 @@ export function ComposerInput({ id, agent, projects, provider, mode, commands = 
   const enabled = welcome?.access === 'operate' && welcome.features.includes(id ? 'mobile-mentions' : 'mobile-draft-completions')
   // A streamed state update may replace command and project arrays while the user is typing.
   // Only a change to the actual lookup should restart the request.
-  const key = JSON.stringify([id, agent, projects, provider, mode, kind, query])
+  const key = JSON.stringify([id, agent, acpAgent, projects, provider, mode, kind, query])
   const [result, setResult] = useState<{ key: string; welcome: typeof welcome; rows: RpcResult<'mobile.draftCompletions'> } | null>(null)
   useEffect(() => {
     if (!enabled || !agent || query === undefined || query.length > 200 || (kind !== 'mention' && kind !== 'command')) return
@@ -60,7 +62,7 @@ export function ComposerInput({ id, agent, projects, provider, mode, commands = 
       if (!id) {
         if (!mode || !projects.length) return null
         return composerLookup('mobile.draftCompletions', {
-          kind, query, agent, projectPaths: projects, permissionMode: mode, ...(provider ? { modelProvider: provider } : {})
+          kind, query, agent, ...(acpAgent ? { acpAgent } : {}), projectPaths: projects, permissionMode: mode, ...(provider ? { modelProvider: provider } : {})
         })
       }
       const [agents, squads, files] = await Promise.all([

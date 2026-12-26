@@ -9,6 +9,8 @@ export function requestFailure(error: unknown): string {
       case 'mobile-folder-not-shared': return t('folderNotShared')
       case 'mobile-folder-unavailable': return t('folderUnavailable')
       case 'conversation-not-found': return t('noticeConversationGone')
+      case 'acp-agent-removed':
+      case 'acp-agent-unknown': return t('acpGone')
       case 'visualization-outside-workspace': return t('previewOutside')
       case 'visualization-too-large': return t('previewTooLarge')
       case 'visualization-unreadable':

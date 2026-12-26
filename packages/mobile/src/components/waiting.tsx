@@ -64,6 +64,7 @@ function NeedsYouCard({ conversation, onOpen }: { conversation: Conversation; on
   const question = openRequestOf(conversation)?.kind === 'question'
   const command = requestIsCommand(conversation)
   const face = useSavedFace(conversation.profile?.id)
+  const instances = useSession((s) => s.acpAgents)
   return (
     <View style={[styles.card, { backgroundColor: theme.surface }]}>
       <View style={styles.kicker}>
@@ -73,8 +74,8 @@ function NeedsYouCard({ conversation, onOpen }: { conversation: Conversation; on
       <View style={styles.titles}>
         <Text style={[type.rowTitle, styles.strong, { color: theme.text }]} numberOfLines={1}>{group?.title ?? (conversation.title || t('untitled'))}</Text>
         <View style={styles.meta}>
-          <AgentTile agent={conversation.agent} face={face} />
-          <Text style={[type.meta, styles.flex, { color: theme.text3 }]} numberOfLines={1}>{group ? `${group.member} · ${waitingContext(conversation, undefined)}` : caller ? waitingContext(conversation, caller) : where(conversation)}</Text>
+          <AgentTile agent={conversation.agent} acpAgent={conversation.acpAgent?.id} face={face} />
+          <Text style={[type.meta, styles.flex, { color: theme.text3 }]} numberOfLines={1}>{group ? `${group.member} · ${waitingContext(conversation, undefined, instances)}` : caller ? waitingContext(conversation, caller, instances) : where(conversation, instances)}</Text>
         </View>
       </View>
       {command ? (

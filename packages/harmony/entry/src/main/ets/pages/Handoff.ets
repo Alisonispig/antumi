@@ -1,6 +1,8 @@
 import { common } from '@kit.AbilityKit';
 import { Session } from '../session/session';
 import { Conversation, agentName } from '../model/conversation';
+import { isUserDefined } from '../model/acp-agents';
+import { AgentChoice, agentChoices, choiceKey } from '../model/start';
 import { say } from '../model/words';
 import { sessionFor } from '../common/SessionPage';
 import { AgentChips, StartOptionsGroup, StartPick, loadModels } from '../common/StartOptions';
@@ -21,7 +23,7 @@ struct HandoffPage {
   @StorageProp(PALETTE_KEY) colors: PaletteColors = currentColors();
   conversationId: string = '';
   @State note: string = '';
-  @State agents: string[] | null = null;
+  @State choices: AgentChoice[] | null = null;
   @State agentsFailed: boolean = false;
   @State pick: StartPick = new StartPick();
   @State busy: boolean = false;
@@ -40,25 +42,38 @@ struct HandoffPage {
   private async loadAgents(): Promise<void> {
     if (this.session === null) return;
     this.agentsFailed = false;
-    this.agents = null;
+    this.choices = null;
     const ready = await this.session.readyAgents();
     const current = this.conversation();
-    const others = ready === null ? null : ready.filter((agent: string) => current === null || agent !== current.agent);
+    const from = current === null ? '' : choiceKey(current.agent, current.acpAgent === null ? '' : current.acpAgent.id);
+    const others = ready === null ? null : agentChoices(ready, this.session.acpAgents, this.session.disabledAgents ?? [])
+      .filter((choice: AgentChoice) => choice.key !== from);
     this.agentsFailed = others === null;
-    this.agents = others ?? [];
-    if (others !== null && others.length > 0) this.pickAgent(others[0]);
+    this.choices = others ?? [];
+    const first = (others ?? []).find((choice: AgentChoice) => !choice.messageOnly);
+    if (first !== undefined) this.pickChoice(first);
   }
 
-  private pickAgent(agent: string): void {
+  private pickChoice(choice: AgentChoice): void {
     const pick = new StartPick();
-    pick.agent = agent;
+    pick.take(choice);
     pick.nativeModes = (this.session?.welcome?.features.indexOf('codebuddy-native-permission-modes') ?? -1) >= 0;
     pick.nativeDshPresets = (this.session?.welcome?.features.indexOf('dsh-native-permission-presets') ?? -1) >= 0;
     const current = this.conversation();
-    pick.provider = current === null ? null : current.modelProvider;
+    // An agent the user added runs on no model provider.
+    pick.provider = current === null || isUserDefined(choice.agent) ? null : current.modelProvider;
     pick.from = current === null ? null : current.permissionMode;
     this.pick = pick;
     if (this.session !== null) loadModels(this.session, pick);
+  }
+
+  // Those a chat cannot be handed to, as they take only what the user writes; '' for none.
+  private blocked(): string {
+    return (this.choices ?? []).filter((choice: AgentChoice) => choice.messageOnly).map((choice: AgentChoice) => choice.name).join('、');
+  }
+
+  private currentName(current: Conversation): string {
+    return agentName(current.agent, current.acpAgent, this.session === null ? null : this.session.acpAgents);
   }
 
   private ready(): boolean {
@@ -73,7 +88,7 @@ struct HandoffPage {
     confirmTap();
     this.busy = true;
     const done = await session.handOff(this.conversationId, {
-      agent: agent, note: this.note.trim(), stopRunning: stopRunning, permissionMode: this.pick.shownMode(),
+      agent: agent, acpAgent: this.pick.acpAgent, note: this.note.trim(), stopRunning: stopRunning, permissionMode: this.pick.shownMode(),
       modelProvider: this.pick.provider, model: this.pick.pickedModel(), effort: this.pick.pickedEffort()
     });
     this.busy = false;
@@ -92,7 +107,7 @@ struct HandoffPage {
     }
     this.getUIContext().showAlertDialog({
       title: $r('app.string.handoff'),
-      message: say('stop_and_hand_off_confirm', agentName(current.agent), agentName(agent)),
+      message: say('stop_and_hand_off_confirm', this.currentName(current), this.pick.shownName()),
       primaryButton: { value: $r('app.string.back'), action: () => {} },
       secondaryButton: {
         value: $r('app.string.stop_and_hand_off'),
@@ -151,7 +166,7 @@ struct HandoffPage {
             .borderRadius(Radius.xl)
             .backgroundColor(this.colors.surface)
             .border({ width: 0.5, color: this.colors.border })
-            Text(say('handoff_hint', agentName(this.conversation()!.agent)))
+            Text(say('handoff_hint', this.currentName(this.conversation()!)))
               .fontSize(Type.rowSub.size)
               .lineHeight(Type.rowSub.line)
               .fontColor(this.colors.textMuted)
@@ -168,12 +183,18 @@ struct HandoffPage {
                 ActionButton({ label: say('retry'), onTap: () => {
                   this.loadAgents();
                 } })
-              } else if (this.agents !== null && this.agents.length === 0) {
+              } else if (this.choices !== null && this.choices.length === 0) {
                 Text($r('app.string.no_other_agents'))
                   .fontSize(Type.rowSub.size)
                   .fontColor(this.colors.textMuted)
               }
-              AgentChips({ agents: this.agents ?? [], picked: this.pick.agent ?? '', onPick: (agent: string) => this.pickAgent(agent) })
+              AgentChips({ choices: this.choices ?? [], picked: this.pick.key(), blocksMessageOnly: true, onPick: (choice: AgentChoice) => this.pickChoice(choice) })
+              if (this.blocked().length > 0) {
+                Text(say('acp_no_handoff', this.blocked()))
+                  .fontSize(Type.rowSub.size)
+                  .lineHeight(Type.rowSub.line)
+                  .fontColor(this.colors.textMuted)
+              }
             }
             .alignItems(HorizontalAlign.Start)
             .width('100%')

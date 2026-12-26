@@ -1,8 +1,11 @@
-import { agentDescriptor, agentModeText, type AgentKind, type ChatPermissionMode, type Conversation } from '@antumi/protocol'
+import { agentDescriptor, agentModeText, type AcpAgent, type AgentKind, type ChatPermissionMode, type Conversation } from '@antumi/protocol'
+import { acpAgentOf } from './acp-agents'
 import { locale, strings, t } from './i18n'
 
-export function agentName(agent: AgentKind): string {
-  return agentDescriptor(agent, locale === 'zh' ? 'zh-CN' : 'en').label
+// ref: which of the user's own agents it is. Its name as the list has it now, else as the
+// conversation carried it, else the kind's.
+export function agentName(agent: AgentKind, ref?: Conversation['acpAgent'], instances: readonly AcpAgent[] | null = null): string {
+  return acpAgentOf(instances, ref?.id)?.name ?? ref?.name ?? agentDescriptor(agent, locale === 'zh' ? 'zh-CN' : 'en').label
 }
 
 export function modeName(agent: AgentKind, mode: string): string {
@@ -48,7 +51,7 @@ export function folderName(path: string): string {
   return path.split(/[\\/]/).filter(Boolean).at(-1) ?? path
 }
 
-export function where(conversation: Conversation): string {
+export function where(conversation: Conversation, instances: readonly AcpAgent[] | null = null): string {
   const project = conversation.projectPaths[0]
-  return [agentName(conversation.agent), project ? folderName(project) : null].filter(Boolean).join(' · ')
+  return [agentName(conversation.agent, conversation.acpAgent, instances), project ? folderName(project) : null].filter(Boolean).join(' · ')
 }

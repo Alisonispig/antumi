@@ -333,7 +333,8 @@ export struct OptionsSheet {
             Column({ space: 6 }) {
               this.GroupTitle(say('agent'))
               Column() {
-                this.OptionRow(agentName(this.agent()), say('hand_off_action'), false, true, false, true, () => this.onHandOff())
+                this.OptionRow(agentName(this.agent(), this.conversation()?.acpAgent ?? null, this.live().acpAgents), say('hand_off_action'), false, true, false,
+                  true, () => this.onHandOff())
               }
               .width('100%')
               .borderRadius(Radius.group)

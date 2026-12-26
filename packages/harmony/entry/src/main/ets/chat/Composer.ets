@@ -7,7 +7,8 @@ import { sessionFor } from '../common/SessionPage';
 import { ChatImage, ChatModel, StageState, latestState } from '../model/chat';
 import { modeName } from '../model/chat-text';
 import { composerAction, composerShape, optionsEntry } from '../model/composer-state';
-import { Conversation } from '../model/conversation';
+import { Conversation, agentName } from '../model/conversation';
+import { acpMessageOnly } from '../model/acp-agents';
 import { SavedCommand, Suggestion, Trigger, agentPicks, commandPicks, expandSaved, filePicks, placeSuggestion, rankPicks, savedCommands, squadPicks,
   triggerAt } from '../model/mentions';
 import { PaletteColors } from '../model/palettes';
@@ -96,6 +97,16 @@ export struct Composer {
     return this.live().conversations.get(this.conversationId) ?? null;
   }
 
+  // Its agent takes only what the user writes: no file paths, no saved command's prompt.
+  private verbatim(): boolean {
+    const conversation = this.conversation();
+    return conversation !== null && acpMessageOnly(conversation.acpAgent, this.live().acpAgents);
+  }
+
+  private takesFiles(): boolean {
+    return this.live().filesSupported() && !this.verbatim();
+  }
+
   private stage(): StageState | null {
     return latestState(this.live().chatItems(this.conversationId));
   }
@@ -152,8 +163,8 @@ export struct Composer {
     if (!this.canSend() || (steer && !this.canInsert)) return;
     confirmTap();
     // The user's own command goes as its prompt; the agent's own goes as typed.
-    const expanded = this.saved !== null ? expandSaved(this.draft, this.saved) : null;
-    this.live().submit(this.conversationId, expanded ?? this.draft, this.draftImages, steer && this.canInsert, this.draftFiles);
+    const expanded = this.saved !== null && !this.verbatim() ? expandSaved(this.draft, this.saved) : null;
+    if (!this.live().submit(this.conversationId, expanded ?? this.draft, this.draftImages, steer && this.canInsert, this.draftFiles)) return;
     this.suggestions = [];
     this.suggestionsFor = '';
     this.draft = '';
@@ -192,7 +203,7 @@ export struct Composer {
     if (trigger.kind === 'command') {
       if (this.saved === null) this.saved = savedCommands(await session.savedCommands(), conversation.projectPaths);
       const stage = this.stage();
-      return commandPicks(trigger, stage !== null ? stage.commands : [], this.saved);
+      return commandPicks(trigger, stage !== null ? stage.commands : [], this.verbatim() ? [] : this.saved);
     }
     if (this.targets === null) this.targets = await session.callTargets(this.conversationId);
     const called = rankPicks(agentPicks(this.targets.agents).concat(squadPicks(this.targets.squads)), trigger.query);
@@ -228,7 +239,7 @@ export struct Composer {
 
   // A choice of pictures or files where the computer takes files; otherwise straight to the pictures.
   private add(): void {
-    if (this.live().filesSupported()) {
+    if (this.takesFiles()) {
       tap();
       this.addOpen = true;
     } else {
@@ -289,7 +300,7 @@ export struct Composer {
 
   @Builder
   Plus() {
-    RoundButton({ icon: $r('sys.symbol.plus'), label: this.live().filesSupported() ? say('add_attachment') : say('add_image'), onTap: () => this.add() })
+    RoundButton({ icon: $r('sys.symbol.plus'), label: this.takesFiles() ? say('add_attachment') : say('add_image'), onTap: () => this.add() })
   }
 
   @Builder
@@ -415,6 +426,13 @@ export struct Composer {
         }
         if (this.shape() === 'box' && this.draftFiles.length > 0) {
           this.Files()
+        }
+        if (this.shape() === 'box' && this.verbatim()) {
+          Text(say('acp_message_only', agentName(this.conversation()!.agent, this.conversation()!.acpAgent, this.live().acpAgents)))
+            .fontSize(Type.meta.size)
+            .lineHeight(Type.meta.line)
+            .fontColor(this.colors.textMuted)
+            .width('100%')
         }
         Row({ space: Space.sm }) {
           if (this.shape() === 'pill') {

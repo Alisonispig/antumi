@@ -14,7 +14,7 @@ import { questionLine, readableNotice, routineNoteText, runLabel, turnMetricValu
 import { parseDiffLines } from '../diff-lines'
 import { dockFolded } from '../dock-fold'
 import { strings, t } from '../i18n'
-import { agentName, isCommandRequest, modeName, relativePath } from '../labels'
+import { isCommandRequest, modeName, relativePath } from '../labels'
 import { canOperate, computerOf, discardImageUri, imageUri, openRoutineConversation, respond, retryTurn, useSession, viewsOnly } from '../session'
 import { runError } from '../routines'
 import { runSummary, toolDetail, toolLabel } from '../tool-labels'
@@ -112,13 +112,13 @@ export function ChatFileCard({ file, width = 220 }: { file: UploadedFile; width?
 
 // What the user said, as they said it: a handoff's own note, the quotes it opens with as cards,
 // and the rest in the bubble. Results core brings back from delegations read as their own card.
-export const UserMessage = memo(function UserMessage({ item, agent }: { item: Extract<ChatItem, { kind: 'user' }>; agent: AgentKind }) {
+export const UserMessage = memo(function UserMessage({ item, name }: { item: Extract<ChatItem, { kind: 'user' }>; name: string }) {
   const theme = useTheme()
   if (agentResultCallIds(item).length > 0) return <DelegationResults item={item} />
   const files = uploadedFiles(item.references)
   const written = textWithoutUploadedFiles(item.text, item.references)
   const handoff = parseHandoffMessage(written)
-  const said = handoff ? handoff.note || t('handoffNoNote', { agent: agentName(agent) }) : withoutMessageNotes(written)
+  const said = handoff ? handoff.note || t('handoffNoNote', { agent: name }) : withoutMessageNotes(written)
   const { quotes, body } = parseQuotes(said)
   const label = handoff ? t('handoff') : runLabel(written) ?? (item.steer ? t('steer') : null)
   return (

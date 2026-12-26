@@ -25,7 +25,8 @@ import { say } from '../model/words';
 import { PALETTE_KEY, Radius, Space, Type, currentColors } from '../common/Theme';
 import { PaletteColors } from '../model/palettes';
 import { TranslationState, needsTranslation } from '../model/translation';
-import { AgentAvatar, TypeSize } from '../common/Ui';
+import { ActionButton, AgentAvatar, TypeSize } from '../common/Ui';
+import { acpIcon, acpRemoved } from '../model/acp-agents';
 import { MOTION_KEY } from '../common/Motion';
 import { barGlass } from '../common/Glass';
 import { withAlpha } from '../model/backdrops';
@@ -302,6 +303,22 @@ struct ChatPage {
     return this.live().conversations.get(this.conversationId) ?? null;
   }
 
+  // The conversation's agent by name; one the user added goes by its own.
+  private shownAgentName(): string {
+    const conversation = this.conversation();
+    return conversation === null ? '' : agentName(conversation.agent, conversation.acpAgent, this.live().acpAgents);
+  }
+
+  // Its agent was removed on the computer: it is read, and goes on only with another.
+  private removed(): boolean {
+    const conversation = this.conversation();
+    return conversation !== null && acpRemoved(conversation.acpAgent, this.live().acpAgents);
+  }
+
+  private handOff(): void {
+    if (this.pathStack !== null) this.pathStack.pushPathByName('handoff', this.conversationId);
+  }
+
   private items(): ChatItem[] {
     return this.live().chatItems(this.conversationId);
   }
@@ -442,7 +459,7 @@ struct ChatPage {
   TitleBar() {
     ChatTitle({
       title: this.conversation() !== null && this.conversation()!.title.length > 0 ? this.conversation()!.title : say('untitled'),
-      place: this.conversation() !== null ? where(this.conversation()!) : '',
+      place: this.conversation() !== null ? where(this.conversation()!, this.live().acpAgents) : '',
       context: this.context() !== null ? this.context()!.text : '',
       tone: this.context() !== null ? this.context()!.tone : 'quiet'
     })
@@ -514,7 +531,7 @@ struct ChatPage {
     const note = handoffNote(written);
     if (note === null) return withoutMessageNotes(written);
     const conversation = this.conversation();
-    return note.length > 0 ? note : say('handoff_no_note', conversation !== null ? agentName(conversation.agent) : '');
+    return note.length > 0 ? note : say('handoff_no_note', this.shownAgentName());
   }
 
   private delivery(item: ChatItem): Delivery | null {
@@ -916,8 +933,9 @@ struct ChatPage {
   Row(row: ChatRow) {
     if (row.kind === 'turn') {
       Row({ space: Space.sm }) {
-        AgentAvatar({ agent: this.conversation() !== null ? this.conversation()!.agent : '', side: 22 })
-        Text(this.conversation() !== null ? agentName(this.conversation()!.agent) : '')
+        AgentAvatar({ agent: this.conversation() !== null ? this.conversation()!.agent : '',
+          icon: this.conversation() !== null ? acpIcon(this.conversation()!.acpAgent, this.live().acpAgents) : '', side: 22 })
+        Text(this.shownAgentName())
           .fontSize(TypeSize.caption)
           .fontWeight(FontWeight.Medium)
           .fontColor(this.colors.textMuted)
@@ -1119,6 +1137,36 @@ struct ChatPage {
     })
   }
 
+  // In the composer's place: why nothing can be written, a stop while a turn still runs, and the way on.
+  @Builder
+  RemovedAgent() {
+    Column({ space: Space.sm }) {
+      Text(say('acp_removed_chat', this.shownAgentName()))
+        .fontSize(Type.rowSub.size)
+        .lineHeight(Type.rowSub.line)
+        .fontColor(this.colors.textMuted)
+        .width('100%')
+      Row({ space: Space.sm }) {
+        if (this.turnRunning()) {
+          ActionButton({ label: say('stop'), onTap: () => {
+            confirmTap();
+            this.live().interrupt(this.conversationId);
+          } })
+        }
+        if (this.live().canHandOff()) {
+          ActionButton({ label: say('handoff'), onTap: () => this.handOff() })
+        }
+      }
+      .width('100%')
+      .justifyContent(FlexAlign.End)
+    }
+    .width('100%')
+    .padding(Space.md)
+    .borderRadius(Radius.group)
+    .backgroundColor(this.colors.surface)
+    .flexShrink(0)
+  }
+
   // What sits under the messages: the request waiting on the user, the chips, the queue and the
   // input. It floats over the list's bottom, the messages scrolling under it.
   @Builder
@@ -1188,6 +1236,8 @@ struct ChatPage {
             if (caller !== null) this.openCaller(caller);
           })
           .flexShrink(0)
+      } else if (this.operate() && this.removed()) {
+        this.RemovedAgent()
       } else if (this.operate()) {
         Column() {
           if (this.stage() !== null && this.stage()!.queue.length > 0) {
@@ -1199,9 +1249,7 @@ struct ChatPage {
             onSent: () => {
               this.scroller.scrollEdge(Edge.Bottom);
             },
-            onHandOff: () => {
-              if (this.pathStack !== null) this.pathStack.pushPathByName('handoff', this.conversationId);
-            }
+            onHandOff: () => this.handOff()
           })
         }
         .width('100%')

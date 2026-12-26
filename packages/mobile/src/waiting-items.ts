@@ -1,4 +1,4 @@
-import { conversationAsking, conversationWaiting, openRequestOf, type Conversation, type ConversationRequest, type Discussion, type Task } from '@antumi/protocol'
+import { conversationAsking, conversationWaiting, openRequestOf, type Conversation, type ConversationRequest, type Discussion, type Task, type AcpAgent } from '@antumi/protocol'
 import { t } from './i18n'
 import { folderName, isCommandRequest, relativePath, where } from './labels'
 import { isListedMobileConversation } from './listed-conversations'
@@ -69,10 +69,10 @@ export function requestIsCommand(conversation: Conversation): boolean {
 }
 
 // Where a waiting conversation comes from: the conversation that delegated it, else its project.
-export function waitingContext(conversation: Conversation, caller: Conversation | undefined): string {
-  if (caller) return t('delegatedBy', { name: caller.title || where(caller) })
+export function waitingContext(conversation: Conversation, caller: Conversation | undefined, instances: readonly AcpAgent[] | null = null): string {
+  if (caller) return t('delegatedBy', { name: caller.title || where(caller, instances) })
   const project = conversation.projectPaths[0]
-  const place = project ? folderName(project) : where(conversation)
+  const place = project ? folderName(project) : where(conversation, instances)
   // A team's or a group chat's member is listed only while it waits: said, so it does not read as
   // a conversation of the user's own.
   const member = conversation.squadRunId ? t('teamMember') : conversation.discussionId ? t('groupMember') : null

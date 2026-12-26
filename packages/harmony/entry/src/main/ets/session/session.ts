@@ -13,7 +13,9 @@ import { computerId, parseWebScanRequest } from '../link/web-scan'
 import type { WebScan, WebScanRequest } from '../link/web-scan'
 import { appendChatText, chatItemKey, mergeChatItems, parseCachedChatItem, parseChatItems, prependChatItems, replaceChatStage } from '../model/chat'
 import type { ChatImage, ChatItem } from '../model/chat'
-import { parseCachedConversation, parseConversation } from '../model/conversation'
+import { acpMessageOnly, acpRemoved, parseAcpAgent, parseAcpAgents, upsertAcpAgent } from '../model/acp-agents'
+import type { AcpAgent } from '../model/acp-agents'
+import { agentName, parseCachedConversation, parseConversation } from '../model/conversation'
 import { parseAccounts } from '../model/accounts'
 import { USAGE_WINDOW_KINDS, parseProvider, parseUsage } from '../model/usage'
 import { isGit, parseCatalog, readyAgents } from '../model/start'
@@ -135,6 +137,7 @@ export function failureText(error: Error, resumingTask: boolean = false): string
   if (error instanceof RpcError && error.reason === 'chat-request-gone') return say('request_gone')
   if (error instanceof RpcError && error.reason === 'mobile-not-allowed') return say('view_only')
   if (error instanceof RpcError && error.reason === 'web-scan-unknown') return say('web_sign_in_unknown')
+  if (error instanceof RpcError && (error.reason === 'acp-agent-removed' || error.reason === 'acp-agent-unknown')) return say('acp_gone')
   if (error instanceof RpcError) {
     switch (error.reason) {
       case 'discussion-not-found': return say('discussion_gone')
@@ -183,6 +186,10 @@ export class Session {
   // Each agent's accounts (mobile-accounts); null until read, or where the computer cannot say.
   accounts: AgentAccounts | null = null
   private accountsRevision: number = 0
+  // The agents the user added on the computer (acp-agents); null until read, or where the computer
+  // has none.
+  acpAgents: AcpAgent[] | null = null
+  private acpAgentsRevision: number = 0
   // The computer's saved agents (agent-mobile) and routines (mobile-routines): null until it says,
   // or where it cannot.
   agents: AgentProfile[] | null = null
@@ -427,6 +434,7 @@ export class Session {
     this.usage = null
     this.accounts = null
     this.agents = null
+    this.acpAgents = null
     this.routines = null
     this.memoryPending = null
     this.memories = new Map<string, MemoryList>()
@@ -513,6 +521,7 @@ export class Session {
     const features = welcome.features
     if (features.indexOf('mobile-routines') < 0) this.routines = null
     if (features.indexOf('agent-mobile') < 0) this.agents = null
+    if (features.indexOf('acp-agents') < 0) this.acpAgents = null
     if (features.indexOf('mobile-agent-memories') < 0) this.memoryPending = null
     this.disabledAgents = features.indexOf('mobile-disabled-agents') >= 0 ? null : []
     this.defaultPermissionMode = null
@@ -600,6 +609,17 @@ export class Session {
         const agents = this.agents
         if (agents === null) return
         this.agents = agents.filter((each: AgentProfile) => each.id !== profile.id).concat([profile])
+        this.changed()
+      })
+    }
+    if (features.indexOf('acp-agents') >= 0) {
+      on('acpAgents.changed', (params: JsonValue) => {
+        const agent = isRecord(params) ? parseAcpAgent(params['agent']) : null
+        if (agent === null) return
+        this.acpAgentsRevision += 1
+        const agents = this.acpAgents
+        if (agents === null) return
+        this.acpAgents = upsertAcpAgent(agents, agent)
         this.changed()
       })
     }
@@ -748,6 +768,8 @@ export class Session {
     if (rpc === null) return
     // Beside the conversations: a member's request shows as its group's once that is known.
     const groups = this.discussions.refresh()
+    // Beside them too: each of the user's own agents goes by its name and icon as soon as they come.
+    const acpAgents = this.loadAcpAgents(rpc)
     try {
       if (this.welcome !== null && this.welcome.features.indexOf('provider-selection-v2') >= 0) {
         const providers = await rpc.call('modelProviders.list', {})
@@ -798,7 +820,7 @@ export class Session {
     } catch (error) {
       if (this.rpc === rpc) this.tell(failureText(asError(error)))
     }
-    await Promise.all([groups, this.loadUsage(rpc), this.loadAccounts(rpc), this.loadRoutines(rpc), this.loadChatDefaults(rpc)])
+    await Promise.all([groups, acpAgents, this.loadUsage(rpc), this.loadAccounts(rpc), this.loadRoutines(rpc), this.loadChatDefaults(rpc)])
     // Apart from the rest too: the list of conversations does not wait on the agents.
     await Promise.all([this.loadAgents(rpc), this.loadMemoryPending(rpc)])
     for (const id of Array.from(this.memoriesShown)) void this.readMemories(id)
@@ -830,6 +852,23 @@ export class Session {
       }
     } catch (error) {
       console.error(`[antumi] agents not read: ${asError(error).message}`)
+    }
+  }
+
+  private async loadAcpAgents(rpc: RpcClient): Promise<void> {
+    if (!this.hasFeature('acp-agents')) return
+    try {
+      while (this.rpc === rpc) {
+        const revision = this.acpAgentsRevision
+        const agents = await rpc.call('acpAgents.list', {})
+        if (this.rpc !== rpc) return
+        if (revision !== this.acpAgentsRevision) continue
+        this.acpAgents = parseAcpAgents(agents)
+        this.changed()
+        return
+      }
+    } catch (error) {
+      console.error(`[antumi] added agents not read: ${asError(error).message}`)
     }
   }
 
@@ -1298,10 +1337,11 @@ export class Session {
   // The models an agent offers a new chat, on a provider where one is given; null when the computer
   // cannot say, and the start then takes the agent's own. A failed provider lookup never falls
   // back to the agent's own models.
-  async agentModels(agent: string, provider: string | null, account: string | null = null): Promise<StartModel[] | null> {
+  async agentModels(agent: string, provider: string | null, account: string | null = null, acpAgent: string = ''): Promise<StartModel[] | null> {
     const rpc = this.rpc
     if (rpc === null) return null
     const params: JsonRecord = { agent: agent }
+    if (acpAgent.length > 0) params['acpAgent'] = acpAgent
     if (provider !== null) params['modelProvider'] = provider
     else if (account !== null) params['account'] = account
     try {
@@ -1328,6 +1368,7 @@ export class Session {
     const params: JsonRecord = {
       agent: options.agent, projectPaths: options.projectPaths, deferStart: true, allowBypass: true, permissionMode: options.permissionMode
     }
+    if (options.acpAgent !== undefined && options.acpAgent.length > 0) params['acpAgent'] = options.acpAgent
     if (options.modelProvider !== null) params['modelProvider'] = options.modelProvider
     else if (options.account !== null) params['account'] = options.account
     if (options.model !== null) params['model'] = options.model
@@ -1373,6 +1414,7 @@ export class Session {
       id: id, agent: options.agent, note: options.note, stopRunning: options.stopRunning, allowBypass: true,
       permissionMode: options.permissionMode, model: options.model, effort: options.effort
     }
+    if (options.acpAgent !== undefined && options.acpAgent.length > 0) params['acpAgent'] = options.acpAgent
     if (this.welcome !== null && this.welcome.features.indexOf('handoff-provider') >= 0) params['modelProvider'] = options.modelProvider
     const done = parseConversation(await this.call('conversations.handoff', params))
     if (done === null) return false
@@ -1449,9 +1491,11 @@ export class Session {
     return this.canOperate() && this.hasFeature('mobile-draft-completions')
   }
 
-  async draftCompletions(agent: string, projects: string[], provider: string | null, mode: string, kind: string, query: string): Promise<JsonRecord | null> {
+  async draftCompletions(agent: string, projects: string[], provider: string | null, mode: string, kind: string, query: string,
+    acpAgent: string = ''): Promise<JsonRecord | null> {
     if (!this.draftCompletionsSupported()) return null
     const params: JsonRecord = { agent: agent, projectPaths: projects, permissionMode: mode, kind: kind, query: query }
+    if (acpAgent.length > 0) params['acpAgent'] = acpAgent
     if (provider !== null) params['modelProvider'] = provider
     return recordOrNull(await this.look('mobile.draftCompletions', params))
   }
@@ -1844,12 +1888,24 @@ export class Session {
   // steer: into the turn running now, for an agent that takes it (the stage's steerable), rather
   // than waiting in the queue for the turn's end.
   // files: kept by core for this conversation already (uploadFile), their paths written after the text.
-  submit(id: string, text: string, images: ChatImage[] = [], steer: boolean = false, files: UploadedFile[] = []): void {
-    const trimmed = text.trim()
+  // Whether it was taken: false leaves what was written with the input.
+  submit(id: string, text: string, images: ChatImage[] = [], steer: boolean = false, files: UploadedFile[] = []): boolean {
     const held = this.conversations.get(id)
-    if (files.length > 0 && held === undefined) return
-    const composed: ComposedMessage = files.length > 0 && held !== undefined ? appendUploadedFiles(trimmed, files, held.agent) : { text: trimmed, references: [] }
-    if (composed.text.length === 0 && images.length === 0) return
+    // One taking only the user's words gets them as the box holds them.
+    const written = held !== undefined && acpMessageOnly(held.acpAgent, this.acpAgents) ? text : text.trim()
+    if (held !== undefined && acpRemoved(held.acpAgent, this.acpAgents)) {
+      this.tell(say('acp_gone'))
+      return false
+    }
+    // A file goes as its path written into the message, which one taking only the user's words must
+    // not get.
+    if (files.length > 0 && held !== undefined && acpMessageOnly(held.acpAgent, this.acpAgents)) {
+      this.tell(say('acp_message_only', agentName(held.agent, held.acpAgent, this.acpAgents)))
+      return false
+    }
+    if (files.length > 0 && held === undefined) return false
+    const composed: ComposedMessage = files.length > 0 && held !== undefined ? appendUploadedFiles(written, files, held.agent) : { text: written, references: [] }
+    if (composed.text.trim().length === 0 && images.length === 0) return false
     const message: Delivery = {
       ref: uuidV4(this.platform.random), text: composed.text, images: images, at: this.platform.now(), phase: 'sending', error: null, references: composed.references
     }
@@ -1902,6 +1958,7 @@ export class Session {
       if (this.outgoing.get(id) === delivery) this.outgoing.delete(id)
     })
     this.outgoing.set(id, delivery)
+    return true
   }
 
   // A failed message goes back to the input, and off the list.
@@ -2194,6 +2251,8 @@ export interface FileToSend {
 
 export interface StartOptions {
   agent: string
+  // The one of the user's own agents, '' or left out for a built-in.
+  acpAgent?: string
   projectPaths: string[]
   worktree: boolean
   text: string
@@ -2224,6 +2283,7 @@ export interface NewTask {
 
 export interface HandoffOptions {
   agent: string
+  acpAgent?: string
   note: string
   stopRunning: boolean
   permissionMode: string

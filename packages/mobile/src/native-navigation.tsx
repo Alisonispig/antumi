@@ -60,7 +60,7 @@ function HandoffRoute({ route }: Props<'handoff'>) { return <HandoffScreen id={r
 function QuotaRoute({ route }: Props<'quota'>) { return <QuotaScreen target={route.params.target} /> }
 function TaskRoute({ route }: Props<'task'>) { return <TaskScreen id={route.params.id} sendBack={route.params.sendBack ?? false} /> }
 // Both new routes are the one sheet, opened on the kind its tab makes.
-function NewConversationRoute({ route }: Props<'new'>) { return <NewScreen initial="conversation" agent={route.params?.agent} /> }
+function NewConversationRoute({ route }: Props<'new'>) { return <NewScreen initial="conversation" agent={route.params?.agent} acpAgent={route.params?.acpAgent} /> }
 function NewTaskRoute() { return <NewScreen initial="task" /> }
 function SshRoute({ route }: Props<'ssh'>) { return <SshScreen computerKey={route.params.computer} /> }
 

@@ -1,5 +1,7 @@
 import { flagOf, numberOf, numberOrNull, recordOrNull, textOf, textOrNull, textsOf } from '../link/json'
 import type { JsonValue } from '../link/json'
+import { acpAgentOf, parseAcpAgentRef } from './acp-agents'
+import type { AcpAgent, AcpAgentRef } from './acp-agents'
 import { say } from './words'
 
 // The fields of core's Conversation (packages/protocol/src/conversation.ts) the phone shows, read
@@ -19,6 +21,8 @@ export interface Conversation {
   id: string
   title: string
   agent: string
+  // The one of the user's own agents it runs (model/acp-agents.ts); null for a built-in.
+  acpAgent: AcpAgentRef | null
   projectPaths: string[]
   sessionId: string | null
   updatedAt: number
@@ -121,6 +125,7 @@ export function parseConversation(value: JsonValue | undefined): Conversation | 
     id: id,
     title: textOf(record['title'], ''),
     agent: agent,
+    acpAgent: parseAcpAgentRef(record['acpAgent']),
     projectPaths: textsOf(record['projectPaths']),
     sessionId: textOrNull(record['sessionId']),
     updatedAt: numberOf(record['updatedAt'], 0),
@@ -180,6 +185,7 @@ export function parseCachedConversation(value: JsonValue | undefined): Conversat
     id: id,
     title: textOf(record['title'], ''),
     agent: agent,
+    acpAgent: parseAcpAgentRef(record['acpAgent']),
     projectPaths: textsOf(record['projectPaths']),
     sessionId: textOrNull(record['sessionId']),
     updatedAt: numberOf(record['updatedAt'], 0),
@@ -262,11 +268,18 @@ const AGENT_NAMES: Record<string, string> = {
   qodercn: 'Qoder CN（国内版）',
   kiro: 'Kiro CLI',
   openclaw: 'OpenClaw',
-  penguin: 'PenguinHarness'
+  penguin: 'PenguinHarness',
+  // Every agent the user adds, where its own name is not known.
+  acp: '自定义 ACP 智能体'
 }
 
-// An agent a newer core added shows by its id.
-export function agentName(agent: string): string {
+// An agent a newer core added shows by its id. One the user added goes by its name now, else the one
+// the conversation was last told, else the kind's.
+export function agentName(agent: string, ref: AcpAgentRef | null = null, instances: AcpAgent[] | null = null): string {
+  if (ref !== null) {
+    const instance = acpAgentOf(instances, ref.id)
+    return instance !== null ? instance.name : ref.name
+  }
   return AGENT_NAMES[agent] ?? agent
 }
 
@@ -275,9 +288,10 @@ export function folderName(path: string): string {
   return parts.length > 0 ? parts[parts.length - 1] : path
 }
 
-export function where(conversation: Conversation): string {
+export function where(conversation: Conversation, instances: AcpAgent[] | null = null): string {
   const project = conversation.projectPaths.length > 0 ? folderName(conversation.projectPaths[0]) : null
-  return project === null ? agentName(conversation.agent) : `${agentName(conversation.agent)} · ${project}`
+  const name = agentName(conversation.agent, conversation.acpAgent, instances)
+  return project === null ? name : `${name} · ${project}`
 }
 
 // A path the agent named, shown from the conversation's project; macOS reports /tmp and /var
