@@ -522,6 +522,13 @@ export function createRpcHandlers(
   }
   // A message as it goes: trimmed, but for an agent set to get the user's words as they are.
   const asSent = (id: string, text: string) => (conversations.sendsPlain(id) ? text : text.trim())
+  // A message of the user's that went, for the memories to keep; what they write to an agent set to
+  // get their words alone goes to nobody else.
+  const keepSaid = (id: string, text: string, ref: string | undefined, references: RpcParsedParams<'conversations.send'>['references'], at: number): void => {
+    if (conversations.sendsPlain(id)) return
+    reviews?.userSaid(id, text)
+    memory?.said(id, text, ref, references, 'own', at)
+  }
   // addition: what plugins added after the user's text, which goes to the agent with it; what reads
   // the user's words (repair replies, memory review) gets theirs alone. at: when the user sent it,
   // before that was asked for.
@@ -551,8 +558,7 @@ export function createRpcHandlers(
           throw error
         }
       }
-      reviews?.userSaid(id, text)
-      memory?.said(id, text, ref, references, 'own', at)
+      keepSaid(id, text, ref, references, at)
       return OK
     }).then((result) => {
       repair?.(true)
@@ -1121,7 +1127,7 @@ export function createRpcHandlers(
       if (conversation.helperOf) throw new Rejection('skills-summarize-unavailable', '小助手会话不能总结成技能')
       const prompt = learnedSkillPrompt(library.learnedSkills())
       // Goes on as the user would: an agent's own run is taken over, a stopped conversation starts, and a running
-      // one takes it in the queue. reviews.userSaid never sees this fixed ask.
+      // one takes it in the queue. The memories never see this fixed ask.
       return userSent(id, async () => {
         profiles?.guardUser(id, true)
         squads?.guardUser(id, true)
@@ -1398,8 +1404,7 @@ export function createRpcHandlers(
         const addition = adding ? await adding : null
         const sent = addition ? withPromptAddition(text, references, addition) : { text, references }
         const result = await conversations.rewind(id, stageId, itemId, sent.text, images, sent.references, restoreFiles)
-        reviews?.userSaid(id, text)
-        memory?.said(id, text, undefined, references, 'own', at)
+        keepSaid(id, text, undefined, references, at)
         return result
       })
     },

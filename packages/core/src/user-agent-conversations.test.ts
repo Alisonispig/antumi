@@ -17,6 +17,7 @@ import type { SessionHost } from './daemon-client'
 import { forgetTestChats } from './fake-chat-agent'
 import { until } from './fake-connection'
 import { GitFavoriteStore } from './git-favorite-store'
+import { memoryFixture } from './memory-fixtures'
 import { MessageAdditions } from './message-additions'
 import { ProjectRegistry } from './project-registry'
 import { Rejection } from './rejection'
@@ -74,6 +75,8 @@ type Core = {
   agents: AcpAgentStore
   server: RpcServer
   desktop: RpcConnection
+  // What the memory plugin was handed to keep.
+  remembered(): string[]
   // Everything any client was sent unasked.
   notes: string[]
   close(): Promise<void>
@@ -111,6 +114,7 @@ async function startCore(): Promise<Core> {
   service.setCodingRules({ prepareForStage: async () => 'CODING RULES', copySnapshot() {}, given: () => 'CODING RULES', dropConversation() {} })
   service.setUserMcpProvider(() => [{ name: 'mine', type: 'stdio', command: 'x', args: [] }])
   const additions = new MessageAdditions({ prepare: async () => ({ text: 'PLUGIN CONTEXT', references: [] }) })
+  const { memory, remember } = memoryFixture({ conversation: (id) => service.get(id) })
   const stop = daemon.onEvent((event) => {
     if (event.event === 'data') service.handleData(event)
     else if (event.event === 'exit') service.handleExit(event.sessionId, event.exitCode)
@@ -136,7 +140,7 @@ async function startCore(): Promise<Core> {
     routines, undefined!, wire, () => {},
     none, none, none, none, none, none, none, none, none, none, none, none, none, none, none, none, none, none, none, none,
     none, none, none, none, none, none, none, none, none, none, none, none, none, none,
-    { additions }, none, none, none, none, none, none, agents
+    { additions, memory }, none, none, none, none, none, none, agents
   )
   server = await startRpcServer({ port: 0, token: 't', handlers, unread: new UnreadAgentFilter(() => store.acpConversations()) })
   const notes: string[] = []
@@ -147,6 +151,7 @@ async function startCore(): Promise<Core> {
   const running = server
   const made: Core = {
     service, agents, server, desktop, notes,
+    remembered: () => remember.mock.calls.map((call) => call[1].text),
     async close() {
       stop()
       desktop.close()
@@ -452,6 +457,20 @@ describe('an agent that gets the user\'s words alone', () => {
     await send(fork.id, 'edited')
     await until(() => promptText('Plain').length === 4 ? true : undefined, WAIT)
     expect(promptText('Plain')[3]).toContain('edited')
+  })
+
+  it('is the only one to get them: the memory plugin is handed none', async () => {
+    const [only, other] = [await create(await add('Plain', [], { messageOnly: true })), await create(await add('One'))]
+    // The edit itself is not what is asked about, and such an agent takes none in place.
+    vi.spyOn(core.service, 'rewind').mockResolvedValue({ files: null })
+    const edit = (id: string, text: string) => core.desktop.call('conversations.rewind', { id, stageId: crypto.randomUUID(), itemId: 'i', text })
+    await send(only.id, 'for the agent')
+    await edit(only.id, 'edited for the agent')
+    await send(other.id, 'for anyone')
+    await edit(other.id, 'edited for anyone')
+    await until(() => core.remembered().length === 2 || undefined, WAIT)
+    expect(core.remembered()).toEqual(['for anyone', 'edited for anyone'])
+    expect(promptText('Plain')).toEqual(['for the agent'])
   })
 
   it('cannot be handed a chat', async () => {
