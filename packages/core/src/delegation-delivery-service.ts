@@ -25,6 +25,9 @@ const Batch = z.object({
 type Batch = z.infer<typeof Batch>
 type Chats = Pick<ConversationService, 'get' | 'turnOver' | 'capacityAvailable' | 'resumeDelegation' | 'send' | 'delegationReceipt' | 'agentIdle' | 'awaitingMessage' | 'stop'>
 
+// Refused for what the caller is now, not for now: handed to one of the user's own agents, which
+// takes only their words. Trying again would not help.
+const REFUSED_FOR_GOOD = new Set(['agent-user-defined'])
 const RETRY_DELAYS = [2_000, 10_000, 30_000] as const
 const WAIT_FOR_CHANGE = new Set(['chat-busy', 'chat-starting', 'provider-route-busy', 'conversation-running', 'agent-call-writing', 'agent-capacity', 'core-stopping'])
 
@@ -252,7 +255,7 @@ export class DelegationDeliveryService {
       }
       if (reason === 'delivery-uncertain') this.block(batch, 'uncertain', reason)
       else {
-        const delay = RETRY_DELAYS[batch.failures]
+        const delay = reason && REFUSED_FOR_GOOD.has(reason) ? undefined : RETRY_DELAYS[batch.failures]
         if (delay === undefined) this.block(batch, 'paused', reason)
         else this.defer({ ...batch, failures: batch.failures + 1 }, delay)
       }

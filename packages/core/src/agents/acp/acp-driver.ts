@@ -29,7 +29,7 @@ const Opened = Configs.extend({
   modes: z.looseObject({ currentModeId: z.string(), availableModes: z.array(z.looseObject({ id: z.string(), name: z.string(), description: z.string().nullish() })) }).optional(),
   models: z.looseObject({ currentModelId: z.string(), availableModels: z.array(z.looseObject({ modelId: z.string(), name: z.string(), description: z.string().nullish(), contextWindow: z.number().nullish(), costRate: z.string().nullish(), _meta: z.unknown().optional() })) }).optional()
 })
-const Initialized = z.looseObject({
+export const Initialized = z.looseObject({
   protocolVersion: z.union([z.literal(1), z.literal('1')]),
   agentCapabilities: z.looseObject({ loadSession: z.boolean().optional(), promptCapabilities: z.looseObject({ image: z.boolean().optional() }).optional(), sessionCapabilities: z.looseObject({ resume: z.looseObject({}).optional(), additionalDirectories: z.union([z.boolean(), z.looseObject({})]).optional(), fork: z.unknown().optional() }).optional() }).optional(),
   authMethods: z.array(z.looseObject({ id: z.string() })).optional(),
@@ -111,6 +111,8 @@ type Compaction = z.infer<typeof Compaction>['_meta']['opencode/compaction']
 const COMPACTION_CANCELLED: ReadonlySet<string> = new Set(['aborted', 'compaction.interrupted'])
 const COMPACTING = '正在压缩上下文'
 const AUTH_REQUIRED = -32000
+// What a session it no longer has, or cannot reopen, answers with: resource not found, invalid params, no such method.
+const SESSION_GONE: ReadonlySet<number> = new Set([-32002, -32602, -32601])
 
 // The files a request would write, as ACP names them: its diffs, its locations, its input's path.
 // Only an edit, a delete or a move writes; a command's own effects cannot be told from it.
@@ -425,7 +427,7 @@ export class AcpDriver implements ChatDriver {
       // A fork takes the session over whole: core asks for one only where that is the fork point.
       const forking = Boolean(this.options.resume && this.options.fork)
       if (forking && !this.forks) { this.failStart(`此 ${this.name} CLI 不支持分叉会话，请升级`, true); return frames }
-      if (this.options.resume && !forking && !this.load) { this.failStart(`此 ${this.name} CLI 不支持恢复会话，请升级`, true); return frames }
+      if (this.options.resume && !forking && !this.load) { this.lost = Boolean(this.dialect.resumeOptional); this.failStart(`此 ${this.name} CLI 不支持恢复会话，请升级`, true); return frames }
       const mcp = this.options.mcp
       const userMcp = this.options.userMcp ?? []
       const own = this.catalogOnly || !this.dialect.ownMcpServers ? [] : this.dialect.ownMcpServers(this.options.cwd).filter((server) => server.name !== RESERVED_MCP_SERVER_NAME && !userMcp.some((picked) => picked.name === server.name))
@@ -485,7 +487,7 @@ export class AcpDriver implements ChatDriver {
 
   activity(): ChatTurnActivity { return this.pending.size || this.antumi.pending || (!this.turn && this.plans.size) ? 'awaiting' : this.turn || this.changing() ? 'running' : 'idle' }
   waitingPlans(): string[] { return this.turn ? [] : [...this.plans.keys()] }
-  providerSessionId(): string | null { return this.session }
+  providerSessionId(): string | null { return this.dialect.resumeOptional && !this.load ? null : this.session }
   canSteer(): boolean { return Boolean(this.steerBy && this.session && this.turn && !this.stopping && !(this.steerBy.mode === 'takeover' && this.pending.size > 0)) }
 
   rewindTarget(ref: string): unknown { return this.dialect.rewind ? this.userMessages.get(ref) ?? null : this.placements.get(ref) ?? null }
@@ -540,8 +542,9 @@ export class AcpDriver implements ChatDriver {
     // ACP has no system prompt, so the start note goes ahead of the process's first prompt, and
     // only on the wire: the chat, its search and its handoffs show the message alone. A command
     // goes as it is, the note waiting for the next message that is none.
-    const start = !this.dialect.noteAtLaunch && !this.noted && !this.command(text, literal) ? [startNote({ instructions: this.options.instructions, knowledgeBase: this.options.knowledgeBase, todos: Boolean(this.options.mcp) && this.options.todos !== false }), this.dialect.startNote?.(this.options)].filter(Boolean).join('\n\n') : null
-    const note = `${start ? `${start}\n\n` : ''}${this.planNote(text, literal)}`
+    const messageOnly = this.messageOnly()
+    const start = !messageOnly && !this.dialect.noteAtLaunch && !this.noted && !this.command(text, literal) ? [startNote({ instructions: this.options.instructions, knowledgeBase: this.options.knowledgeBase, todos: Boolean(this.options.mcp) && this.options.todos !== false }), this.dialect.startNote?.(this.options)].filter(Boolean).join('\n\n') : null
+    const note = `${start ? `${start}\n\n` : ''}${messageOnly ? '' : this.planNote(text, literal)}`
     const wire = rpc(this.id(`prompt-${this.turns + 1}`), 'session/prompt', {
       ...base,
       prompt: [{ type: 'text', text: `${note}${text}` }, ...images.map((image) => ({ type: 'image', mimeType: image.mime, data: Buffer.from(image.read()).toString('base64') }))],
@@ -550,6 +553,9 @@ export class AcpDriver implements ChatDriver {
     this.assertWireSize(wire)
     return { wire, logged }
   }
+
+  // The user's agent that is to get their words and nothing else.
+  private messageOnly(): boolean { return this.options.acpAgent?.messageOnly() ?? false }
 
   // What leads a message in plan mode where the agent plans in its reply (AcpDialect.replyPlan).
   private planNote(text: string, literal = false): string {
@@ -575,6 +581,7 @@ export class AcpDriver implements ChatDriver {
   // The folders the session works in besides its own: the conversation's other projects, and the
   // user's vault where the stage may write it.
   private roots(): string[] {
+    if (this.messageOnly()) return []
     return [...this.options.extraDirs, ...(this.options.knowledgeBase?.write ? [this.options.knowledgeBase.path] : [])]
   }
 
@@ -663,10 +670,12 @@ export class AcpDriver implements ChatDriver {
         if (answer.decision !== 'deny' && answer.mode && answer.mode !== pending.planRunMode) throw new Rejection('chat-option-invalid', `${this.name} 的计划只能在 ${pending.planRunMode} 模式执行`)
       }
       // A bare decision, as the overview's quick buttons send, takes the agent's option of that kind.
-      const bare = answer.decision === 'allow' || (pending.planRunMode && answer.decision === 'allowForSession') ? 'allow_once' : answer.decision === 'allowForSession' ? 'allow_always' : null
+      const bare = answer.decision === 'allow' || (pending.planRunMode && answer.decision === 'allowForSession') ? 'allow_once' : answer.decision === 'allowForSession' ? 'allow_always' : this.dialect.denialPicksOption && !pending.planRunMode ? 'reject_once' : null
       const selected = pending.options?.find((option) => answer.choice ? option.optionId === answer.choice : option.kind === bare)
       if (answer.choice && !selected) throw new Rejection('chat-option-invalid', `${this.name} 未提供这个审批选项`)
-      if (!selected && answer.decision !== 'deny') throw new Rejection('chat-option-invalid', `请选择 ${this.name} 提供的具体审批选项`)
+      // Refusing for good is the user's to pick, and cancelling is not refusing.
+      const onlyForGood = bare === 'reject_once' && pending.options?.some((option) => option.kind === 'reject_always')
+      if (!selected && (answer.decision !== 'deny' || onlyForGood)) throw new Rejection('chat-option-invalid', `请选择 ${this.name} 提供的具体审批选项`)
       const answered = result(pending.rawId, { outcome: selected ? { outcome: 'selected', optionId: selected.optionId } : { outcome: 'cancelled' } })
       if (pending.planRunMode && selected?.kind.startsWith('allow') && this.dialect.planApprovalSetsMode) return [answered, this.change('permissionMode', pending.planRunMode, this.id(`plan-run-${encodeURIComponent(requestId)}`))]
       return [answered]
@@ -1119,7 +1128,7 @@ export class AcpDriver implements ChatDriver {
           this.sessionSent = false
           return
         }
-        this.lost = RESTORING.has(request.method) && (/not found|not resumable|unknown sessionid/i.test(errorText) || Boolean(this.dialect.isSessionLostError?.(errorText)))
+        this.lost = RESTORING.has(request.method) && (/not found|not resumable|unknown sessionid/i.test(errorText) || Boolean(this.dialect.isSessionLostError?.(errorText)) || Boolean(this.dialect.resumeOptional && (SESSION_GONE.has(frame.error.code) || /does not exist|no such session|unknown session|invalid session/i.test(errorText))))
         // ACP's auth_required on opening a session: signed out, which a retry alone will not change.
         if (!this.lost && frame.error.code === AUTH_REQUIRED && OPENING.has(request.method)) this.failStart(this.signedOut(), true)
         else this.failStart((request.method === 'authenticate' && this.dialect.authError?.(errorText)) || `${request.method}: ${errorText}`)

@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type DragEvent, type FormEvent } from 'react'
 import {
   AGENT_KINDS,
+  isAgentKind,
   CodingRuleFields,
   MAX_ALWAYS_RULE_CHARS,
   MAX_CODING_RULE_CONTENT_CHARS,
@@ -132,8 +133,7 @@ function draftFromImported(rule: ImportedCodingRule, projectPath: string | null 
 }
 
 function knownAgentLabel(kind: string): string {
-  const known = AGENT_KINDS.find((each) => each === kind)
-  return known ? agentLabel(known) : kind
+  return isAgentKind(kind) ? agentLabel(kind) : kind
 }
 
 function RuleForm({ draft, projects, onDone }: { draft: RuleDraft; projects: readonly string[]; onDone: () => void }) {

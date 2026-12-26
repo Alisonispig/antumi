@@ -57,6 +57,26 @@ export function lostPastes(value: MentionedText): boolean {
   return value.mentions.some(({ target }) => target.kind === 'file' && isHeldPaste(target) && !held.has(target.path))
 }
 
+// The input for an agent that is given only what the user wrote: with no reference to go along, a paste
+// is its text again and a file its path, both in sight before anything is sent.
+export function plainText(value: MentionedText): MentionedText {
+  let text = ''
+  let at = 0
+  for (const { start, end, target } of [...value.mentions].sort((a, b) => a.start - b.start)) {
+    const pasted = target.kind === 'file' ? held.get(target.path)?.text : undefined
+    const named = 'path' in target && !isHeldPaste(target)
+    text += value.text.slice(at, start) + (pasted ?? (named ? target.relative ?? target.path : value.text.slice(start, end)))
+    at = end
+  }
+  return { text: text + value.text.slice(at), mentions: [] }
+}
+
+// The words as they go: an agent given only what the user wrote gets them as they stand in the input,
+// the blanks and line breaks around them too.
+export function wordsToSend(text: string, messageOnly: boolean): string {
+  return messageOnly ? text : text.trim()
+}
+
 // The draft's held pastes kept for the conversation now made for it. One core did not keep goes in
 // as the text it was, so nothing pasted is lost.
 export async function keepHeldPastes(conversationId: string, value: MentionedText): Promise<MentionedText> {
@@ -106,7 +126,7 @@ const isImage = (file: File) => IMAGE_MIME_TYPES.some((type) => type === file.ty
 // them; any other file or folder becomes a mention of its path, where the drop landed. A long paste
 // becomes a mention of the file core keeps it in; the message waits for it (`pasting`). A draft
 // (no `conversationId` yet) holds it instead, for keepHeldPastes once the conversation is made.
-export function useComposerFiles({ conversationId, cwd, input, setValue, addImages, images, mentions, pastes, readOnly }: {
+export function useComposerFiles({ conversationId, cwd, input, setValue, addImages, images, mentions, pastes, readOnly, refusal = null }: {
   conversationId: string | null
   cwd: string | null
   input: RefObject<EditorView | null>
@@ -116,6 +136,8 @@ export function useComposerFiles({ conversationId, cwd, input, setValue, addImag
   mentions: boolean
   pastes: boolean
   readOnly: boolean
+  // Why no file can go to this agent, said when one is put here; null where they can.
+  refusal?: string | null
 }) {
   const host = useHostKey()
   const [pasting, setPasting] = useState(0)
@@ -139,7 +161,7 @@ export function useComposerFiles({ conversationId, cwd, input, setValue, addImag
   }
 
   const onDragOver = (event: DragEvent) => {
-    if ((images || mentions) && event.dataTransfer.types.includes('Files')) event.preventDefault()
+    if ((images || mentions || refusal !== null) && event.dataTransfer.types.includes('Files')) event.preventDefault()
   }
 
   // Whether anything was taken: what was not stays with the event it came in. A backend with no
@@ -166,7 +188,9 @@ export function useComposerFiles({ conversationId, cwd, input, setValue, addImag
         return null
       }))
     }
-    if (pictures.length === 0 && targets.length === 0 && puts.length === 0) return false
+    const refused = refusal !== null && entries.length > pictures.length
+    if (refused) useWindow.setState({ error: refusal })
+    if (pictures.length === 0 && targets.length === 0 && puts.length === 0) return refused
     if (pictures.length > 0) addImages(pictures)
     if (targets.length > 0) place(targets, at())
     if (puts.length > 0) {

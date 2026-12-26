@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { AGENT_KINDS, Conversation, Task } from '@antumi/protocol'
+import { AGENT_KINDS, Conversation, Task, type AcpAgent } from '@antumi/protocol'
 import { useWindow } from './window-store'
-import { defaultAgent } from './default-agent'
+import { defaultAgent, defaultConversationAgent } from './default-agent'
 import { TEST_HOST, testCore } from './test-host'
 import { useHostPreferences } from './host-preferences'
 
@@ -40,5 +40,26 @@ describe('defaultAgent', () => {
     expect(defaultAgent(TEST_HOST, {}, { [id(1)]: chat(1, 'codex', 1) })).toBeNull()
     useHostPreferences.of(TEST_HOST).setState({ disabledAgents: AGENT_KINDS.filter((kind) => kind !== 'claude') })
     expect(defaultAgent(TEST_HOST, {}, { [id(1)]: chat(1, 'codex', 1) })).toBe('claude')
+  })
+})
+
+describe('defaultConversationAgent', () => {
+  const own = (n: number, patch: Partial<AcpAgent> = {}): AcpAgent => ({ id: id(n), name: 'Mine', icon: null, modes: ['ask'], messageOnly: false, status: 'ready', createdAt: 1, updatedAt: 1, removedAt: null, ...patch })
+  const conversations = {
+    [id(1)]: chat(1, 'claude', 1),
+    [id(2)]: { ...chat(2, 'claude', 5), agent: 'acp' as const, acpAgent: { id: id(20), name: 'Mine' } }
+  }
+
+  it('takes the very agent of the user’s the latest conversation ran, which a task never does', () => {
+    testCore.setState({ acpAgents: [own(19), own(20)] })
+    expect(defaultConversationAgent(TEST_HOST, {}, conversations)).toEqual({ agent: 'acp', acpAgentId: id(20) })
+    expect(defaultAgent(TEST_HOST, {}, conversations)).toBe('claude')
+  })
+
+  it('never takes one that was removed or whose command is missing', () => {
+    for (const patch of [{ removedAt: 9 }, { status: 'missing' as const }]) {
+      testCore.setState({ acpAgents: [own(20, patch)] })
+      expect(defaultConversationAgent(TEST_HOST, {}, conversations)).toEqual({ agent: 'claude', acpAgentId: null })
+    }
   })
 })

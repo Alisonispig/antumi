@@ -26,8 +26,9 @@ export type Route =
   // What a saved agent remembers.
   | { name: 'memories'; id: string }
   | { name: 'handoff'; id: string }
-  // agent: the one a new conversation starts with, picked from the 智能体 tab.
-  | { name: 'new'; agent?: AgentKind }
+  // agent: the one a new conversation starts with, picked from the 智能体 tab; acpAgent: which of
+  // the user's own it is.
+  | { name: 'new'; agent?: AgentKind; acpAgent?: string }
   | { name: 'quota'; target: string }
   | { name: 'tasks' }
   // sendBack: opened to send it back, its sentence box open.
@@ -57,7 +58,7 @@ export type RootParamList = {
   agent: { id: string }
   memories: { id: string }
   handoff: { id: string }
-  new: { agent?: AgentKind } | undefined
+  new: { agent?: AgentKind; acpAgent?: string } | undefined
   quota: { target: string }
   task: { id: string; sendBack?: boolean }
   newTask: undefined

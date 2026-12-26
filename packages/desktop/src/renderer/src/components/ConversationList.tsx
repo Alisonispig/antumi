@@ -1,3 +1,4 @@
+import { ConversationAgentIcon } from './ConversationAgentIcon'
 import type { HostKey } from '../../../shared/backend-location'
 import { getLanguage, localized, t, tr } from '../i18n'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
@@ -62,6 +63,7 @@ const KINDS_LABEL: Record<Kinds, string> = localized(() => ({ all: t('Conversati
 function groupMark(group: HostGroup, by: GroupBy) {
   if (group.key === 'pinned') return <PinIcon />
   if (by === 'host') return group.host ? <span className="host-mark-dot" data-project-color={hostColor(group.host)} aria-hidden="true" /> : null
+  if (group.runBy) return <ConversationAgentIcon conversation={group.runBy} />
   if (group.agent) return <AgentIcon agent={group.agent} />
   if (group.discussions) return <GroupChatIcon />
   if (by === 'project') return group.project ? <ProjectIcon path={group.project} /> : <FolderIcon />

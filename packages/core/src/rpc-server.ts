@@ -26,6 +26,8 @@ import {
 } from '@antumi/protocol'
 import { MAX_FRAME_BYTES } from '@antumi/protocol/mobile'
 import { Rejection } from './rejection'
+import type { UnreadAgentFilter } from './unread-agent-filter'
+import { namesUserDefined, userDefinedRefusal } from './user-defined-agent'
 
 export type Connection = {
   readonly attached: Set<string>
@@ -81,6 +83,15 @@ export function ownsChannelTools(connection: Connection, conversationId: string)
 // What a connection held to a conversation's channel tools may call, each for that conversation alone.
 const CHANNEL_TOOLS_METHODS: ReadonlySet<string> = new Set(['channelTools.call', 'channelTools.list', 'conversations.ownsProcess'])
 
+// Where an agent the user added may be named: the user's own conversations, a draft of one, and reading
+// what was used. Any other method that takes an agent refuses it (AgentDescriptor.userDefined).
+const TAKES_USER_AGENTS: ReadonlySet<RpcMethod> = new Set([
+  'conversations.create', 'conversations.handoff', 'conversations.chatCatalog', 'conversations.chatCatalogProblem', 'conversations.chatCommands',
+  'mobile.draftCompletions', 'plugins.command', 'usage.history',
+  // These leave out what they are told of one and go on with the rest.
+  'danmaku.generate', 'danmaku.status', 'prompts.enhance'
+])
+
 export type RpcHandlers = {
   [M in RpcMethod]: (
     params: RpcParsedParams<M>,
@@ -129,13 +140,17 @@ export function startRpcServer(options: {
   handlers: RpcHandlers
   // Tests lower it to exercise an oversized frame; the real server keeps the protocol ceiling.
   maxPayload?: number
+  // Keeps from an older client what it could not read.
+  unread?: UnreadAgentFilter
 }): Promise<RpcServer> {
-  const { handlers, token } = options
+  const { handlers, token, unread } = options
   const connections = new Set<Connection>()
 
   function dispatch<M extends RpcMethod>(method: M, raw: unknown, connection: Connection) {
     const params = rpcSchemas[method].params.safeParse(raw ?? {})
     if (!params.success) throw new InvalidParams(params.error)
+    if (!TAKES_USER_AGENTS.has(method) && namesUserDefined(params.data)) throw userDefinedRefusal()
+    unread?.checkRequest(connection, params.data)
     return handlers[method](params.data, connection)
   }
 
@@ -172,7 +187,9 @@ export function startRpcServer(options: {
     }
     try {
       const result = await dispatch(method, params, connection)
-      const frame = JSON.stringify({ jsonrpc: '2.0', id, result })
+      let frame = JSON.stringify({ jsonrpc: '2.0', id, result })
+      const shown = unread ? unread.response(connection, frame, result) : result
+      if (shown !== result) frame = JSON.stringify({ jsonrpc: '2.0', id, result: shown })
       if (connection.mobile && Buffer.byteLength(frame) > MAX_FRAME_BYTES) {
         return errorFrame(id, RPC_ERROR.rejected, 'Response is too large to view on this phone', 'mobile-response-too-large')
       }
@@ -217,7 +234,10 @@ export function startRpcServer(options: {
         if (connection.mobile && (connection.mobile.revoked || !MOBILE_NOTIFICATIONS.has(name))) return
         if (connection.web && (connection.web.revoked || !webMayHear(name))) return
         if (connection.channelTools) return
-        const frame = JSON.stringify({ jsonrpc: '2.0', method: name, params })
+        let frame = JSON.stringify({ jsonrpc: '2.0', method: name, params })
+        const shown = unread ? unread.notification(connection, frame, params) : { params }
+        if (!shown) return
+        if (shown.params !== params) frame = JSON.stringify({ jsonrpc: '2.0', method: name, params: shown.params })
         if (connection.mobile && Buffer.byteLength(frame) > MAX_FRAME_BYTES) return
         send(frame)
       },

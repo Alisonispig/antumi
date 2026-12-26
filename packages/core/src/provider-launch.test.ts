@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { AGENT_KINDS, agentDescriptor, MODEL_PROVIDER_PRESETS, providerEndpoint, type AgentKind, type ProviderModel } from '@antumi/protocol'
+import { AGENT_KINDS, agentDescriptor, MODEL_PROVIDER_PRESETS, providerEndpoint, AgentKind, type ProviderModel } from '@antumi/protocol'
 import { adapterOf } from './agents'
 import { PROVIDER_KEY_ENV, PROVIDER_MARK_ENV, type ProviderLaunch } from './provider-launch'
 
@@ -22,7 +22,7 @@ const start = (agent: AgentKind, provider: ProviderLaunch, model?: string) =>
   adapterOf(agent).command({ providerSessionId: null, resume: false, handoffPath: null, extraProjects: [], provider, ...(model ? { preferred: { model } } : {}) })
 
 describe('starting an agent on a model provider', () => {
-  it.each(AGENT_KINDS)('lets %s take a provider exactly where its descriptor says it can', (kind) => {
+  it.each(AgentKind.options)('lets %s take a provider exactly where its descriptor says it can', (kind) => {
     expect(Boolean(adapterOf(kind).providerModels)).toBe(agentDescriptor(kind).capabilities.modelProviders.length > 0)
   })
 

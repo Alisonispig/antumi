@@ -1,3 +1,6 @@
+import { loadAcpAgents } from '../acp-agents'
+import type { AcpAgentDraft } from '../acp-agent-draft'
+import { AcpAgentForm, AcpAgentGroup } from './AcpAgentSettings'
 import { SupportActions } from './ContactAuthor'
 import type { HostKey } from '../../../shared/backend-location'
 import { getLocale, t, tr } from '../i18n'
@@ -675,9 +678,14 @@ export function InstalledAgentsSettings() {
   const maintenanceSupported = useCore((s) => s.rpc?.features.includes('agent-cli-maintenance') ?? false)
   const cliStatuses = useCore((s) => s.agentCli)
   useEffect(() => { if (maintenanceSupported) void refreshAgentCli(host) }, [maintenanceSupported, host])
+  // A command may have come or gone since core last looked.
+  useEffect(() => { void loadAcpAgents(host) }, [host])
   const disabled = useHostPreferences((s) => s.disabledAgents)
   const savedOrder = useHostPreferences((s) => s.agentOrder)
   const [checking, setChecking] = useState(false)
+  // The form of one of the user's own agents takes the page, for the host it was opened on.
+  const [form, setForm] = useState<{ host: HostKey; draft: AcpAgentDraft } | null>(null)
+  const [left, setLeft] = useState<AcpAgentDraft | null>(null)
   const [drag, setDrag] = useState<{ from: AgentKind; over: AgentKind | null } | null>(null)
   const checkOf = (kind: AgentKind) => environment?.checks.find((each) => each.tool === kind)
   const found = agentsInOrder(AGENT_KINDS, savedOrder).flatMap((kind) => {
@@ -729,11 +737,12 @@ export function InstalledAgentsSettings() {
   const recheck = async () => {
     setChecking(true)
     try {
-      await Promise.all([refreshEnvironment(host), ...(maintenanceSupported ? [refreshAgentCli(host, undefined, true)] : [])])
+      await Promise.all([refreshEnvironment(host), loadAcpAgents(host), ...(maintenanceSupported ? [refreshAgentCli(host, undefined, true)] : [])])
     } finally {
       setChecking(false)
     }
   }
+  if (form?.host === host) return <AcpAgentForm initial={form.draft} onDone={() => { setLeft(form.draft); setForm(null) }} />
   return (
     <div className="agent-list">
       <div className="agent-list-head">
@@ -776,6 +785,7 @@ export function InstalledAgentsSettings() {
           />
         ))}
       </Group>
+      <AcpAgentGroup left={left} onOpen={(draft) => setForm({ host, draft })} />
       <Group title={t('InstalledAgentsSettings.availableToInstall')} count={missing.length} collapsible={found.length > 0}>
         <div className="agent-install-cards">
           {missing.map((kind) => <MissingAgentCard key={kind} kind={kind} installation={installationSupported ? environment?.cliInstallations?.find((each) => each.agent === kind) : undefined} />)}

@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import type { AgentCall, AgentProfile, AgentUsage, AgentWork, ChatItem, Conversation, Environment, MobileAccounts, ModelProvider, RoutineSummary, RpcParams, ScheduledRun, Task, TaskCall, TodoGroup } from '@antumi/protocol'
+import type { AcpAgent, AgentCall, AgentProfile, AgentUsage, AgentWork, ChatItem, Conversation, Environment, MobileAccounts, ModelProvider, RoutineSummary, RpcParams, ScheduledRun, Task, TaskCall, TodoGroup } from '@antumi/protocol'
 import { AgentMemory } from '@antumi/protocol'
 import type { RpcHandlers } from '../../core/src/rpc-server'
 import { Rejection } from '../../core/src/rejection'
@@ -1681,6 +1681,134 @@ describe('the HarmonyOS app\'s session against the real gateway', () => {
     phone.submit(ID, 'hi', [], false, [{ path: '/x/a.txt', name: 'a.txt', size: 1 }])
     await until(() => (sends.length === 1 ? true : undefined))
     expect(sends[0]!.references).toBeUndefined()
+  })
+
+  describe('agents the user added on the computer', () => {
+    const MUSE = '2b0f3c1e-7a9d-4c58-9d1e-0c6a5b4f3e21'
+    const muse: AcpAgent = {
+      id: MUSE, name: 'Muse', icon: null, modes: ['ask'], messageOnly: true, status: 'ready', createdAt: 1, updatedAt: 2, removedAt: null
+    }
+    const used = (): Conversation => conversation({ agent: 'acp', acpAgent: { id: MUSE, name: 'Muse' } })
+
+    it('lists them, follows their changes, starts one, and sends it only what was written', async () => {
+      await computer.close()
+      let listed = 0
+      let name = 'Muse'
+      const sends: Array<RpcParams<'conversations.send'>> = []
+      const made: Array<RpcParams<'conversations.create'>> = []
+      const handed: Array<RpcParams<'conversations.handoff'>> = []
+      computer = await startComputer({
+        'conversations.list': () => [used()], 'tasks.list': () => [], 'usage.list': () => [],
+        'acpAgents.list': () => {
+          listed += 1
+          return [{ ...muse, name }]
+        },
+        'conversations.create': (params) => {
+          made.push(params)
+          return conversation({ id: NEW_ID, agent: params.agent, acpAgent: { id: MUSE, name }, sessionId: null })
+        },
+        'conversations.continue': ({ id }) => conversation({ id, agent: 'acp', acpAgent: { id: MUSE, name } }),
+        'conversations.send': (params) => {
+          sends.push(params)
+          return { ok: true }
+        },
+        'conversations.handoff': (params) => {
+          handed.push(params)
+          return used()
+        }
+      }, null, ['acp-agents', 'mobile-file-attachments', 'chat-references'])
+      const phone = session()
+      await paired(phone)
+      // Without this read core would keep such conversations from the phone.
+      expect([...computer.server.connections][0]?.reads?.has('agent-acp')).toBe(true)
+      await until(() => (phone.conversations.size > 0 && phone.acpAgents !== null ? true : undefined))
+      expect(phone.conversations.get(ID)?.acpAgent).toEqual({ id: MUSE, name: 'Muse' })
+
+      computer.server.broadcast('acpAgents.changed', { agent: { ...muse, name: 'Muse 2', updatedAt: 3 } })
+      await until(() => (phone.acpAgents?.[0]?.name === 'Muse 2' ? true : undefined))
+      name = 'Muse 3'
+      await phone.refresh()
+      expect(listed).toBe(2)
+      expect(phone.acpAgents?.[0]?.name).toBe('Muse 3')
+
+      await phone.startConversation({
+        agent: 'acp', acpAgent: MUSE, projectPaths: ['/Users/me/web'], worktree: false, text: '  /review this\n', images: [], files: [],
+        permissionMode: 'ask', modelProvider: null, model: null, effort: null, account: null, serviceTier: null
+      })
+      await until(() => (sends.length === 1 ? true : undefined))
+      expect(made[0]).toMatchObject({ agent: 'acp', acpAgent: MUSE, permissionMode: 'ask' })
+      // Only the user's words go to it, so they go with their blank ends.
+      expect(sends[0]!.text).toBe('  /review this\n')
+      expect(phone.submit(ID, ' \n ')).toBe(false)
+      expect(sends[0]!.references).toBeUndefined()
+
+      // A file would go as its path written into the message: refused, and the input keeps it all.
+      expect(phone.submit(ID, 'hi', [], false, [{ path: '/x/a.txt', name: 'a.txt', size: 1 }])).toBe(false)
+      expect(phone.notice).toBe(STRINGS.get('acp_message_only')!.replace('%s', 'Muse 3'))
+
+      await phone.handOff(ID, { agent: 'acp', acpAgent: MUSE, note: '', stopRunning: false, permissionMode: 'ask', modelProvider: null, model: null, effort: null })
+      expect(handed[0]).toMatchObject({ agent: 'acp', acpAgent: MUSE })
+
+      computer.server.broadcast('acpAgents.changed', { agent: { ...muse, removedAt: 9, updatedAt: 9 } })
+      await until(() => (phone.acpAgents?.[0]?.removed ? true : undefined))
+      expect(phone.submit(ID, 'still there?')).toBe(false)
+      expect(phone.notice).toBe(STRINGS.get('acp_gone'))
+      expect(sends).toHaveLength(1)
+    })
+
+    it('trims a message for one that does not take only the user\'s words', async () => {
+      await computer.close()
+      const sends: Array<RpcParams<'conversations.send'>> = []
+      computer = await startComputer({
+        'conversations.list': () => [used()], 'tasks.list': () => [], 'usage.list': () => [],
+        'acpAgents.list': () => [{ ...muse, messageOnly: false }],
+        'conversations.send': (params) => {
+          sends.push(params)
+          return { ok: true }
+        }
+      }, null, ['acp-agents'])
+      const phone = session()
+      await paired(phone)
+      await until(() => (phone.conversations.size > 0 && phone.acpAgents !== null ? true : undefined))
+      phone.submit(ID, '  hi\n')
+      await until(() => (sends.length === 1 ? true : undefined))
+      expect(sends[0]!.text).toBe('hi')
+    })
+
+    it('says one is gone when the computer refuses to start it', async () => {
+      await computer.close()
+      computer = await startComputer({
+        'conversations.list': () => [], 'tasks.list': () => [], 'usage.list': () => [], 'acpAgents.list': () => [muse],
+        'conversations.create': () => {
+          throw new Rejection('acp-agent-removed')
+        }
+      }, null, ['acp-agents'])
+      const phone = session()
+      await paired(phone)
+      expect(await phone.startConversation({
+        agent: 'acp', acpAgent: MUSE, projectPaths: ['/Users/me/web'], worktree: false, text: 'x', images: [], files: [],
+        permissionMode: 'ask', modelProvider: null, model: null, effort: null, account: null, serviceTier: null
+      })).toBeNull()
+      expect(phone.notice).toBe(STRINGS.get('acp_gone'))
+    })
+
+    it('asks a computer without them nothing', async () => {
+      await computer.close()
+      let listed = 0
+      computer = await startComputer({
+        'conversations.list': () => [held], 'tasks.list': () => [], 'usage.list': () => [],
+        'acpAgents.list': () => {
+          listed += 1
+          return []
+        }
+      })
+      const phone = session()
+      await paired(phone)
+      await until(() => (phone.conversations.size > 0 ? true : undefined))
+      await phone.refresh()
+      expect(listed).toBe(0)
+      expect(phone.acpAgents).toBeNull()
+    })
   })
 
   it('keeps the phone\'s key when the secret store cannot be read, rather than making a new one', async () => {

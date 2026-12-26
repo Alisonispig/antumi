@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { AcpAgentRef } from './acp-agent'
 import { AgentAccountId } from './agent-account'
 import { AgentProfile } from './agent-profile'
 import { ChatContextUse, ChatDecision, ChatTurnActivity, ChatTurnState } from './chat'
@@ -6,6 +7,7 @@ import { ConversationRoute, ModelProviderId, ProviderRoute } from './model-provi
 import { ConversationChannel, isLocked } from './channel'
 import { TaskSource } from './source'
 import { AgentKind } from './task'
+import { agentDescriptor } from './agents'
 
 export const ConversationRequest = z.object({
   requestId: z.string(),
@@ -39,6 +41,8 @@ export const Conversation = z.object({
   title: z.string(),
   titleLocked: z.boolean(),
   agent: AgentKind,
+  // Which of the user's own agents it runs (AgentDescriptor.userDefined). Older cores leave it out.
+  acpAgent: AcpAgentRef.nullable().optional(),
   // The agent's cwd: the first selected project, or the managed directory when no project is selected.
   workspacePath: z.string(),
   // Ordered: primary project first, followed by additional directories.
@@ -204,7 +208,7 @@ export function readOnlyManaged(conversation: Pick<Conversation, 'workspaceReadO
 }
 
 // A fresh conversation's settings, without any session, history or task ownership.
-export const ConversationConfiguration = Conversation.pick({ agent: true, projectPaths: true, modelProvider: true, codingRulesDisabled: true, codingRuleIds: true }).extend({
+export const ConversationConfiguration = Conversation.pick({ agent: true, acpAgent: true, projectPaths: true, modelProvider: true, codingRulesDisabled: true, codingRuleIds: true }).extend({
   profileId: z.string().uuid().nullable().optional(),
   account: AgentAccountId.nullable().optional(),
   permissionMode: z.string().nullable(),
@@ -226,6 +230,8 @@ export const ConversationStage = z.object({
   id: z.string().uuid(),
   conversationId: z.string().uuid(),
   agent: AgentKind,
+  // The AcpAgent it ran, as Conversation.acpAgent. Older cores leave it out.
+  acpAgentId: z.string().uuid().nullable().optional(),
   // The runtime backend the stage ran on. Older cores leave it out.
   backend: z.string().nullable().optional(),
   // Former working directory when the conversation moved out of its scratch folder.
@@ -392,7 +398,8 @@ export function helperAllowsMode(mode: string): boolean {
   return mode !== 'plan'
 }
 
-// An open platform conversation may have one: the helper is the owner's, in Antumi only.
+// An open platform conversation may have one: the helper is the owner's, in Antumi only. An agent the
+// user added answers in the user's own conversation alone, so it is nobody's helper.
 export function canHaveHelper(conversation: Conversation): boolean {
-  return !isHelper(conversation) && !conversation.parentConversationId && !conversation.discussionId && !conversation.squadRunId && !conversation.routineId && !isLocked(conversation) && conversation.archivedAt == null
+  return !agentDescriptor(conversation.agent).userDefined && !isHelper(conversation) && !conversation.parentConversationId && !conversation.discussionId && !conversation.squadRunId && !conversation.routineId && !isLocked(conversation) && conversation.archivedAt == null
 }

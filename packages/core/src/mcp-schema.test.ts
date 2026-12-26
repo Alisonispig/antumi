@@ -165,6 +165,7 @@ describe('mcpInputSchema', () => {
   it('names an agent as a plain string pointing at the agent list, and refuses a wrong one with the valid ids', async () => {
     const json = mcpInputSchema(z.object({ agent: AgentKind, target: RoutineAgent.describe('谁来跑') }))
     expect(JSON.stringify(json)).not.toContain('"enum"')
+    expect(JSON.stringify(json)).not.toContain('acp')
     expect(json).toMatchObject({ properties: { agent: { type: 'string', description: expect.stringContaining(AGENT_CALL_TOOLS.list) }, target: { type: 'string', description: expect.stringMatching(/^谁来跑（.*或 auto）$/) } } })
     const rpc = fakeCore()
     const [create] = (await managementToolsOverCore(rpc.withCore, conversationId)).filter((entry) => entry.spec.name === MANAGEMENT_TOOLS.profileCreate)

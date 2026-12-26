@@ -1,7 +1,7 @@
 import { createElement } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
-import { createRpcClient, initialAgentCliStatus, ModelProvider, type AgentCliStatus, type AgentKind, type Environment, type RpcConnection } from '@antumi/protocol'
+import { createRpcClient, initialAgentCliStatus, ModelProvider, type AgentCliStatus, type AgentKind, type Environment, type EnvironmentTool, type RpcConnection } from '@antumi/protocol'
 import type { CoreState } from '../core-store'
 import { useWindow } from '../window-store'
 import { setLocale } from '../i18n'
@@ -26,7 +26,7 @@ vi.mock('zustand', async (importOriginal) => {
   } }
 })
 
-const check = (tool: AgentKind): Environment => ({ checks: [{ tool, status: 'ok', signedIn: null, version: '1.0.0', path: `/bin/${tool}` }], checkedAt: 0, searchPath: [] })
+const check = (tool: EnvironmentTool): Environment => ({ checks: [{ tool, status: 'ok', signedIn: null, version: '1.0.0', path: `/bin/${tool}` }], checkedAt: 0, searchPath: [] })
 const render = () => renderToStaticMarkup(createElement(InstalledAgentsSettings))
 const send = vi.fn()
 const connection = (features: readonly string[]): RpcConnection => ({ ...createRpcClient(send), features, close() {}, closed: Promise.resolve() })

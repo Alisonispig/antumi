@@ -1,3 +1,4 @@
+import { ConversationAgentIcon } from './ConversationAgentIcon'
 import { t, tr } from '../i18n'
 import { memo, useEffect, useState } from 'react'
 import type { Terminal } from '@antumi/protocol'
@@ -74,7 +75,7 @@ function TabLabel({ terminal, agent, profile }: { terminal: Terminal; agent: Cor
   const failed = terminal.exited && terminal.exitCode !== 0
   return (
     <>
-      {terminal.conversationId && <span className="terminal-tab-agent" aria-hidden="true">{profile ? <ProfileAvatar profile={profile} /> : <AgentIcon agent={agent} />}</span>}
+      {terminal.conversationId && <span className="terminal-tab-agent" aria-hidden="true">{profile ? <ProfileAvatar profile={profile} /> : agent ? <ConversationAgentIcon conversation={{ id: terminal.conversationId, agent }} /> : <AgentIcon agent={null} />}</span>}
       {/* Before the command, which a narrow tab cuts short. */}
       {terminal.exited && <span className="terminal-tab-exit" data-failed={failed || undefined}>{failed ? terminal.exitCode ?? t('SquadWorkPanel.ended') : '✓'}</span>}
       {terminal.title}

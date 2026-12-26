@@ -14,6 +14,10 @@ export type AgentDescriptor = {
   shortLabel?: string
   // Required in system.hello reads before sending this agent to a client with a closed enum.
   clientRead?: string
+  // Added by the user: every conversation belongs to one of its instances (acp-agent.ts), which has
+  // the name, icon and command. For the user's own conversations only, never a task, team, routine,
+  // group chat, chat platform or saved agent.
+  userDefined?: true
   translations?: { en: Partial<Pick<AgentDescriptor, 'label' | 'modes' | 'backendNames' | 'environment' | 'usageWhere' | 'nativePlanRun' | 'accountKeys' | 'accountSites' | 'accountCheckin' | 'nativeCheckin'>> }
   // The command the user runs themselves, to sign in or refresh its credentials.
   cli: string

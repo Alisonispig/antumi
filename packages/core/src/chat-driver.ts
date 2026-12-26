@@ -18,6 +18,10 @@ export type ChatRecord =
   // requeued: the agent turned the message down and it waits in the queue for the turn's end.
   | { dir: 'undelivered'; at: number; ref: string; requeued?: boolean }
   | { dir: 'retry'; at: number; noticeId: string; ref: string }
+  // The user's own words of a message Antumi added to, for an agent set to get nothing else
+  // (ChatStageOptions.acpAgent) while the message still waits. No driver reads it.
+  // text: null where it cannot be told which words are the user's.
+  | { dir: 'written'; at: number; ref: string; text: string | null; references?: ChatReference[] }
   | { dir: 'in'; at: number; frame: unknown }
   // ref names the item an outgoing user message becomes, images what it showed the agent.
   // strict: a message for the running turn alone (ChatHost.steerInto): an agent that refuses it
@@ -91,6 +95,9 @@ export type ChatAnswer = { plugin?: string; decision: ChatDecision; choice?: str
 export const WHOLE_SESSION_FORK = 'whole-session'
 
 export type ChatStageOptions = {
+  // Which of the user's own agents it is (AgentLaunch.acpAgent). messageOnly is asked at each use:
+  // the user may switch it while the stage runs.
+  acpAgent?: { name: string; messageOnly: () => boolean }
   // The runtime backend selected for this stage.
   backend?: string | null
   // An external asker's conversation: only the channel tools, with no local environment access.

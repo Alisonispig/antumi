@@ -16,6 +16,8 @@ export const MOBILE_METHODS: Partial<Record<RpcMethod, MobileAccess>> = {
   'conversations.chatCatalog': 'view',
   'conversations.configuration': 'view',
   'modelProviders.list': 'view',
+  // Names, icons and modes only; commands, variables and changing them stay on the computer.
+  'acpAgents.list': 'view',
   'attachments.stat': 'view',
   'attachments.read': 'view',
   // Only what the conversation's show_preview calls showed (core checks); previews.read, which
@@ -127,6 +129,7 @@ export const MOBILE_NOTIFICATIONS: ReadonlySet<RpcNotificationName> = new Set<Rp
   'mobile.chatDefaultsChanged',
   'mobile.accountsChanged',
   'modelProviders.changed',
+  'acpAgents.changed',
   'conversations.changed',
   'conversations.workFailed',
   'conversations.deleted',

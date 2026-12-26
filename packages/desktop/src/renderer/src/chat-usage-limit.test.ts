@@ -119,6 +119,22 @@ it('shows the WorkBuddy rate limit and team entry without the old resume control
   }
 })
 
+it('leaves only the line once an agent of the user’s own has the conversation', () => {
+  const html = (agent: Conversation['agent']) => {
+    store.conversations = { [conversation.id]: { ...conversation, agent } }
+    return renderToStaticMarkup(createElement(ChatUsageLimitEntry, { conversationId: conversation.id, item: item({ resetsAt: null }), spentAccount: 'spent' }))
+  }
+  try {
+    expect(html('claude')).toContain('<button')
+    expect(html('claude')).toContain('type="checkbox"')
+    const own = html('acp')
+    expect(own).toContain('chat-request-line')
+    for (const control of ['<button', '<input']) expect(own).not.toContain(control)
+  } finally {
+    store.conversations = {}
+  }
+})
+
 it('offers one-click switching to another account with available quota on the limit card', () => {
   const accounts: AgentAccounts = {
     accounts: [

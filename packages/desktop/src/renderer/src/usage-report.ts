@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
-import { AGENT_KINDS, type AgentKind, type DashboardStats, type RpcConnection, type UsageFilter, type UsageHistory, type UsageTotals } from '@antumi/protocol'
+import { agentOrder, type AgentKind, type DashboardStats, type RpcConnection, type UsageFilter, type UsageHistory, type UsageTotals } from '@antumi/protocol'
 import { perform, useCore, useHostKey, type Perform } from './core-store'
 import type { DashboardRange } from './dashboard-model'
 import type { HostKey } from '../../shared/backend-location'
@@ -41,7 +41,7 @@ export const cacheHit = (totals: UsageTotals) => totals.input > 0 ? totals.cache
 const GRAPHS = 6
 
 // An agent's colour, the same whatever the page is narrowed to: one of the six chart colours, by its place in the list.
-export const agentGraph = (agent: AgentKind) => (AGENT_KINDS.indexOf(agent) % GRAPHS) + 1
+export const agentGraph = (agent: AgentKind) => (agentOrder(agent) % GRAPHS) + 1
 
 export type AgentUsageShare = { agent: AgentKind; tokens: number; costUsd: number | null }
 

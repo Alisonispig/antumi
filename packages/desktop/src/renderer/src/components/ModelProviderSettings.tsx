@@ -352,7 +352,7 @@ export function ProviderForm({ initial, choosing = false, onDone }: { initial: D
   const canFast = useCore((s) => s.rpc?.features.includes('provider-codex-fast') ?? false) && Boolean(endpoints.openai?.responsesUrl)
   const models = modelsOf(draft, canImages)
   const ids = models.map((model) => model.id)
-  const servable = AGENT_KINDS.filter((agent) => providerWireFor(endpoints, agent))
+  const servable: readonly AgentKind[] = AGENT_KINDS.filter((agent) => providerWireFor(endpoints, agent))
   const antigravitySelected = draft.agents.includes('antigravity') && servable.includes('antigravity')
   const unknownAntigravityModels = antigravitySelected
     ? ids.filter((id) => !AGY_BUILTIN_GEMINI_MODELS.has(id.slice(id.lastIndexOf('/') + 1)))

@@ -1,6 +1,7 @@
 import { getLanguage, t, tr } from '../i18n'
 import { useState } from 'react'
 import { accountUsage, accountsSupported, activeAccount, isHelper, pickAccount, quotaVerdict, type AgentAccount, type AgentAccounts, type AgentKind, type AgentUsage, type ChatItem, type Conversation } from '@antumi/protocol'
+import { isUserDefined } from '../acp-agents'
 import { accountName, accountsOf } from '../agent-accounts'
 import { useHostPlace } from '../host-place'
 import { useInstalledAgents } from '../installed-agents'
@@ -229,5 +230,6 @@ export function ChatUsageLimitEntry({ conversationId, item, spentAccount = null 
   const now = useNow(30_000)
   const open = usageLimitOpen(item, now)
   if (item.rateLimited || conversation?.squadRunId) return <UsageLimitNotice item={item} squadRunId={conversation?.squadRunId} />
-  return conversation && supported && open ? <ChatUsageLimitCard conversation={conversation} item={item} spentAccount={spentAccount} /> : <ChatUsageLimitLine item={item} agent={conversation?.agent} />
+  // Handed to an agent of the user's own, the limit is another agent's: no account or resume here applies.
+  return conversation && supported && open && !isUserDefined(conversation.agent) ? <ChatUsageLimitCard conversation={conversation} item={item} spentAccount={spentAccount} /> : <ChatUsageLimitLine item={item} agent={conversation?.agent} />
 }

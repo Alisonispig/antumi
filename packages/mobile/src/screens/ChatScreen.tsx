@@ -12,16 +12,17 @@ import {
 import { AttachmentStrip, useAttachmentPicker } from '../components/attachment-picker'
 import { ChatBar } from '../components/chat-bar'
 import { ComposerChips } from '../components/composer-chips'
-import { ComposerInput, expandSaved, useSavedCommands } from '../components/ComposerInput'
+import { ComposerInput, NO_SAVED, expandSaved, useSavedCommands } from '../components/ComposerInput'
 import { composerBox } from '../components/composer-box'
 import { DelegationQuestions, HandedOutContext, HandedOutDocks, TaskReviews, useHandedOut } from '../components/handed-out'
 import { ChoiceList, Sheet } from '../components/sheet'
-import { Chip, DRAG_DISMISSES_KEYBOARD, EmptyState, KeyboardLift, Muted, Screen, confirmTap, tap, useKeyboardCovers } from '../components/ui'
+import { Button, Chip, DRAG_DISMISSES_KEYBOARD, EmptyState, KeyboardLift, Muted, Screen, confirmTap, tap, useKeyboardCovers } from '../components/ui'
 import { t } from '../i18n'
 import { ProviderChoice, useStartOptions } from '../components/pickers'
 import { switchAccount, switchProvider } from '../session'
 import { agentName, effortDetail, effortName, modeName, where } from '../labels'
 import { accountChoices } from '../account-choice'
+import { acpMessageOnly, acpRemoved } from '../acp-agents'
 import { serviceTierChoices, serviceTierName } from '../service-tier'
 import { pop, push, useNavigation } from '../navigation'
 import { canHandOff, canOperate, cancelQueued, EMPTY_DRAFT, interrupt, isCurrentPairing, loadOlder, releaseQueued, restoreDelivery, synchronizeDelivery, submitDraft, setDraft, setDraftText, setOption, unwatch, uploadFile, useSession, viewsOnly, watch } from '../session'
@@ -115,9 +116,10 @@ const ItemView = memo(function ItemView({ item, conversation }: { item: ChatItem
 function DeliveryMessage({ item, conversation }: { item: Extract<ChatItem, { kind: 'user' }>; conversation: Conversation }) {
   const theme = useTheme()
   const delivery = useSession((s) => s.deliveries[conversation.id]?.find((each) => `u:${each.ref}` === item.id))
+  const instances = useSession((s) => s.acpAgents)
   return (
     <View style={styles.delivery}>
-      <UserMessage item={item} agent={conversation.agent} />
+      <UserMessage item={item} name={agentName(conversation.agent, conversation.acpAgent, instances)} />
       {delivery ? (
         <View style={styles.deliveryStatus}>
           {delivery.phase === 'sending' ? <ActivityIndicator size="small" color={theme.textMuted} /> : null}
@@ -176,6 +178,7 @@ function QueuedMessages({ conversation, state, canInsert }: { conversation: Conv
 function OptionsSheet({ conversation, state, handoff, onClose }: { conversation: Conversation; state: StateItem | null; handoff: boolean; onClose: () => void }) {
   const theme = useTheme()
   const { id, agent } = conversation
+  const instances = useSession((s) => s.acpAgents)
   const next = conversation.chatOptions
   // A session outlives its agent process: chat is there only while one is attached to answer.
   const live = conversation.chat !== null
@@ -246,7 +249,7 @@ function OptionsSheet({ conversation, state, handoff, onClose }: { conversation:
   return (
     <Sheet title={t('options')} onClose={onClose} extra={updating ? <Text style={[type.meta, { color: theme.textMuted }]}>{t('optionsUpdating')}</Text> : undefined}>
       {handoff ? (
-        <ChoiceList title={t('agent')} choices={[{ value: agent, label: agentName(agent), detail: t('handOffAction') }]} current={null}
+        <ChoiceList title={t('agent')} choices={[{ value: agent, label: agentName(agent, conversation.acpAgent, instances), detail: t('handOffAction') }]} current={null}
           onPick={() => { onClose(); push({ name: 'handoff', id }) }} />
       ) : null}
       {note ? <Muted>{note}</Muted> : null}
@@ -279,8 +282,13 @@ function Composer({ conversation, state, canInsert, onOptions, tucked }: { conve
   const insets = useSafeAreaInsets()
   const keyboardOpen = useKeyboardCovers()
   const { text, images, files = [] } = useSession((s) => s.drafts[conversation.id]) ?? EMPTY_DRAFT
-  const supportsFiles = useSession((s) => Boolean(s.welcome?.features.includes('mobile-file-attachments') && s.welcome.features.includes('chat-references')))
-  const saved = useSavedCommands(conversation.projectPaths)
+  const takesFiles = useSession((s) => Boolean(s.welcome?.features.includes('mobile-file-attachments') && s.welcome.features.includes('chat-references')))
+  const instances = useSession((s) => s.acpAgents)
+  // Sent as it reads in the box: no files to write paths for, no saved command to expand.
+  const verbatim = acpMessageOnly(conversation, instances)
+  const supportsFiles = takesFiles && !verbatim
+  const savedCommands = useSavedCommands(conversation.projectPaths)
+  const saved = verbatim ? NO_SAVED : savedCommands
   const setText = (next: string) => setDraftText(conversation.id, next)
   const [focused, setFocused] = useState(false)
   const picker = useAttachmentPicker({
@@ -386,6 +394,7 @@ function Composer({ conversation, state, canInsert, onOptions, tucked }: { conve
           onBlur={() => setFocused(false)}
           multiline
         />
+        {!pill && verbatim && takesFiles ? <Text key="verbatim" style={[type.meta, { color: theme.text3 }]}>{t('acpMessageOnly', { name: agentName(conversation.agent, conversation.acpAgent, instances) })}</Text> : null}
         {pill ? null : (
           <View key="actions" style={composerBox.actionRow}>
             {plus}
@@ -404,6 +413,20 @@ function Composer({ conversation, state, canInsert, onOptions, tucked }: { conve
         {pill ? send : null}
       </View>
       {picker.sheet}
+    </View>
+  )
+}
+
+// In the composer's place once its agent was removed on the computer: what is at work can still be
+// stopped, and the chat handed to another agent.
+function RemovedAgent({ conversation, name, handoff }: { conversation: Conversation; name: string; handoff: boolean }) {
+  const theme = useTheme()
+  const insets = useSafeAreaInsets()
+  return (
+    <View style={[styles.viewOnly, styles.removed, { borderTopColor: theme.border, paddingBottom: Math.max(insets.bottom, space.lg) }]}>
+      <Muted center>{t('acpRemovedChat', { name })}</Muted>
+      {canOperate() && composerBusy(conversation) ? <Button label={t('interrupt')} onPress={() => { confirmTap(); void interrupt(conversation.id) }} /> : null}
+      {handoff ? <Button label={t('handoff')} onPress={() => push({ name: 'handoff', id: conversation.id })} /> : null}
     </View>
   )
 }
@@ -451,6 +474,7 @@ export function ChatScreen({ id }: { id: string }) {
   // A delegated member's chat hands nothing out of its own.
   const handedOut = useHandedOut(id, Boolean(conversation && !conversation.parentConversationId))
   const tasks = useSession((s) => s.tasks)
+  const instances = useSession((s) => s.acpAgents)
   const reviews = useMemo(() => taskCallsToReview(handedOut.tasks, tasks), [handedOut.tasks, tasks])
   if (!conversation) {
     // Opened from a push, the conversation arrives once the computer is reached.
@@ -460,20 +484,21 @@ export function ChatScreen({ id }: { id: string }) {
   const caller = conversation.parentConversationId ?? null
   const operate = canOperate()
   const turn = conversation.chat?.turn
-  const canInsert = operate && status === 'online' && !caller && !conversation.squadRunId && state?.steerable === true &&
+  const removed = acpRemoved(conversation, instances)
+  const canInsert = operate && !removed && status === 'online' && !caller && !conversation.squadRunId && state?.steerable === true &&
     (turn === 'running' || turn === 'awaiting') && !conversation.chat?.betweenTurns
   const handoff = canHandOff() && handOffable(conversation)
   // Offered once it has handed something out, as its members are followed while the chat is open.
   const delegations = delegationsSupported && !caller && !conversation.discussionId && !conversation.squadRunId && !conversation.helperOf && !conversation.routineId
     && (handedOut.calls.length > 0 || Boolean(conversation.delegation?.open))
-  const optionsOffered = operate && !caller && Boolean(state || handoff)
+  const optionsOffered = operate && !caller && !removed && Boolean(state || handoff)
   const queued = (state?.queue.length ?? 0) > 0
   return (
     <Screen
-      title={conversation.title || where(conversation)}
+      title={conversation.title || where(conversation, instances)}
       scroll={false}
-      bar={<ChatBar title={conversation.title || where(conversation)}
-        subtitle={<Subtitle place={where(conversation)} context={state?.context ?? conversation.context ?? null} />}
+      bar={<ChatBar title={conversation.title || where(conversation, instances)}
+        subtitle={<Subtitle place={where(conversation, instances)} context={state?.context ?? conversation.context ?? null} />}
         actions={[
           ...(delegations ? [{ icon: Users, label: t('delegations'), onPress: () => push({ name: 'delegations', id }) }] : [])
         ]} />}
@@ -521,7 +546,8 @@ export function ChatScreen({ id }: { id: string }) {
           <Pressable accessibilityRole="button" onPress={() => { tap(); openCaller(caller) }} style={[styles.viewOnly, { borderTopColor: theme.border }]}>
             <Text style={[type.secondary, styles.link, { color: theme.accent }]}>{t('backToCaller')}</Text>
           </Pressable>
-        ) : operate ? <Composer key={id} conversation={conversation} state={state} canInsert={canInsert} onOptions={optionsOffered ? () => setOptions(true) : undefined} tucked={queued} /> : viewsOnly() ? (
+        ) : removed ? <RemovedAgent conversation={conversation} name={agentName(conversation.agent, conversation.acpAgent, instances)} handoff={handoff} />
+        : operate ? <Composer key={id} conversation={conversation} state={state} canInsert={canInsert} onOptions={optionsOffered ? () => setOptions(true) : undefined} tucked={queued} /> : viewsOnly() ? (
           <View style={[styles.viewOnly, { borderTopColor: theme.border }]}><Muted center>{t('viewOnly')}</Muted></View>
         ) : null}
       </KeyboardLift>
@@ -562,5 +588,6 @@ const styles = StyleSheet.create({
   chipRow: { gap: 6, alignItems: 'center' },
   insert: { minHeight: 36, justifyContent: 'center', paddingHorizontal: space.xs },
   viewOnly: { borderTopWidth: StyleSheet.hairlineWidth, padding: space.lg },
+  removed: { gap: space.sm },
   link: { textAlign: 'center', fontWeight: '600' }
 })

@@ -50,6 +50,7 @@ import type { InstructionMemory } from './message-additions'
 import type { PluginMemory } from './plugin-memory'
 import { withPromptAddition, type PromptAddition } from './plugin-prompt-context'
 import { Rejection } from './rejection'
+import { refuseUserDefined } from './user-defined-agent'
 
 const REF_PREFIX = 'discussion:'
 const TURN_PREFIX = `turn:${REF_PREFIX}`
@@ -161,6 +162,7 @@ export class DiscussionService {
   // A member that is a saved agent, as the agent is now (discussionMemberOf), in the mode the user
   // holds it to where the member picked none; one set up here alone, as it is.
   private async resolveMember(fields: MemberFields): Promise<{ member: MemberFields; profile: AgentProfile | null }> {
+    refuseUserDefined(fields.agent)
     if (!fields.profileId) return { member: fields, profile: null }
     const profile = this.profiles?.saved(fields.profileId) ?? null
     const blocked = checkDiscussionProfile(profile)

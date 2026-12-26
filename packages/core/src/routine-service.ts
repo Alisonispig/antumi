@@ -48,6 +48,7 @@ import { adapterOf, checkUnattended } from './agents'
 import { turnReply, turnReplyItem } from './chat-items'
 import type { ConversationService } from './conversation-service'
 import { Rejection } from './rejection'
+import { refuseUserDefined } from './user-defined-agent'
 import type { PrecheckOutcome } from './routine-precheck'
 import type { ScheduleService } from './schedule-service'
 import type { TaskCreationLink } from './task-store'
@@ -791,7 +792,10 @@ export class RoutineService {
       // One sent into the home is there already.
       return { title, schedule: fields.schedule, target: { ...rest, ...(noteHome && target.into === 'new' ? { noteHome: true } : {}) } }
     }
-    if (target.agent !== 'auto') checkUnattended(target.agent)
+    if (target.agent !== 'auto') {
+      refuseUserDefined(target.agent)
+      checkUnattended(target.agent)
+    }
     // The agent picked at start chooses its own model.
     const cleaned = target.agent === 'auto' ? { ...target, model: undefined, effort: undefined, modelProvider: undefined } : target
     return { title, schedule: fields.schedule, target: cleaned }
@@ -809,6 +813,7 @@ export class RoutineService {
   private checkHandoff(handoff: RoutineHandoff | null | undefined): RoutineHandoff | null | undefined {
     if (handoff === undefined || handoff === null) return handoff ?? null
     if (handoff.kind === 'agent') {
+      refuseUserDefined(handoff.agent)
       if (handoff.autoStart !== false) checkUnattended(handoff.agent)
       return handoff
     }

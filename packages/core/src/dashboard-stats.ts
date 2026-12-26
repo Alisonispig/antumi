@@ -1,4 +1,4 @@
-import { AGENT_KINDS, DASHBOARD_HISTORY_DAYS, type AgentKind, type DashboardDay, type DashboardModel, type DashboardStats, type DashboardTotals, type SmallModelTotals } from '@antumi/protocol'
+import { agentOrder, DASHBOARD_HISTORY_DAYS, type AgentKind, type DashboardDay, type DashboardModel, type DashboardStats, type DashboardTotals, type SmallModelTotals } from '@antumi/protocol'
 import type { AgentRun } from './agent-run-store'
 import type { TurnRow } from './chat-turn-store'
 import { median } from './median'
@@ -126,7 +126,7 @@ function byModel(runs: readonly EndedRun[], turns: readonly TurnRow[], quick: re
       usageLimitTurns: entry.turns.filter((turn) => turn.usageLimit === 1).length,
       medianTurnMs: median(entry.turns.flatMap((turn) => (turn.durationMs === null ? [] : [turn.durationMs])))
     }))
-    .sort((a, b) => AGENT_KINDS.indexOf(a.agent) - AGENT_KINDS.indexOf(b.agent) || b.tokens - a.tokens || b.runs + b.turns - a.runs - a.turns)
+    .sort((a, b) => agentOrder(a.agent) - agentOrder(b.agent) || b.tokens - a.tokens || b.runs + b.turns - a.runs - a.turns)
 }
 
 // YYYY-MM-DD of an instant in the zone.

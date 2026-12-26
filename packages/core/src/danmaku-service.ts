@@ -21,6 +21,7 @@ import type { DanmakuCorpusStore } from './danmaku-corpus'
 import type { DanmakuRoutes } from './danmaku-route'
 import type { QuickAskOptions, QuickRequests } from './quick-request'
 import { Rejection } from './rejection'
+import { refuseUserDefined, userDefinedRefusal } from './user-defined-agent'
 import { EMPTY_BASELINE, type SmallModelStore } from './small-model-store'
 
 const REMEMBERED = 40
@@ -320,7 +321,11 @@ export class DanmakuService {
   constructor(private readonly deps: DanmakuDeps) {}
 
   async generate(rawParams: DanmakuGenerateParams): Promise<DanmakuGenerateResult> {
-    const params = DanmakuGenerateParams.parse(rawParams)
+    const asked = DanmakuGenerateParams.parse(rawParams)
+    refuseUserDefined(asked.agent)
+    // What the user's own agents say is not another's to read.
+    const params = { ...asked, snapshots: asked.snapshots.filter((snapshot) => !snapshot.agent || !agentDescriptor(snapshot.agent).userDefined) }
+    if (asked.snapshots.length && !params.snapshots.length) throw userDefinedRefusal()
     const now = this.now()
     const key = this.keyOf(params)
     const cached = this.cache.get(key)

@@ -344,6 +344,28 @@ describe('send to a new conversation', () => {
     expect(renderMenu({ ...source, helperOf: '55555555-5555-4555-8555-555555555555' })).not.toContain('移交')
   })
 
+  it('keeps what only Antumi’s known agents do out of the menu of the user’s own, and starts nothing on a removed one', () => {
+    function InlineMenu(props: ComponentProps<typeof ConversationContextMenu>) {
+      const tree = ConversationContextMenu(props)
+      return isValidElement<{ children?: ReactNode }>(tree) ? createElement('div', null, tree.props.children) : null
+    }
+    const renderMenu = (conversation: Conversation) =>
+      renderToStaticMarkup(createElement(InlineMenu, { conversation, at: { x: 0, y: 0 }, onClose: () => {}, onRename: () => {}, onHandoff: () => {} }))
+    connect(['agent-profiles', 'skills-learned', 'conversation-configuration'])
+    const id = '88888888-8888-4888-8888-888888888888'
+    const own: Conversation = { ...source, agent: 'acp', acpAgent: { id, name: 'Mine' } }
+    testCore.setState({ acpAgents: [{ id, name: 'Mine', icon: null, modes: ['ask'], messageOnly: false, status: 'ready', createdAt: 1, updatedAt: 1, removedAt: null }] })
+    const save = t('AgentProfiles.saveFromConversation'), skill = t('ConversationActions.summarizeToSkill'), again = t('ConversationActions.newWithSameConfiguration')
+    expect(renderMenu(source)).toContain(save)
+    expect(renderMenu(source)).toContain(skill)
+    expect(renderMenu(own)).not.toContain(save)
+    expect(renderMenu(own)).not.toContain(skill)
+    expect(renderMenu(own)).toContain(again)
+    testCore.setState({ acpAgents: [] })
+    expect(renderMenu(own)).not.toContain(again)
+    expect(renderMenu(own)).toContain(t('ConversationActions.handOff'))
+  })
+
   it('leaves out the menu entries core refuses for the conversation', () => {
     function InlineMenu(props: ComponentProps<typeof ConversationContextMenu>) {
       const tree = ConversationContextMenu(props)

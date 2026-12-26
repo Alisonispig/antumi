@@ -5,8 +5,9 @@ export async function requestModelCatalog(
   read: (params: RpcParams<'conversations.chatCatalog'>) => Promise<ChatCatalog | null | undefined>,
   agent: AgentKind,
   modelProvider?: string | null,
-  account?: string | null
+  account?: string | null,
+  acpAgent?: string | null
 ): Promise<ChatCatalog | null> {
-  try { return await read({ agent, ...(modelProvider ? { modelProvider } : account ? { account } : {}) }) ?? null }
+  try { return await read({ agent, ...(acpAgent ? { acpAgent } : {}), ...(modelProvider ? { modelProvider } : account ? { account } : {}) }) ?? null }
   catch { return null }
 }

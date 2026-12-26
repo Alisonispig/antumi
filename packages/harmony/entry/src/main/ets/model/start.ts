@@ -7,6 +7,8 @@ import { serviceTiersOf } from './service-tier'
 import { agentModeName } from './agents'
 import { modeDescription, modeName } from './chat-text'
 import { agentName } from './conversation'
+import { ACP_KIND, isUserDefined, pngIcon } from './acp-agents'
+import type { AcpAgent } from './acp-agents'
 import { say } from './words'
 
 // What a new conversation or a handoff starts with, as the Android app's pickers: an agent the
@@ -106,6 +108,44 @@ export function readyAgents(environment: JsonValue | undefined, providers: Model
   return out
 }
 
+// What a new conversation or a handoff can go to: a built-in agent, or one the user added.
+export interface AgentChoice {
+  // Tells the user's own apart wherever a pick is kept: the agent, or agent:instance.
+  key: string
+  agent: string
+  // The instance, '' for a built-in.
+  acpAgent: string
+  name: string
+  // A PNG data URL in place of the agent's mark, '' for the mark.
+  icon: string
+  // The modes an instance starts in; null for a built-in, whose own rules say.
+  modes: string[] | null
+  messageOnly: boolean
+  updatedAt: number
+}
+
+export function choiceKey(agent: string, acpAgent: string): string {
+  return acpAgent.length > 0 ? `${agent}:${acpAgent}` : agent
+}
+
+// The built-in agents the computer has ready, then the user's own that can start. One removed, or
+// whose command the computer cannot find, is left out as an agent that is not ready is. instances:
+// null where they are not offered (a task, a computer without them).
+export function agentChoices(builtIn: string[], instances: AcpAgent[] | null, disabled: string[] = []): AgentChoice[] {
+  const out: AgentChoice[] = builtIn.filter((agent: string) => !isUserDefined(agent)).map((agent: string): AgentChoice => ({
+    key: agent, agent: agent, acpAgent: '', name: agentName(agent), icon: '', modes: null, messageOnly: false, updatedAt: 0
+  }))
+  if (disabled.indexOf(ACP_KIND) >= 0) return out
+  for (const each of instances ?? []) {
+    if (each.removed || each.missing) continue
+    out.push({
+      key: choiceKey(ACP_KIND, each.id), agent: ACP_KIND, acpAgent: each.id, name: each.name, icon: pngIcon(each.icon), modes: each.modes,
+      messageOnly: each.messageOnly, updatedAt: each.updatedAt
+    })
+  }
+  return out
+}
+
 export function parseCatalog(value: JsonValue | undefined): StartModel[] | null {
   const record = recordOrNull(value)
   if (record === null) return null
@@ -134,6 +174,11 @@ export function defaultModel(models: StartModel[]): StartModel | null {
 // Whether a project is a git repo, from projects.branches; null when the computer cannot say.
 export function isGit(value: JsonValue | undefined): boolean | null {
   return isRecord(value) && typeof value['git'] === 'boolean' ? value['git'] : null
+}
+
+// A mode picked here, while the agent still offers it.
+export function keptMode(picked: string | null, offered: string[]): string | null {
+  return picked !== null && offered.indexOf(picked) >= 0 ? picked : null
 }
 
 // How a new conversation or task's mode was settled, as the Android app's start-permission.ts.
@@ -178,13 +223,13 @@ export interface ModeNote {
 }
 
 // What the picked mode means, and why it is not the computer's default where it could not be had.
-export function modeNote(agent: string, choice: StartModeChoice): ModeNote {
+export function modeNote(agent: string, choice: StartModeChoice, name: string = agentName(agent)): ModeNote {
   const description = modeDescription(agent, choice.mode)
   const tone = modeNoteTone(choice)
   if (choice.fallbackFrom === null) return { text: description ?? '', tone: tone }
   const requested = agentModeName(choice.fallbackFrom)
   const text = description !== null
-    ? say('default_permission_fallback_with_description', requested, agentName(agent), modeName(agent, choice.mode), description)
-    : say('default_permission_fallback', requested, agentName(agent), modeName(agent, choice.mode))
+    ? say('default_permission_fallback_with_description', requested, name, modeName(agent, choice.mode), description)
+    : say('default_permission_fallback', requested, name, modeName(agent, choice.mode))
   return { text: text, tone: tone }
 }

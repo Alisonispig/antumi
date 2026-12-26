@@ -9,6 +9,7 @@ import { planLaunch } from '@antumi/protocol/node'
 import type { QuickCommand } from './agents/agent-adapter'
 import { adapterOf } from './agents'
 import { Rejection } from './rejection'
+import { refuseUserDefined } from './user-defined-agent'
 import type { SmallModelStore } from './small-model-store'
 import type { AgentAccountStore } from './agent-accounts'
 import { askProvider } from './provider-request'
@@ -87,6 +88,7 @@ export class QuickRequests {
   ask(agent: AgentKind, prompt: string, picked?: string, tracking?: QuickTracking, provider?: QuickProvider, options: QuickAskOptions = {}): Promise<{ text: string; model: string | null }> {
     const work = () => {
       if (options.signal?.aborted) throw cancelled()
+      refuseUserDefined(agent)
       return provider ? this.requestProvider(agent, prompt, provider, tracking, options) : this.request(agent, prompt, picked, tracking, options)
     }
     return options.ownLane ? Promise.resolve().then(work) : this.queued(work)

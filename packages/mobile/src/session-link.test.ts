@@ -832,6 +832,95 @@ it('starts a conversation in a browsed folder and sends the first message with n
   }
 })
 
+describe('agents the user added on the computer', () => {
+  const agentId = '11111111-1111-4111-8111-111111111111'
+  const chatId = '21d98f36-e912-44ca-b990-bbac0f48895b'
+  const muse = { id: agentId, name: 'Muse', icon: null, modes: ['ask'], messageOnly: true, status: 'ready' as const, createdAt: 1, updatedAt: 1, removedAt: null }
+  const conversation = {
+    id: chatId, title: '', titleLocked: false, agent: 'acp', acpAgent: { id: agentId, name: 'Muse' }, workspacePath: '/work/app',
+    projectPaths: ['/work/app'], managedWorkspace: false, sessionId: 's', chat: { turn: 'idle' }, createdAt: 1, updatedAt: 1
+  } as unknown as Conversation
+
+  async function online(features: string[]) {
+    await session.boot()
+    session.useSession.setState({ computers: [{ ...computer, access: 'operate' }] })
+    const phone = link()
+    phone.connection.welcome.access = 'operate'
+    phone.connection.welcome.features.push(...features)
+    const handlers = new Map<string, (params: never) => void>()
+    phone.connection.on = (event, handler) => {
+      handlers.set(event, handler)
+      return () => {}
+    }
+    phone.call.mockImplementation(async (method) => method === 'acpAgents.list' ? [muse]
+      : method === 'conversations.create' ? { id: chatId, projectPaths: ['/work/app'] } : [])
+    transport.mockResolvedValueOnce(phone.connection)
+    await session.connect(computer.key)
+    return { ...phone, changed: (agent: unknown) => handlers.get('acpAgents.changed')?.({ agent } as never) }
+  }
+
+  it('says it reads them, lists them once online and follows their changes', async () => {
+    const phone = await online(['acp-agents'])
+    expect(transport.mock.calls.at(-1)?.[0].hello.reads).toContain('agent-acp')
+    await vi.waitFor(() => expect(session.useSession.getState().acpAgents).toEqual([muse]))
+    phone.changed({ ...muse, name: 'Renamed' })
+    expect(session.useSession.getState().acpAgents).toEqual([{ ...muse, name: 'Renamed' }])
+    phone.call.mockClear()
+    await session.refresh()
+    expect(phone.call).toHaveBeenCalledWith('acpAgents.list', {})
+  })
+
+  it('asks a computer without the feature for nothing', async () => {
+    const phone = await online([])
+    expect(phone.call).not.toHaveBeenCalledWith('acpAgents.list', {})
+    expect(session.useSession.getState().acpAgents).toBeNull()
+  })
+
+  it('starts a conversation with the instance beside its kind', async () => {
+    const phone = await online(['acp-agents'])
+    await session.startConversation({ agent: 'acp', acpAgent: agentId, projectPaths: ['/work/app'], text: 'hi', images: [], worktree: false, permissionMode: 'ask' })
+    expect(phone.call).toHaveBeenCalledWith('conversations.create', expect.objectContaining({ agent: 'acp', acpAgent: agentId, permissionMode: 'ask' }))
+  })
+
+  it.each([[true, '  indented\n'], [false, 'indented']])('keeps the blank ends of a message only for a message-only agent (%s)', async (messageOnly, sent) => {
+    const phone = await online(['acp-agents'])
+    await vi.waitFor(() => expect(session.useSession.getState().acpAgents).not.toBeNull())
+    session.useSession.setState({ conversations: { [chatId]: conversation } })
+    phone.changed({ ...muse, messageOnly })
+    session.setDraft(chatId, () => ({ text: '  indented\n', images: [] }))
+    session.submitDraft(chatId)
+    await vi.waitFor(() => expect(phone.call).toHaveBeenCalledWith('conversations.send', expect.objectContaining({ text: sent, queue: true })))
+
+    phone.call.mockClear()
+    session.setDraft(chatId, () => ({ text: ' \n ', images: [] }))
+    session.submitDraft(chatId)
+    expect(session.useSession.getState().drafts[chatId]?.text).toBe(' \n ')
+    expect(phone.call).not.toHaveBeenCalled()
+  })
+
+  it('sends a message-only agent what the box shows, and nothing to a removed one', async () => {
+    const phone = await online(['acp-agents', 'chat-references'])
+    await vi.waitFor(() => expect(session.useSession.getState().acpAgents).not.toBeNull())
+    session.useSession.setState({ conversations: { [chatId]: conversation } })
+    session.setDraft(chatId, () => ({ text: '/plan the trip', images: [] }))
+    session.submitDraft(chatId, 'the saved prompt, expanded')
+    await vi.waitFor(() => expect(phone.call).toHaveBeenCalledWith('conversations.send', expect.objectContaining({ text: '/plan the trip' })))
+    expect(phone.call.mock.calls.find(([method]) => method === 'conversations.send')).not.toEqual(expect.arrayContaining([expect.objectContaining({ references: expect.anything() })]))
+
+    phone.call.mockClear()
+    session.setDraft(chatId, () => ({ text: 'see this', images: [], files: [{ path: '/tmp/a.txt', name: 'a.txt', size: 1 }] }))
+    session.submitDraft(chatId)
+    expect(session.useSession.getState().notice).toBe(t('acpMessageOnly', { name: 'Muse' }))
+    expect(session.useSession.getState().drafts[chatId]?.files).toHaveLength(1)
+
+    phone.changed({ ...muse, removedAt: 2 })
+    session.setDraft(chatId, () => ({ text: 'still there?', images: [] }))
+    session.submitDraft(chatId)
+    expect(session.useSession.getState().notice).toBe(t('acpGone'))
+    expect(phone.call).not.toHaveBeenCalledWith('conversations.send', expect.anything())
+  })
+})
+
 describe('sending from a task chat', () => {
   it.each([true, false])('prepares a stopped task through its owner when feature supported=%s', async (supported) => {
     await session.boot()

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { agentSetupIdentity, type AgentKind, type EnvironmentCheck, type ExternalSession, type SourceDescriptor } from '@antumi/protocol'
+import { agentSetupIdentity, type AgentKind, type EnvironmentCheck, type EnvironmentTool, type ExternalSession, type SourceDescriptor } from '@antumi/protocol'
 import { configuredSources, initialSetupStatus, preferredSetupAgent, SetupProgress, setupResumable, setupStep, type SetupSituation } from './setup-progress'
 
-const check = (tool: AgentKind, signedIn: boolean | null, status: EnvironmentCheck['status'] = 'ok'): EnvironmentCheck => ({ tool, status, signedIn, version: '1.0.0', path: `/bin/${tool}` })
+const check = (tool: EnvironmentTool, signedIn: boolean | null, status: EnvironmentCheck['status'] = 'ok'): EnvironmentCheck => ({ tool, status, signedIn, version: '1.0.0', path: `/bin/${tool}` })
 const situation = (...checks: EnvironmentCheck[]): SetupSituation => ({ environment: { checks, checkedAt: 0, searchPath: [] }, disabled: [], providers: [], sources: [], sessions: [] })
 const active = SetupProgress.parse({ status: 'active' })
 const session = (agent: AgentKind, sessionId: string, cwd: string, updatedAt: number, change: Partial<ExternalSession> = {}): ExternalSession => ({ agent, sessionId, cwd, title: sessionId, firstPrompt: '', startedAt: 0, updatedAt, status: 'new', conversationId: null, problem: null, ...change })

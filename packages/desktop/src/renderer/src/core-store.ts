@@ -69,6 +69,7 @@ import {
   type ConfigTransferPathMapping,
   type ConfigTransferPreview
 } from '@antumi/protocol'
+import { ACP_AGENTS_FEATURE, loadAcpAgents, withAcpAgent } from './acp-agents'
 import { findPluginPage } from './plugin-pages'
 import { forgetBadges, receiveBadges, receiveBadgesChange } from './plugin-badges'
 import { PLUGIN_CHECKINS_FEATURE, receivePluginCheckins } from './plugin-checkins'
@@ -2166,6 +2167,11 @@ export function startHostConnection(host: HostKey, scope: 'app' | 'requests' | '
           modelProviders: providers,
           providerQuotaAlerts: providerAlertsStillRelevant(s.providerQuotaAlerts, providers)
         })))
+        rpc.on('acpAgents.changed', ({ agent }) => {
+          // One alone is not the list: without it, ask for the whole.
+          if (coreOf(host).getState().acpAgents === null) void loadAcpAgents(host)
+          else coreOf(host).setState((s) => ({ acpAgents: withAcpAgent(s.acpAgents ?? [], agent) }))
+        })
         let pluginsChanged = false
         if (full) rpc.on('plugins.changed', ({ plugins, state }) => { pluginsChanged = true; receivePlugins(host, plugins); if (state) receivePluginsState(host, state) })
         if (full) rpc.on('schedules.changed', ({ runs }) => {
@@ -2230,6 +2236,7 @@ export function startHostConnection(host: HostKey, scope: 'app' | 'requests' | '
           chatSettings: changedChatSettings,
           chatSettingsStatus: changedChatSettings ? 'ready' : supportsChatSettings ? 'loading' : 'unsupported',
           ...(full && !rpc.features.includes('model-providers') ? { modelProviders: [], providerQuotaAlerts: [] } : {}),
+          ...(rpc.features.includes(ACP_AGENTS_FEATURE) ? {} : { acpAgents: [], acpAgentsError: null }),
           tasks: replaySummaryChanges(tasks, taskChanges),
           conversations: replaySummaryChanges(Object.values(conversations ?? s.conversations), conversationChanges),
           ...(rpc.features.includes('squads') ? {} : { squads: {}, squadRuns: {} }),
@@ -2284,6 +2291,7 @@ export function startHostConnection(host: HostKey, scope: 'app' | 'requests' | '
             ? { modelProviders: providers, providerQuotaAlerts: providerAlertsStillRelevant(s.providerQuotaAlerts, providers) }
             : s)
         })
+        void loadAcpAgents(host)
         // Asked only of a core that has one, and never waited for: it starts the host when it is down.
         if (full && rpc.features.includes('browser')) void rpc.call('browser.status', {}).then((status) => coreOf(host).setState({ browser: status })).catch(() => {})
         if (full && rpc.features.includes('bookmarks')) void rpc.call('bookmarks.list', {}).then((bookmarks) => coreOf(host).setState({ bookmarks })).catch(() => {})

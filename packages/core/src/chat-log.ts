@@ -2,7 +2,7 @@ import { appendFileSync, mkdirSync, openSync, readFileSync, closeSync, fstatSync
 import { randomUUID } from 'node:crypto'
 import path from 'node:path'
 import { z } from 'zod'
-import { ChatReference, ChatImage, ChatItem, ChatModelRequest, ChatOption } from '@antumi/protocol'
+import { agentDescriptor, ChatReference, ChatImage, ChatItem, ChatModelRequest, ChatOption, type AgentKind } from '@antumi/protocol'
 import type { ChatRecord } from './chat-driver'
 
 const Level = z.enum(['info', 'warning', 'error']).catch('info')
@@ -11,6 +11,7 @@ const LogLine = z.discriminatedUnion('dir', [
   z.object({ dir: z.literal('receipt'), at: z.number(), ref: z.string() }),
   z.object({ dir: z.literal('undelivered'), at: z.number(), ref: z.string(), requeued: z.boolean().optional() }),
   z.object({ dir: z.literal('retry'), at: z.number(), noticeId: z.string(), ref: z.string() }),
+  z.object({ dir: z.literal('written'), at: z.number(), ref: z.string(), text: z.string().nullable(), references: z.array(ChatReference).optional() }),
   // end: the output offset just past this frame's line, so a restart knows where to pick up.
   z.object({ dir: z.literal('in'), at: z.number(), frame: z.unknown(), end: z.number().optional() }),
   z.object({ dir: z.literal('out'), at: z.number(), frame: z.unknown(), ref: z.string().optional(), images: Images, references: z.array(ChatReference).optional(), strict: z.boolean().optional(), deliveryAttempt: z.string().optional(), literalSlashPrompt: z.boolean().optional() }),
@@ -50,6 +51,16 @@ const LogLine = z.discriminatedUnion('dir', [
 ])
 
 export type LoggedRecord = ChatRecord & { end?: number }
+
+export type WrittenMessage = { text: string; references?: ChatReference[] }
+
+// The words the user wrote of a message in a stage's log. undefined: they are all of it, nothing
+// having been added. null: it cannot be told, as only the stages of the user's own agents keep them.
+export function writtenIn(records: readonly LoggedRecord[], agent: AgentKind, ref: string): WrittenMessage | null | undefined {
+  const record = records.findLast((each) => each.dir === 'written' && each.ref === ref)
+  if (record?.dir === 'written') return record.text === null ? null : { text: record.text, references: record.references }
+  return agentDescriptor(agent).userDefined ? undefined : null
+}
 
 export function parseChatRecord(line: string): LoggedRecord | null {
   try {

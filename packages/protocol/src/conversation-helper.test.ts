@@ -17,7 +17,8 @@ describe('canHaveHelper', () => {
     ['a platform conversation marked not open', { channel: { ...channel, open: false } }, false],
     ['an archived open platform conversation', { channel: { ...channel, open: true }, archivedAt: 1 }, false],
     ['a routine\'s run', { routineId: id(3) }, false],
-    ['a helper', { helperOf: id(3) }, false]
+    ['a helper', { helperOf: id(3) }, false],
+    ['one with an agent the user added', { agent: 'acp', acpAgent: { id: id(4), name: 'Mine' } }, false]
   ] satisfies Array<[string, Partial<Conversation>, boolean]>)('%s', (_name, fields, expected) => {
     expect(canHaveHelper(conversation(fields))).toBe(expected)
   })

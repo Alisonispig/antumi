@@ -63,6 +63,12 @@ export function replaceQuotes(conversationId: string, quotes: readonly ChatQuote
 // The message form, shared with the phone, which shows quotes as the chat here does.
 export { composeMessage, parseQuotes, withoutQuoteMarkers } from '@antumi/protocol'
 
+// Quotes as plain words of the message, with no marker the agent would be shown: for one given only what
+// the user wrote.
+export function quotedText(quotes: readonly Pick<ChatQuote, 'text' | 'note'>[]): string {
+  return quotes.map(({ text, note }) => `${text.split('\n').map((line) => (line.trim() ? `> ${line}` : '>')).join('\n')}\n\n${note}`).join('\n\n')
+}
+
 // The limit Claude's answer to a plan takes, and how much of each passage goes into it.
 export const FEEDBACK_LIMIT = 2000
 const PASSAGE_LIMIT = 400

@@ -11,6 +11,7 @@ import type { ConversationService } from './conversation-service'
 import { midTurn } from './delegation-delivery-service'
 import type { Made, Proposals } from './proposals'
 import { Rejection } from './rejection'
+import { unsureWordsRefusal } from './user-defined-agent'
 
 const Row = z.object({
   id: z.string(), conversationId: z.string(), stageId: z.string(), runId: z.string().nullable(),
@@ -40,7 +41,7 @@ const itemOf = (row: Row) => row.kind === 'proposal' ? proposalItem(row) : userQ
 const titleOf = (row: Row) => (row.kind === 'proposal' ? row.card.question : row.asked.questions[0])?.question ?? ''
 
 export type UserQuestionDeps = {
-  chats: Pick<ConversationService, 'get' | 'mayAskUser' | 'askingIn' | 'placeQuestion' | 'questionChanged' | 'send' | 'turnOver' | 'capacityAvailable' | 'sourceDeliveryReceipt'>
+  chats: Pick<ConversationService, 'get' | 'mayAskUser' | 'askingIn' | 'placeQuestion' | 'questionChanged' | 'send' | 'turnOver' | 'capacityAvailable' | 'sourceDeliveryReceipt' | 'sendsPlain'>
   // Has the conversation's agent running for the answer, its task back at work where it has one.
   ready(conversation: Conversation): Promise<unknown>
   // Why the answer could not go on with the conversation (its task is over), thrown.
@@ -200,6 +201,8 @@ export class UserQuestions {
   private checkAnswerable(conversationId: string): void {
     const conversation = this.deps.chats.get(conversationId)
     if (conversation.archivedAt != null) throw new Rejection('conversation-archived', 'take the conversation out of the archive first')
+    // An answer goes in Antumi's words, which an agent set to get the user's alone is not sent.
+    if (this.deps.chats.sendsPlain(conversationId)) throw unsureWordsRefusal()
     this.deps.checkAnswer?.(conversation)
   }
 
@@ -383,7 +386,8 @@ export class UserQuestions {
         return this.drop(row)
       }
       if (this.unshown.delete(row.id)) this.show(row, false)
-      if (conversation.archivedAt != null || midTurn(conversation, (each) => chats.turnOver(each))) return
+      // sendsPlain: set so since it was answered; it goes if that is turned off again.
+      if (conversation.archivedAt != null || chats.sendsPlain(id) || midTurn(conversation, (each) => chats.turnOver(each))) return
       const retry = this.retries.get(row.id)
       // One given up on goes once something else has its agent running.
       if (retry && retry.at > this.now() && !(retry.at === Infinity && conversation.sessionId)) {
@@ -398,7 +402,7 @@ export class UserQuestions {
       if (before === 'yes') return done()
       if (before === 'waits' && conversation.sessionId) return
       await this.deps.ready(conversation)
-      await chats.send(id, messageOf(row), [], true, false, ref, undefined, true)
+      await chats.send(id, messageOf(row), [], true, false, ref, undefined, true, undefined, undefined, null)
       if (reached() === 'yes') done()
     } catch (error) {
       const failures = this.retries.get(row.id)?.failures ?? 0
