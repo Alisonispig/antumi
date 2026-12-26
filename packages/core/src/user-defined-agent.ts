@@ -1,4 +1,4 @@
-import { AgentKind, agentDescriptor } from '@antumi/protocol'
+import { AgentKind, agentDescriptor, latestStartedAgent, type Conversation, type Task } from '@antumi/protocol'
 import { Rejection } from './rejection'
 
 // The kinds that stand for whatever the user added: they work in the user's own conversations alone,
@@ -16,6 +16,11 @@ export function namesUserDefined(params: unknown): boolean {
   return Object.entries(params).some(([key, value]) => (key === 'agent' && USER_DEFINED.has(value))
     || (key === 'agents' && Array.isArray(value) && value.some((each) => USER_DEFINED.has(each)))
     || namesUserDefined(value))
+}
+
+// The agent of the latest work the user started that a task can take: never one of their own.
+export function latestTaskAgent(tasks: Iterable<Pick<Task, 'agent' | 'createdAt'>>, conversations: Iterable<Conversation>): AgentKind | null {
+  return latestStartedAgent(tasks, [...conversations].filter(({ agent }) => !USER_DEFINED.has(agent)))
 }
 
 export function refuseUserDefined(agent: AgentKind | null | undefined): void {

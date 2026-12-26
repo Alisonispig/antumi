@@ -42,7 +42,7 @@ import { randomBytes } from 'node:crypto'
 import { mkdir, realpath, rm, stat } from 'node:fs/promises'
 import path from 'node:path'
 import os from 'node:os'
-import { isPluginToolsServer, agentCallOpen, antumiToolsOff, handedOutItems, channelPlatform, isHome, isLocked, latestStartedAgent, mobileAccounts, coreUrl, untrustedSource, SOURCE_REPORT_LIMIT, isStartRef, AGENT_KINDS, agentReadiness, backendChoice, agentDescriptor, agentQuestionCallIds, agentResultCallIds, providerEndpoint, PLUGIN_INTERFACE_VERSION, PROTOCOL_VERSION, sourceExecutors, quotaVerdict, sameProjectColors, usageAccount, usageReadable, type AgentAuthentication, type AgentKind, type AgentUsage, type ChatItem, type ChatSettings, type Task, type SourceTaskProposal, isTaskOver } from '@antumi/protocol'
+import { isPluginToolsServer, agentCallOpen, antumiToolsOff, handedOutItems, channelPlatform, isHome, isLocked, mobileAccounts, coreUrl, untrustedSource, SOURCE_REPORT_LIMIT, isStartRef, AGENT_KINDS, agentReadiness, backendChoice, agentDescriptor, agentQuestionCallIds, agentResultCallIds, providerEndpoint, PLUGIN_INTERFACE_VERSION, PROTOCOL_VERSION, sourceExecutors, quotaVerdict, sameProjectColors, usageAccount, usageReadable, type AgentAuthentication, type AgentKind, type AgentUsage, type ChatItem, type ChatSettings, type Task, type SourceTaskProposal, isTaskOver } from '@antumi/protocol'
 import packageJson from '../package.json' with { type: 'json' }
 import { removeCoreEndpoint, antumiPaths, writeCoreEndpoint } from '@antumi/protocol/node'
 import { adapterOf } from './agents'
@@ -133,6 +133,7 @@ import { PluginPets } from './plugin-pets'
 import { PluginSkills } from './plugin-skills'
 import { McpServerStore } from './mcp-servers'
 import { UnreadAgentFilter } from './unread-agent-filter'
+import { latestTaskAgent } from './user-defined-agent'
 import { AcpAgentStore } from './acp-agents'
 import { ModelProviderStore, modelProvidersFor } from './model-providers'
 import { PLAN_USAGE_READERS, PlanUsageService } from './plan-usage'
@@ -613,7 +614,7 @@ sourceUpdates.setOwnComments((source) => writeback.ownComments(source))
 // The agent new work takes, as the desktop picks it for a new task: the latest the user started,
 // when it is here. Null leaves the choice to the owner.
 const taskAgent = (): AgentKind | null => {
-  const agent = latestStartedAgent(service.list(), conversations.list())
+  const agent = latestTaskAgent(service.list(), conversations.list())
   const check = agent ? environment.current()?.checks.find((entry) => entry.tool === agent) : undefined
   return agent && (!check || check.status !== 'missing') ? agent : null
 }

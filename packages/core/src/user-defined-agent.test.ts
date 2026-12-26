@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { Conversation } from '@antumi/protocol'
 import { HIDE_ALL, launchMask, maskedValue, WholeLines } from './acp-agent-output'
 import { ChatSettingsStore } from './chat-settings'
 import { DanmakuService } from './danmaku-service'
@@ -10,7 +11,7 @@ import { PromptEnhancer } from './prompt-enhancer'
 import { QuickRequests } from './quick-request'
 import { EMPTY_BASELINE } from './small-model-store'
 import { UnreadAgentFilter } from './unread-agent-filter'
-import { namesUserDefined } from './user-defined-agent'
+import { latestTaskAgent, namesUserDefined } from './user-defined-agent'
 
 const REFUSED = { reason: 'agent-user-defined' }
 
@@ -21,6 +22,19 @@ describe('namesUserDefined', () => {
     expect(namesUserDefined({ agents: ['claude', 'acp'] })).toBe(true)
     expect(namesUserDefined({ agent: 'claude', title: 'acp', text: 'agent acp', tags: ['acp'] })).toBe(false)
     expect(namesUserDefined(null)).toBe(false)
+  })
+})
+
+describe('latestTaskAgent', () => {
+  const chat = (agent: Conversation['agent'], createdAt: number) => Conversation.parse({
+    id: crypto.randomUUID(), title: agent, titleLocked: false, agent, workspacePath: '/w', projectPaths: [], managedWorkspace: false, sessionId: null, createdAt, updatedAt: createdAt
+  })
+
+  it('goes past the user\'s own to the latest one a task can take', () => {
+    const chats = [chat('claude', 1), chat('codex', 2), chat('acp', 3)]
+    expect(latestTaskAgent([], chats)).toBe('codex')
+    expect(latestTaskAgent([{ agent: 'gemini', createdAt: 2.5 }], chats)).toBe('gemini')
+    expect(latestTaskAgent([], [chat('acp', 3)])).toBeNull()
   })
 })
 
