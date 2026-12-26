@@ -29,7 +29,7 @@ const Opened = Configs.extend({
   modes: z.looseObject({ currentModeId: z.string(), availableModes: z.array(z.looseObject({ id: z.string(), name: z.string(), description: z.string().nullish() })) }).optional(),
   models: z.looseObject({ currentModelId: z.string(), availableModels: z.array(z.looseObject({ modelId: z.string(), name: z.string(), description: z.string().nullish(), contextWindow: z.number().nullish(), costRate: z.string().nullish(), _meta: z.unknown().optional() })) }).optional()
 })
-const Initialized = z.looseObject({
+export const Initialized = z.looseObject({
   protocolVersion: z.union([z.literal(1), z.literal('1')]),
   agentCapabilities: z.looseObject({ loadSession: z.boolean().optional(), promptCapabilities: z.looseObject({ image: z.boolean().optional() }).optional(), sessionCapabilities: z.looseObject({ resume: z.looseObject({}).optional(), additionalDirectories: z.union([z.boolean(), z.looseObject({})]).optional(), fork: z.unknown().optional() }).optional() }).optional(),
   authMethods: z.array(z.looseObject({ id: z.string() })).optional(),

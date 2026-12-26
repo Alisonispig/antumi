@@ -132,6 +132,7 @@ import { productHelpSkill } from './product-help-skill'
 import { PluginPets } from './plugin-pets'
 import { PluginSkills } from './plugin-skills'
 import { McpServerStore } from './mcp-servers'
+import { AcpAgentStore } from './acp-agents'
 import { ModelProviderStore, modelProvidersFor } from './model-providers'
 import { PLAN_USAGE_READERS, PlanUsageService } from './plan-usage'
 import { AgentAccountStore } from './agent-accounts'
@@ -1292,6 +1293,12 @@ const modelProviders = new ModelProviderStore(paths.modelProviders, credentials,
   planUsage.sync()
 }, undefined, (id) => conversations.providerCredentialsChanged(id))
 await modelProviders.load()
+const acpAgents = new AcpAgentStore(paths.acpAgents, credentials, {
+  used: (id) => conversationsStore.usesAcpAgent(id),
+  changed: (agent) => server?.broadcast('acpAgents.changed', { agent })
+})
+await acpAgents.load()
+conversationsStore.nameAcpAgents((id) => acpAgents.get(id)?.name ?? null)
 const configTransfer = new ConfigTransferService({
   profiles, squads, presets: discussionPresets, chatCommands, providers: modelProviders, mcp: mcpServers,
   registry: new ConfigImportStore(path.join(paths.home, 'config-imports.json')),
@@ -1768,7 +1775,7 @@ server = await startRpcServer({
     { store: pullRequestStore, changed: (taskId, links) => {
       server?.connections.forEach((connection) => connection.notify('pullRequests.changed', { taskId, links: linksFor(connection, links) }))
       if (service.find(taskId)) pluginSystem?.pullRequestsChanged(taskId, links)
-    }, ready: (service, watcher) => { pullRequests.current = service; pullRequests.watcher = watcher }, followed: (id, taskId) => Boolean(sourceInvestigations?.managed(id)) || (taskId !== null && Boolean(sourceFixes?.followsPulls(taskId))) }, browserSites, mobile, channels, squadCalls, writeback, agentProxy, wechat, memories, danmakuCorpus, workbuddy.plugins, discussionPresets, taskCalls, codingRules, configTransfer, { ...pluginRpc, tools: pluginTools }, webhooks, web, undefined, hostId, devices, milestones)
+    }, ready: (service, watcher) => { pullRequests.current = service; pullRequests.watcher = watcher }, followed: (id, taskId) => Boolean(sourceInvestigations?.managed(id)) || (taskId !== null && Boolean(sourceFixes?.followsPulls(taskId))) }, browserSites, mobile, channels, squadCalls, writeback, agentProxy, wechat, memories, danmakuCorpus, workbuddy.plugins, discussionPresets, taskCalls, codingRules, configTransfer, { ...pluginRpc, tools: pluginTools }, webhooks, web, undefined, hostId, devices, milestones, acpAgents)
 })
 await writeCoreEndpoint({ port: server.port, token, pid: process.pid, protocolVersion: PROTOCOL_VERSION, version: packageJson.version })
 console.log(`[antumi-core] pid ${process.pid} published endpoint after ${process.uptime().toFixed(1)}s`)

@@ -332,6 +332,39 @@ describe('TaskStore migrations', () => {
     tasks.close()
   })
 
+  it('leaves earlier conversations with no agent of the user\'s, and keeps the one set since', () => {
+    const raw = new DatabaseSync(file)
+    const upgrade = MIGRATIONS.findIndex((sql) => sql.includes('ADD COLUMN acp_agent_id'))
+    expect(upgrade).toBeGreaterThan(0)
+    applyLegacyMigrations(raw, MIGRATIONS.slice(0, upgrade))
+    const id = openLegacyConversation(raw)
+    raw.close()
+    const tasks = new TaskStore(file)
+    const conversations = new ConversationStore(file)
+    const [first, second] = ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222']
+    try {
+      expect(conversations.get(id)?.acpAgent).toBeUndefined()
+      expect(conversations.stages(id).every((stage) => stage.acpAgentId === undefined)).toBe(true)
+      expect(conversations.usesAcpAgent(first)).toBe(false)
+
+      const own = conversations.create('acp', '/work', ['/work'])
+      conversations.setAcpAgent(own.id, first)
+      expect(conversations.get(own.id)?.acpAgent).toEqual({ id: first, name: '自定义 ACP 智能体' })
+      conversations.nameAcpAgents((each) => (each === first ? 'Mine' : null))
+      expect(conversations.list().find((each) => each.id === own.id)?.acpAgent).toEqual({ id: first, name: 'Mine' })
+      const stage = conversations.startStage(own.id, 'acp', null, 0, undefined, false, null, null, null, null, false, second)
+      expect(conversations.stage(stage.id)?.acpAgentId).toBe(second)
+      // Handed to another since, a stage still names the one that ran it.
+      conversations.setAcpAgent(own.id, null)
+      expect([first, second].map((each) => conversations.usesAcpAgent(each))).toEqual([false, true])
+      conversations.delete(own.id)
+      expect(conversations.usesAcpAgent(second)).toBe(false)
+    } finally {
+      conversations.close()
+      tasks.close()
+    }
+  })
+
   it('reports missing tables and columns even when the database version is current', () => {
     const raw = new DatabaseSync(file)
     applyLegacyMigrations(raw, MIGRATIONS)

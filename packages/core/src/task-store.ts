@@ -786,7 +786,13 @@ export const MIGRATIONS = [
      PRIMARY KEY(owner, repo_path)
    );`,
   // When this home was first used (MilestoneStore), one row written once.
-  `CREATE TABLE first_use (id INTEGER PRIMARY KEY CHECK (id = 1), at INTEGER NOT NULL);`
+  `CREATE TABLE first_use (id INTEGER PRIMARY KEY CHECK (id = 1), at INTEGER NOT NULL);`,
+  // Which of the user's own ACP agents a conversation and each stage of it runs (AcpAgent.id). The
+  // indexes hold those rows alone: whether one is still named is asked as it is removed.
+  `ALTER TABLE conversations ADD COLUMN acp_agent_id TEXT;
+   ALTER TABLE conversation_stages ADD COLUMN acp_agent_id TEXT;
+   CREATE INDEX conversations_acp_agent ON conversations (acp_agent_id) WHERE acp_agent_id IS NOT NULL;
+   CREATE INDEX conversation_stages_acp_agent ON conversation_stages (acp_agent_id) WHERE acp_agent_id IS NOT NULL;`
 ]
 
 
