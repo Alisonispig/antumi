@@ -10166,9 +10166,8 @@ div.inspector-empty > p { margin: 0 0 8px; }
 .chat-plan-view-status > .chat-translate + .chat-plan-view-actions { margin-left: 0; }
 .chat-plan .chat-request-title > .chat-translate { margin-left: auto; font-weight: 400; }
 
-/* A new conversation or group chat before its first message. Both pages lay out alike, so switching
-   between them moves nothing: the single/group switch keeps one place on top, and the composer sits
-   a little below the middle, a quarter of the room left under it (the tail), none on a short window.
+/* A new conversation or group chat before its first message. The switch keeps one place on top.
+   The single chat leaves a quarter of the room under the composer (the tail) on a tall window.
    What the page says sits just above the composer and scrolls from its top when taller. */
 .chat-draft-view > .chat-draft { flex: 3 1 0; }
 .chat-draft-tail { flex: 1 1 0; min-height: 0; }
@@ -12509,11 +12508,12 @@ button.island-compact:focus-visible { outline: 2px solid var(--focus); outline-o
 
 /* The new page set to a group chat: the members and options take the middle, left-aligned, as wide
    as a form; the hint stays centred as on one agent's page. The rest is in discussion-draft.css. */
-.chat-draft-start.discussion-draft-start { align-items: stretch; width: min(100%, var(--page-form)); margin: 0 auto; text-align: left; }
+.chat-draft-start.discussion-draft-start { align-items: stretch; width: min(100%, calc(100cqw - 32px), var(--chat-width)); margin: 0 auto; text-align: left; }
 .discussion-draft-start > .chat-draft-hint { align-self: center; text-align: center; }
 .discussion-draft-start p { margin: 0; }
 .discussion-draft-judging { display: inline-block; margin-left: 6px; color: var(--text-3); white-space: nowrap; }
-.discussion-draft-readonly { display: inline-flex; margin-right: 6px; align-items: center; height: 22px; padding: 0 8px; border-radius: 999px; background: var(--fill-2); color: var(--text-muted); font-size: 12px; }
+.discussion-draft-readonly { display: inline-flex; margin-right: 6px; align-items: center; gap: 4px; color: var(--text-muted); font-size: 12px; }
+.discussion-draft-readonly svg { width: 14px; height: 14px; }
 .button.discussion-draft-start { display: inline-flex; align-items: center; gap: 6px; }
 .button.discussion-draft-start svg { width: 14px; height: 14px; }
 .chat-draft-mode { flex-shrink: 0; }

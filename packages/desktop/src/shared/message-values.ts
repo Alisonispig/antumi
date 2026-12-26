@@ -4469,7 +4469,7 @@ export interface MessageValues {
   "DiscussionDraft.roleResearcher": NoValues
   "DiscussionDraft.makeChair": NoValues
   "DiscussionDraft.makeAuthor": NoValues
-  "DiscussionDraft.readOnlyShort": NoValues
+  "DiscussionDraft.discussionMembers": NoValues
   "DiscussionDraft.editMember": { name: unknown }
   "DiscussionDraft.remove": NoValues
   "DiscussionDraft.presetStart": NoValues
@@ -4478,10 +4478,9 @@ export interface MessageValues {
   "DiscussionDraft.upToRevisionCount": { rounds: number | string }
   "DiscussionDraft.roundsEarlyEnd": NoValues
   "DiscussionDraft.revisionsEarlyEnd": NoValues
-  "DiscussionDraft.anonymousOn": NoValues
-  "DiscussionDraft.anonymousOff": NoValues
+  "DiscussionDraft.anonymousReview": NoValues
   "DiscussionDraft.requirementsPill": { state: unknown }
-  "DiscussionDraft.requirementsDefault": NoValues
+  "DiscussionDraft.requirementsLabel": NoValues
   "DiscussionDraft.requirementsCustom": NoValues
   "DiscussionDraft.requirementsNone": NoValues
   "DiscussionDraft.startFreeChat": NoValues
@@ -4499,7 +4498,7 @@ export interface MessageValues {
   "DiscussionDraft.topicTooLongWithAttachments": { max: unknown }
   "DiscussionDraft.attachTopic": NoValues
   "DiscussionDraft.topicAttachmentName": NoValues
-  "DiscussionDraft.whatShouldBeDiscussedDescribeTheQuestionAnd": NoValues
+  "DiscussionDraft.topicHint": NoValues
   "DiscussionDraft.members": NoValues
   "DiscussionDraft.nameForMentions": NoValues
   "DiscussionDraft.positionOrPerspective": NoValues
@@ -4520,7 +4519,6 @@ export interface MessageValues {
   "DiscussionDraft.presetApplied": { name: unknown }
   "DiscussionDraft.managePresets": NoValues
   "discussionFormats.auto": NoValues
-  "discussionFormats.autoWith": { format: unknown }
   "discussionFormats.autoDescription": NoValues
   "discussionFormats.reasonDraft": NoValues
   "discussionFormats.reasonResearch": NoValues

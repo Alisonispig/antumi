@@ -4802,9 +4802,9 @@
     "upToRevisions": "Up to {value1} (final as soon as every reviewer passes it)",
     "revisions": "{value1} {value1, plural, one {revision} other {revisions}}",
     "startReview": "Start drafting",
-    "whatShouldBeDrafted": "What should be drafted? Describe it and what it needs, e.g. the reminder settings page: advance reminders, quiet hours and repeats for overdue items.",
+    "whatShouldBeDrafted": "What should we draft? Describe the audience, goal and review criteria…",
     "startResearch": "Start research",
-    "whatShouldBeResearched": "What should be looked into? Describe the question and its scope, e.g. why the site build got slow: dependencies, bundler config and image processing.",
+    "whatShouldBeResearched": "What should we investigate? Describe the scope and what to compare…",
     "memberCount": "{count} / {max}",
     "roleChair": "Chair",
     "roleAuthor": "Author",
@@ -4812,7 +4812,7 @@
     "roleResearcher": "Researcher",
     "makeChair": "Make chair",
     "makeAuthor": "Make author",
-    "readOnlyShort": "read-only",
+    "discussionMembers": "Discussion members",
     "editMember": "Set up {name}",
     "remove": "Remove",
     "presetStart": "Start from",
@@ -4821,10 +4821,9 @@
     "upToRevisionCount": "Up to {rounds} {rounds, plural, one {revision} other {revisions}}",
     "roundsEarlyEnd": "Sums up early once positions stop changing",
     "revisionsEarlyEnd": "Final as soon as every reviewer passes it",
-    "anonymousOn": "Anonymous review: on",
-    "anonymousOff": "Anonymous review: off",
+    "anonymousReview": "Anonymous review",
     "requirementsPill": "Requirements: {state}",
-    "requirementsDefault": "default",
+    "requirementsLabel": "Requirements",
     "requirementsCustom": "custom",
     "requirementsNone": "none",
     "startFreeChat": "Start chatting",
@@ -4842,7 +4841,7 @@
     "topicTooLongWithAttachments": "The topic can be up to {max} characters. Attach the full text, then enter the question for discussion.",
     "attachTopic": "Attach full text",
     "topicAttachmentName": "Discussion material.txt",
-    "whatShouldBeDiscussedDescribeTheQuestionAnd": "What should be discussed? Describe the question and context, e.g. should this repository's chat-host be split into two layers? What are the tradeoffs?",
+    "topicHint": "What would you like to discuss? Add a question or some context…",
     "members": "Members",
     "nameForMentions": "Name (for @mentions)",
     "positionOrPerspective": "Position or perspective",
@@ -4865,7 +4864,6 @@
   },
   "discussionFormats": {
     "auto": "Auto",
-    "autoWith": "Auto · {format}",
     "autoDescription": "Picks the one your question suits",
     "reasonDraft": "it looks like a document to write",
     "reasonResearch": "it looks like something to find out, in parts",
@@ -4886,7 +4884,7 @@
     "reviewAbout": "The author drafts, the others each review it, and the author revises until all pass.",
     "researchAbout": "The chair splits the question, the others each look into a part, and the chair writes a report.",
     "freeAbout": "No rounds and no chair; @ a member for a summary. Once made, it is pinned under Group chats in the sidebar.",
-    "autoPending": "Picks one from what you write, then a member's small model checks it."
+    "autoPending": "Type a topic to get a suggested format."
   },
   "discussionRequirements": {
     "debate": "Debate",
@@ -5045,7 +5043,7 @@
     "saveAsConfigHint": "Save these members, format, and rules as a reusable config"
   },
   "discussionFlow": {
-    "label": "How it goes",
+    "label": "Discussion flow",
     "raise": "You raise a topic",
     "firstRound": "Round 1, all at once",
     "respond": "Respond to each other × {count} {count, plural, one {round} other {rounds}}",

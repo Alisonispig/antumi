@@ -342,7 +342,7 @@ exports[`a window on one host > draws the new group chat page as before 1`] = `
 </div>
 </header>
 <div class="terminal-body">
-<div class="chat-view chat-draft-view" data-width="narrow" data-font-size="14" data-font="system">
+<div class="chat-view chat-draft-view discussion-draft-view" data-width="narrow" data-font-size="14" data-font="system">
 <div class="chat-list chat-draft">
 <div class="segmented chat-draft-mode" role="radiogroup" aria-label="Start">
 <button type="button" role="radio" aria-checked="false">One agent</button>
@@ -358,7 +358,7 @@ exports[`a window on one host > draws the new group chat page as before 1`] = `
 <span class="discussion-draft-format-icon" aria-hidden="true">
 <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 </span>
-<span class="discussion-draft-format-name">Auto · Round table</span>
+<span class="discussion-draft-format-name">Auto</span>
 <span class="visually-hidden">Picks the one your question suits</span>
 </button>
 <button type="button" role="radio" aria-checked="false" tabindex="-1" class="discussion-draft-format-card" data-tooltip="Sort out agreement and disagreement">
@@ -383,14 +383,14 @@ exports[`a window on one host > draws the new group chat page as before 1`] = `
 <span class="visually-hidden">Look into parts separately, then report</span>
 </button>
 </div>
-<p class="discussion-draft-about">Picks one from what you write, then a member&#x27;s small model checks it.</p>
+<p class="discussion-draft-about" role="status">Type a topic to get a suggested format.</p>
 </section>
 <section class="discussion-draft-section">
-<h3 class="discussion-draft-section-label">Members<span class="discussion-draft-count">2 / 5</span>
+<h3 class="discussion-draft-section-label">Discussion members<span class="discussion-draft-count">2 / 5</span>
 </h3>
-<ul class="discussion-draft-cards" aria-label="Members">
+<ul class="discussion-draft-cards" aria-label="Discussion members">
 <li class="discussion-draft-card menu-anchor">
-<button type="button" class="discussion-draft-card-main" aria-haspopup="dialog" aria-expanded="false">
+<button type="button" class="discussion-draft-card-main" aria-haspopup="dialog" aria-expanded="false" data-tooltip="Set up Claude Code">
 <span class="discussion-draft-face">
 <svg class="agent-mark agent-mark-claude" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
 </span>
@@ -399,12 +399,15 @@ exports[`a window on one host > draws the new group chat page as before 1`] = `
 <span class="discussion-draft-card-label">Claude Code</span>
 <span class="discussion-draft-badge" data-lead="true">Chair</span>
 </span>
-<span class="discussion-draft-card-sub">Claude Code · read-only</span>
+<span class="discussion-draft-card-sub">Default model</span>
+</span>
+<span class="discussion-draft-edit" aria-hidden="true">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 </span>
 </button>
 </li>
 <li class="discussion-draft-card menu-anchor">
-<button type="button" class="discussion-draft-card-main" aria-haspopup="dialog" aria-expanded="false">
+<button type="button" class="discussion-draft-card-main" aria-haspopup="dialog" aria-expanded="false" data-tooltip="Set up Codex">
 <span class="discussion-draft-face">
 <svg class="agent-mark agent-mark-codex" viewBox="138 138 440 440" fill="currentColor" aria-hidden="true">
 </span>
@@ -412,7 +415,10 @@ exports[`a window on one host > draws the new group chat page as before 1`] = `
 <span class="discussion-draft-card-name">
 <span class="discussion-draft-card-label">Codex</span>
 </span>
-<span class="discussion-draft-card-sub">Codex · read-only</span>
+<span class="discussion-draft-card-sub">Default model</span>
+</span>
+<span class="discussion-draft-edit" aria-hidden="true">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 </span>
 </button>
 <button type="button" class="discussion-draft-card-lead">Make chair</button>
@@ -423,10 +429,19 @@ exports[`a window on one host > draws the new group chat page as before 1`] = `
 </ul>
 </section>
 <section class="discussion-draft-section">
-<h3 class="discussion-draft-section-label">How it goes</h3>
-<ol class="discussion-draft-flow" aria-label="How it goes">
+<div class="discussion-draft-section-head">
+<h3 class="discussion-draft-section-label">Discussion flow</h3>
+<button type="button" class="chat-picker" aria-haspopup="menu" aria-expanded="false" aria-label="Maximum rounds: Up to 3 rounds" title="Sums up early once positions stop changing">
+<span class="chat-picker-value">Up to 3 rounds</span>
+<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+</button>
+</div>
+<ol class="discussion-draft-flow" aria-label="Discussion flow">
 <li class="discussion-draft-flow-step">
+<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 <span>You raise a topic</span>
+<span class="discussion-draft-arrow" aria-hidden="true">
+</span>
 </li>
 <li class="discussion-draft-flow-step">
 <span class="discussion-draft-flow-faces">
@@ -438,6 +453,8 @@ exports[`a window on one host > draws the new group chat page as before 1`] = `
 </span>
 </span>
 <span>Round 1, all at once</span>
+<span class="discussion-draft-arrow" aria-hidden="true">
+</span>
 </li>
 <li class="discussion-draft-flow-step">
 <span class="discussion-draft-flow-faces">
@@ -449,6 +466,8 @@ exports[`a window on one host > draws the new group chat page as before 1`] = `
 </span>
 </span>
 <span>Respond to each other × 2 rounds</span>
+<span class="discussion-draft-arrow" aria-hidden="true">
+</span>
 </li>
 <li class="discussion-draft-flow-step">
 <span class="discussion-draft-flow-faces">
@@ -469,20 +488,21 @@ exports[`a window on one host > draws the new group chat page as before 1`] = `
 <button type="button" class="chip chip-add-button" aria-haspopup="dialog" aria-expanded="false">＋ Add project</button>
 </span>
 </div>
-<button type="button" class="chat-picker" aria-haspopup="menu" aria-expanded="false" aria-label="Maximum rounds: Up to 3 rounds" title="Sums up early once positions stop changing">
-<span class="chat-picker-value">Up to 3 rounds</span>
-<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-</button>
-<button type="button" class="chat-picker" aria-pressed="false" data-tooltip="Use “Member A / B” without revealing Agent or model names to reduce brand bias">Anonymous review: off</button>
+<div class="discussion-draft-options">
+<label class="switch" data-tooltip="Use “Member A / B” without revealing Agent or model names to reduce brand bias">Anonymous review<input type="checkbox" role="switch"/>
+<span class="switch-track">
+</span>
+</label>
 <span class="menu-anchor">
 <button type="button" class="chat-picker" aria-haspopup="dialog" aria-expanded="false">
-<span class="chat-picker-value">Requirements: default</span>
 <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<span class="chat-picker-value">Requirements</span>
 </button>
 </span>
 </div>
+</div>
 <div class="chat-input-card">
-<textarea class="chat-input" rows="3" autofocus="" aria-label="Topic" placeholder="What should be discussed? Describe the question and context, e.g. should this repository&#x27;s chat-host be split into two layers? What are the tradeoffs?">
+<textarea class="chat-input" rows="3" autofocus="" aria-label="Topic" placeholder="What would you like to discuss? Add a question or some context…">
 </textarea>
 <div class="chat-options">
 <span class="menu-anchor">
@@ -493,13 +513,12 @@ exports[`a window on one host > draws the new group chat page as before 1`] = `
 </span>
 <span class="chat-dock-spacer">
 </span>
-<span class="discussion-draft-readonly" data-tooltip="The discussion&#x27;s rules keep members read-only: they read the projects&#x27; code but do not edit files or run plans. The permission mode only decides whether they ask you first" data-tooltip-side="top-end">Read-only members</span>
+<span class="discussion-draft-readonly" data-tooltip="The discussion&#x27;s rules keep members read-only: they read the projects&#x27; code but do not edit files or run plans. The permission mode only decides whether they ask you first" data-tooltip-side="top-end">
+<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">Read-only members</span>
 <button type="button" class="button primary discussion-draft-start" data-tooltip="Start discussion · Enter" data-tooltip-side="top-end" disabled="">Start discussion<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 </button>
 </div>
 </div>
-</div>
-<div class="chat-draft-tail" aria-hidden="true">
 </div>
 </div>
 </div>
