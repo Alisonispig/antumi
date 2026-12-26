@@ -11,7 +11,7 @@ import { createSessionHost } from '../../daemon/src/session-host'
 import { AcpAgentStore } from './acp-agents'
 import { AttachmentStore } from './attachment-store'
 import { ChatLog } from './chat-log'
-import { ConversationService } from './conversation-service'
+import { ConversationService, type BeforeToolHook } from './conversation-service'
 import { ConversationStore } from './conversation-store'
 import { DelegationDeliveryService, type DelegationEntry } from './delegation-delivery-service'
 import { CredentialStore } from './credential-store'
@@ -264,6 +264,36 @@ describe('a conversation with an agent the user added', () => {
     await core.desktop.call('conversations.stop', { id: made.id })
     await gone(starts('One')[0]?.pid)
     expect(core.service.get(made.id).sessionId).toBeNull()
+  })
+
+  it.each([true, false])('leaves its approvals to the user, whatever a plugin would refuse (messageOnly: %s)', async (messageOnly) => {
+    const ask = vi.fn<BeforeToolHook['ask']>(async () => ({ refusedBy: { plugin: 'acme.guard', name: 'Guard', text: 'No.' }, notes: [] }))
+    const sending = vi.fn<BeforeToolHook['sending']>()
+    core.service.setBeforeTool({ size: 1, kinds: () => ['command'], ask, sending })
+    // The hook does refuse an agent of Antumi's own.
+    const other = await core.desktop.call('conversations.create', { agent: 'penguin', projectPaths: [project] })
+    await send(other.id, '[approve]')
+    await eventually(async () => (await items(other.id)).some((item) => item.kind === 'approval' && item.resolution === 'denied') || undefined)
+    expect(ask).toHaveBeenCalledTimes(1)
+    ask.mockClear()
+    sending.mockClear()
+
+    const made = await create(await add('One', [], { messageOnly }))
+    await send(made.id, '[approve]')
+    const asked = await approval(made.id)
+    if (asked.kind !== 'approval') throw new Error('no approval')
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(await approval(made.id)).toEqual(asked)
+    expect(asked).not.toHaveProperty('refusedBy')
+    expect(core.service.get(made.id).chat).toMatchObject({ turn: 'awaiting', request: { requestId: asked.requestId } })
+    expect(prompts('One')).toHaveLength(1)
+
+    await core.desktop.call('conversations.respond', { id: made.id, requestId: asked.requestId, decision: 'allow' })
+    await eventually(async () => (await items(made.id)).some((item) => item.kind === 'assistant' && item.text.startsWith('allowed: ')) || undefined)
+    await until(() => core.service.agentIdle(made.id) || undefined, WAIT)
+    expect(prompts('One')).toHaveLength(1)
+    expect(ask).not.toHaveBeenCalled()
+    expect(sending).not.toHaveBeenCalled()
   })
 
   it('keeps two of them apart', async () => {
@@ -642,6 +672,44 @@ describe('an agent that gets the user\'s words alone', () => {
       questions.tick()
       await until(() => promptText('Plain').some((text) => text.includes('Which branch?')) || undefined, WAIT)
       expect(early).toBe(1)
+    } finally { await questions.stop() }
+  })
+
+  it('closes the question an agent before it left as the user writes instead, and is never told of one put aside', async () => {
+    const questions = new UserQuestions(path.join(dir, 'core.db'), { chats: core.service, ready: async () => {} })
+    core.service.setUserQuestions(questions)
+    vi.spyOn(core.service, 'mayAskUser').mockReturnValue(true)
+    try {
+      const made = await core.desktop.call('conversations.create', { agent: 'penguin', projectPaths: [project] })
+      await send(made.id, 'hi')
+      await wait(made.id, 'Builtin', 1)
+      const ask = (question: string) => {
+        questions.ask(made.id, { questions: [{ question, options: [{ label: 'main' }, { label: 'beta' }] }] })
+        return questions.cards(made.id)[0]?.requestId ?? ''
+      }
+      const aside = ask('Put aside?')
+      questions.respond(made.id, aside, { decision: 'deny' })
+      const left = ask('Which branch?')
+      const agent = await add('Plain')
+      // Handed over without the note of the one put aside having gone anywhere.
+      await core.desktop.call('conversations.handoff', { id: made.id, agent: 'acp', acpAgent: agent.id, note: 'go on', stopRunning: true })
+      await wait(made.id, 'Plain', 1)
+      expect(questions.isOpen(made.id, left)).toBe(true)
+      expect(questions.dismissed(made.id)).not.toBeNull()
+
+      await only(agent, true)
+      await send(made.id, TYPED)
+      await wait(made.id, 'Plain', 2)
+      expect(prompts('Plain')[1]).toEqual(plain)
+      expect(questions.isOpen(made.id, left)).toBe(false)
+      expect(core.service.get(made.id).userQuestion).toBeUndefined()
+      expect((await items(made.id)).find((item) => item.kind === 'question' && item.requestId === left)).toMatchObject({ resolution: 'cancelled' })
+
+      await only(agent, false)
+      await send(made.id, 'afterwards')
+      await wait(made.id, 'Plain', 3)
+      expect(promptText('Plain')[2]).toContain('afterwards')
+      expect(promptText('Plain').join()).not.toMatch(/Put aside\?|Which branch\?/)
     } finally { await questions.stop() }
   })
 

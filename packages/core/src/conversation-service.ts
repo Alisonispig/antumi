@@ -4296,7 +4296,7 @@ export class ConversationService {
   }
 
   // To an agent set to get the user's words alone: just as they wrote them, none of the notes above.
-  // What those would have said of a branch switched is dropped, not kept for later.
+  // What those would have said of a branch switched or a question put aside is dropped, not kept for later.
   private async sendWritten(id: string, own: WrittenMessage | null, imageIds: readonly string[], how: { queue?: boolean; steer?: boolean; byUser?: boolean; beforeSend?: () => void; deliveryAttempt?: string }, ref?: string): Promise<void> {
     if (!own) throw unsureWordsRefusal()
     const { text, references } = own
@@ -4308,6 +4308,8 @@ export class ConversationService {
     if ((sessionId && this.stopping.has(sessionId)) || this.store.pendingLaunch(id)) throw new Rejection('chat-busy', '智能体正在启动或停止，请稍后再发送')
     if (sessionId) this.readied.delete(sessionId)
     await this.chats.send(id, text, images, how.queue || (how.byUser && !how.steer), how.steer, ref, references, how.deliveryAttempt)
+    if (how.byUser && !ref?.startsWith(QUESTION_REPLY_PREFIX)) this.userQuestions?.passOver(id, ref ?? this.chats.activeTurnRef(id))
+    this.userQuestions?.dismissed(id)?.told()
     if (Object.keys(this.store.switchedBranches(id)).length) this.store.setSwitchedBranches(id, {})
   }
 
