@@ -9,7 +9,7 @@ import { wrappedShellScript } from '../../command-rules'
 import { describeBrowserTool, showBrowserInput } from '../../browser-tools'
 import { keepImageBlocks, markKeptImages, stripImageBytes } from '../../image-frames'
 import { AntumiRequests } from '../../antumi-requests'
-import { messageText, QUESTION_REPLY_PREFIX, steerRefusedText, type ChatAnswer, type ChatDriver, type ChatImageFile, type ChatOutgoing, type ChatPreferences, type ChatRecord, type ChatStageOptions, type StageMessage } from '../../chat-driver'
+import { messageText, QUESTION_REPLY_PREFIX, steerRefusedText, type ChatAnswer, type ChatDriver, type ChatImageFile, type ChatOutgoing, type ChatPreferences, type ChatRecord, type ChatStageOptions, type StageMessage, type TurnSignal } from '../../chat-driver'
 import { ChatItems, clip, type UsageLimitHit } from '../../chat-items'
 import { ChatQueue } from '../../chat-queue'
 import { StageState } from '../../chat-stage-state'
@@ -101,6 +101,14 @@ const TurnEvent = z.looseObject({
 })
 const ThreadEvent = z.looseObject({ thread: z.looseObject({ id: z.string() }) })
 const ThreadRef = z.looseObject({ threadId: z.string() })
+// The little of a frame turnSignal reads, whatever its method.
+const SignalFrame = z.looseObject({
+  method: z.string(),
+  params: z.looseObject({
+    turnId: z.string().nullish().catch(null),
+    turn: z.looseObject({ id: z.string() }).optional().catch(undefined)
+  })
+})
 const ChildTurn = z.looseObject({
   turn: z.looseObject({
     status: z.string().optional(),
@@ -511,6 +519,8 @@ export class CodexAppServer implements ChatDriver {
   private readonly agents = new Map<string, string>()
   // What files a subagent's pending change touches, to name them when it asks to make it.
   private readonly childFiles = new Map<string, string>()
+  // The turn's calls still waiting on subagents.
+  private readonly openWaits = new Set<string>()
   private startError: string | null = null
   private exited = false
   // steerable: started by a message; a review or a compaction takes none into it.
@@ -778,6 +788,20 @@ export class CodexAppServer implements ChatDriver {
 
   activeTurnRef(): string | null { return this.turn?.ref ?? null }
   interruptTurnKey(): string | null { return this.turn ? String(this.turns) : null }
+
+  // Only what comes in is told apart: no first-frame timeout is set for Codex, so nothing asks
+  // about what goes out. Codex puts the turn's id on every frame of a turn, a retry's error too, and
+  // none on housekeeping, so a kind it adds later is told apart as well. A subagent's frames count
+  // only while the turn waits on it: otherwise it works on while the turn itself is stalled.
+  turnSignal(frame: unknown, dir: 'in' | 'out'): TurnSignal | null {
+    const parsed = SignalFrame.safeParse(frame)
+    if (dir === 'out' || !this.turn || !parsed.success) return null
+    const { method, params } = parsed.data
+    const turnId = params.turnId ?? params.turn?.id
+    if (!turnId || this.forkOf(params)) return null
+    if (this.childThread(method, params)) return this.openWaits.size > 0 ? 'turn' : null
+    return turnId === this.turn.turnId ? 'turn' : null
+  }
 
   // Between turns, a command left running in its session keeps the stage busy, so it is neither
   // stopped as idle nor out of sight.
@@ -1757,6 +1781,8 @@ export class CodexAppServer implements ChatDriver {
       case 'collabAgentToolCall': {
         this.trackToolItem(item.id, completed, at)
         if (item.tool === 'spawnAgent') return this.spawned(item, completed, at)
+        if (completed) this.openWaits.delete(item.id)
+        else if (item.tool === 'wait') this.openWaits.add(item.id)
         // Waiting on, messaging or closing subagents shows as how each of them is doing.
         if (completed) {
           for (const [thread, state] of Object.entries(item.agentsStates ?? {})) this.agentState(thread, state.status, state.message ?? null, at)
@@ -2098,6 +2124,7 @@ export class CodexAppServer implements ChatDriver {
     this.turnUsage = null
     this.completedRequests = []
     this.currentRequest = null
+    this.openWaits.clear()
     this.activeToolItems.clear()
     this.sawStreamDeltas = false
     this.state.set({ turnUsage: null })

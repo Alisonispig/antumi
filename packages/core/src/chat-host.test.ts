@@ -859,6 +859,54 @@ describe('ChatHost', () => {
     } finally { vi.useRealTimers() }
   })
 
+  it('watches Codex turns, counting retries and progress but not housekeeping or background work', async () => {
+    vi.useFakeTimers()
+    try {
+      const stage: ChatStage = { ...STAGE, agent: 'codex' }
+      const host = new ChatHost(daemon, root, attachments, recordingSink().sink)
+      daemon.deliver = (event) => {
+        if (event.event === 'data') host.handleData(event.sessionId, event.offset, event.data)
+        if (event.event === 'exit') host.handleExit(event.sessionId, event.exitCode)
+      }
+      const { sessionId } = await daemon.request('spawnPipe', { command: 'codex', args: [], cwd: '/work/repo', env: {} })
+      await host.open(stage, sessionId, 0, false)
+      daemon.emit(sessionId, { id: 'antumi-init', result: {} })
+      await vi.advanceTimersByTimeAsync(0)
+      daemon.emit(sessionId, { id: 'antumi-thread', result: { thread: { id: 'thread-1' } } })
+      await vi.advanceTimersByTimeAsync(0)
+      await host.send(stage.conversationId, 'work')
+      daemon.emit(sessionId, { method: 'turn/started', params: { threadId: 'thread-1', turn: { id: 'turn-1' } } })
+      expect(host.stuckSince(stage.conversationId)).toBeNull()
+      await vi.advanceTimersByTimeAsync(6 * 60_000)
+      // A retrying error shows Codex is still working, so the wait starts over from that frame.
+      const retryAt = Date.now()
+      daemon.emit(sessionId, { method: 'error', params: { threadId: 'thread-1', turnId: 'turn-1', willRetry: true, error: { message: 'overloaded' } } })
+      expect(host.stuckSince(stage.conversationId)).toBeNull()
+      await vi.advanceTimersByTimeAsync(4 * 60_000)
+      // Rate limits, settings, status changes and a subagent nobody waits on are not turn progress.
+      daemon.emit(sessionId, { method: 'account/rateLimits/updated', params: { rateLimits: { limitId: 'codex', primary: { usedPercent: 50 } } } })
+      daemon.emit(sessionId, { method: 'thread/settings/updated', params: { threadSettings: { model: 'gpt-5' } } })
+      daemon.emit(sessionId, { method: 'thread/status/changed', params: { threadId: 'thread-1', status: { type: 'active' } } })
+      daemon.emit(sessionId, { method: 'item/agentMessage/delta', params: { threadId: 'child-old', turnId: 'child-turn', itemId: 'cm', delta: 'background' } })
+      await vi.advanceTimersByTimeAsync(STUCK_TIMING.noticeMs - 4 * 60_000 - 1)
+      expect(host.stuckSince(stage.conversationId)).toBeNull()
+      await vi.advanceTimersByTimeAsync(1)
+      expect(host.stuckSince(stage.conversationId)).toBe(retryAt)
+      // A streamed message clears the warning, and the next wait starts from it.
+      const resumedAt = Date.now()
+      daemon.emit(sessionId, { method: 'item/agentMessage/delta', params: { threadId: 'thread-1', turnId: 'turn-1', itemId: 'msg-1', delta: 'working' } })
+      expect(host.stuckSince(stage.conversationId)).toBeNull()
+      await vi.advanceTimersByTimeAsync(STUCK_TIMING.noticeMs)
+      expect(host.stuckSince(stage.conversationId)).toBe(resumedAt)
+      daemon.emit(sessionId, { method: 'turn/completed', params: { threadId: 'thread-1', turn: { id: 'turn-1', status: 'completed' } } })
+      expect(host.activity(stage.conversationId)).toBe('idle')
+      expect(host.stuckSince(stage.conversationId)).toBeNull()
+      await vi.advanceTimersByTimeAsync(STUCK_TIMING.toolNoticeMs)
+      expect(host.stuckSince(stage.conversationId)).toBeNull()
+      host.forget(sessionId, stage.stageId)
+    } finally { vi.useRealTimers() }
+  })
+
   it('passes on the limits the agent reports while it runs', async () => {
     const recorded = recordingSink()
     const { sessionId } = await started(recorded.sink)

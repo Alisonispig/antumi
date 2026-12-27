@@ -1222,6 +1222,20 @@ describe('CodexAppServer subagents', () => {
     driver.apply({ dir: 'in', at, frame: { method: completed ? 'item/completed' : 'item/started', params: { threadId: thread, item: body } } })
   const agentOf = (driver: CodexAppServer) => driver.items.get('t:spawn-1')
 
+  it('counts a subagent\'s frames as the turn\'s only while the turn waits on it', () => {
+    const driver = opened()
+    driver.apply({ dir: 'in', at: 4, frame: { method: 'turn/started', params: { threadId: thread, turn: { id: 'turn-1' } } } })
+    const child = () => driver.turnSignal({ method: 'item/agentMessage/delta', params: { threadId: 'child-1', turnId: 'turn-c', itemId: 'm1', delta: 'hi' } }, 'in')
+    item(driver, 5, collab('spawn-1', 'spawnAgent', 'inProgress', ['child-1'], {}), false)
+    item(driver, 5, collab('spawn-1', 'spawnAgent', 'completed', ['child-1'], {}))
+    expect(child()).toBeNull()
+    item(driver, 5, collab('wait-1', 'wait', 'inProgress', ['child-1'], {}), false)
+    expect(child()).toBe('turn')
+    expect(driver.turnSignal({ method: 'thread/status/changed', params: { threadId: 'child-1' } }, 'in')).toBeNull()
+    item(driver, 5, collab('wait-1', 'wait', 'completed', ['child-1'], {}))
+    expect(child()).toBeNull()
+  })
+
   it('runs while it works, and fails with what it said when it errors', () => {
     const driver = opened()
     item(driver, 4, collab('spawn-1', 'spawnAgent', 'inProgress', [], {}), false)
@@ -1503,6 +1517,74 @@ describe('CodexAppServer stopping a background command', () => {
     driver.apply({ dir: 'in', at: 1790000020000, frame: { id: 22, result: { terminated: false } } })
     expect(ofKind(driver.items.list(), 'notice').map((notice) => notice.text)).toEqual(['没能停止后台命令：它已经结束了'])
     expect(driver.stopBackground(ofKind(driver.items.list(), 'tool')[0]!.id)).toMatchObject([{ id: 'antumi-stop-2' }])
+  })
+
+  it('tells a turn\'s own frames from housekeeping, background work and prediction traffic', () => {
+    const driver = new CodexAppServer('stage-1', OPTIONS)
+    const out = (frame: unknown, ref?: string) => driver.apply({ dir: 'out', at: 1, frame, ...(ref ? { ref } : {}) })
+    const answer = (frame: unknown) => driver.apply({ dir: 'in', at: 2, frame })
+    driver.due().forEach((frame) => out(frame))
+    answer({ id: 'antumi-init', result: {} })
+    driver.due().forEach((frame) => out(frame))
+    answer({ id: 'antumi-skills', result: { data: [] } })
+    answer({ id: 'antumi-thread', result: { thread: { id: 'thread-1' } } })
+    const prompt = { id: 'antumi-turn-1', method: 'turn/start', params: { threadId: 'thread-1', input: [] } }
+    out(prompt, 'm1')
+    answer({ method: 'turn/started', params: { threadId: 'thread-1', turn: { id: 'turn-1', status: 'inProgress' } } })
+    const incoming = (frame: unknown) => driver.turnSignal(frame, 'in')
+    expect(driver.turnSignal(prompt, 'out')).toBeNull()
+    expect(driver.turnSignal({ id: 'antumi-interrupt-1', method: 'turn/interrupt', params: {} }, 'out')).toBeNull()
+
+    for (const frame of [
+      { method: 'turn/completed', params: { threadId: 'thread-1', turn: { id: 'turn-1', status: 'completed' } } },
+      { method: 'turn/plan/updated', params: { threadId: 'thread-1', turnId: 'turn-1', plan: [] } },
+      { method: 'turn/diff/updated', params: { threadId: 'thread-1', turnId: 'turn-1' } },
+      { method: 'item/started', params: { threadId: 'thread-1', turnId: 'turn-1', item: { type: 'agentMessage', id: 'm1' } } },
+      { method: 'item/completed', params: { threadId: 'thread-1', turnId: 'turn-1', item: { type: 'agentMessage', id: 'm1' } } },
+      { method: 'item/agentMessage/delta', params: { threadId: 'thread-1', turnId: 'turn-1', itemId: 'm1', delta: 'hi' } },
+      { method: 'item/plan/delta', params: { threadId: 'thread-1', turnId: 'turn-1', itemId: 'p1', delta: 'step' } },
+      { method: 'item/reasoning/summaryTextDelta', params: { threadId: 'thread-1', turnId: 'turn-1', itemId: 'r1', delta: 'thinking' } },
+      { method: 'thread/tokenUsage/updated', params: { threadId: 'thread-1', turnId: 'turn-1' } },
+      { method: 'error', params: { threadId: 'thread-1', turnId: 'turn-1', willRetry: true, error: { message: 'overloaded' } } },
+      { method: 'hook/started', params: { threadId: 'thread-1', turnId: 'turn-1' } },
+      { method: 'hook/completed', params: { threadId: 'thread-1', turnId: 'turn-1' } },
+      { method: 'turn/moderationMetadata', params: { threadId: 'thread-1', turnId: 'turn-1' } },
+      { method: 'item/commandExecution/terminalInteraction', params: { threadId: 'thread-1', turnId: 'turn-1', itemId: 'exec-1' } },
+      { method: 'future/progress', params: { threadId: 'thread-1', turnId: 'turn-1' } },
+      { method: 'item/commandExecution/requestApproval', id: 5, params: { threadId: 'thread-1', turnId: 'turn-1' } }
+    ]) expect(incoming(frame), JSON.stringify(frame)).toBe('turn')
+
+    for (const frame of [
+      { method: 'account/rateLimits/updated', params: {} },
+      { method: 'account/updated', params: {} },
+      { method: 'thread/settings/updated', params: { threadId: 'thread-1' } },
+      { method: 'mcpServer/startupStatus/updated', params: { threadId: 'thread-1' } },
+      { method: 'skills/changed', params: {} },
+      { method: 'thread/started', params: {} },
+      { method: 'thread/status/changed', params: { threadId: 'thread-1', status: { type: 'active' } } },
+      { method: 'serverRequest/resolved', params: { threadId: 'thread-1', requestId: 1 } },
+      { method: 'remoteControl/status/changed', params: {} },
+      { method: 'thread/readState/changed', params: { threadId: 'thread-1' } },
+      { method: 'hook/started', params: { threadId: 'thread-1', turnId: null } },
+      { method: 'item/agentMessage/delta', params: { threadId: 'thread-1', turnId: 'turn-old', itemId: 'm1', delta: 'old' } },
+      { method: 'item/agentMessage/delta', params: { threadId: 'child-old', turnId: 'child-turn', itemId: 'cm', delta: 'bg' } },
+      { id: 5, result: {} },
+      { id: 6, error: { message: 'failed' } }
+    ]) expect(incoming(frame), JSON.stringify(frame)).toBeNull()
+
+    // A command's output counts in the turn that ran it, not in a later one it was left running for.
+    const tick = { method: 'item/commandExecution/outputDelta', params: { threadId: 'thread-1', turnId: 'turn-1', itemId: 'exec-1', delta: 'tick' } }
+    expect(incoming(tick)).toBe('turn')
+    answer({ method: 'turn/completed', params: { threadId: 'thread-1', turn: { id: 'turn-1', status: 'completed' } } })
+    expect(incoming(tick)).toBeNull()
+    out({ id: 'antumi-turn-2', method: 'turn/start', params: { threadId: 'thread-1', input: [] } }, 'm2')
+    answer({ method: 'turn/started', params: { threadId: 'thread-1', turn: { id: 'turn-2', status: 'inProgress' } } })
+    expect(incoming(tick)).toBeNull()
+
+    // A prediction fork is never part of the chat's turn.
+    answer({ id: 'antumi-predict-fork:turn-2', result: { thread: { id: 'fork-1' } } })
+    expect(incoming({ method: 'item/agentMessage/delta', params: { threadId: 'fork-1', turnId: 'ft', itemId: 'fm', delta: 'guess' } })).toBeNull()
+    expect(incoming(null)).toBeNull()
   })
 })
 
