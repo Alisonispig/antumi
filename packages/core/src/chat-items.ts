@@ -1,4 +1,4 @@
-import { validChatReferences, type ChatModelRequest, type ChatReference, type ChatItem } from '@antumi/protocol'
+import { isPreviewTool, validChatReferences, type ChatModelRequest, type ChatReference, type ChatItem } from '@antumi/protocol'
 import { QUESTION_REPLY_PREFIX } from './chat-driver'
 
 // An item as a driver writes it; the book stamps the stage, revision and first-seen time.
@@ -19,6 +19,13 @@ const MAX_TEXT = 20_000
 // Keeps a tool's output or input readable in the list without holding a whole log in memory.
 export function clip(text: string, max = MAX_TEXT): string {
   return text.length <= max ? text : `${text.slice(0, max)}\n…（已截断，共 ${text.length} 字）`
+}
+
+// A call's arguments as its card shows them. The preview card reads its files out of them, so those
+// are kept whole: cut, it loses every file.
+export function clipInput(name: string, args: Record<string, unknown>): string {
+  const text = JSON.stringify(args, null, 2)
+  return isPreviewTool(name) ? text : clip(text, 4000)
 }
 
 // Read the final reply as the chat shows it. Some agents store the whole turn as their answer.

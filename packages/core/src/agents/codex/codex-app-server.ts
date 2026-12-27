@@ -10,7 +10,7 @@ import { describeBrowserTool, showBrowserInput } from '../../browser-tools'
 import { keepImageBlocks, markKeptImages, stripImageBytes } from '../../image-frames'
 import { AntumiRequests } from '../../antumi-requests'
 import { messageText, QUESTION_REPLY_PREFIX, steerRefusedText, type ChatAnswer, type ChatDriver, type ChatImageFile, type ChatOutgoing, type ChatPreferences, type ChatRecord, type ChatStageOptions, type StageMessage, type TurnSignal } from '../../chat-driver'
-import { ChatItems, clip, type UsageLimitHit } from '../../chat-items'
+import { ChatItems, clip, clipInput, type UsageLimitHit } from '../../chat-items'
 import { ChatQueue } from '../../chat-queue'
 import { StageState } from '../../chat-stage-state'
 import { Rejection } from '../../rejection'
@@ -1788,7 +1788,7 @@ export class CodexAppServer implements ChatDriver {
           kind: 'tool',
           name,
           title: browser ? describeBrowserTool(browser, args) : typeof first === 'string' ? first.split('\n')[0]! : '',
-          input: Object.keys(args).length && (!browser || showBrowserInput(browser)) ? clip(JSON.stringify(args, null, 2), 4000) : null,
+          input: Object.keys(args).length && (!browser || showBrowserInput(browser)) ? clipInput(name, args) : null,
           status: completed ? this.settled(item.error ? 'failed' : toolStatus(item.status, null)) : 'running',
           output: result.text,
           diffs: [],

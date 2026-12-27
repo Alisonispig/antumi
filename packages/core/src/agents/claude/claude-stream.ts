@@ -10,7 +10,7 @@ import { describeBrowserTool, showBrowserInput } from '../../browser-tools'
 import { keepImageBlocks, markKeptImages, stripImageBytes } from '../../image-frames'
 import { AntumiRequests } from '../../antumi-requests'
 import { messageText, type ChatAnswer, type ChatDriver, type ChatImageFile, type ChatOutgoing, type ChatRecord, type ChatStageOptions, type HeldCall, type StageMessage, type TurnSignal } from '../../chat-driver'
-import { ChatItems, clip, type UsageLimitHit } from '../../chat-items'
+import { ChatItems, clip, clipInput, type UsageLimitHit } from '../../chat-items'
 import { ChatQueue } from '../../chat-queue'
 import { StageState } from '../../chat-stage-state'
 import { CLAUDE_TASK_TOOLS, ClaudeTasks } from './claude-tasks'
@@ -395,7 +395,7 @@ export function inputText(name: string, input: Record<string, unknown>): string 
   if (['Read', 'Write', 'Edit', 'MultiEdit', 'Glob', 'Grep', 'WebFetch', 'WebSearch'].includes(name)) return null
   const browser = browserToolKind(name)
   if (browser && !showBrowserInput(browser)) return null
-  return Object.keys(input).length ? clip(JSON.stringify(input, null, 2), 4000) : null
+  return Object.keys(input).length ? clipInput(name, input) : null
 }
 
 export function inputDiffs(name: string, input: Record<string, unknown>): ChatDiff[] {
