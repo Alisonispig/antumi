@@ -286,6 +286,35 @@ const McpToolApproval = z.looseObject({
   })
 })
 const Decision = z.looseObject({ decision: z.unknown().optional(), answers: z.record(z.string(), z.unknown()).optional() })
+const McpApprovalResult = z.looseObject({
+  action: z.enum(['accept', 'decline', 'cancel']),
+  _meta: z.looseObject({ persist: z.string().nullish() }).nullish()
+})
+
+function mcpApprovalOutcome(
+  choices: readonly CodexChoice[],
+  result: unknown
+): { resolution: 'allowed' | 'allowedForSession' | 'denied' | 'cancelled'; chosen: string | null } | null {
+  const parsed = McpApprovalResult.safeParse(result)
+  if (!parsed.success) return null
+  const { action, _meta } = parsed.data
+  const persist = _meta?.persist ?? null
+  if (action === 'cancel') return { resolution: 'cancelled', chosen: null }
+  if (action === 'decline') {
+    const choice = choices.find((each) => {
+      const raw = McpApprovalResult.safeParse(each.raw)
+      return raw.success && raw.data.action === 'decline' && (raw.data._meta?.persist ?? null) === persist
+    })
+    return { resolution: 'denied', chosen: choice?.id ?? null }
+  }
+  if (persist !== null && persist !== 'session') return null
+  const resolution = persist === 'session' ? 'allowedForSession' : 'allowed'
+  const choice = choices.find((each) => {
+    const raw = McpApprovalResult.safeParse(each.raw)
+    return raw.success && raw.data.action === 'accept' && (raw.data._meta?.persist ?? null) === persist
+  })
+  return { resolution, chosen: choice?.id ?? null }
+}
 // userMcp: Antumi's mark, in the log, that the server was one of the user's it handed Codex.
 const McpStartup = z.looseObject({ name: z.string(), status: z.string(), userMcp: z.boolean().optional() })
 const Answers = z.looseObject({ answers: z.array(z.string()).catch([]) })
@@ -1994,12 +2023,19 @@ export class CodexAppServer implements ChatDriver {
     const requestId = String(frame.id)
     if (this.unanswered.delete(requestId) || this.refused.delete(requestId)) return
     const pending = this.pending.get(requestId)
-    const decision = Decision.safeParse(frame.result)
-    if (!pending || !decision.success) return
+    if (!pending) return
     if (pending.kind === 'question') {
+      const decision = Decision.safeParse(frame.result)
+      if (!decision.success) return
       const answers = Object.fromEntries(Object.entries(decision.data.answers ?? {}).map(([question, value]) => [question, Answers.parse(value).answers]))
       this.resolve(requestId, Object.keys(answers).length ? 'answered' : 'cancelled', answers, at)
+    } else if (pending.elicitation) {
+      const outcome = mcpApprovalOutcome(pending.choices ?? [], frame.result)
+      if (!outcome) return
+      this.resolve(requestId, outcome.resolution, null, at, outcome.chosen)
     } else {
+      const decision = Decision.safeParse(frame.result)
+      if (!decision.success) return
       const choice = codexChoiceOf(pending.choices ?? [], decision.data.decision)
       const resolution = choice ? RESOLUTIONS[choice.decision] : (DECISIONS[String(decision.data.decision)] ?? (codexAnswerAllows(decision.data.decision) ? 'allowedForSession' : 'denied'))
       this.resolve(requestId, resolution, null, at, choice?.id ?? null)

@@ -1002,6 +1002,57 @@ describe('CodexAppServer commands', () => {
     expect(driver.respond('0', { decision: 'deny' })).toEqual([{ id: 0, result: { action: 'decline', content: null, _meta: null } }])
   })
 
+  it('records MCP tool-call approval choices accurately on live reply and replay', () => {
+    const request = (persist: string[] = ['session', 'always']) => ({
+      id: 0,
+      method: 'mcpServer/elicitation/request',
+      params: {
+        threadId: 'thread-1', turnId: 'turn-1', serverName: 'slack', mode: 'form',
+        message: 'Allow the slack MCP server to run tool "post_message"?',
+        requestedSchema: { type: 'object', properties: {} },
+        _meta: { codex_approval_kind: 'mcp_tool_call', persist, tool_params_display: [] }
+      }
+    })
+    const cases: Array<{
+      label: string
+      persist?: string[]
+      reply: (driver: CodexAppServer) => unknown
+      resolution: string | null
+      chosen: string | null
+    }> = [
+      { label: 'allow once', reply: (d) => d.respond('0', { decision: 'allow', choice: 'allow' })[0], resolution: 'allowed', chosen: 'allow' },
+      { label: 'allow for session', reply: (d) => d.respond('0', { decision: 'allowForSession', choice: 'allowForSession' })[0], resolution: 'allowedForSession', chosen: 'allowForSession' },
+      { label: 'deny', reply: (d) => d.respond('0', { decision: 'deny', choice: 'deny' })[0], resolution: 'denied', chosen: 'deny' },
+      { label: 'reordered keys', reply: () => ({ id: 0, result: { _meta: null, content: null, action: 'accept' } }), resolution: 'allowed', chosen: 'allow' },
+      { label: 'cancel', reply: () => ({ id: 0, result: { action: 'cancel', content: null, _meta: null } }), resolution: 'cancelled', chosen: null },
+      { label: 'session persist without offered choice', persist: [], reply: () => ({ id: 0, result: { action: 'accept', content: null, _meta: { persist: 'session' } } }), resolution: 'allowedForSession', chosen: null },
+      { label: 'decline with session persist', reply: () => ({ id: 0, result: { action: 'decline', content: null, _meta: { persist: 'session' } } }), resolution: 'denied', chosen: null },
+      { label: 'unknown persist value', reply: () => ({ id: 0, result: { action: 'accept', content: null, _meta: { persist: 'always' } } }), resolution: null, chosen: null },
+      { label: 'wrong decision payload', reply: () => ({ id: 0, result: { decision: 'accept' } }), resolution: null, chosen: null },
+      { label: 'non-string persist', reply: () => ({ id: 0, result: { action: 'accept', content: null, _meta: { persist: 123 } } }), resolution: null, chosen: null }
+    ]
+    for (const entry of cases) {
+      const driver = new CodexAppServer('stage-1', OPTIONS)
+      handshake(driver)
+      const req = request(entry.persist)
+      driver.apply({ dir: 'in', at, frame: req })
+      const out = entry.reply(driver)
+      driver.apply({ dir: 'out', at: at + 10, frame: out })
+      const [live] = ofKind(driver.items.list(), 'approval')
+      expect({ label: entry.label, resolution: live?.resolution, chosen: live?.chosen ?? null }).toEqual({
+        label: entry.label, resolution: entry.resolution, chosen: entry.chosen
+      })
+      const replayed = replay([
+        { dir: 'in', at, frame: driver.logged(req) },
+        { dir: 'out', at: at + 10, frame: driver.logged(out) }
+      ])
+      const [hist] = ofKind(replayed.items.list(), 'approval')
+      expect({ label: entry.label, resolution: hist?.resolution, chosen: hist?.chosen ?? null }).toEqual({
+        label: entry.label, resolution: entry.resolution, chosen: entry.chosen
+      })
+    }
+  })
+
   it('lists an MCP tool call\'s arguments on its approval when no card shows them', () => {
     const driver = new CodexAppServer('stage-1', OPTIONS)
     handshake(driver)
