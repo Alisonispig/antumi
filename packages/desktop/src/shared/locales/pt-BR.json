@@ -3753,6 +3753,7 @@
     "arguments": "Argumentos"
   },
   "chatNotices": {
+    "mcpUnreachable": "Não foi possível conectar ao servidor MCP {server}. As ferramentas dele estão indisponíveis nesta conversa. Teste a conexão em Configurações → MCP.",
     "claudeSUsageLimitWasReachedResets": "O limite de uso de Claude foi atingido. Reinicializações {value1}{time}",
     "resetDate": "{value1}/{value2} "
   },

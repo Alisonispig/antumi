@@ -3753,6 +3753,7 @@
     "arguments": "Arguments"
   },
   "chatNotices": {
+    "mcpUnreachable": "Couldn’t connect to MCP server {server}. Its tools aren’t available in this chat. Test the connection in Settings → MCP to find out why.",
     "claudeSUsageLimitWasReachedResets": "Claude's usage limit was reached. Resets {value1}{time}",
     "resetDate": "{value1}/{value2} "
   },

@@ -3553,6 +3553,7 @@ export interface MessageValues {
   "browserActivity.waitingForPage": NoValues
   "browserActivity.usingBrowser": NoValues
   "chatCommands.arguments": NoValues
+  "chatNotices.mcpUnreachable": { server: unknown }
   "chatNotices.claudeSUsageLimitWasReachedResets": { value1: unknown; time: unknown }
   "chatNotices.resetDate": { value1: unknown; value2: unknown }
   "chatState.listedToDos": { value1: unknown }
