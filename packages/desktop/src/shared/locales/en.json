@@ -2729,7 +2729,7 @@
     "emptyHint": "No agents yet. Start from a template or a blank one.",
     "blank": "Start from scratch",
     "modelHint": "The model follows the template’s suggestion; check that it suits the work.",
-    "readOnlyUnsupported": "This external agent does not support read-only mode. Choose another external agent or switch to development and testing.",
+    "readOnlyUnsupported": "This external agent does not support read-only mode. Choose another external agent, or select “Can change files”.",
     "readOnlyByInstructionHint": "Read-only by its instructions, not by a locked mode.",
     "readOnlyHint": "Run only checks known not to make persistent changes. Commands, network access, and approvals depend on the external agent.",
     "developHint": "Delegated work runs in the calling conversation's permission mode, one edit at a time in the same directories.",
