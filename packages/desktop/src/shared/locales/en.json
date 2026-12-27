@@ -5924,7 +5924,6 @@
     "viewDismissed": "View {count} dismissed",
     "collapseDismissed": "Collapse {count} dismissed",
     "restore": "Restore",
-    "issuesSyncedFromTaskSourcesImportAsTasks": "Issues synced from task sources: import as tasks or analyze in a conversation first.",
     "noTaskSourceConnectedConfigureASiteAnd": "No task source connected. Open the source in Settings → Task sources, save your filters, sign in, then enable Sync to inbox to see matching issues here.",
     "installASourcePluginFirst": "Install a task or bug source in Settings → Plugins, then configure it and sign in under Settings → Task sources.",
     "goToSettings": "Go to settings",
@@ -6750,7 +6749,9 @@
     "holdsOtherWorktrees": "{count, plural, one {# other worktree} other {# other worktrees}} inside"
   },
   "InboxIssueDetail": {
-    "view": "View",
+    "assignees": "Assignees",
+    "reporter": "Reporter",
+    "unassigned": "Unassigned",
     "original": "Open original",
     "previous": "Previous issue",
     "next": "Next issue",
@@ -6765,8 +6766,7 @@
     "imagesFailed": "Could not load attached images: {reason}",
     "retry": "Retry",
     "refresh": "Refresh details",
-    "moreComments": "Load more comments",
-    "footerHint": "Review the issue before taking action"
+    "moreComments": "Load more comments"
   },
   "AppUpdate": {
     "available": "Antumi {version} is available",

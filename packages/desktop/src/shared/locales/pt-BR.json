@@ -5924,7 +5924,6 @@
     "viewDismissed": "Ver {count} dispensado",
     "collapseDismissed": "Recolher {count} dispensado",
     "restore": "Restaurar",
-    "issuesSyncedFromTaskSourcesImportAsTasks": "Issues sincronizadas de fontes de tarefas: importe-as como tarefas ou analise-as primeiro em uma conversa.",
     "noTaskSourceConnectedConfigureASiteAnd": "Nenhuma fonte de tarefas conectada. Abra a fonte em Configurações → Fontes de tarefas, salve seus filtros, faça login e ative Sincronizar com a caixa de entrada para ver as issues correspondentes aqui.",
     "installASourcePluginFirst": "Instale uma tarefa ou fonte de bug em Configurações → Plug-ins, configure-a e faça login em Configurações → Fontes de tarefas.",
     "goToSettings": "Vá para configurações",
@@ -6750,7 +6749,9 @@
     "holdsOtherWorktrees": "{count, plural, one {# outro worktree} other {# outros worktrees}} dentro"
   },
   "InboxIssueDetail": {
-    "view": "Visualizar",
+    "assignees": "Responsáveis",
+    "reporter": "Relator",
+    "unassigned": "Sem responsável",
     "original": "Abrir original",
     "previous": "Edição anterior",
     "next": "Próxima edição",
@@ -6765,8 +6766,7 @@
     "imagesFailed": "Não foi possível carregar as imagens anexadas: {reason}",
     "retry": "Tentar novamente",
     "refresh": "Atualizar detalhes",
-    "moreComments": "Carregar mais comentários",
-    "footerHint": "Revise a issue antes de agir"
+    "moreComments": "Carregar mais comentários"
   },
   "AppUpdate": {
     "available": "Antumi {version} está disponível",

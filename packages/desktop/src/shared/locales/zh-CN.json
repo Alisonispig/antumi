@@ -5924,7 +5924,6 @@
     "viewDismissed": "查看已忽略的 {count} 个",
     "collapseDismissed": "收起已忽略的 {count} 个",
     "restore": "恢复",
-    "issuesSyncedFromTaskSourcesImportAsTasks": "从任务来源同步来的 issue：导入成任务，或先开会话分析。",
     "noTaskSourceConnectedConfigureASiteAnd": "还没有连接任务来源。在「设置 → 任务来源」里点开来源，保存筛选条件、登录并开启「同步到收件箱」，符合条件的事项会出现在这里。",
     "installASourcePluginFirst": "先在「设置 → 插件」安装任务或 Bug 来源，再到「设置 → 任务来源」配置并登录。",
     "goToSettings": "去设置",
@@ -6750,7 +6749,9 @@
     "holdsOtherWorktrees": "里面还有 {count} 个 worktree"
   },
   "InboxIssueDetail": {
-    "view": "查看",
+    "assignees": "负责人",
+    "reporter": "提交人",
+    "unassigned": "未分配",
     "original": "在原站打开",
     "previous": "上一个问题",
     "next": "下一个问题",
@@ -6765,8 +6766,7 @@
     "imagesFailed": "附件图片加载失败：{reason}",
     "retry": "重试",
     "refresh": "刷新详情",
-    "moreComments": "加载更多评论",
-    "footerHint": "先了解问题，再开始处理"
+    "moreComments": "加载更多评论"
   },
   "AppUpdate": {
     "available": "Antumi {version} 可以更新了",
