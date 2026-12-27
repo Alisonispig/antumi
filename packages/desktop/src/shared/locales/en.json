@@ -5788,6 +5788,7 @@
     "expandHistory": "Expand history",
     "unreadRuns": "{value1} unread runs",
     "conversationsCreatedByThisRoutineReturnToThe": "Conversations created by this routine return to the conversation list after deletion",
+    "deleteRoutine": "Delete “{title}”?",
     "markAllAsRead": "Mark all as read",
     "enable": "Enable",
     "runImmediatelyIgnoringTimeAndQuota": "Run once now, ignoring time and quota; automatic run settings stay the same",

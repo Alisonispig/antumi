@@ -5348,6 +5348,7 @@ export interface MessageValues {
   "RoutinesSection.expandHistory": NoValues
   "RoutinesSection.unreadRuns": { value1: unknown }
   "RoutinesSection.conversationsCreatedByThisRoutineReturnToThe": NoValues
+  "RoutinesSection.deleteRoutine": { title: unknown }
   "RoutinesSection.markAllAsRead": NoValues
   "RoutinesSection.enable": NoValues
   "RoutinesSection.runImmediatelyIgnoringTimeAndQuota": NoValues

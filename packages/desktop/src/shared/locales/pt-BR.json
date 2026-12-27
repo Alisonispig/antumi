@@ -5788,6 +5788,7 @@
     "expandHistory": "Expandir histórico",
     "unreadRuns": "{value1} execuções não lidas",
     "conversationsCreatedByThisRoutineReturnToThe": "As conversas criadas por esta rotina retornam à lista de conversas após a exclusão",
+    "deleteRoutine": "Excluir “{title}”?",
     "markAllAsRead": "Marcar tudo como lido",
     "enable": "Habilitar",
     "runImmediatelyIgnoringTimeAndQuota": "Execute uma vez agora, ignorando o tempo e a cota; as configurações de execução automática permanecem as mesmas",

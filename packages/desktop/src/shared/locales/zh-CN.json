@@ -5788,6 +5788,7 @@
     "expandHistory": "展开历史",
     "unreadRuns": "{value1} 次运行未看",
     "conversationsCreatedByThisRoutineReturnToThe": "删除后它开过的会话回到会话列表",
+    "deleteRoutine": "删除「{title}」？",
     "markAllAsRead": "全部已读",
     "enable": "启用",
     "runImmediatelyIgnoringTimeAndQuota": "立即运行一次，不等计划时间和额度；不改变自动运行设置",

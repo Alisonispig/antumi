@@ -11642,11 +11642,9 @@ summary.agent-group-head:focus-visible { outline: 2px solid var(--focus); outlin
 .routine-row[data-paused] .routine-title { color: var(--text-muted); }
 .routine-unread { margin-left: 0; flex-shrink: 0; }
 .routine-failure { color: var(--warning-text); font-size: 12px; }
-.routine-confirm { font-size: 12px; }
 /* The row's own words stay quiet until pointed at: a page of rules is not a column of accent links. */
 .routine-actions .link-button { margin: 0 6px 0 0; color: var(--text-muted); font-size: 12px; }
 .routine-actions .link-button:hover { color: var(--accent); }
-.routine-actions .routine-delete, .routine-actions .routine-delete:hover { color: var(--danger); }
 @container worktrees (max-width: 640px) {
   .routine-line { grid-template-columns: 20px minmax(0, 1fr); gap: 8px; }
   .routine-actions { grid-column: 2; justify-content: flex-end; flex-wrap: wrap; }
