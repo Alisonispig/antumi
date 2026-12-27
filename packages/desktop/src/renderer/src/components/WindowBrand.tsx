@@ -3,11 +3,13 @@ import { setPreference, usePreferences } from '../preferences'
 import { useShortcutLabel } from '../keyboard-shortcuts'
 import { useWindow } from '../window-store'
 import { MenuLayoutIcon } from './icons'
+import { MenuTip, finishMenuTip } from './MenuTip'
 
 // Over the market it is the market's own menu, which leaves the preference alone.
 export function toggleSidebar(): void {
   if (useWindow.getState().marketOpen) return useWindow.setState((s) => ({ marketMenuWide: !s.marketMenuWide }))
   setPreference('sidebarMenuCollapsed', !usePreferences.getState().sidebarMenuCollapsed)
+  finishMenuTip()
 }
 
 // The app's name and the sidebar's switch, in the title bar beside the traffic lights. It stays
@@ -34,6 +36,7 @@ export function WindowBrand() {
       >
         <MenuLayoutIcon collapsed={hidden} />
       </button>
+      <MenuTip onCollapse={toggleSidebar} />
     </div>
   )
 }

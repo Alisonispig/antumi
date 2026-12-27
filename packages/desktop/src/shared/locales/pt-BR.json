@@ -6440,7 +6440,11 @@
   },
   "WindowBrand": {
     "expandSidebar": "Expandir menu principal",
-    "collapseSidebar": "Recolher menu principal"
+    "collapseSidebar": "Recolher menu principal",
+    "menuTipTitle": "O menu principal pode ser recolhido",
+    "menuTipBody": "Ele vira uma coluna de ícones, e a lista de conversas ganha uma coluna própria. Este botão alterna entre os dois.",
+    "menuTipCollapse": "Recolher",
+    "menuTipDismiss": "Entendi"
   },
   "WireLogView": {
     "failedToStart": "Falha ao iniciar",

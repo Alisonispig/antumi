@@ -25,7 +25,9 @@ export function useFirstRunSetup(): void {
     if (!connected || !environment || sources === null || setup.status !== 'new') return
     const state = coreOf(host).getState()
     const hasWork = Object.keys(state.tasks).length > 0 || Object.keys(state.conversations).length > 0
-    updateSetup({ status: initialSetupStatus(guideSeen, hasWork) })
+    const status = initialSetupStatus(guideSeen, hasWork)
+    updateSetup({ status })
+    if (status === 'active') setPreference('menuTipDone', true)
     setPreference('guideSeen', true)
   }, [connected, environment, sources, host])
 }

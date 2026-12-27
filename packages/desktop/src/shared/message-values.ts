@@ -5917,6 +5917,10 @@ export interface MessageValues {
   "UtilityPanelDock.toolbar": NoValues
   "WindowBrand.expandSidebar": NoValues
   "WindowBrand.collapseSidebar": NoValues
+  "WindowBrand.menuTipTitle": NoValues
+  "WindowBrand.menuTipBody": NoValues
+  "WindowBrand.menuTipCollapse": NoValues
+  "WindowBrand.menuTipDismiss": NoValues
   "WireLogView.failedToStart": NoValues
   "WireLogView.running": NoValues
   "WireLogView.truncated": NoValues

@@ -6440,7 +6440,11 @@
   },
   "WindowBrand": {
     "expandSidebar": "Expand main menu",
-    "collapseSidebar": "Collapse main menu"
+    "collapseSidebar": "Collapse main menu",
+    "menuTipTitle": "The main menu can collapse",
+    "menuTipBody": "It shrinks to a column of icons, and the conversation list gets a column of its own. This button switches back and forth.",
+    "menuTipCollapse": "Collapse it",
+    "menuTipDismiss": "Got it"
   },
   "WireLogView": {
     "failedToStart": "Failed to start",

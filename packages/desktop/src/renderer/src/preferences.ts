@@ -132,6 +132,9 @@ export const Preferences = z.object({
   setup: SetupProgress,
   // On, the menu shrinks to icons and the conversation list stands beside it, a column of its own.
   sidebarMenuCollapsed: z.boolean().catch(false),
+  // The one-time note that the menu can collapse is over: answered, the menu already used, or a
+  // first launch, which the note is not for.
+  menuTipDone: z.boolean().catch(false),
   // On, that list is put away and only the icons stay. Ignored while the menu is expanded.
   sidebarHidden: z.boolean().catch(false),
   conversationListWidth: z.number().int().min(MIN_SIDEBAR_WIDTH).max(MAX_SIDEBAR_WIDTH).catch(DEFAULT_CONVERSATION_LIST_WIDTH),

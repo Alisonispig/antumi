@@ -13654,12 +13654,12 @@ summary.plugin-run:focus-visible { outline: 2px solid var(--focus); outline-offs
   backdrop-filter: blur(max(var(--backdrop-glass-blur, 12px), 12px));
 }
 :root[data-backdrop][data-backdrop-scope='full']:not([data-window='request-popup'], [data-window='desktop-pet']) .task-board-column-title { background: linear-gradient(var(--column-tint), var(--column-tint)), var(--surface-sticky); }
-:root[data-backdrop][data-backdrop-scope='full']:not([data-window='request-popup'], [data-window='desktop-pet']) :is(.menu, [role='menu'], [role='listbox'], .modal, dialog:not(.image-viewer), .conversation-peek, .terminal-selection-action, .usage-card-meter-tooltip, .usage-card-global-tooltip, .toast, .selection-comment-box, .terminal-away, .feature-tour-card, .setup-guide-speech, .pet-hud, .pet-bubble, .pet-permission-card, .pet-event-toast, .pet-context-menu, .backend-location-overlay, .web-updated) {
+:root[data-backdrop][data-backdrop-scope='full']:not([data-window='request-popup'], [data-window='desktop-pet']) :is(.menu, [role='menu'], [role='listbox'], .modal, dialog:not(.image-viewer), .conversation-peek, .terminal-selection-action, .usage-card-meter-tooltip, .usage-card-global-tooltip, .toast, .selection-comment-box, .terminal-away, .feature-tour-card, .setup-guide-speech, .menu-tip, .pet-hud, .pet-bubble, .pet-permission-card, .pet-event-toast, .pet-context-menu, .backend-location-overlay, .web-updated) {
   background: var(--surface-float);
   backdrop-filter: blur(max(var(--backdrop-glass-blur, 12px), 16px));
 }
 :root[data-backdrop][data-backdrop-scope='full']:not([data-window='request-popup'], [data-window='desktop-pet']) .usage-card { background: var(--palette-surface); }
-:root[data-backdrop][data-backdrop-scope='full']:not([data-window='request-popup'], [data-window='desktop-pet']) :is(.menu, [role='menu'], [role='listbox'], .modal, dialog:not(.image-viewer), .toast, .selection-comment-box, .terminal-away, .feature-tour-card, .setup-guide-speech, .pet-hud, .pet-bubble, .pet-permission-card, .pet-event-toast, .pet-context-menu, .backend-location-overlay, .web-updated) {
+:root[data-backdrop][data-backdrop-scope='full']:not([data-window='request-popup'], [data-window='desktop-pet']) :is(.menu, [role='menu'], [role='listbox'], .modal, dialog:not(.image-viewer), .toast, .selection-comment-box, .terminal-away, .feature-tour-card, .setup-guide-speech, .menu-tip, .pet-hud, .pet-bubble, .pet-permission-card, .pet-event-toast, .pet-context-menu, .backend-location-overlay, .web-updated) {
   --bg: var(--palette-bg);
   --surface: var(--palette-surface);
   --surface-elevated: var(--palette-surface);

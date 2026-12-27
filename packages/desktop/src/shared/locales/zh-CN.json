@@ -6440,7 +6440,11 @@
   },
   "WindowBrand": {
     "expandSidebar": "展开主菜单",
-    "collapseSidebar": "收起主菜单"
+    "collapseSidebar": "收起主菜单",
+    "menuTipTitle": "主菜单可以收起",
+    "menuTipBody": "收起后菜单只留一列图标，会话列表单独成栏。随时用这个按钮切换。",
+    "menuTipCollapse": "收起试试",
+    "menuTipDismiss": "知道了"
   },
   "WireLogView": {
     "failedToStart": "没能启动",
