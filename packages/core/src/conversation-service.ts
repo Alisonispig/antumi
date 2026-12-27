@@ -453,8 +453,7 @@ export class ConversationService {
         this.emit({ type: 'workFailed', notice: { id, conversationId: conversation.id, kind: 'turn', ...(reason && { reason }) } })
       },
       items: (conversationId, items) => {
-        this.rememberMode(conversationId, items)
-        this.rememberCatalog(conversationId, items)
+        this.rememberState(conversationId, items)
         this.rememberContext(conversationId, items)
         this.settleAsks(items)
         this.emit({ type: 'chatItems', conversationId, items })
@@ -3971,14 +3970,24 @@ export class ConversationService {
     return this.observedEfforts.get(agent) ?? new Map()
   }
 
+  // Only what the stage under way reports: an ended one's state is told again once a message waiting
+  // in it is cancelled, by when the user may have picked another mode, or handed over to another agent.
+  private rememberState(conversationId: string, items: readonly ChatItem[]): void {
+    if (!items.some((item) => item.kind === 'state')) return
+    const active = this.store.activeStage(conversationId)
+    const own = active ? items.filter((item) => item.stageId === active.id) : []
+    if (!active || !own.length) return
+    this.rememberMode(conversationId, own)
+    this.rememberCatalog(conversationId, own, active)
+  }
+
   // Only the agent's own catalog: one on a provider lists the provider's models.
-  private rememberCatalog(conversationId: string, items: readonly ChatItem[]): void {
+  private rememberCatalog(conversationId: string, items: readonly ChatItem[], active: ConversationStage): void {
     const catalog = catalogOf(items)
     const agent = this.store.get(conversationId)?.agent
     if (!catalog || !agent) return
     this.noteEfforts(agent, catalog.models)
-    const active = this.store.activeStage(conversationId)
-    if (!active || active.route || Boolean(active.isolatedHistory) !== Boolean(this.isolatedHistory[agent]) || agentDescriptor(agent).partialStageCatalog) return
+    if (active.route || Boolean(active.isolatedHistory) !== Boolean(this.isolatedHistory[agent]) || agentDescriptor(agent).partialStageCatalog) return
     const activeAccount = this.catalogAccount(agent)
     const account = activeAccount === undefined ? undefined : active.account ?? undefined
     if (account === undefined && activeAccount !== undefined) return

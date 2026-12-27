@@ -24,6 +24,7 @@ import { hermes } from './agents/hermes/hermes-adapter'
 import { hermesProviderEnv } from './agents/hermes/hermes-provider'
 import { providerRoute } from './conversation-route'
 import { claudeEditDenials, claudeReadRules } from './agents/claude/claude-command'
+import { ChatHost } from './chat-host'
 import { ChatLog } from './chat-log'
 import { Rejection } from './rejection'
 import { AttachmentStore } from './attachment-store'
@@ -1894,6 +1895,59 @@ describe('ConversationService', () => {
     expect(service.get(first.id).sessionId).toBeNull()
     await service.continue(first.id)
     expect(service.chatPage(first.id).items.findLast((item) => item.kind === 'state')).toMatchObject({ queue: [{ ref: 'crash-queue', held: true }] })
+  })
+
+  const queueOf = (id: string) => {
+    const state = service.chatPage(id).items.findLast((item) => item.kind === 'state')
+    return state?.kind === 'state' ? state.queue.map((entry) => entry.ref) : []
+  }
+  async function bypassWithWaiting(): Promise<Conversation> {
+    const chat = await service.create('claude', [], true, { permissionMode: 'bypass' })
+    await service.setOption(chat.id, 'permissionMode', 'bypass')
+    await settle()
+    daemon.reply = () => {}
+    await service.send(chat.id, 'first')
+    await service.send(chat.id, 'waited', [], true, false, 'waited')
+    expect(queueOf(chat.id)).toEqual(['waited'])
+    return chat
+  }
+
+  it('keeps the mode picked since the stop when what waited is cancelled', async () => {
+    const chat = await bypassWithWaiting()
+    await service.stop(chat.id)
+    await service.setOption(chat.id, 'permissionMode', 'ask')
+    service.cancelQueued(chat.id, 'waited')
+    expect(queueOf(chat.id)).toEqual([])
+    expect(service.get(chat.id).chatOptions?.permissionMode).toBe('ask')
+    await service.continue(chat.id)
+    const args = daemon.spawns.at(-1)!.args
+    expect(args[args.indexOf('--permission-mode') + 1]).toBe('default')
+  })
+
+  it('keeps the mode of the agent taking over when what waited is cancelled as it starts', async () => {
+    const chat = await bypassWithWaiting()
+    daemon.exit(chat.sessionId!, 137)
+    await settle()
+    // Held once the new stage is open, before it takes over what waited.
+    const { open } = ChatHost.prototype
+    let go = () => {}
+    const held = new Promise<void>((resolve) => { go = resolve })
+    let ready = false
+    const opening = vi.spyOn(ChatHost.prototype, 'open').mockImplementation(async function (this: ChatHost, ...args) {
+      await open.apply(this, args)
+      ready = true
+      await held
+    })
+    try {
+      const handed = codexOpens(service.handoff(chat.id, 'codex', 'go on', true, undefined, { permissionMode: 'ask' }))
+      while (!ready) await settle()
+      service.cancelQueued(chat.id, 'waited')
+      expect(service.get(chat.id).chatOptions?.permissionMode).toBe('ask')
+      go()
+      await handed
+    } finally { go(); opening.mockRestore() }
+    expect(queueOf(chat.id)).toEqual([])
+    expect(service.get(chat.id)).toMatchObject({ agent: 'codex', chatOptions: { permissionMode: 'ask' } })
   })
 
   it('leaves nothing to restore after a clean exit', async () => {
@@ -3938,6 +3992,17 @@ describe('ConversationService', () => {
     await service.stop(created.id)
     await service.continue(created.id)
     expect(daemon.spawns.at(-1)?.args).toEqual(expect.arrayContaining(['--permission-mode', 'acceptEdits']))
+  })
+
+  it('remembers the mode a stage taken back after a restart goes on to', async () => {
+    const created = await service.create('claude', [])
+    await service.setOption(created.id, 'permissionMode', 'plan')
+    await settle()
+    service = serve()
+    await service.reconcile((await daemon.request('list', {})).sessions)
+    daemon.emit(created.sessionId!, { type: 'system', subtype: 'status', status: null, permissionMode: 'acceptEdits' })
+    await settle()
+    expect(service.get(created.id).chatOptions?.permissionMode).toBe('acceptEdits')
   })
 
   it('starts a new chat in the permission mode picked for it, one the agent has', async () => {
