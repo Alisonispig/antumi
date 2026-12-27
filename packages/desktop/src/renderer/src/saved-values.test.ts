@@ -31,7 +31,7 @@ const THIS_COMPUTERS = [
   // The computers this window's lists leave out, and whether some are listed by computer.
   'boardHiddenHosts', 'conversationHiddenHosts', 'laterByHost', 'laterHiddenHosts',
   // Which guides this computer's user has been through, not what a host has installed.
-  'featureTourSeen', 'guideSeen', 'setup',
+  'guideSeen', 'setup',
   // An app installed here.
   'openWithApp',
   // One look for the whole window, though the plugin that ships it is on some host.

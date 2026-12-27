@@ -3065,19 +3065,42 @@ export interface MessageValues {
   "SetupGuide.sourceConfiguration": NoValues
   "SetupGuide.selectSource": NoValues
   "SetupGuide.sourceConfigured": { names: unknown }
-  "SetupGuide.sourceSkipped": NoValues
   "SetupGuide.sourceProblem": { reason: unknown }
-  "SetupGuide.findingSessions": { place: string; host: unknown }
-  "SetupGuide.sessionsFound": { count: number | string }
-  "SetupGuide.skipSessions": NoValues
   "SetupGuide.finish": NoValues
   "SetupGuide.noSupportedAgent": NoValues
-  "ResumableSessions.title": NoValues
-  "ResumableSessions.found": { count: number | string; agents: unknown; place: string; host: unknown }
+  "SetupGuide.sourceLast": NoValues
+  "SetupGuide.sourceHint": NoValues
+  "SetupGuide.connectSources": NoValues
+  "SetupGuide.takeTour": NoValues
+  "SetupGuide.tourHint": NoValues
+  "BringOver.title": NoValues
+  "BringOver.finding": { place: string; host: unknown }
+  "BringOver.found": { place: string; host: unknown }
+  "BringOver.history": { agents: unknown }
+  "BringOver.projectsAndSessions": NoValues
+  "BringOver.picked": { projects: number; sessions: number }
+  "BringOver.usual": { projects: number; sessions: number }
+  "BringOver.notThisTime": NoValues
+  "BringOver.choose": NoValues
+  "BringOver.chooseLabel": { name: unknown }
+  "BringOver.collapse": NoValues
+  "BringOver.reading": { name: unknown }
+  "BringOver.sessions": { count: number }
+  "BringOver.bring": NoValues
+  "BringOver.bringing": NoValues
+  "BringOver.decline": NoValues
+  "BringOver.done": { projects: number; sessions: number }
+  "BringOver.nothing": NoValues
+  "BringOver.inSidebar": NoValues
+  "BringOver.pick": NoValues
+  "BringOver.pickOrGoOn": NoValues
+  "BringOver.leftSetups": { count: number; name: unknown }
+  "BringOver.unread": { name: unknown }
+  "BringOver.missed": { count: number }
+  "BringOver.goOn": NoValues
+  "BringOver.close": NoValues
   "ResumableSessions.resume": NoValues
   "ResumableSessions.resumeLabel": { title: unknown }
-  "ResumableSessions.resuming": NoValues
-  "ResumableSessions.viewAll": NoValues
   "InstalledAgentsSettings.nativeProviderHint": { place: string; host: unknown }
   "InstalledAgentsSettings.nativeModelsUnchecked": { place: string; host: unknown }
   "InstalledAgentsSettings.nativeModelsChecking": { place: string; host: unknown }

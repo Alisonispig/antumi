@@ -88,7 +88,7 @@ It is the same CLI underneath. An agent adds a fixed identity: its instructions,
 
 ## Where things are
 
-It starts by itself the first time Antumi is opened, walking you through the overview, conversations (one agent and group chat), tasks, routines, agents and the workbench panels in the status bar, ringing each one and saying what it is and what clicking it does. The setup check begins once it is finished or closed. To see it again, open **Feature tour** in the Help menu at the bottom left.
+It walks you through the overview, conversations (one agent and group chat), tasks, routines, agents and the workbench panels in the status bar, ringing each one and saying what it is and what clicking it does. The first-run guide offers it at the end; to see it at any time, open **Feature tour** in the Help menu at the bottom left.
 
 ### Overview: look here first each day
 
@@ -161,7 +161,7 @@ To update, click “N updates available” at the bottom left of the status bar;
 
 ### Agent installation and sign-in
 
-Antumi ships no model; it drives the agent CLIs you already have. Before the first launch, install at least one in a terminal and sign in. On first launch, the desktop pet checks whether each agent is installed and usable, then asks whether to configure task sources. To check again, open **Help → Check your setup** at the bottom left.
+Antumi ships no model; it drives the agent CLIs you already have. Before the first launch, install at least one in a terminal and sign in. On first launch, the desktop pet checks whether each agent is installed and usable, offers to bring over your earlier work (projects from Orca and T3 Code, recent sessions from the terminal), then asks whether to connect task sources. To check again, open **Help → Check your setup** at the bottom left.
 
 Open [**Settings → External agents**](antumi:settings/agents). Each agent is a row with its name and a status label, and a switch on the right that hides agents you do not want in Antumi. What the labels mean:
 

@@ -1404,6 +1404,45 @@ describe('ClaudeStream step_progress checklist', () => {
     expect(ofKind(live.items.list(), 'todos')[0]?.todos.every((each) => each.status === 'completed')).toBe(true)
     expect(shown(replayed.items.list())).toEqual(shown(live.items.list()))
   })
+
+  it('tells a turn\'s own frames from heartbeats, config answers and background work', () => {
+    const driver = new ClaudeStream('stage-1', OPTIONS)
+    const incoming = (frame: unknown) => driver.turnSignal(frame, 'in')
+    // A subagent the turn left in the background, and one it waits on.
+    driver.apply({ dir: 'in', at: 1, frame: { type: 'system', subtype: 'task_started', task_id: 'T1', tool_use_id: 'background', task_type: 'local_agent', is_backgrounded: true } })
+    const text = [{ type: 'text', text: 'working' }]
+
+    for (const frame of [
+      { type: 'system', subtype: 'init', session_id: 's-1' },
+      { type: 'system', subtype: 'api_retry', attempt: 2, retry_delay_ms: 1000 },
+      { type: 'system', subtype: 'thinking_tokens', estimated_tokens: 50 },
+      { type: 'system', subtype: 'task_summary', detail: 'Running tests' },
+      { type: 'stream_event', event: { type: 'message_start', message: { id: 'm1' } } },
+      { type: 'assistant', parent_tool_use_id: null, message: { id: 'm1', content: text } },
+      { type: 'assistant', parent_tool_use_id: 'foreground', message: { id: 'm2', content: text } },
+      { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 't1', content: 'ok' }] } },
+      { type: 'control_request', request_id: 'r1', request: { subtype: 'can_use_tool' } },
+      { type: 'result', subtype: 'success', is_error: false, result: 'done' }
+    ]) expect(incoming(frame), JSON.stringify(frame)).toBe('turn')
+
+    for (const frame of [
+      { type: 'keep_alive' },
+      { type: 'stream_event', event: { type: 'ping' }, parent_tool_use_id: null },
+      { type: 'assistant', parent_tool_use_id: 'background', message: { id: 'm3', content: text } },
+      { type: 'user', parent_tool_use_id: 'background', message: { content: [{ type: 'tool_result', tool_use_id: 't2', content: 'ok' }] } },
+      { type: 'system', subtype: 'task_progress', task_id: 'T1', tool_use_id: 'background' },
+      { type: 'system', subtype: 'background_tasks_changed', tasks: [] },
+      { type: 'rate_limit_event', rate_limit_info: { status: 'allowed' } },
+      { type: 'control_response', response: { subtype: 'success', request_id: 'antumi-settings', response: {} } },
+      { type: 'prompt_suggestion', suggestion: 'next' },
+      { type: 'system', subtype: 'status', status: 'requesting' },
+      { type: 'system', subtype: 'commands_changed', commands: [] },
+      { type: 'system' },
+      { type: 'user', isReplay: true, message: { content: 'older' } },
+      { type: 'unknown' }
+    ]) expect(incoming(frame), JSON.stringify(frame)).toBeNull()
+    expect(incoming(null)).toBeNull()
+  })
 })
 
 describe('ClaudeStream hooks', () => {
