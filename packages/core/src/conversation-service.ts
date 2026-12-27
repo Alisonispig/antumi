@@ -1,4 +1,4 @@
-import { applyActiveAgentProxy, blankProxyUnset, refreshActiveAgentProxy } from './agent-proxy'
+import { getActiveAgentProxy, applyActiveAgentProxy, blankProxyUnset, refreshActiveAgentProxy } from './agent-proxy'
 import type { AgentDefaultModel, BeforeToolKind, ChatCommand, ChatReference, AgentProfile, FileRewind, ModelProvider, PluginView, ProviderRoute, ReadOnlyShell, SkillRef, WorkFailureNotice } from '@antumi/protocol'
 import { agentCliAccess } from './agent-cli-access'
 import { limitChatPage } from './chat-page-limit'
@@ -440,7 +440,7 @@ export class ConversationService {
   private readonly exitWaiters = new Map<string, () => void>()
   // The stage folder each running agent's launch wrote to, by its daemon session (stage-launch.ts),
   // and the stages whose launch is under way, before the daemon names a session for them.
-  private readonly launches = new Map<string, StageRef & { at: number }>()
+  private readonly launches = new Map<string, StageRef & { at: number; proxyKey?: string }>()
   private readonly configurationChanges = new Set<string>()
   private readonly preparing = new Set<string>()
   // Stage folders no session here accounts for, kept until it is shown no process uses them: by
@@ -1899,7 +1899,7 @@ export class ConversationService {
   async resumeDelegation(id: string): Promise<Conversation> {
     const current = this.writable(id)
     refuseUserDefined(current.agent)
-    if (await this.leaveChangedSignIn(id)) return this.resumeDelegation(id)
+    if (await this.leaveStaleLaunch(id)) return this.resumeDelegation(id)
     if (!current.taskId) return this.continue(id)
     if (current.sessionId && this.chats.activity(id) !== null) return current
     return this.start(id, current.agent, '', false, { planOnly: current.planOnly })
@@ -1913,7 +1913,7 @@ export class ConversationService {
     const stage = this.store.latestStage(id, current.agent)
     // One the user chose its account for stays on it, though that account may have been signed in as another.
     if (!this.accounts || !stage?.account || stage.route || stage.account === this.accounts.activeOf(current.agent) || this.keptAccount(id, current.agent)) {
-      await this.leaveChangedSignIn(id)
+      await this.leaveStaleLaunch(id)
       return
     }
     if (!current.sessionId || this.launching.has(id) || !this.chats.restartable(id)) return
@@ -1925,19 +1925,31 @@ export class ConversationService {
   // on as the one before. In memory: an agent that outlived a core restart is left as it is.
   private readonly stageSignIns = new Map<string, string>()
 
-  // Stops an idle agent whose account was signed in as another since it started, so its next start
-  // resumes the session there; whether it did. A sign-in that cannot be read, or is gone, says nothing.
-  async leaveChangedSignIn(id: string): Promise<boolean> {
+  // An idle process reads sign-in and proxy settings only at launch. Its caller resumes the session.
+  async leaveStaleLaunch(id: string): Promise<boolean> {
     const free = () => {
       const { sessionId } = this.get(id)
       return sessionId && !this.launching.has(id) && !this.stopping.has(sessionId) && this.chats.restartable(id) ? sessionId : null
     }
     const sessionId = free()
-    const stage = sessionId ? this.store.activeStage(id) : null
-    const started = stage ? this.stageSignIns.get(stage.id) : undefined
-    if (!sessionId || !stage?.account || started === undefined) return false
-    const now = await this.accounts?.signInOwner?.(stage.agent, stage.account) ?? null
-    if (now === null || now === started || free() !== sessionId) return false
+    if (!sessionId) return false
+    const stage = this.store.activeStage(id)
+    if (!stage) return false
+    const key = this.launches.get(sessionId)?.proxyKey
+    const proxy = getActiveAgentProxy()
+    let changed = false
+    if (key && proxy) {
+      await proxy.ensureFresh(0)
+      const current = proxy.systemProxyKey(stage.agent)
+      changed = current !== undefined && current !== key
+    }
+    if (!changed) {
+      const started = this.stageSignIns.get(stage.id)
+      if (!stage.account || started === undefined) return false
+      const now = await this.accounts?.signInOwner?.(stage.agent, stage.account) ?? null
+      if (now === null || now === started) return false
+    }
+    if (free() !== sessionId) return false
     await this.stop(id)
     return true
   }
@@ -3029,6 +3041,7 @@ export class ConversationService {
       const signedInAs = stage.account && !stage.route ? await this.accounts?.signInOwner?.(agent, stage.account) : null
       if (signedInAs) this.stageSignIns.set(stage.id, signedInAs)
       await refreshActiveAgentProxy()
+      const proxyKey = getActiveAgentProxy()?.systemProxyKey(agent, env)
       const proxy = applyActiveAgentProxy(agent, env, unsetEnv, Boolean(locked))
       env = proxy.env
       unsetEnv = proxy.unsetEnv
@@ -3052,7 +3065,7 @@ export class ConversationService {
         return this.daemon.request(locked ? 'spawnPipeClean' : 'spawnPipe', { agent, command: command.command, args: command.args, cwd: current.workspacePath, env: { ...env, [PROCESS_OWNER_ENV]: processOwner({ kind: 'conversation', id, stageId: stage.id }) }, ...(unsetEnv.length ? { unsetEnv } : {}) })
       })
       sessionId = spawned.sessionId
-      this.launches.set(sessionId, { ...launched, at: Date.now() })
+      this.launches.set(sessionId, { ...launched, at: Date.now(), proxyKey })
       this.preparing.delete(stage.id)
       // A rotation that landed while this was spawning: the process exists now, so it is stopped on the
       // key it came up with, and the start refuses rather than opening on it.
@@ -4179,7 +4192,7 @@ export class ConversationService {
     if (this.preparingOf(conversation)) throw new Rejection('conversation-preparing', 'the issue is still being fetched')
     const writing = this.squadGuard?.(conversation, byUser) ?? null
     // A task's or a team's chat is started again by what runs it, not here.
-    if (!steer && !conversation.taskId && !conversation.squadRunId && !conversation.parentConversationId && await this.leaveChangedSignIn(id)) await this.continue(id)
+    if (!steer && !conversation.taskId && !conversation.squadRunId && !conversation.parentConversationId && await this.leaveStaleLaunch(id)) await this.continue(id, undefined, undefined, false, byUser)
     const restarting = byUser ? this.restartAfterLetGo(id) : null
     if (restarting) await restarting
     if (adapterOf(conversation.agent).turns?.serialized) {
@@ -4350,7 +4363,7 @@ export class ConversationService {
       }
     }
     if (idleOnly) requireIdle()
-    await this.leaveChangedSignIn(id)
+    await this.leaveStaleLaunch(id)
     const run: UnattendedRun = held ? heldRun({ ...held, permission }) : { mode, permission }
     const note = held?.told ? '' : `${held?.wake ? WAKE_NOTE : held?.waits ? UNATTENDED_WAITS_NOTE : UNATTENDED_NOTE}${lookOnly ? LOOK_ONLY_NOTE : ''}`
     // One the user booked here themselves they wait to hear of, and an automatic investigation's
