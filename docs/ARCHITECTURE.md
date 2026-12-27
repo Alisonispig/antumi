@@ -1142,6 +1142,7 @@ Antumi 的 MCP 工具定义（名称、说明和参数 schema）每一轮都占 
 | 派给团队（`squadCalls`） | `antumi_team_*`；关掉后启动说明只留一句：用户 @团队 时请他打开开关（`TEAMS_OFF_NOTE`） | 开 |
 | 派看板任务（`taskCalls`） | `antumi_task_*`；「只协调」的智能体改为交给团队，团队也关着就写清楚交给用户 | 开 |
 | 智能体约叫醒（`wakes`） | `wake_me`、`wake_cancel`；关掉后启动说明里也不提，盯 PR 不受影响 | 开 |
+| 会话链接（`conversationLink`） | `conversation_link`；「复制会话链接」菜单不受影响 | 开 |
 | 手机模拟器（`devices`） | `device_*`，另要在「设置 → 手机模拟器」启用（docs/DEVICES.md） | 关 |
 | 管理：智能体（`profiles`）、团队（`squads`）、预约（`schedules`）、例程（`routines`）、技能（`skills`）、聊天命令（`chatCommands`） | 见上节 Antumi 管理工具，按类分组（`MANAGEMENT_GROUP_TOOLS`） | 关 |
 

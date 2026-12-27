@@ -5434,6 +5434,8 @@ export interface MessageValues {
   "AntumiToolSettings.taskCallsDescription": NoValues
   "AntumiToolSettings.wakes": NoValues
   "AntumiToolSettings.wakesDescription": NoValues
+  "AntumiToolSettings.conversationLink": NoValues
+  "AntumiToolSettings.conversationLinkDescription": NoValues
   "AntumiToolSettings.devices": NoValues
   "AntumiToolSettings.devicesDescription": NoValues
   "AntumiToolSettings.devicesOff": NoValues

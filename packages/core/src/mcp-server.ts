@@ -474,7 +474,7 @@ export async function serveMcp(home: string | undefined, conversationId?: string
     ...(conversationId && scope?.features.includes('proposals') ? { propose: proposeToolOverCore(withCore, conversationId, proposableKinds(scope.asksUser, off)) } : {}),
     ...(conversationId && scope?.wakes && !off.includes('wakes') ? { wake: wakeToolsOverCore(withCore, conversationId) } : {}),
     // A group chat's member speaks in a conversation the user never opens.
-    ...(conversationId && !scope?.discussion ? { conversationLink: conversationLinkToolOverCore(withCore, conversationId) } : {}),
+    ...(conversationId && !scope?.discussion && !off.includes('conversationLink') ? { conversationLink: conversationLinkToolOverCore(withCore, conversationId) } : {}),
     initialized,
     ...(listed ? { listed } : {}),
     ...(conversationId && previewDirectory

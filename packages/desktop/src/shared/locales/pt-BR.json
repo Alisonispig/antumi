@@ -5888,6 +5888,8 @@
     "taskCallsDescription": "Os agentes passam trabalho de código como tarefas do quadro para você aceitar. Agentes que só coordenam dependem disso.",
     "wakes": "Despertares dos agentes",
     "wakesDescription": "Os agentes marcam uma hora para voltar à conversa, por exemplo para ver a CI.",
+    "conversationLink": "Links de conversas",
+    "conversationLinkDescription": "Os agentes obtêm o link de uma conversa para colocar em um documento ou resumo; ao abri-lo, você volta a ela.",
     "devices": "Emuladores de celular",
     "devicesDescription": "Os agentes usam os emuladores deste computador: abrem, leem a tela, tocam, digitam e instalam apps.",
     "devicesOff": "Primeiro ative os emuladores em Configurações → Emuladores de celular."

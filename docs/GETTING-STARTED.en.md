@@ -749,7 +749,7 @@ By default an agent writes the conversations Antumi starts into its own history 
 | Use a third-party coding plan or relay API, import from CC Switch | [Settings → Model providers](antumi:settings/model-providers) |
 | Limit how many agents run at once; keep the computer awake while agents work | [Settings → Run & permissions → Run](antumi:settings/run) |
 | The permission mode new conversations start in; the permission scheduled and routine runs use | [Settings → Run & permissions → Permissions](antumi:settings/permissions) |
-| Choose which built-in Antumi tools agents can use: terminal, pull requests, the built-in browser, to-dos, reading Antumi records, and managing agents, teams, schedules, skills and more | [Settings → Run & permissions → Built-in tools](antumi:settings/antumi-tools). A tool that is off no longer takes up agent context, from the agent's next start |
+| Choose which built-in Antumi tools agents can use: terminal, pull requests, the built-in browser, conversation links, to-dos, reading Antumi records, and managing agents, teams, schedules, skills and more | [Settings → Run & permissions → Built-in tools](antumi:settings/antumi-tools). A tool that is off no longer takes up agent context, from the agent's next start |
 
 ### Workspace
 

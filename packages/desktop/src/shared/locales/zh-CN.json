@@ -5888,6 +5888,8 @@
     "taskCallsDescription": "Agent 把代码活派成看板任务，做完由你验收。「只协调」的智能体靠它派活。",
     "wakes": "智能体约叫醒",
     "wakesDescription": "Agent 给自己定个时间，到点回到会话接着看，比如等 CI。",
+    "conversationLink": "会话链接",
+    "conversationLinkDescription": "Agent 取得会话链接，写进文档或总结里，点开就回到那条会话。",
     "devices": "手机模拟器",
     "devicesDescription": "Agent 使用这台电脑上的模拟器：打开、读取画面、点击、输入、安装应用。",
     "devicesOff": "要先在「设置 → 手机模拟器」里启用。"

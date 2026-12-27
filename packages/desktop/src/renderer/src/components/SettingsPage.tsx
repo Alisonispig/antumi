@@ -530,6 +530,7 @@ const TOOL_GROUP_TEXT: Record<AntumiToolGroup, ToolGroupText> = {
   squadCalls: () => ({ label: t('AntumiToolSettings.squadCalls'), description: t('AntumiToolSettings.squadCallsDescription') }),
   taskCalls: () => ({ label: t('AntumiToolSettings.taskCalls'), description: t('AntumiToolSettings.taskCallsDescription') }),
   wakes: () => ({ label: t('AntumiToolSettings.wakes'), description: t('AntumiToolSettings.wakesDescription') }),
+  conversationLink: () => ({ label: t('AntumiToolSettings.conversationLink'), description: t('AntumiToolSettings.conversationLinkDescription') }),
   devices: () => ({ label: t('AntumiToolSettings.devices'), description: t('AntumiToolSettings.devicesDescription') }),
   profiles: () => ({ label: t('AntumiToolSettings.profiles'), description: t('AntumiToolSettings.profilesDescription') }),
   squads: () => ({ label: t('AntumiToolSettings.squads'), description: t('AntumiToolSettings.squadsDescription') }),
