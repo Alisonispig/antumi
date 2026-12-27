@@ -93,7 +93,7 @@ describe('usage ledger', () => {
       metering: { models: [{ model: 'claude-fable-5-2', ...tokens, costUsd: null }], reportedCostUsd: null, calls: 1, callsEstimated: false } })
     expect(history(filter, new Set(['routed'])).totals).toMatchObject({ requests: 4, priced: 2, estimatedUsd: 16, costUsd: 16 })
   })
-  it('prices from the online list only a model the bundled table does not name', async () => {
+  it('prices from the online list only a model the bundled table does not name, and use from before a bundled price by the first one', async () => {
     const { root, ledger } = await setup()
     const rates = { input: 7, output: 7, cacheRead: 7, cacheWrite: 7, cacheWrite1h: 7 }
     const listed = ['claude-next-9', 'claude-fable-5-2', 'claude-opus-5-5'].map((model) => ({ model, source: 'list', updatedAt: '2026-10-22', validFrom: '2000-01-01', rates }))
@@ -104,7 +104,7 @@ describe('usage ledger', () => {
     const db = new DatabaseSync(path.join(root, 'antumi.db'), { readOnly: true })
     const costs = (prices?: typeof listed) => Object.fromEntries(usageEvents(db, 0, undefined, prices).map((entry) => [entry.id, entry.costUsd]))
     try {
-      expect(costs(listed)).toEqual({ new: 7, bundled: 8, 'no table': null, 'before its bundled price': null })
+      expect(costs(listed)).toEqual({ new: 7, bundled: 8, 'no table': null, 'before its bundled price': 4 })
       expect(costs()).toMatchObject({ new: null, bundled: 8 })
     } finally { db.close() }
   })
