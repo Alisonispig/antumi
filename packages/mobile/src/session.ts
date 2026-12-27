@@ -81,6 +81,7 @@ import type { SshConfig, SshEndpoint } from './ssh-config'
 import { computerUrls, connectWithSsh, tunnelUrl } from './ssh-connection'
 import { helperEvents, helperFailure, pairingUri, SshPairingError } from './ssh-pairing'
 import { appendUploadedFiles, textWithoutUploadedFiles, uploadedFiles, type UploadedFile } from './uploaded-files'
+import { showUnnamed } from './unnamed-conversations'
 
 // The phone's one link to a computer at a time, and what it holds of it. After every connect it
 // reads everything again rather than catching up (docs/MOBILE.md, 断线恢复与冲突).
@@ -158,6 +159,7 @@ export const useSession = create<State>()(() => ({
   deliveries: {},
   notice: null
 }))
+showUnnamed(useSession)
 
 const PAGE_LIMIT = 200
 const RETRY_MS = [1_000, 2_000, 5_000, 10_000, 30_000]
