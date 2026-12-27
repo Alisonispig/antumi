@@ -7,6 +7,7 @@ import type { ChatRecord } from './chat-driver'
 
 const CHUNK_BYTES = 256 * 1024
 const MAX_LINE_BYTES = 128 * 1024 * 1024
+const WRITE_CHARS = 1024 * 1024
 const INCOMING = Buffer.from('{"dir":"in",')
 const Level = z.enum(['info', 'warning', 'error']).catch('info')
 const Images = z.array(ChatImage).optional()
@@ -133,14 +134,25 @@ export class ChatLog {
     return records
   }
 
-  append(records: readonly LoggedRecord[]): void {
-    if (records.length === 0) return
+  // Taken one at a time and written in bounded pieces, so a whole log can be copied into another.
+  append(records: Iterable<LoggedRecord>): void {
+    let lines = ''
+    for (const record of records) {
+      lines += `${JSON.stringify(record)}\n`
+      if (lines.length < WRITE_CHARS) continue
+      this.write(lines)
+      lines = ''
+    }
+    if (lines) this.write(lines)
+  }
+
+  private write(lines: string): void {
     if (!this.ready) {
       mkdirSync(path.dirname(this.file), { recursive: true, mode: 0o700 })
       this.dropTornLine()
       this.ready = true
     }
-    appendFileSync(this.file, records.map((record) => `${JSON.stringify(record)}\n`).join(''), { mode: 0o600 })
+    appendFileSync(this.file, lines, { mode: 0o600 })
   }
 
   // Imported stages have no process or output offset; their ordered snapshot can be replaced.

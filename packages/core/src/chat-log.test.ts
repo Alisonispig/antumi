@@ -1,4 +1,4 @@
-import { appendFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -22,6 +22,17 @@ describe('ChatLog', () => {
     writeFileSync(log.file, [JSON.stringify(incoming), '', 'broken', JSON.stringify(receipt)].join('\n'))
     expect([...log.records()]).toEqual([incoming, receipt])
     expect(log.deliveryRecords()).toEqual([receipt])
+  })
+
+  it('copies another log in bounded writes', () => {
+    const records = Array.from({ length: 7 }, (_, at) => ({ dir: 'in' as const, at, frame: `${at}你好`.repeat(100_000) }))
+    log.append(records)
+    const copy = new ChatLog(path.join(root, 'copy', 'stage.jsonl'))
+    copy.append(log.records())
+    expect([...copy.records()]).toEqual(records)
+    expect(readFileSync(copy.file).equals(readFileSync(log.file))).toBe(true)
+    copy.append([])
+    expect([...copy.records()]).toHaveLength(7)
   })
 
   it('repairs only the incomplete tail when appending after a crash', () => {

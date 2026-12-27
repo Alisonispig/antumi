@@ -2214,16 +2214,20 @@ export class ConversationService {
       this.store.startStage(id, stage.agent, null, 0, copyId, stage.planOnly ?? false, stage.route ?? null, stage.account ?? null, stage.backend ?? null, stage.workspacePath ?? null, stage.isolatedHistory)
       this.codingRules?.copySnapshot({ conversationId: sourceId, stageId: stage.id }, { conversationId: id, stageId: copyId })
       const destination = ChatLog.of(this.sessionsRoot, id, copyId)
+      const original = ChatLog.of(this.sessionsRoot, sourceId, stage.id)
       // What an edit took back stays behind.
       const end = stage.id === cutStage.id ? cutAt : stage.rewoundAt ?? Infinity
       let endedAt = this.store.stage(copyId)!.startedAt
       let queued = false
-      for (const record of ChatLog.of(this.sessionsRoot, sourceId, stage.id).records()) {
-        if (record.at >= end) continue
-        destination.append([record])
-        endedAt = record.at
-        if (record.dir === 'queue' && record.text !== null) queued = true
+      const copied = function* () {
+        for (const record of original.records()) {
+          if (record.at >= end) continue
+          endedAt = record.at
+          if (record.dir === 'queue' && record.text !== null) queued = true
+          yield record
+        }
       }
+      destination.append(copied())
       // Nothing waiting goes along: a message sent at the cut leaves the queue in the same
       // millisecond, so the copy would still hold it.
       destination.append([...(queued ? [{ dir: 'queue' as const, at: endedAt, text: null }] : []), { dir: 'exit', at: endedAt, code: null, stderr: '' }])
