@@ -990,7 +990,7 @@ export class CodexAppServer implements ChatDriver {
     if (!this.turn.turnId) throw new Rejection('chat-turn-not-started', 'the turn has not started yet')
     const cancels = [...this.pending.values()].filter((pending) => pending.kind !== 'plan').map((pending) => ({
       id: pending.rawId,
-      result: pending.kind === 'question' ? { answers: {} } : { decision: 'cancel' }
+      result: pending.kind === 'question' ? { answers: {} } : pending.elicitation ? { action: 'cancel', content: null, _meta: null } : { decision: 'cancel' }
     }))
     const request = { id: `antumi-interrupt-${this.interrupts + 1}`, method: 'turn/interrupt', params: { threadId: this.threadId, turnId: this.turn.turnId } }
     return [...cancels, request]

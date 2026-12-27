@@ -1053,6 +1053,33 @@ describe('CodexAppServer commands', () => {
     }
   })
 
+  // Up to 0.24.0 stopping sent a decision, which older logs still hold.
+  it.each([
+    { sent: 'an elicitation result', logged: undefined },
+    { sent: 'a decision, as older logs hold', logged: { id: 0, result: { decision: 'cancel' } } }
+  ])('cancels an MCP tool-call approval as the turn is stopped, rebuilt from $sent', ({ logged }) => {
+    const driver = new CodexAppServer('stage-1', OPTIONS)
+    handshake(driver)
+    const records: ChatRecord[] = []
+    const apply = (record: ChatRecord) => {
+      records.push(record)
+      driver.apply(record)
+    }
+    apply({ dir: 'out', at, frame: driver.send('go').wire, ref: 'ref-1' })
+    apply({ dir: 'in', at, frame: { id: 'antumi-turn-1', result: { turn: { id: 'turn-1' } } } })
+    apply({ dir: 'in', at, frame: { id: 0, method: 'mcpServer/elicitation/request', params: {
+      threadId: 'thread-1', turnId: 'turn-1', serverName: 'slack', mode: 'form', message: 'Allow the slack MCP server to run tool "post_message"?', requestedSchema: { type: 'object', properties: {} },
+      _meta: { codex_approval_kind: 'mcp_tool_call', persist: ['session', 'always'], tool_params_display: [] }
+    } } })
+    const frames = driver.interrupt()
+    expect(frames[0]).toEqual({ id: 0, result: { action: 'cancel', content: null, _meta: null } })
+    apply({ dir: 'out', at, frame: logged ?? frames[0] })
+    if (!logged) expect(ofKind(driver.items.list(), 'approval')).toMatchObject([{ resolution: 'cancelled', chosen: null }])
+    apply({ dir: 'in', at, frame: { method: 'serverRequest/resolved', params: { threadId: 'thread-1', requestId: 0 } } })
+    expect(ofKind(driver.items.list(), 'approval')).toMatchObject([{ resolution: 'cancelled', chosen: null }])
+    expect(ofKind(replay(records).items.list(), 'approval')).toMatchObject([{ resolution: 'cancelled', chosen: null }])
+  })
+
   it('lists an MCP tool call\'s arguments on its approval when no card shows them', () => {
     const driver = new CodexAppServer('stage-1', OPTIONS)
     handshake(driver)
