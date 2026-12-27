@@ -12,6 +12,14 @@ core 的 `UsageAnalytics` 管理 SQLite 账本；desktop 通过 `usage.history`�
 
 JSONL 和 OpenCode 的读取运行在 `usage-scan-worker` 中；源码启动用 tsx 加载，桌面打包提供独立的 worker bundle。JSONL 检查点保存文件身份、已解析字节数、头部和边界摘要、解析基线。只提交完整行；文件截断、替换或前缀变化时重建。单行上限 32 MiB，损坏行跳过。Codex 压缩历史整体解压重读，通过事件身份与未压缩副本去重。OpenCode 同时检查数据库及 WAL 的变动，以只读方式解析 v2／旧版消息；迁移后的同一会话、消息只计一次。它的输入不含缓存、输出不含思考，入账时分别加上，和其他 Agent 的口径一致。
 
+在 Antumi 之外用的 Gemini CLI、Antigravity 和 ZCode 也入账，位置同样由各自 adapter 的 `usageTranscripts` 给出，没变过的文件每次只查一次文件状态：
+
+- **Gemini CLI**：`~/.gemini/tmp/*/chats/` 下的 `session-*.jsonl` 和旧版 `.json`（`GEMINI_CLI_HOME` 生效）。`cached` 已含在 `input` 里；`thoughts` 加进输出，`tool`（Google 自带工具的结果）加进输入。撤回的消息照算。子 Agent 的日志在以调用它的会话命名的文件夹里，记到那个会话。
+- **Antigravity**：`~/.gemini/{antigravity,antigravity-cli,antigravity-ide}/brain/<会话>/.system_generated/logs/transcript.jsonl`，没有时读 `transcript_full.jsonl`（`GEMINI_HOME` 生效）。输入不含缓存读写，入账时加上。一个会话出现在几个目录里只读一份。Antumi 启动的两种后端用的 `antigravity-acp`、`antigravity-cli-acp` 不扫，那些回合只有 live 记录。
+- **ZCode**：`~/.zcode/cli/db/db.sqlite`（`ZCODE_SESSION_DB_PATH` 生效），表结构同 OpenCode，但缓存已含在输入里、思考已含在输出里，花费恒为 0，不当作报告的金额。子 Agent 的会话记到最上层的调用会话。
+
+**CC Switch** 的 `~/.cc-switch/cc-switch.db` 是挡在 Claude Code、Codex、Gemini CLI 前面的代理记的账，和它们自己的日志重叠，所以只补空缺：某个 Agent 某一天（按本机时区）在账本里没有任何别的记录时才算。这在读取统计时判断，原生日志晚些才扫到也不会重复。这些行带可选字段 `proxied`（日期和请求数），按天和模型合计，没有会话、目录和具体时刻。请求明细与每日汇总相加；它自己从各 Agent 日志导入的副本和代理记录之间，每天只取多的一份。它估算的金额不采用。
+
 Cursor 的本地聊天文件没有 token。core 使用 CLI 已有登录，只读请求其用量明细接口：最多 40 页、每页 300 条，成功结果缓存五分钟。认证、分页或网络失败保留旧记录，界面提示来源不可读。其历史覆盖服务方仍提供的最近 92 天，不代表能恢复服务方已清除的历史。
 
 每个来源独立失败；扫描完成通知 `usage.analyticsChanged`。扫描进度与用量记录持久化，重启不重复累计。Antumi 已结束阶段的用量、标题和翻译等小请求也会回填；新增小请求和预热在完成时直接入账。
@@ -32,7 +40,7 @@ Cursor 的本地聊天文件没有 token。core 使用 CLI 已有登录，只读
 
 账号键是 `(agent, account)`，因为每种 Agent 的本机账号都叫 `default`。多个 Claude、Codex 账号共享历史目录；目录、文件名和当前账号都不能证明历史属于谁。同一原生 session 可以在多个账号上继续。
 
-原生请求通过消息／请求身份去重；Claude 的同一请求流式更新保留最终快照，Codex 的累计基线不作为每次请求重复相加，分叉复制的历史使用相同事件身份。Antumi 的 live 回合和原生请求是同一笔用量的两份记录，只能留一份：按 session 把每个回合和「上一个回合结束之后到本回合结束」的原生请求比较，留 token 多的一方。窗口从上一个回合结束算起而不是本回合开始，因为 Claude 的累计值里含两个回合之间后台子任务的用量，只比本回合会把这部分既算在回合里、又按原生请求再算一遍。live 汇总通常略多：Claude 有的请求不写日志、只在累计值里，实测每回合多出一次整段上下文的请求，和「下一句建议」对得上。留 live 汇总时，它顶替了几条原生请求就按几次请求计数。原生日志没扫到的（隔离目录里的 Codex、没有日志的 Agent）只有 live 汇总。Claude 在回合结束时报的 `modelUsage` 和 `total_cost_usd` 是整个会话的累计值，续接后接着累加，`ClaudeTurnMeter` 取两次之差作为这一回合；续接后的第一个回合没有基线，只用该回合自己的 `usage`。早先的 live 记录存的是累计值，没有 `ownTurn` 标记，读取时跳过，以原生日志为准。
+原生请求通过消息／请求身份去重；Claude 的同一请求流式更新保留最终快照，Codex 的累计基线不作为每次请求重复相加，分叉复制的历史使用相同事件身份。Antumi 的 live 回合和原生请求是同一笔用量的两份记录，只能留一份：按 session 把每个回合和「上一个回合结束之后到本回合结束」的原生请求比较，留 token 多的一方。ZCode 例外，有原生请求就用原生的：它的 live 回合把已含在输入里的缓存又加了一遍。窗口从上一个回合结束算起而不是本回合开始，因为 Claude 的累计值里含两个回合之间后台子任务的用量，只比本回合会把这部分既算在回合里、又按原生请求再算一遍。live 汇总通常略多：Claude 有的请求不写日志、只在累计值里，实测每回合多出一次整段上下文的请求，和「下一句建议」对得上。留 live 汇总时，它顶替了几条原生请求就按几次请求计数。原生日志没扫到的（隔离目录里的 Codex、没有日志的 Agent）只有 live 汇总。Claude 在回合结束时报的 `modelUsage` 和 `total_cost_usd` 是整个会话的累计值，续接后接着累加，`ClaudeTurnMeter` 取两次之差作为这一回合；续接后的第一个回合没有基线，只用该回合自己的 `usage`。早先的 live 记录存的是累计值，没有 `ownTurn` 标记，读取时跳过，以原生日志为准。
 
 账号和 Antumi 来源由消费发生时的阶段确认，记录阶段身份快照；此前的外部消耗保持外部，不因后来导入而改变。无法确认账号的历史归为「未知账号」。删除账号、改标签或重新登录不改写已记用量。走模型服务商的阶段不记到官方订阅账号，也不套官方价格：记录带 `unpriced` 标记，早先没有标记的按该 session 是否走过模型服务商判断（`routedSessions`）。
 

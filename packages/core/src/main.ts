@@ -780,6 +780,7 @@ const analytics = new UsageAnalytics(paths.database, {
     return source ? [{ agent: source.format, home: source.home(account.home) }] : []
   }),
   opencode: () => [process.env.OPENCODE_DB || path.join(process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local', 'share'), 'opencode', 'opencode.db')],
+  ccSwitch: () => ({ file: path.join(os.homedir(), '.cc-switch', 'cc-switch.db'), apps: AGENT_KINDS.flatMap((agent) => { const { ccSwitch } = adapterOf(agent); return ccSwitch ? [{ agent, ...ccSwitch }] : [] }) }),
   accounts: () => accounts.list(), stages: (session) => conversationsStore.usageStages(session),
   changed: () => server?.broadcast('usage.analyticsChanged', {}), cursor: cursorHistoryReader(),
   projects: () => ({ sessionsDir: paths.sessions, sessions: conversationsStore.sessionProjects(), known: projects.recent() }),

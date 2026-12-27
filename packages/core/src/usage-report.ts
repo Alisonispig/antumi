@@ -8,6 +8,8 @@ const QUARTER_MS = 15 * 60_000
 const SESSIONS = 100
 // Recorded as the session's running total before UsageEvent.ownTurn. Their own logs have every turn.
 const TOTALS_AS_TURNS: ReadonlySet<AgentKind> = new Set<AgentKind>(['claude'])
+// Their live turns add the cached input to an input that holds it already, so the larger is not the truer.
+const LOG_OVER_TURN: ReadonlySet<AgentKind> = new Set<AgentKind>(['zcode'])
 
 // A ledger row as a report counts it: `requests` is how many model requests it stands for, one
 // where absent.
@@ -21,6 +23,21 @@ function priced(event: UsageEvent, routed: ReadonlySet<string>, listed: readonly
   if (event.costKind === 'reported') return event
   const costUsd = estimatedCost(event, listed)
   return { ...event, costUsd, costKind: costUsd === null ? null : 'estimated' }
+}
+
+// The agents and days, as this computer's clock has them, the ledger knows other than from a proxy.
+// Told as the report is read: an agent's own log may be scanned after the proxy's.
+function recordedDays(db: DatabaseSync, since: number, events: readonly UsageEvent[]): Set<string> {
+  if (!events.some((event) => event.proxied)) return new Set()
+  const day = (agent: string, at: number) => {
+    const date = new Date(at)
+    return `${agent}/${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+  }
+  const days = new Set(events.flatMap((event) => event.proxied ? [] : [day(event.agent, event.at)]))
+  // The first day may have begun before the report does.
+  const earlier = db.prepare("SELECT DISTINCT json_extract(data,'$.agent') AS agent FROM usage_records WHERE at >= ? AND at < ? AND json_extract(data,'$.proxied') IS NULL")
+  for (const row of earlier.all(new Date(since).setHours(0, 0, 0, 0), since)) days.add(day(String(row.agent), since))
+  return days
 }
 
 // The ledger's events since then, each counted once: a request several logs hold, and a live turn
@@ -84,14 +101,16 @@ export function usageEvents(db: DatabaseSync, since: number, routed: ReadonlySet
         if (event.precision === 'request') matching.push(event)
       }
       if (!matching.length) continue
-      if (total(matching) >= total(live)) { for (const event of live) suppressed.add(`${event.agent}/${event.id}`); continue }
+      if (total(matching) >= total(live) || live.some((event) => LOG_OVER_TURN.has(event.agent))) { for (const event of live) suppressed.add(`${event.agent}/${event.id}`); continue }
       for (const event of matching) suppressed.add(`${event.agent}/${event.id}`)
       // The turn stands for the requests it replaces, so a count of requests stays one of requests.
       for (const event of live) requests.set(`${event.agent}/${event.id}`, Math.max(1, matching.filter((request) => request.model === event.model).length))
     }
   }
+  const recorded = recordedDays(db, since, events)
   return events.flatMap((event): CountedEvent[] => {
     const key = `${event.agent}/${event.id}`
+    if (event.proxied) return recorded.has(`${event.agent}/${event.proxied.day}`) ? [] : [{ ...event, requests: event.proxied.requests }]
     if (suppressed.has(key)) return []
     const count = requests.get(key)
     return [count === undefined ? event : { ...event, requests: count }]

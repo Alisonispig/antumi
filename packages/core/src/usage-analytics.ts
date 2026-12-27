@@ -17,6 +17,8 @@ const Sample = z.object({ at: z.number(), used: z.number(), reset: z.number().nu
 export type UsageAnalyticsDeps = {
   roots(): ScanRoot[]
   opencode(): string[]
+  // CC Switch's ledger, which counts only where nothing else does.
+  ccSwitch?(): ScanRequest['ccSwitch']
   accounts(): AgentAccounts
   stages(session?: string): ConversationStage[]
   changed(): void
@@ -199,7 +201,7 @@ export class UsageAnalytics {
     this.scanStatus = { ...this.scanStatus, running: true }; this.deps.changed()
     const checkpoints = Object.fromEntries(this.db.prepare('SELECT file,data FROM usage_scan_files').all()
       .map((row) => [String(row.file), ScanCheckpoint.parse(JSON.parse(String(row.data)))]))
-    const request: ScanRequest = { roots: this.deps.roots(), opencode: this.deps.opencode(), checkpoints }
+    const request: ScanRequest = { roots: this.deps.roots(), opencode: this.deps.opencode(), ccSwitch: this.deps.ccSwitch?.(), checkpoints }
     await new Promise<void>((resolve, reject) => {
       const worker = new Worker(new URL(import.meta.url.endsWith('.ts') ? './usage-scan-worker-dev.mjs' : './usage-scan-worker.mjs', import.meta.url), { workerData: request })
       this.worker = worker
