@@ -16,7 +16,7 @@ const TOOL_NAMES: Record<string, string> = {
 
 // Antumi's own tools, by the name after its MCP server.
 const ANTUMI_TOOLS: Record<string, string> = {
-  ask_user: 'ask_user', wake_me: 'wake_me', wake_cancel: 'wake_cancel', antumi_propose: 'propose',
+  ask_user: 'ask_user', wake_me: 'wake_me', wake_cancel: 'wake_cancel', conversation_link: 'conversation_link', antumi_propose: 'propose',
   show_preview: 'preview', browser_bookmarks: 'find_bookmarks', user_todo_list: 'list_todos', user_todo_add: 'add_todo', user_todo_check: 'check_todo',
   history_list: 'view_records', history_read: 'read_records', terminal_run: 'run_in_terminal', terminal_read: 'read_terminal', terminal_stop: 'stop_terminal',
   browser_navigate: 'browser_navigate', browser_snapshot: 'browser_snapshot', browser_screenshot: 'browser_screenshot', browser_click: 'browser_click',

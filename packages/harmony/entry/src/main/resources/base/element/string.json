@@ -3877,6 +3877,10 @@
       "value": "取消叫醒"
     },
     {
+      "name": "tool_conversation_link",
+      "value": "获取会话链接"
+    },
+    {
       "name": "tool_propose",
       "value": "提议创建"
     },

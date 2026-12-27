@@ -2197,6 +2197,7 @@
     "askUser": "Ask the user",
     "wakeMe": "Book a wake-up",
     "wakeCancel": "Cancel a wake-up",
+    "conversationLink": "Get the conversation link",
     "taskDispatch": "Hand out a task",
     "taskStatus": "Check handed-out tasks",
     "taskMessage": "Follow up on a task",

@@ -2081,6 +2081,7 @@ export interface MessageValues {
   "antumiTools.askUser": NoValues
   "antumiTools.wakeMe": NoValues
   "antumiTools.wakeCancel": NoValues
+  "antumiTools.conversationLink": NoValues
   "antumiTools.taskDispatch": NoValues
   "antumiTools.taskStatus": NoValues
   "antumiTools.taskMessage": NoValues

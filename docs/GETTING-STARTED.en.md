@@ -645,6 +645,8 @@ The Conversations category requires **Read Antumi records** in [Settings → Run
 
 Right-click a conversation in the sidebar, choose **Copy conversation link**, and paste it into your notes, chat or task app. The link opens a web page, which opens Antumi on that conversation; allow it when the browser asks the first time. If nothing happens, choose **Open Antumi** on the page.
 
+You can also ask the agent to add it, for example “Write the conclusions to notes.md and end with a link to this conversation” or “Summarize what I did today, with a link to each conversation”. To have it done every time, put that in the agent's instructions or the project's `AGENTS.md`.
+
 The link keeps working after the conversation is renamed or archived. It holds only the conversation's id, not its title or content, and opens only on a computer that has the conversation. On Linux this needs the deb package; the AppImage does not support it.
 
 ### Scheduling: send when quota resets, or at a set time
