@@ -975,7 +975,7 @@ conversations.setDelegationStatus((id) => {
   return !agents && !teams?.open && !tasks?.open && !review ? undefined
     : { ...(review ? { review } : {}), ...(asksCaller ? { asksCaller } : {}), open: (agents?.open ?? 0) + (teams?.open ?? 0) + (tasks?.open ?? 0), awaiting: (agents?.awaiting ?? 0) + (teams?.awaiting ?? 0) + (tasks?.awaiting ?? 0), writing: agents?.writing ?? false }
 })
-conversations.setDelegationAvailable((id) => profiles.delegates(id) || Boolean(squadCalls?.targets(id).length))
+conversations.setDelegationAvailable((id, agent) => profiles.delegates(id, agent) || Boolean(squadCalls?.targets(id, agent).length))
 
 const terminals = new TerminalService(paths.database, daemon, (list) => server?.broadcast('terminals.changed', { terminals: list }), Date.now, new ShellPrompt(path.join(paths.home, 'shell')))
 // Looked for where the daemon looks: it was started with the same PATH as core.

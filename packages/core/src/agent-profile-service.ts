@@ -374,9 +374,14 @@ export class AgentProfileService {
   private canDelegate(parent: Conversation): boolean {
     return this.scopeAllowed(parent) && canDelegate(parent, false, parent.profile ? this.store.find(parent.profile.id) : null)
   }
-  available(id: string): AgentProfile[] {
+  // agent: the one about to take the conversation over, by default the one it has.
+  private caller(id: string, agent?: AgentKind): Conversation {
+    const saved = this.chats.get(id)
+    return agent ? { ...saved, agent } : saved
+  }
+  available(id: string, agent?: AgentKind): AgentProfile[] {
     if (this.closed) return []
-    const parent = this.chats.get(id)
+    const parent = this.caller(id, agent)
     if (!this.canDelegate(parent)) return []
     return this.availableTo(parent.profile)
   }
@@ -400,12 +405,12 @@ export class AgentProfileService {
     return all.length ? `能委派的：${all.join('、')}。` : '这个会话没有能委派的智能体。'
   }
   // A conversation running as a profile calls only the profiles it lists.
-  private agents(id: string): ReadyAgent[] {
+  private agents(id: string, agent?: AgentKind): ReadyAgent[] {
     if (this.closed) return []
-    const parent = this.chats.get(id)
+    const parent = this.caller(id, agent)
     return this.canDelegate(parent) && !parent.profile ? [...this.sources.ready()] : []
   }
-  delegates(id: string): boolean { return this.available(id).length > 0 || this.agents(id).length > 0 }
+  delegates(id: string, agent?: AgentKind): boolean { return this.available(id, agent).length > 0 || this.agents(id, agent).length > 0 }
   // Everyone it can delegate to, profiles first, each with what it has left.
   targets(id: string): DelegationTarget[] {
     return this.describeTargets(this.available(id), this.agents(id), this.closed ? false : callerFenced(this.chats.get(id)))

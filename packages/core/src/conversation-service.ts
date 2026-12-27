@@ -299,8 +299,9 @@ export class ConversationService {
     return conversation
   }
   refreshDelegation(id: string): void { const conversation = this.store.get(id); if (conversation) this.changed(conversation) }
-  private delegationAvailable: ((id: string) => boolean) | null = null
-  setDelegationAvailable(available: (id: string) => boolean): void { this.delegationAvailable = available }
+  // agent: the one asked about, where the conversation as saved still names the one before it.
+  private delegationAvailable: ((id: string, agent: AgentKind) => boolean) | null = null
+  setDelegationAvailable(available: (id: string, agent: AgentKind) => boolean): void { this.delegationAvailable = available }
   // Whether delegations it made are still open: archiving would cancel them and drop their results.
   private delegationOpen: ((id: string) => boolean) | null = null
   setDelegationOpen(open: (id: string) => boolean): void { this.delegationOpen = open }
@@ -3207,12 +3208,15 @@ export class ConversationService {
   // session the fork made, which the stage then holds. knowledgeBase, userMcp and skills: only at
   // a start, as its process was given them; a stage taken back keeps what its process started with.
   // memory: the note its agent's saved notes make, by default the one its process was started with.
+  // agent: the one starting. In a handoff the conversation still names the one before it, whose
+  // tools it may not have.
   private roleInstructions(
-    conversation: Conversation,
+    from: Conversation,
     agent: AgentKind,
-    memory: string | null = this.agentMemory?.given(conversation.id) ?? null,
+    memory: string | null = this.agentMemory?.given(from.id) ?? null,
     stageId: string | null = null
   ): string {
+    const conversation = from.agent === agent ? from : { ...from, agent }
     const profile = conversation.profile
     // By the name its model sees them under, which for some agents is no longer the tool's own.
     const tool = (name: string) => adapterOf(agent).mcpToolName?.(name) ?? name
@@ -3247,7 +3251,7 @@ export class ConversationService {
   }
 
   private delegatesFrom(conversation: Conversation): boolean {
-    return !this.automaticInvestigation?.owns(conversation.id) && Boolean(this.delegationAvailable?.(conversation.id)) && !conversation.parentConversationId && !conversation.discussionId && !conversation.squadRunId && (!conversation.routineId || this.delegatesUnattended(conversation)) && !isHelper(conversation)
+    return !this.automaticInvestigation?.owns(conversation.id) && Boolean(this.delegationAvailable?.(conversation.id, conversation.agent)) && !conversation.parentConversationId && !conversation.discussionId && !conversation.squadRunId && (!conversation.routineId || this.delegatesUnattended(conversation)) && !isHelper(conversation)
   }
 
   // What a conversation of an agent that only coordinates is told of it; null for any other.
