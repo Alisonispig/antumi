@@ -883,12 +883,10 @@ describe('ChatHost', () => {
       daemon.emit(sessionId, { method: 'error', params: { threadId: 'thread-1', turnId: 'turn-1', willRetry: true, error: { message: 'overloaded' } } })
       expect(host.stuckSince(stage.conversationId)).toBeNull()
       await vi.advanceTimersByTimeAsync(4 * 60_000)
-      // Rate limits, settings, status changes, hooks and background work are not turn progress.
+      // Rate limits, settings, status changes and a subagent nobody waits on are not turn progress.
       daemon.emit(sessionId, { method: 'account/rateLimits/updated', params: { rateLimits: { limitId: 'codex', primary: { usedPercent: 50 } } } })
       daemon.emit(sessionId, { method: 'thread/settings/updated', params: { threadSettings: { model: 'gpt-5' } } })
       daemon.emit(sessionId, { method: 'thread/status/changed', params: { threadId: 'thread-1', status: { type: 'active' } } })
-      daemon.emit(sessionId, { method: 'hook/started', params: { threadId: 'thread-1', turnId: 'turn-1' } })
-      daemon.emit(sessionId, { method: 'turn/moderationMetadata', params: { threadId: 'thread-1', turnId: 'turn-1' } })
       daemon.emit(sessionId, { method: 'item/agentMessage/delta', params: { threadId: 'child-old', turnId: 'child-turn', itemId: 'cm', delta: 'background' } })
       await vi.advanceTimersByTimeAsync(STUCK_TIMING.noticeMs - 4 * 60_000 - 1)
       expect(host.stuckSince(stage.conversationId)).toBeNull()
