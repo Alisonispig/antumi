@@ -1,4 +1,4 @@
-import { SquadBadge, type Squad } from '@antumi/protocol'
+import { SquadBadge, SquadCrest, type Squad } from '@antumi/protocol'
 
 export const badgeIcons = SquadBadge.shape.icon.options
 export const badgeColors = SquadBadge.shape.color.options
@@ -17,6 +17,20 @@ function pick<T>(items: T[], previous?: T): T {
   return choices[Math.floor(Math.random() * choices.length)]!
 }
 
-export function randomBadge(previous?: SquadBadge): SquadBadge {
+const fallback: Record<SquadCrest, SquadBadge['icon']> = {
+  atom: 'Orbit', eye: 'Bot', ship: 'Rocket',
+  gear: 'Cpu', code: 'CodeXml', hive: 'Blocks',
+  knight: 'ShieldCheck', eagle: 'Mountain', castle: 'Layers',
+  brush: 'Feather', crystal: 'Gem', spark: 'Sparkles',
+  compass: 'Compass', planet: 'Globe', telescope: 'Telescope',
+  crown: 'Crown', phoenix: 'Flame', wings: 'Zap'
+}
+
+export function matteBadge(crest: SquadCrest, color: SquadBadge['color']): SquadBadge {
+  return { crest, icon: fallback[crest], color }
+}
+
+export function randomBadge(previous?: SquadBadge, matte = Boolean(previous?.crest)): SquadBadge {
+  if (matte) return matteBadge(pick(SquadCrest.options, previous?.crest), pick(badgeColors, previous?.color))
   return { icon: pick(badgeIcons, previous?.icon), color: pick(badgeColors, previous?.color) }
 }

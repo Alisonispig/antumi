@@ -581,6 +581,9 @@
     "confirm": "把「{name}」改成只分派给别人？它不再自己改代码，代码活派成任务交给别的智能体；这只靠说明，不锁权限。已交给它、还没开始的任务，开始时会报不可用，要改交给别的智能体。"
   },
   "SquadBadge": {
+    "matte": "磨砂徽章",
+    "plain": "简约图标",
+    "crest": "{crest, select, atom {量子核心} eye {机械之眼} ship {星际飞船} gear {精密齿轮} code {代码盾牌} hive {机械蜂巢} knight {骑士盾} eagle {鹰眼} castle {堡垒} brush {魔法画笔} crystal {灵感水晶} spark {彩色星芒} compass {指南针} planet {环形星球} telescope {望远镜} crown {皇冠} phoenix {凤凰} wings {闪电之翼} other {{crest}}}",
     "Rocket": "火箭",
     "ShieldCheck": "盾牌",
     "Orbit": "行星",
