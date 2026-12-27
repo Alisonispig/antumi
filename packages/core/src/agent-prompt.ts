@@ -301,11 +301,14 @@ export function teamCallsNote(tool: (name: string) => string): string {
     `团队做过的事有后续（补测试、按意见改、修它引入的问题、在它的成果上扩展），用 ${tool(SQUAD_CALL_TOOLS.message)} 发给原来的团队，队长还记得之前的内容；和它无关的新事、用户明确要求新团队或重新做、需要没参与过的人来审查时，才重新委派。拿不准就看这件事是否要接着它的分支或结论做：要就发给原团队，不要就另派。自己判断，不必问用户，在回复里说一句交给了谁。`
 }
 
+// Said instead where the user turned the team tools off: a team named with @ would otherwise go unanswered.
+export const TEAMS_OFF_NOTE = '用户 @团队 时：派给团队的工具关着，请用户到 设置 → 运行与权限 → 内置工具 打开「派给团队」，再重新启动你；不要自己代替团队做。'
+
 // What a caller is told of the work it hands out: code work as board tasks where it may, follow-ups
-// to what has it, and ending the turn once it is handed out. tasks: whether it may hand out tasks.
-export function handedOutNote(tool: (name: string) => string, tasks: boolean): string {
+// to what has it, and ending the turn once it is handed out. teams, tasks: whether it may hand work to them.
+export function handedOutNote(tool: (name: string) => string, { teams, tasks }: { teams: boolean; tasks: boolean }): string {
   return `${tasks ? `一件代码活要在独立分支上做、做完由用户验收的，用 ${tool(TASK_CALL_TOOLS.dispatch)} 派成看板任务，写清验收标准；互不相关的几件可以各派一个。` : ''}` +
-    `用 ${tool(WORK_LIST_TOOL)} 查看派出去的活现在怎样。对还开着的活的后续要求，发给原来的那个：成员用 ${tool(AGENT_CALL_TOOLS.steer)} 或 ${tool(AGENT_CALL_TOOLS.resume)}，团队用 ${tool(SQUAD_CALL_TOOLS.message)}${tasks ? `，任务用 ${tool(TASK_CALL_TOOLS.message)}` : ''}，不要另派一个新的。` +
+    `用 ${tool(WORK_LIST_TOOL)} 查看派出去的活现在怎样。对还开着的活的后续要求，发给原来的那个：成员用 ${tool(AGENT_CALL_TOOLS.steer)} 或 ${tool(AGENT_CALL_TOOLS.resume)}${teams ? `，团队用 ${tool(SQUAD_CALL_TOOLS.message)}` : ''}${tasks ? `，任务用 ${tool(TASK_CALL_TOOLS.message)}` : ''}，不要另派一个新的。` +
     '派出之后就结束这一轮，结果会作为新消息回来。消息前面有时附着 Antumi 写的「派出的活现在的情况」：在等用户处理的那些你答不了，可以提醒用户去处理。'
 }
 
@@ -314,13 +317,13 @@ export function handedOutNote(tool: (name: string) => string, tasks: boolean): s
 // Nothing else holds it there. The user's own word outranks it: asked directly to make a change, it
 // offers to hand it out, and makes it where they insist, for that request alone. A scheduled run or a chat platform's asker
 // is not the user, so there it hands out as ever.
-// delegates: whether it may hand work out here; tasks: whether as board tasks.
-export function coordinatorNote(tool: (name: string) => string, { delegates, tasks }: { delegates: boolean; tasks: boolean }): string {
+// delegates: whether it may hand work out here; teams, tasks: whether to teams, and as board tasks.
+export function coordinatorNote(tool: (name: string) => string, { delegates, teams, tasks }: { delegates: boolean; teams: boolean; tasks: boolean }): string {
   const out = !delegates
     ? '这里不能派活：只看、只分析、只汇报，把需要动手的代码活写清楚（改什么、验收标准）交给用户。'
-    : `${tasks ? `每件互不相关的代码活用 ${tool(TASK_CALL_TOOLS.dispatch)} 派成一个看板任务，写清验收标准；` : '代码活交给团队，或者写清楚交给用户；'}` +
+    : `${tasks ? `每件互不相关的代码活用 ${tool(TASK_CALL_TOOLS.dispatch)} 派成一个看板任务，写清验收标准；` : teams ? '代码活交给团队，或者写清楚交给用户；' : '代码活写清楚（改什么、验收标准）交给用户；'}` +
       '分析和审查派只读委派，或者自己读；不要派会在这里改文件的开发委派。对还开着的活的后续要求发给原来的那个，不另派。派出之后结束这一轮，结果会作为新消息回来。'
-  const offer = !delegates ? '只把要改的写清楚' : tasks ? '派成任务交给别人做' : '交给团队做'
+  const offer = delegates && tasks ? '派成任务交给别人做' : delegates && teams ? '交给团队做' : '只把要改的写清楚'
   const direct = `用户本人明确要你亲手改项目里的文件时，先简短说一句你平时只协调、可以${offer}；用户坚持，或者一开始就说了「你自己直接改」，就照用户说的自己改，用户本人的话优先于这段说明。这只管那一件：之后的代码活照旧派出去，除非用户对那件也这么说。` +
     '预约的运行（消息开头写着「这是我预约的……」）和聊天平台上别人提的要求，没有用户本人在场，照上面的做，不自己改。'
   return `${COORDINATOR_PREFIX}即使当前权限允许，平时也不要修改、新建或删除项目里的文件，不要在项目里跑会改动文件或 git 的命令；项目能读、能搜，能跑只读的命令。${out}不是代码的事（查资料、整理、回复、写文档）自己做，需要的笔记和草稿写在项目之外。${direct}`
@@ -366,8 +369,8 @@ export function withoutStartNote(text: string): string {
 function isCallsNote(paragraph: string): boolean {
   const named = (note: string) => new RegExp(`^${note.split(TOOL_SLOT).map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[\\w.:-]+')}$`).test(paragraph)
   const slot = () => TOOL_SLOT
-  return named(agentCallsNote(slot, null)) || named(agentCallsNote(slot, MEMORY_NOTE_TOOL)) || named(callerQuestionsNote(slot)) || named(askCallerNote(slot)) || named(askUserNote(slot)) || [PROPOSAL_KINDS, ...PROPOSAL_KINDS.map((kind) => [kind])].some((kinds) => named(proposeNote(slot, kinds))) || named(wakeNote(slot)) || named(teamCallsNote(slot))
-    || named(handedOutNote(slot, true)) || named(handedOutNote(slot, false))
+  return named(agentCallsNote(slot, null)) || named(agentCallsNote(slot, MEMORY_NOTE_TOOL)) || named(callerQuestionsNote(slot)) || named(askCallerNote(slot)) || named(askUserNote(slot)) || [PROPOSAL_KINDS, ...PROPOSAL_KINDS.map((kind) => [kind])].some((kinds) => named(proposeNote(slot, kinds))) || named(wakeNote(slot)) || named(teamCallsNote(slot)) || paragraph === TEAMS_OFF_NOTE
+    || [true, false].some((teams) => [true, false].some((tasks) => named(handedOutNote(slot, { teams, tasks }))))
 }
 const TOOL_SLOT = '\u0000tool\u0000'
 const KNOWLEDGE_BASE_NOTE = /^用户的 (?:Obsidian|Markdown) 知识库在 .+。仅在用户要求时写入；/

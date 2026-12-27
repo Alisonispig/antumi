@@ -5427,6 +5427,10 @@ export interface MessageValues {
   "AntumiToolSettings.skillsDescription": NoValues
   "AntumiToolSettings.chatCommands": NoValues
   "AntumiToolSettings.chatCommandsDescription": NoValues
+  "AntumiToolSettings.squadCalls": NoValues
+  "AntumiToolSettings.squadCallsDescription": NoValues
+  "AntumiToolSettings.taskCalls": NoValues
+  "AntumiToolSettings.taskCallsDescription": NoValues
   "AntumiToolSettings.wakes": NoValues
   "AntumiToolSettings.wakesDescription": NoValues
   "AntumiToolSettings.devices": NoValues

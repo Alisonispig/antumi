@@ -90,7 +90,7 @@ export class AntumiRig {
     chats.setHandsOutTasks(true)
     chats.setUserBrowser(false)
     chats.setUserTodos(settings.userTodos)
-    chats.setWakeTools(!off.includes('wakes'))
+    chats.setToolsOff(off)
     // Only whether they are there counts: what the agent asks of them stops at the stand-in.
     chats.setUserQuestions({
       proposalKinds: () => proposableKinds(true, off), request: () => null, asks: () => false, isOpen: () => false, cards: () => [],

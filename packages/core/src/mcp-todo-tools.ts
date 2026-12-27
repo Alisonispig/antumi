@@ -14,21 +14,13 @@ const argumentsFor = {
 }
 
 const descriptions: Record<TodoToolKind, string> = {
-  list:
-    '列出这条会话的待办：每组的标题，组里每一项、谁来做、做完没有，都带 id。记新待办前先看，免得重复；要勾掉某项时用它找 id。' +
-    '定时任务的会话还列出这条定时任务之前的运行记下、还没做完的：同样不要重复记，已经不成立的可以勾掉。只读。',
+  list: '列出这条会话的待办，每组和每项都带 id；定时任务的会话还列出它之前的运行记下、还没做完的，不要重复记。只读。',
   add:
-    '把要用户之后处理的事记成这条会话的待办，显示在 Antumi 检查器的「待办」里，换轮、重启、移交给别的 Agent 都还在，用户逐项勾掉。' +
-    '只记要用户之后去做、或这一轮做不完留到以后的事，你这一轮自己的步骤不要记。' +
-    '一组一个标题（如「真机验证」），下面每项一句话说清做什么；同标题、还没做完的组会合并，已有的项不重复记。' +
-    'owner：user 要用户去做（默认），agent 是 Agent 能代做。' +
-    '这件事用户可能会转手交给智能体去做时，带上 ask：用户交代它时会说的那句话，用用户的口吻写，不看这条会话也明白；用户点一下就放进输入框，改好再发。' +
-    '这件事有对应的网页（PR、issue、讨论串）时带上 link，用户能直接点开，同一件事也靠它认出来。' +
-    '定时任务的运行里，之前记过还没做完的、用户最近处理过或删掉的不会再记进去，结果里会说明是哪几项。回复里照常说明，记完提一句已记成待办即可。',
+    '把要用户之后处理的事记成待办。一组一个标题（如「真机验证」），每项一句话说清做什么；同标题、还没做完的组会合并，已有的项不重复记。' +
+    '智能体能接手的（改代码、补测试、查资料），每项都带上 ask；有对应网页（PR、issue、讨论串）的带上 link，同一件事也靠它认出来。回复里照常说明这些事。',
   check:
-    '把待办里的一项标成已完成（或改回未完成）；不给 item 就是整组。你做完了某一项，或用户说某件事已经办了时用；' +
-    '定时任务的运行还可以勾掉同一条定时任务之前记下、现在已经不成立的（已合并、已回答、已修好）。' +
-    `id 来自 ${todoToolName('list')} 或 ${todoToolName('add')} 的结果。`
+    '把待办里的一项标成已完成（done: false 改回）；不给 item 就是整组。你做完了某一项，或用户说办完了，就调用它，只在回复里说不算勾掉；' +
+    `定时任务的运行也可以勾掉之前记下、现在已经不成立的。id 来自 ${todoToolName('list')} 或 ${todoToolName('add')} 的结果。`
 }
 
 const schemas: Record<TodoToolKind, object> = {
@@ -38,14 +30,14 @@ const schemas: Record<TodoToolKind, object> = {
     properties: {
       title: { type: 'string', description: '这一组的标题，几个字' },
       note: { type: 'string', description: '什么时候或为什么，几个字，如「上线前」「可选」' },
-      group: { type: 'string', description: '加到已有的组（组 id），可选；不给就按标题找还没做完的同名组，没有就新建' },
+      group: { type: 'string', description: '要加到的已有组的 id' },
       items: {
         type: 'array',
         description: '每项一句话，或 { text, owner, ask, link }',
         items: {
           anyOf: [
             { type: 'string' },
-            { type: 'object', properties: { text: { type: 'string' }, owner: { type: 'string', enum: ['user', 'agent'] }, ask: { type: 'string', description: '用户把这件事交给智能体时会说的话，500 字以内' }, link: { type: 'string', description: '对应的网址，http 或 https' } }, required: ['text'], additionalProperties: false }
+            { type: 'object', properties: { text: { type: 'string' }, owner: { type: 'string', enum: ['user', 'agent'], description: '谁来做：user（默认），或 Agent 能代做的填 agent' }, ask: { type: 'string', description: '用户把这件事交给智能体时会说的那句话，用用户的口吻，不看这条会话也明白，500 字以内' }, link: { type: 'string' } }, required: ['text'], additionalProperties: false }
           ]
         }
       }

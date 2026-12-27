@@ -747,7 +747,7 @@ worktree 里可能是 Agent 工作的唯一副本，所以 Antumi 只在你手�
 | 用第三方编程套餐、中转 API，导入 CC Switch | [设置 → 模型服务商](antumi:settings/model-providers) |
 | 限制同时运行的 Agent 数量；Agent 工作时保持电脑唤醒 | [设置 → 运行与权限 → 运行](antumi:settings/run) |
 | 新建会话默认用哪种权限模式；预约、定时运行用什么权限 | [设置 → 运行与权限 → 权限](antumi:settings/permissions) |
-| 决定 Agent 能用哪些 Antumi 自带的工具：终端、Pull Request、内置浏览器、约叫醒、待办、读取 Antumi 记录，以及管理智能体、团队、预约、技能等 | [设置 → 运行与权限 → 内置工具](antumi:settings/antumi-tools)。关掉的工具不再占 Agent 的上下文，从 Agent 下次启动起生效 |
+| 决定 Agent 能用哪些 Antumi 自带的工具：终端、Pull Request、内置浏览器、派给团队、派看板任务、约叫醒、待办、读取 Antumi 记录，以及管理智能体、团队、预约、技能等 | [设置 → 运行与权限 → 内置工具](antumi:settings/antumi-tools)。关掉的工具不再占 Agent 的上下文，从 Agent 下次启动起生效 |
 
 ### 工作区
 

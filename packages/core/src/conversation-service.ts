@@ -9,7 +9,7 @@ import path from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { pullRequestNoteText, type PullRequestNote, ASK_USER_TOOL, WAKE_NOTE, WAKE_TOOL, mayWake, leftOpen, type LeftOpen, type Wake, type WakeInput, type UserQuestionsInput, type Proposal, type EditedProposal, mayAskUser, isUserQuestion, splitUserQuestionNote, routineRunNoticeText, splitRoutineRunsNote, withoutRoutineRunsNote, withoutUserQuestionNote, type RoutineRunNote, accountsSupported, isAgentKind, isAuthoritativeCatalog, keptServiceTier, offersServiceTier, DEFAULT_AGENT_CONCURRENCY, hasReadOnlyFence, readOnlyManaged, workspaceReadOnlyFor, ownEntry, channelPlatform, coordinates, coordinating, agentMode, answersAttended, delegatesUnattended, heldMode, isHome, followedModel, agentMaybeLost, agentOutdated, agentTold, openedWith, tellsRole, agentUpdateMessage, hasAgentUpdateNote, withoutAgentUpdateNote, withoutMessageNotes, scheduledRunMessage, RENEWED_HOME_NOTE, renewedHomeMessage, hasRenewedHomeNote, hasWorkNote, withoutWorkNote, workNoteMessage, hasMemoryUpdateNote, withoutMemoryUpdateNote, memoryUpdateMessage, type KnownMemory, type MemoryChanges, branchSwitchMessage, delegationWritingMessage, withoutDelegationWritingNote, chatReferencesFor, chatReferencesIn, canHaveHelper, helperAllowsMode, isHelper, agentDescriptor, agentSupportsReadOnly, modelPrice, providerEndpoint, type CostBaseline, canAddConversationProject, checkEditAdditionalProjects, checkSwitchBranch, checkMoveConversationProject, conversationProject, handoffMessage, isPlanApproval, parseHandoffMessage, MAX_TASK_REPOS, type AgentKind, type ChatCatalog, type ChatImage, type ChatItem, type ChatModel, type ChatOption, type ChatSettings, type CommitPushResult, type CommitResult, type PushResult, type Conversation, type ConversationMessage, type ConversationSearchHit, type ConversationStage, type FileDiff, type FolderChanges, type ProjectBranches, type ProjectHead, type ChatDecision, type KnowledgeBase, type TaskSource, type UnattendedMode, ChatPermissionMode, needsCatalogForMode, startModes, unattendedPermission, agentBypassMode, restorePermissionMode, isAntumiRequest , PROCESS_OWNER_ENV, processOwner, parseProcessOwner } from '@antumi/protocol'
 import type { DaemonEvent, SessionInfo } from '@antumi/protocol/node'
-import { AGENT_CALL_TOOLS, ALLOW_SITE_ALWAYS, BACKGROUND_ASSISTANT_PREFIX, CHANNEL_MCP_SERVER_NAME, MEMORY_NOTE_TOOL, SQUAD_CALL_TOOLS, canReuseConversation, conversationAsking, conversationWaiting, forChannels, isLocked, DEFAULT_ACCOUNT, plainTeamMentions, UNNAMED_CONVERSATION, type ConversationChannel, type ConversationConfiguration, type TaskLaunchOptions } from '@antumi/protocol'
+import { type AntumiToolGroup, AGENT_CALL_TOOLS, ALLOW_SITE_ALWAYS, BACKGROUND_ASSISTANT_PREFIX, CHANNEL_MCP_SERVER_NAME, MEMORY_NOTE_TOOL, SQUAD_CALL_TOOLS, canReuseConversation, conversationAsking, conversationWaiting, forChannels, isLocked, DEFAULT_ACCOUNT, plainTeamMentions, UNNAMED_CONVERSATION, type ConversationChannel, type ConversationConfiguration, type TaskLaunchOptions } from '@antumi/protocol'
 import { channelPrompt, openChannelNote } from './channel-prompt'
 import type { RunMeasure } from './agent-run-store'
 import type { AttachmentStore } from './attachment-store'
@@ -42,7 +42,7 @@ import { foldersInUse, launchDir, launchLeftovers, launchRoot, removeLaunch, typ
 import { searchMessage, searchSnippet } from './conversation-search'
 import { buildHandoff } from './conversation-handoff'
 import { buildHelperContext, HELPER_CONTEXT_MESSAGES } from './helper-context'
-import { agentCallsNote, askCallerNote, askUserNote, proposeNote, wakeNote, unattendedAskUserNote, callerQuestionsNote, coordinatorNote, handedOutNote, LOOK_ONLY_NOTE, NOT_COORDINATING, PROJECT_RULES_NOTE, READ_ONLY_NOTE, SCHEDULED_GO_TEXT, teamCallsNote, UNATTENDED_NOTE, UNATTENDED_WAITS_NOTE } from './agent-prompt'
+import { agentCallsNote, askCallerNote, askUserNote, proposeNote, wakeNote, unattendedAskUserNote, callerQuestionsNote, coordinatorNote, handedOutNote, TEAMS_OFF_NOTE, LOOK_ONLY_NOTE, NOT_COORDINATING, PROJECT_RULES_NOTE, READ_ONLY_NOTE, SCHEDULED_GO_TEXT, teamCallsNote, UNATTENDED_NOTE, UNATTENDED_WAITS_NOTE } from './agent-prompt'
 import { UNATTENDED_QUESTION_WAIT_MS, channelAnswer, openChannelAnswer, refusal, unattendedAnswer } from './unattended-answer'
 import { antumiAllowsTool, antumiToolAnswer } from './antumi-tool-answer'
 import { branchHolders, createProjectBranch, projectBranches, switchProjectBranch } from './project-branches'
@@ -318,7 +318,8 @@ export class ConversationService {
   private promptSuggestions: Readonly<Record<string, boolean>> = {}
   private userBrowser: boolean | undefined
   private userTodos = true
-  private wakeTools = true
+  // The groups of Antumi's tools the user turned off, which no note may name.
+  private toolsOff: readonly AntumiToolGroup[] = []
   private claudeAutoCompactWindow: number | null = null
   private codexContext: { window?: number; compactLimit?: number } = {}
   private isolatedHistory: Record<string, boolean> = {}
@@ -670,8 +671,8 @@ export class ConversationService {
     this.userTodos = enabled
   }
 
-  setWakeTools(enabled: boolean): void {
-    this.wakeTools = enabled
+  setToolsOff(groups: readonly AntumiToolGroup[]): void {
+    this.toolsOff = groups
   }
 
   // Read at each start; null leaves Claude Code's own default.
@@ -3244,8 +3245,9 @@ export class ConversationService {
     if (delegates) {
       notes.push(agentCallsNote(tool, this.agentMemory ? MEMORY_NOTE_TOOL : null))
       notes.push(callerQuestionsNote(tool))
-      notes.push(teamCallsNote(tool))
-      notes.push(handedOutNote(tool, this.handsOutTasks))
+      const out = this.handsOutTo()
+      notes.push(out.teams ? teamCallsNote(tool) : TEAMS_OFF_NOTE)
+      notes.push(handedOutNote(tool, out))
     }
     if (agentDescriptor(agent).capabilities.antumiMcp !== false && (conversation.agentCallId || (conversation.taskId && this.handedOutTask?.(conversation)))) notes.push(askCallerNote(tool))
     if (this.asksUser(conversation)) {
@@ -3253,7 +3255,7 @@ export class ConversationService {
       const kinds = this.userQuestions?.proposalKinds() ?? []
       if (kinds.length) notes.push(proposeNote(tool, kinds))
     }
-    if (this.wakeTools && this.booksWakes(conversation)) notes.push(wakeNote(tool, agentDescriptor(agent).capabilities.backgroundWake))
+    if (!this.toolsOff.includes('wakes') && this.booksWakes(conversation)) notes.push(wakeNote(tool, agentDescriptor(agent).capabilities.backgroundWake))
     if (memory) notes.push(memory)
     return notes.filter(Boolean).join('\n\n')
   }
@@ -3266,7 +3268,12 @@ export class ConversationService {
   private coordination(conversation: Conversation, agent: AgentKind): string | null {
     if (!coordinating(conversation)) return null
     const tool = (name: string) => adapterOf(agent).mcpToolName?.(name) ?? name
-    return coordinatorNote(tool, { delegates: this.delegatesFrom(conversation), tasks: this.handsOutTasks })
+    return coordinatorNote(tool, { delegates: this.delegatesFrom(conversation), ...this.handsOutTo() })
+  }
+
+  // What a conversation that may delegate hands work to beside agents.
+  private handsOutTo(): { teams: boolean; tasks: boolean } {
+    return { teams: !this.toolsOff.includes('squadCalls'), tasks: this.handsOutTasks && !this.toolsOff.includes('taskCalls') }
   }
 
   // Whether a run of its agent nobody watches may delegate, as the user has the agent now (canDelegate).

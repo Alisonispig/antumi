@@ -1787,7 +1787,7 @@ describe('ScheduleService', () => {
 
     it('says nothing of the tool where the user turned it off, and still wakes the chat for a pull request', async () => {
       await chatIn('ask')
-      conversations.setWakeTools(false)
+      conversations.setToolsOff(['wakes'])
       const chat = await conversations.create('claude', [])
       expect(JSON.stringify(daemon.spawns.at(-1))).not.toContain('wake_me')
       expect(conversations.mayWake(chat.id)).toBe(true)

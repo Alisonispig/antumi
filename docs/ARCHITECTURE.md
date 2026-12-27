@@ -1139,11 +1139,13 @@ Antumi 的 MCP 工具定义（名称、说明和参数 schema）每一轮都占 
 | 终端（`terminal`） | `terminal_*` | 开 |
 | Pull Request（`pullRequests`） | `antumi_pull_request_*` | 开 |
 | 内置浏览器（`browser`） | `browser_*`，含收藏 `browser_bookmarks` | 开 |
+| 派给团队（`squadCalls`） | `antumi_team_*`；关掉后启动说明只留一句：用户 @团队 时请他打开开关（`TEAMS_OFF_NOTE`） | 开 |
+| 派看板任务（`taskCalls`） | `antumi_task_*`；「只协调」的智能体改为交给团队，团队也关着就写清楚交给用户 | 开 |
 | 智能体约叫醒（`wakes`） | `wake_me`、`wake_cancel`；关掉后启动说明里也不提，盯 PR 不受影响 | 开 |
 | 手机模拟器（`devices`） | `device_*`，另要在「设置 → 手机模拟器」启用（docs/DEVICES.md） | 关 |
 | 管理：智能体（`profiles`）、团队（`squads`）、预约（`schedules`）、例程（`routines`）、技能（`skills`）、聊天命令（`chatCommands`） | 见上节 Antumi 管理工具，按类分组（`MANAGEMENT_GROUP_TOOLS`） | 关 |
 
-预览、委派、派出的活、看板任务、团队、向主会话提问、团队运行、记忆、任务来源和步骤清单不在开关里，总是按会话的条件提供。模拟器工具很少有会话用得上，默认关。管理类合计最多（19 个工具），绝大多数会话用不上，所以各类默认都关，升级上来的也一样；设置里折叠成一行「管理」，展开后按类单独打开，比如只让 Agent 帮忙配例程。默认值只在 protocol 的 `ANTUMI_TOOL_DEFAULTS` 一处。
+预览、委派智能体、派出的活（`antumi_work_list`）、向主会话提问、团队运行、记忆、任务来源和步骤清单不在开关里，总是按会话的条件提供。模拟器工具很少有会话用得上，默认关。关掉「派给团队」或「派看板任务」只管 Agent 下次启动后能不能派：已经派出去的照常做完、交回，要改就由用户在任务里提。启动说明里不提关掉的工具（`ConversationService.setToolsOff`）。管理类合计最多（19 个工具），绝大多数会话用不上，所以各类默认都关，升级上来的也一样；设置里折叠成一行「管理」，展开后按类单独打开，比如只让 Agent 帮忙配例程。默认值只在 protocol 的 `ANTUMI_TOOL_DEFAULTS` 一处。
 
 **体积**：参数 schema 都经 `mcp-schema.ts` 压缩后再列出（手写的也在 `createMcpHandler` 里过一遍），调用照旧用完整的 zod schema 校验，错误信息会说哪里不对。去掉的是只保护 core 的边界和照抄的标识形状：`minLength: 1`、200 以上的 `maxLength`、50 以上的 `maxItems`、`minItems: 1`、`format: uuid`、以 slug 或哈希字符类开头的 `pattern`、`additionalProperties`、值为 null、空数组或空字符串的 `default`；默认值是 null 的字段去掉 null 分支（null 有别的意思的，比如修改时清空，保留）；带默认值的字段按 zod 的输入形状列为可选。留下的是调用方必须遵守的：所有 `minimum`/`maximum`、24 以内的 `maxItems`、大于 1 的 `minItems`、200 以下的 `maxLength`、HH:MM 这样的业务格式、有意义的默认值。智能体 id 不再列出整个枚举，写成字符串并指向 `antumi_agent_list`，传错时报错列出可用的 id。何时用一个工具写在启动说明（`agent-prompt.ts`）里，工具说明只写怎么调用；`show_preview` 的说明仍写明本会话的产物目录：不是每个 Agent 都读 MCP 服务的 instructions，不知道目录就会把样稿写到会话外，每次要用户授权；不带参数调用也会返回目录。
 
