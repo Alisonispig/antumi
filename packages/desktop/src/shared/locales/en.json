@@ -3116,7 +3116,12 @@
     "app": "Phone app",
     "download": "Get the phone app",
     "android": "Android",
-    "downloadDescription": "Download the APK from GitHub Releases; most phones take the arm64-v8a one. There is no iOS app yet.",
+    "downloadDescription": "Scan the code with the camera or a browser to open GitHub Releases and download the APK; most phones take the arm64-v8a one.",
+    "androidQr": "QR code of the Android download page",
+    "ios": "iOS",
+    "iosDescription": "Public beta: install TestFlight from the App Store on your iPhone, then scan the code with the camera to join.",
+    "openTestFlight": "Open beta link",
+    "testFlightQr": "QR code of the iOS beta link",
     "harmony": "HarmonyOS",
     "harmonyDescription": "Download the unsigned HAP from GitHub Releases, then sign and install it with your Huawei account.",
     "openReleases": "Open downloads"

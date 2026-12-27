@@ -2967,6 +2967,11 @@ export interface MessageValues {
   "MobileSettings.download": NoValues
   "MobileSettings.android": NoValues
   "MobileSettings.downloadDescription": NoValues
+  "MobileSettings.androidQr": NoValues
+  "MobileSettings.ios": NoValues
+  "MobileSettings.iosDescription": NoValues
+  "MobileSettings.openTestFlight": NoValues
+  "MobileSettings.testFlightQr": NoValues
   "MobileSettings.harmony": NoValues
   "MobileSettings.harmonyDescription": NoValues
   "MobileSettings.openReleases": NoValues
