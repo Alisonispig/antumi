@@ -17,6 +17,7 @@ import { ConversationService } from './conversation-service'
 import { ConversationStore } from './conversation-store'
 import { fakeChatDaemon } from './fake-chat-agent'
 import { ProjectRegistry } from './project-registry'
+import { LEFT_COMMANDS_NOTE } from './agents/codex/codex-left-commands'
 import { TaskStore } from './task-store'
 
 const CHANNEL = { channelId: randomUUID(), platform: 'slack', asker: 'U1', place: 'C1' } as const
@@ -159,6 +160,8 @@ describe('the notes an agent starts with', () => {
 
   it.each(['claude', 'codex'] as const)('gives %s a saved agent\'s notes in its own conversation, a delegation to it and a squad member that names it', async (agent) => {
     const profile = as(agent)
+    // What Codex is told of its own commands comes last, where it is told anything.
+    const launched = (note: string) => agent === 'codex' ? `${note}\n\n${LEFT_COMMANDS_NOTE}` : note
     const plain = await opens(agent, chats.create(agent, [project]))
     expect(told()).toBe('')
     const note = memoryNote(memories.inUse({ profileId: reviewer.id, project }), undefined, true)
@@ -167,12 +170,12 @@ describe('the notes an agent starts with', () => {
     expect(expected).toContain('(本项目) 这个仓库用 pnpm')
     expect(expected.endsWith(`${REFERENCE}\n\n${SAVING}`)).toBe(true)
     await opens(agent, chats.create(agent, [project], false, { profile }))
-    expect(told()).toBe(expected)
+    expect(told()).toBe(launched(expected))
     await opens(agent, chats.create(agent, [project], false, { profile, parentId: plain.id, callId: randomUUID(), readOnly: true }))
     // A member is told how it asks its caller too, ahead of its notes.
-    expect(told()).toBe([REVIEWER_ROLE, askCallerNote((name) => adapterOf(agent).mcpToolName?.(name) ?? name), note].join('\n\n'))
+    expect(told()).toBe(launched([REVIEWER_ROLE, askCallerNote((name) => adapterOf(agent).mcpToolName?.(name) ?? name), note].join('\n\n')))
     await opens(agent, chats.create(agent, [project], false, { profile }, null, randomUUID(), null, { runId: randomUUID(), readOnly: false }))
-    expect(told()).toBe([REVIEWER_ROLE, note].join('\n\n'))
+    expect(told()).toBe(launched([REVIEWER_ROLE, note].join('\n\n')))
   })
 
   it('gives a task its agent\'s notes from the first start, and the new agent\'s once it is handed on', async () => {

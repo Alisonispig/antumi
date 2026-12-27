@@ -2353,7 +2353,7 @@ describe('squad execution', () => {
     if (typeof frame !== 'object' || frame === null) throw new Error('missing turn request')
     daemon.emit(sessionId, { id: Reflect.get(frame, 'id'), result: { turn: { id: 'codex-turn', status: 'inProgress' } } })
     if (background) {
-      daemon.emit(sessionId, { method: 'item/started', params: { threadId: 'codex-thread', turnId: 'codex-turn', item: { type: 'commandExecution', id: 'preview', command: 'pnpm dev', status: 'inProgress' } } })
+      daemon.emit(sessionId, { method: 'item/started', params: { threadId: 'codex-thread', turnId: 'codex-turn', item: { type: 'commandExecution', id: 'build', command: 'pnpm build', status: 'inProgress' } } })
     }
     daemon.emit(sessionId, { method: 'item/completed', params: { threadId: 'codex-thread', turnId: 'codex-turn', item: { type: 'agentMessage', id: 'codex-result', text: 'Codex implemented and tested the change', phase: 'final_answer' } } })
     await squads.reconcile()
@@ -2362,16 +2362,22 @@ describe('squad execution', () => {
     const memberId = current().works[0]!.conversationId!
     if (background) {
       expect(chats.get(memberId).chat?.turn).toBe('running')
-      expect(chats.chatPage(memberId).items).toContainEqual(expect.objectContaining({ id: 't:preview', status: 'running', background: true }))
+      expect(chats.chatPage(memberId).items).toContainEqual(expect.objectContaining({ id: 't:build', status: 'running', background: true }))
+      await squads.reconcile()
+      expect(current().works[0]).toMatchObject({ state: 'running', delivered: false })
+      // Its end begins a turn of the member's own, and that one is the work's result.
+      daemon.emit(sessionId, { method: 'item/completed', params: { threadId: 'codex-thread', turnId: 'codex-turn', item: { type: 'commandExecution', id: 'build', command: 'pnpm build', status: 'completed', exitCode: 0, aggregatedOutput: 'built' } } })
+      const resumed = () => daemon.written(sessionId).find((entry) => JSON.stringify(entry).includes('"id":"antumi-resume-1"'))
+      await waitFor(() => resumed() !== undefined)
+      await squads.reconcile()
+      expect(current().works[0]).toMatchObject({ state: 'running', delivered: false })
+      daemon.emit(sessionId, { id: 'antumi-resume-1', result: { turn: { id: 'codex-turn-2', status: 'inProgress' } } })
+      daemon.emit(sessionId, { method: 'item/completed', params: { threadId: 'codex-thread', turnId: 'codex-turn-2', item: { type: 'agentMessage', id: 'codex-built', text: 'The build passed', phase: 'final_answer' } } })
+      daemon.emit(sessionId, { method: 'turn/completed', params: { threadId: 'codex-thread', turn: { id: 'codex-turn-2', status: 'completed', error: null } } })
     }
     await waitFor(() => current().works[0]?.delivered === true)
-    const result = background
-      ? '（成员会话结束时，已停止后台工作：pnpm dev）\n\nCodex implemented and tested the change'
-      : 'Codex implemented and tested the change'
+    const result = background ? 'The build passed' : 'Codex implemented and tested the change'
     expect(current().works[0]).toMatchObject({ state: 'completed', result })
-    if (background) {
-      expect(chats.chatPage(memberId).items).toContainEqual(expect.objectContaining({ id: 't:preview', status: 'interrupted', background: true }))
-    }
     expect(chats.get(memberId)).toMatchObject({ agent: 'codex', sessionId: null })
     expect(chats.get(leaderId()).agent).toBe('claude')
     expect(chats.messages(leaderId()).filter((message) => message.role === 'user' && message.text.includes(JSON.stringify(result)))).toHaveLength(1)

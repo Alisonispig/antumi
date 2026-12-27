@@ -290,6 +290,7 @@ export class ChatHost {
     const driver = createDriver(stage)
     const { records, end } = log.read()
     records.forEach((record) => driver.apply(record))
+    driver.replayed?.()
     driver.takeTurnRequests?.()
     const pendingReceipts = new Set<string>()
     for (const record of records) {

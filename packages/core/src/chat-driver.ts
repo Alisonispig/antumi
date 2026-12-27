@@ -166,6 +166,8 @@ export type TurnSignal = 'prompt' | 'session-new' | 'session-load' | 'cancel' | 
 export interface ChatDriver {
   readonly items: ChatItems
   apply(record: ChatRecord): void
+  // All of its log has been applied, and what comes next is live.
+  replayed?(): void
   // Frames owed to the agent now: the handshake, answers to requests Antumi does not handle.
   due(): unknown[]
   // The handshake is done and a message may be sent.
