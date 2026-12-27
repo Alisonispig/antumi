@@ -31,8 +31,8 @@ import { conversationActivity, latestSquadRun, taskActivity, type WorkActivity }
 import { SchedulePicker } from './SchedulePicker'
 import { WorkingSummary } from './WorkingSummary'
 import { AgentIcon, BoardIcon, ChatIcon, ClockIcon, FolderIcon, RefreshIcon, SquadIcon } from './icons'
-import { ResumableSessionList, resumableSummary } from './ResumableSessions'
-import { canResume, resumableSessions } from '../resumable-sessions'
+import { BringOverButton, BringOverList, BringOverOutcome, bringOutcomeTitle } from './BringOver'
+import { closeBringOutcome, useBringOver, useBringSources } from '../bring-over-controller'
 import { useExternalSessionsWhen } from '../external-sessions'
 import { useHostPreferences } from '../host-preferences'
 import { usePreferences } from '../preferences'
@@ -272,12 +272,12 @@ function Timeline({ rows, time, next }: { rows: HostRow[]; time: (row: OverviewR
   return <ol className="overview-timeline">{rows.map((row) => <HostScope key={row.key} host={row.host}><TimelineItem row={row} time={time(row)} next={row.key === next} /></HostScope>)}</ol>
 }
 
-function Panel({ title, count, actions, children }: { title: string; count: number; actions?: ReactNode; children: ReactNode }) {
+function Panel({ title, count, actions, children }: { title: string; count?: number; actions?: ReactNode; children: ReactNode }) {
   return (
     <section className="overview-panel" aria-label={title}>
       <header>
         <h3>{title}</h3>
-        <span className="overview-count">{count}</span>
+        {count !== undefined && <span className="overview-count">{count}</span>}
         {actions && <div className="overview-panel-actions">{actions}</div>}
       </header>
       {children}
@@ -376,28 +376,30 @@ function TodoProjectGroupView({ group, now, batch, expanded, onToggleExpand }: {
   )
 }
 
-// Before there is any work here, the work already under way in a terminal, to go on with. Not while
-// the setup guide offers the same.
-function ResumablePanel() {
+// Before there is any work here, the work done elsewhere, to bring over. Not while the setup guide
+// offers the same.
+function BringOverPanel() {
   const at = useHostPlace()
   const host = useHostKey()
   const blank = useCore((s) => Object.keys(s.tasks).length === 0 && Object.keys(s.conversations).length === 0)
-  const environment = useCore((s) => s.environment)
-  const providers = useCore((s) => s.modelProviders)
-  const disabled = useHostPreferences((s) => s.disabledAgents)
-  const guiding = usePreferences((s) => s.setup.status === 'active' && s.setup.sessionChoice === 'pending')
-  const probes = useProviderProbes((s) => s.probes)
-  const sessions = useExternalSessionsWhen(blank)
-  if (!blank || guiding || !sessions) return null
-  const { count, agents, shown } = resumableSessions(sessions, (agent) => canResume(agent, environment, disabled, providers, probes))
-  if (!shown.length) return null
+  const guiding = usePreferences((s) => s.setup.status === 'active')
+  const sources = useBringSources(blank && !guiding)
+  const { outcome } = useBringOver()
+  if (guiding) return null
+  if (outcome) return (
+    <Panel title={bringOutcomeTitle(outcome)}>
+      <div className="overview-bring-over"><BringOverOutcome outcome={outcome} guided={false} /></div>
+      <button type="button" className="button" onClick={() => closeBringOutcome(host)}>{t('BringOver.close')}</button>
+    </Panel>
+  )
+  if (!sources?.length) return null
   return (
-    <Panel title={t('ResumableSessions.title')} count={count}>
-      <p className="resumable-note">{resumableSummary(count, agents, at)}</p>
-      <ResumableSessionList sessions={shown} />
-      {count > shown.length && <div className="resumable-more">
-        <button type="button" className="link-button" onClick={() => openHostSettings(host, 'session-import')}>{t('ResumableSessions.viewAll')}</button>
-      </div>}
+    <Panel title={t('BringOver.title')}>
+      <div className="overview-bring-over">
+        <p>{t('BringOver.found', at)}</p>
+        <BringOverList sources={sources} />
+      </div>
+      <BringOverButton sources={sources} className="button primary" />
     </Panel>
   )
 }
@@ -800,7 +802,7 @@ export function OverviewView() {
         {(running || next) && <div className="overview-column">{running}{next}</div>}
       </div>
       {empty && reached && <>
-        <FrontScope><ResumablePanel /></FrontScope>
+        <FrontScope><BringOverPanel /></FrontScope>
         <p className="attention-empty muted">{t('OverviewView.noWorkInProgress')}</p>
       </>}
       </>}

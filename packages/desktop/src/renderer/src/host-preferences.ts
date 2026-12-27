@@ -82,6 +82,9 @@ export const HostPreferences = z.object({
   // The model that writes danmaku lines. A host's: its provider is an id of that host's own list, and the
   // model a name only that provider or agent has there.
   danmakuModel: DanmakuModel,
+  // Where earlier work was brought over from, or left (bring-over.ts), so that it is not offered again:
+  // by the app's id, or that of the agents' own histories.
+  broughtOver: z.array(z.string()).catch([]),
   // The issues each inbox listed while the user had it in front of them (inbox-news.ts), by inboxKey.
   inboxSeen: z.record(z.string(), z.array(z.string())).catch({}),
   // The projects an inbox's issues were last looked into in, by inboxKey: the next one starts with them.

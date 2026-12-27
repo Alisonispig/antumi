@@ -874,7 +874,7 @@ export const rpcMethods = {
   // Native and desktop histories outside Antumi; importing again merges new and completed records.
   'sessionImports.list': { params: z.object({}), result: z.object({ sessions: z.array(ExternalSession), warnings: z.array(z.object({ agent: AgentKind, message: z.string() })).optional() }) },
   'sessionImports.import': { params: z.object({ sessions: z.array(ExternalSessionRef).min(1).max(100) }), result: z.object({ conversations: z.array(Conversation) }) },
-  // Other apps that run agents, by their data folders alone; nothing in them is read. Needs workbench-import.
+  // Other apps that run agents, by their data files being there; nothing in them is read. Needs workbench-import.
   'workbenchImports.detect': { params: z.object({}), result: z.array(Workbench) },
   // Reads that app's projects, never writing to its files; sessions come in through sessionImports.import.
   'workbenchImports.preview': { params: z.object({ id: Workbench.shape.id }), result: WorkbenchPreview },
