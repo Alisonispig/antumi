@@ -1,20 +1,19 @@
 import { useEffect } from 'react'
+import { milestonesRpc } from '../due-letter'
 import { useFeatureTour } from '../feature-tour-controller'
+import { useHosts } from '../host-scope'
 import { t } from '../i18n'
-import { setPreference, usePreferences } from '../preferences'
+import { askMenuTip, finishMenuTip, useMenuTip } from '../menu-tip'
+import { usePreferences } from '../preferences'
 import { useReleaseNotes } from '../release-notes-state'
 import { useWindow } from '../window-store'
 import './menu-tip.css'
 
-export function finishMenuTip(): void {
-  if (!usePreferences.getState().menuTipDone) setPreference('menuTipDone', true)
-}
-
-// Tells someone who has used the app with the menu expanded, once, that it can collapse.
+// Tells whoever has used the app a few days and never collapsed the menu, once, that it can be.
 export function MenuTip({ onCollapse }: { onCollapse: () => void }) {
   const done = usePreferences((s) => s.menuTipDone)
   const collapsed = usePreferences((s) => s.sidebarMenuCollapsed)
-  // 'new' is not yet known to be a first launch or not.
+  // Not over the first-launch guide, nor before it is known whether there will be one.
   const setup = usePreferences((s) => s.setup.status)
   const busy = useWindow((s) => s.marketOpen)
   const touring = useFeatureTour((s) => s.step !== null)
@@ -23,7 +22,14 @@ export function MenuTip({ onCollapse }: { onCollapse: () => void }) {
   // Found on their own, however they got there.
   useEffect(() => { if (collapsed) finishMenuTip() }, [collapsed])
 
-  if (done || collapsed || setup === 'new' || setup === 'active' || busy || touring || reading) return null
+  const may = !done && !collapsed && setup !== 'new' && setup !== 'active'
+  const due = useMenuTip((s) => s.due)
+  const hosts = useHosts(milestonesRpc)
+  useEffect(() => {
+    if (may && !due) void askMenuTip(hosts.flatMap(({ value }) => value ? [value] : []))
+  }, [may, due, hosts])
+
+  if (!may || !due || busy || touring || reading) return null
 
   return (
     <div className="menu-tip" role="dialog" aria-labelledby="menu-tip-title" data-pet-avoid>

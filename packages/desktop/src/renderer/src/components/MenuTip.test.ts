@@ -2,6 +2,7 @@ import { createElement } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { setLocale } from '../i18n'
+import { useMenuTip } from '../menu-tip'
 import { DEFAULT_PREFERENCES, usePreferences } from '../preferences'
 import { renderToStaticMarkup } from '../test-host'
 import { useWindow } from '../window-store'
@@ -31,6 +32,7 @@ const dismissed = { ...DEFAULT_PREFERENCES.setup, status: 'dismissed' as const }
 beforeEach(() => {
   useWindow.setState(useWindow.getInitialState(), true)
   usePreferences.setState({ ...DEFAULT_PREFERENCES, setup: dismissed }, true)
+  useMenuTip.setState({ due: true })
   setLocale('zh-CN')
 })
 
@@ -39,11 +41,18 @@ describe('MenuTip', () => {
     expect(shown()).toBe(true)
   })
 
-  it('waits until a first launch is told apart, and stays off one', () => {
+  it('waits for enough days of use', () => {
+    useMenuTip.setState({ due: false })
+    expect(shown()).toBe(false)
+  })
+
+  it('waits for the first-launch guide to be over', () => {
     for (const status of ['new', 'active'] as const) {
       usePreferences.setState({ setup: { ...dismissed, status } })
       expect(shown()).toBe(false)
     }
+    usePreferences.setState({ setup: { ...dismissed, status: 'complete' } })
+    expect(shown()).toBe(true)
   })
 
   it('does not come back once the menu has been collapsed', () => {

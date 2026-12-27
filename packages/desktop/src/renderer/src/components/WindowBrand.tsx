@@ -1,9 +1,10 @@
 import { t } from '../i18n'
+import { finishMenuTip } from '../menu-tip'
 import { setPreference, usePreferences } from '../preferences'
 import { useShortcutLabel } from '../keyboard-shortcuts'
 import { useWindow } from '../window-store'
 import { MenuLayoutIcon } from './icons'
-import { MenuTip, finishMenuTip } from './MenuTip'
+import { MenuTip } from './MenuTip'
 
 // Over the market it is the market's own menu, which leaves the preference alone.
 export function toggleSidebar(): void {
