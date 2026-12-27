@@ -16,7 +16,7 @@ import { ComposerInput, expandSaved, useSavedCommands } from '../components/Comp
 import { composerBox } from '../components/composer-box'
 import { DelegationQuestions, HandedOutContext, HandedOutDocks, TaskReviews, useHandedOut } from '../components/handed-out'
 import { ChoiceList, Sheet } from '../components/sheet'
-import { Chip, DRAG_DISMISSES_KEYBOARD, EmptyState, KeyboardLift, Muted, Screen, confirmTap, tap, useKeyboardCovers } from '../components/ui'
+import { Chip, DRAG_DISMISSES_KEYBOARD, EmptyState, KeyboardLift, Muted, Screen, ScreenFooter, confirmTap, tap, useKeyboardCovers } from '../components/ui'
 import { t } from '../i18n'
 import { ProviderChoice, useStartOptions } from '../components/pickers'
 import { switchAccount, switchProvider } from '../session'
@@ -366,7 +366,7 @@ function Composer({ conversation, state, canInsert, onOptions, tucked }: { conve
     </Pressable>
   )
   return (
-    <View style={[composerBox.composerWrap, tucked && styles.composerTucked, { paddingBottom: keyboardOpen ? space.sm : Math.max(insets.bottom, space.sm) }]}>
+    <ScreenFooter style={[composerBox.composerWrap, tucked && styles.composerTucked, { paddingBottom: keyboardOpen ? space.sm : Math.max(insets.bottom, space.sm) }]}>
       {/* Keys keep the field the same element as the pill grows into the box, so it keeps focus. */}
       <View style={[pill ? composerBox.pill : composerBox.box, { backgroundColor: theme.composer, borderColor: pill ? theme.border : theme.borderStrong }]}>
         {pill ? plus : null}
@@ -404,7 +404,7 @@ function Composer({ conversation, state, canInsert, onOptions, tucked }: { conve
         {pill ? send : null}
       </View>
       {picker.sheet}
-    </View>
+    </ScreenFooter>
   )
 }
 
