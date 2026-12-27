@@ -297,6 +297,9 @@ export const SourceIssue = z.object({
   // in: what a writeback lane is keyed by. Plugins from before SDK 0.7 leave them out.
   typeId: z.string().min(1).max(500).optional(),
   scope: z.object({ id: z.string().min(1).max(500), name: z.string().max(200) }).optional(),
+  // Display only. Missing means unknown, [] means unassigned. Writeback uses live ownership ids.
+  assigneeNames: z.array(z.string().trim().min(1).max(200)).max(50).optional(),
+  reporterName: z.string().trim().min(1).max(200).optional(),
   // The latest conversation opened to look into it, while that conversation is kept. Older cores
   // leave it out.
   conversationId: z.string().uuid().nullable().optional(),

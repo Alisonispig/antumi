@@ -5456,7 +5456,6 @@ export interface MessageValues {
   "SourceInboxView.viewDismissed": { count: unknown }
   "SourceInboxView.collapseDismissed": { count: unknown }
   "SourceInboxView.restore": NoValues
-  "SourceInboxView.issuesSyncedFromTaskSourcesImportAsTasks": NoValues
   "SourceInboxView.noTaskSourceConnectedConfigureASiteAnd": NoValues
   "SourceInboxView.installASourcePluginFirst": NoValues
   "SourceInboxView.goToSettings": NoValues
@@ -6162,7 +6161,9 @@ export interface MessageValues {
   "worktreeGroups.commitsNotMergedInto": { count: number | string; into: unknown }
   "worktreeGroups.mergedInto": { into: unknown }
   "worktreeGroups.holdsOtherWorktrees": { count: number }
-  "InboxIssueDetail.view": NoValues
+  "InboxIssueDetail.assignees": NoValues
+  "InboxIssueDetail.reporter": NoValues
+  "InboxIssueDetail.unassigned": NoValues
   "InboxIssueDetail.original": NoValues
   "InboxIssueDetail.previous": NoValues
   "InboxIssueDetail.next": NoValues
@@ -6178,7 +6179,6 @@ export interface MessageValues {
   "InboxIssueDetail.retry": NoValues
   "InboxIssueDetail.refresh": NoValues
   "InboxIssueDetail.moreComments": NoValues
-  "InboxIssueDetail.footerHint": NoValues
   "AppUpdate.available": { version: unknown }
   "AppUpdate.published": { date: unknown }
   "AppUpdate.installAndRestart": NoValues
