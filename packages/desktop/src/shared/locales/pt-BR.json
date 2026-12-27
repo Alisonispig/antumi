@@ -581,6 +581,9 @@
     "confirm": "Fazer com que “{name}” apenas distribua tarefas? Ele deixa de alterar o próprio código e entrega o trabalho de código a outros agentes como tarefas; isso é mantido apenas pelas instruções, não por um modo bloqueado. As tarefas já atribuídas a ele e ainda não iniciadas informarão que ele está indisponível e precisarão de outro agente."
   },
   "SquadBadge": {
+    "matte": "Emblemas foscos",
+    "plain": "Ícones simples",
+    "crest": "{crest, select, atom {Núcleo quântico} eye {Olho mecânico} ship {Nave espacial} gear {Engrenagem} code {Escudo de código} hive {Colmeia} knight {Escudo de cavaleiro} eagle {Olho de águia} castle {Fortaleza} brush {Pincel mágico} crystal {Cristal} spark {Estrela} compass {Bússola} planet {Planeta com anéis} telescope {Telescópio} crown {Coroa} phoenix {Fênix} wings {Raio alado} other {{crest}}}",
     "Rocket": "Foguete",
     "ShieldCheck": "Escudo",
     "Orbit": "Órbita",

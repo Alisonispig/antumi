@@ -438,7 +438,8 @@ function SquadEditor({ squad, seed, onCopy, onDone }: SquadEditorProps) {
   const unsaved = useUnsavedSquad()
   const [kept] = useState(() => unsaved?.squadId === (squad?.id ?? null) ? unsaved : null)
   const baseline = kept?.fields ?? squad ?? seed
-  const [initialBadge] = useState(() => squad ? defaultBadge(squad.id) : baseline?.badge ?? randomBadge())
+  const crests = useLastReached(useCore((state) => state.rpc?.features.includes('squad-crests') ?? false))
+  const [initialBadge] = useState(() => squad ? defaultBadge(squad.id) : baseline?.badge ?? randomBadge(undefined, crests))
   const [badge, setBadge] = useState(baseline?.badge ?? initialBadge)
   const [name, setName] = useState(baseline?.name ?? '')
   const [description, setDescription] = useState(baseline?.description ?? '')
@@ -632,7 +633,7 @@ function SquadEditor({ squad, seed, onCopy, onDone }: SquadEditorProps) {
   const descriptionField = <input aria-label={t('Squads.shortDescription', { value1: '' })} className="squad-inline" form={formId} disabled={busy} value={description} maxLength={2000} placeholder={t('Squads.whatThisSquadDoesShownInTheSquad')} onChange={(event) => setDescription(event.target.value)} />
   return (
     <div className="squad-detail" aria-label={squad ? undefined : t('Squads.newDevelopmentSquad')} role="group">
-      <AgentsPageHeader mark={<SquadBadgePicker badge={badge} initial={initialBadge} disabled={busy} onChange={setBadge} />}
+      <AgentsPageHeader mark={<SquadBadgePicker crests={crests} badge={badge} initial={initialBadge} disabled={busy} onChange={setBadge} />}
         title={nameField} description={descriptionField} hosted="named" closeDisabled={busy}
         back={squad ? { label: t('Squads.backToSquadList'), onClick: () => selectSquad(null) }
           : { label: t('ChatCommandSettings.cancel'), disabled: busy, onClick: () => onDone(false) }}

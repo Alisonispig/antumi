@@ -581,6 +581,9 @@
     "confirm": "Make “{name}” only dispatch? It stops changing code itself and hands code work to other agents as tasks; only its instructions hold it to this, not a locked mode. Tasks already given to it and not started will report it unavailable and need another agent."
   },
   "SquadBadge": {
+    "matte": "Matte badges",
+    "plain": "Simple icons",
+    "crest": "{crest, select, atom {Quantum core} eye {Mechanical eye} ship {Starship} gear {Precision gear} code {Code shield} hive {Honeycomb} knight {Knight’s shield} eagle {Eagle eye} castle {Fortress} brush {Magic brush} crystal {Crystal} spark {Starburst} compass {Compass} planet {Ringed planet} telescope {Telescope} crown {Crown} phoenix {Phoenix} wings {Winged lightning} other {{crest}}}",
     "Rocket": "Rocket",
     "ShieldCheck": "Shield",
     "Orbit": "Orbit",

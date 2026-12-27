@@ -9,7 +9,7 @@ import { claudeBashRules, claudeChoices, claudeGrants } from '../../approval-cho
 import { describeBrowserTool, showBrowserInput } from '../../browser-tools'
 import { keepImageBlocks, markKeptImages, stripImageBytes } from '../../image-frames'
 import { AntumiRequests } from '../../antumi-requests'
-import { messageText, type ChatAnswer, type ChatDriver, type ChatImageFile, type ChatOutgoing, type ChatRecord, type ChatStageOptions, type HeldCall, type StageMessage } from '../../chat-driver'
+import { messageText, type ChatAnswer, type ChatDriver, type ChatImageFile, type ChatOutgoing, type ChatRecord, type ChatStageOptions, type HeldCall, type StageMessage, type TurnSignal } from '../../chat-driver'
 import { ChatItems, clip, type UsageLimitHit } from '../../chat-items'
 import { ChatQueue } from '../../chat-queue'
 import { StageState } from '../../chat-stage-state'
@@ -84,6 +84,17 @@ export const CLAUDE_MODE_NAMES: Record<string, string> = {
 const CHOSEN: Record<string, string> = { allowed: 'allow', allowedForSession: 'allowForSession', denied: 'deny' }
 
 const Head = z.looseObject({ type: z.string() })
+// The little of a frame turnSignal reads, whatever its type.
+const SignalFrame = z.looseObject({
+  type: z.string(),
+  subtype: z.string().optional(),
+  isReplay: z.boolean().optional(),
+  parent_tool_use_id: z.string().nullish(),
+  event: z.looseObject({ type: z.string() }).optional().catch(undefined)
+})
+// The system frames that are a turn's own. The task_* ones are left out: they tell of background
+// work too, and a subagent the turn waits on sends messages of its own.
+const TURN_SUBTYPES: ReadonlySet<string> = new Set(['init', 'api_retry', 'thinking_tokens', 'task_summary', 'compact_boundary'])
 const SuggestionFrame = z.looseObject({ suggestion: z.string() })
 const Block = z.looseObject({
   type: z.string(),
@@ -663,6 +674,31 @@ export class ClaudeStream implements ChatDriver {
   // Between turns, subagents the agent left working in the background keep it busy: the CLI will
   // start a turn of its own when they report.
   activeTurnRef(): string | null { return this.turn?.ref ?? null }
+
+  // Only what comes in is told apart: no first-frame timeout is set for Claude, so nothing asks
+  // about what goes out. An api_retry counts, since the CLI is still trying. What only shows the
+  // process or the connection is up does not (keep_alive, the API's pings, config answers), nor
+  // does background work, which goes on while the turn itself is stalled.
+  turnSignal(frame: unknown, dir: 'in' | 'out'): TurnSignal | null {
+    const head = SignalFrame.safeParse(frame)
+    if (dir === 'out' || !head.success) return null
+    const { type, subtype, isReplay, parent_tool_use_id: parent, event } = head.data
+    if (parent && this.inBackground(parent)) return null
+    switch (type) {
+      case 'stream_event':
+        return event?.type === 'ping' ? null : 'turn'
+      case 'user':
+        return isReplay ? null : 'turn'
+      case 'assistant':
+      case 'result':
+      case 'control_request':
+        return 'turn'
+      case 'system':
+        return subtype && TURN_SUBTYPES.has(subtype) ? 'turn' : null
+      default:
+        return null
+    }
+  }
 
   activity(): ChatTurnActivity {
     // A request the user has to answer holds the chat wherever it comes from: a subagent's work

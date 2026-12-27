@@ -36,7 +36,7 @@ describe('squad persistence', () => {
       { id: lead, name: 'Lead', agent: 'claude', capability: 'readOnly' },
       { id: dev, name: 'Dev', agent: 'codex', capability: 'develop' }
     ] })
-    const badge = { icon: 'Rocket', color: 'teal' } as const
+    const badge = { icon: 'Rocket', color: 'teal', crest: 'ship' } as const
     squads.update(squad.id, { ...squad, badge })
     squads.update(squad.id, { ...squad, name: 'Renamed by an older client' })
     squads.archive(squad.id, true); squads.close()
