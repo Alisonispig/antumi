@@ -48,7 +48,6 @@ import { checkUnattended } from './agents'
 import type { ConversationService } from './conversation-service'
 import { withAsked, type InstructionMemory } from './message-additions'
 import { Rejection } from './rejection'
-import { refuseUserDefined } from './user-defined-agent'
 import type { TaskCreationLink } from './task-store'
 
 const TICK_MS = 60_000
@@ -222,7 +221,6 @@ export class ScheduleService {
     }
     const target = this.withPlan(requested)
     const { title, agent } = this.describe(target)
-    refuseUserDefined(agent)
     checkUnattended(agent)
     if (target.kind === 'task') {
       const blocker = this.deps.tasks.scheduleBlocker(target.taskId)
@@ -258,7 +256,6 @@ export class ScheduleService {
     const routineRunId = this.deps.routines.runAsking?.(conversationId, ref) ?? undefined
     const target: ScheduledTarget = { kind: 'conversation', conversationId, text: input.note, wake: true, nth, ...(routineRunId ? { routineRunId } : {}) }
     const { title, agent } = this.describe(target)
-    refuseUserDefined(agent)
     checkUnattended(agent)
     const id = this.insert(target, title, agent, time.at, this.lastPosition() + 1)
     return { id, at: time.at, note: input.note }
@@ -349,7 +346,6 @@ export class ScheduleService {
   createResume(conversationId: string, limit: LimitRef, resetsAt: number | null, { switchedTo, stopped, held = false }: { switchedTo?: string; stopped?: string; held?: boolean } = {}): ScheduledRun {
     const target: ScheduledTarget = { kind: 'resume', conversationId, ...limit, ...(switchedTo ? { switchedTo } : {}) }
     const { title, agent } = this.describe(target)
-    refuseUserDefined(agent)
     checkUnattended(agent)
     if (!held) {
       this.retireLimitCards(conversationId, 'superseded')
@@ -713,12 +709,10 @@ export class ScheduleService {
   }
 
   // Handing off changes who answers; the old agent's limit is no longer the conversation's.
-  // An agent the user added starts nothing by itself: what was booked before it took over goes.
   // One put away has no use for the wake-ups its agent booked.
   conversationChanged(conversation: Pick<Conversation, 'id' | 'agent' | 'archivedAt'>): void {
     if (conversation.archivedAt != null) this.cancelWakes(conversation.id, 'wake-archived')
-    const userDefined = Boolean(agentDescriptor(conversation.agent).userDefined)
-    this.cancelFor((run) => conversationOf(run) === conversation.id && (userDefined || (run.target.kind === 'resume' && run.agent !== conversation.agent)), 'agent-changed')
+    this.cancelFor((run) => run.target.kind === 'resume' && run.target.conversationId === conversation.id && run.agent !== conversation.agent, 'agent-changed')
   }
 
   // A task started by hand, or deleted, has nothing left for its run to start; its chat resumes

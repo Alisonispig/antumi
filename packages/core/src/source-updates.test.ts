@@ -5,7 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SourceComment, SourceCommentOptions, SourceCommentPage, SourceDelivery, SourceSnapshot, SourceUpdateTarget } from '@antumi/protocol'
-import { issueSendBlocker, SourceUpdates, type SourceUpdateOwner, type SourceDeliveryReceipt } from './source-updates'
+import { SourceUpdates, type SourceUpdateOwner, type SourceDeliveryReceipt } from './source-updates'
 import { SourceUpdateStore, transferSourceUpdates } from './source-update-store'
 import { TaskStore } from './task-store'
 
@@ -13,13 +13,6 @@ const comment = (id: string, createdAt = 1000): SourceComment => ({ id, createdA
 const target: SourceUpdateTarget = { kind: 'conversation', id: 'one' }
 const source = { provider: 'demo', instance: 'default', key: 'D-1', name: 'Demo', url: 'https://example.test/D-1' }
 const baseline: SourceSnapshot = { markdown: 'original', images: [], fetchedAt: 1000, commentState: { comments: [comment('old')], checkpoint: { createdAt: 1000, ids: ['old'] } } }
-
-it('says why a conversation cannot be sent an issue\'s comments', () => {
-  expect(issueSendBlocker({ agent: 'claude', archivedAt: null })).toBeNull()
-  expect(issueSendBlocker({ agent: 'claude', archivedAt: 1 })).toBe('请先取消归档')
-  expect(issueSendBlocker({ agent: 'claude', archivedAt: null, preparing: { step: 'issue', error: null } })).toBe('问题仍在准备中')
-  expect(issueSendBlocker({ agent: 'acp', archivedAt: null })).toContain('自定义 ACP 智能体')
-})
 
 describe('watched issue updates', () => {
   let root: string

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { agentReadiness, agentSetupIdentity } from './agent-readiness'
-import { EnvironmentCheck, environmentProblems, type Environment, type EnvironmentTool } from './environment'
+import { EnvironmentCheck, environmentProblems, type Environment } from './environment'
+import type { AgentKind } from './agent'
 import { ModelProvider } from './model-provider'
 
-const check = (agent: EnvironmentTool, fields: Partial<EnvironmentCheck> = {}): Environment => ({ checks: [{ tool: agent, status: 'ok', version: '1.0.0', path: `/bin/${agent}`, signedIn: false, ...fields }], checkedAt: 0, searchPath: [] })
+const check = (agent: AgentKind, fields: Partial<EnvironmentCheck> = {}): Environment => ({ checks: [{ tool: agent, status: 'ok', version: '1.0.0', path: `/bin/${agent}`, signedIn: false, ...fields }], checkedAt: 0, searchPath: [] })
 const provider = ModelProvider.parse({ id: 'test', name: 'Test', preset: 'custom', anthropic: { baseUrl: 'https://api.example.com', auth: 'api_key', env: {} }, openai: null, models: [{ id: 'model', label: null, contextWindow: null, maxOutput: null, efforts: [] }], defaultModel: 'model', smallModel: 'model', agents: ['claude', 'codex', 'opencode'], hasKey: true, revision: 0, createdAt: 0, updatedAt: 0 })
 
 describe('agentReadiness', () => {

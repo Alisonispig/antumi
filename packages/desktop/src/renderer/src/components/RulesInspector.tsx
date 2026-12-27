@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { AGENT_KINDS, isAgentKind, type Conversation, type StageRuleSnapshot } from '@antumi/protocol'
+import { AGENT_KINDS, type Conversation, type StageRuleSnapshot } from '@antumi/protocol'
 import { useCodingRulesEnabled, useConversationRuleSnapshots, useHostKey } from '../core-store'
 import { openHostSettings } from '../front-host'
 import { deliveryLabel, precedenceLabel, scopeLabel, skipReasonLabel } from '../coding-rules-presentation'
@@ -10,7 +10,8 @@ import './coding-rules.css'
 import { ChatPicker } from './ChatPicker'
 
 function stageAgentName(agent: string): string {
-  return isAgentKind(agent) ? agentLabel(agent) : agent
+  const known = AGENT_KINDS.find((each) => each === agent)
+  return known ? agentLabel(known) : agent
 }
 
 // Layer 3 Inspector panel showing frozen per-stage rule snapshots, unmatched reasons, and

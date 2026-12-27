@@ -26,6 +26,7 @@ import { AppBackend } from './app-backend'
 import { HostCalls } from './host-calls'
 import { HostKey, HostSwitch, NewServer, ServerEdit, type HostChange } from '../shared/backend-location'
 import { readNotice } from './notice'
+import { ConversationLinks } from './conversation-links'
 import { popupWindowOptions, RequestPopup } from './request-popup'
 import { defaultIslandMode, islandDisplay } from './popup-placement'
 import { keepActualSize } from './fixed-zoom'
@@ -1215,9 +1216,25 @@ const primary = !app.isPackaged || app.requestSingleInstanceLock()
 if (!primary) {
   app.quit()
 }
-app.on('second-instance', () => {
-  if (mainWindowInitialized && !appQuitting) revealMainWindow()
+// A conversation linked to from another app: macOS tells of the link, before the app is ready when the
+// link started it; elsewhere it is an argument of the launch.
+const conversationLinks = new ConversationLinks()
+function followConversationLink(args: readonly string[]): void {
+  if (!conversationLinks.receive(args) || !mainWindowInitialized) return
+  const win = bringMainWindowUp()
+  // One still loading asks for it by itself.
+  win?.webContents.send('antumi:conversation-linked')
+}
+app.on('open-url', (event, url) => {
+  event.preventDefault()
+  followConversationLink([url])
 })
+if (primary && process.platform !== 'darwin') conversationLinks.receive(process.argv)
+app.on('second-instance', (_event, argv) => {
+  if (mainWindowInitialized && !appQuitting) revealMainWindow()
+  followConversationLink(argv)
+})
+ipcMain.handle('antumi:take-linked-conversation', (event) => fromMain(event.sender) ? conversationLinks.take() : null)
 
 void app.whenReady().then(async () => {
   if (!primary) return

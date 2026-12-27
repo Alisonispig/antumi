@@ -864,11 +864,7 @@ const zh = {
   discussionBusyReason: '成员还在发言，等说完再试',
   discussionMemberGone: '这位成员已不在群聊里',
   discussionStateChanged: '群聊的状态已经变了，请看最新进度',
-  error: '出错了：{message}',
-  acpGone: '这个智能体已在电脑上被删除，不能继续使用。',
-  acpRemovedChat: '「{name}」已在电脑上被删除，这个会话只能查看，不能继续。',
-  acpMessageOnly: '「{name}」只接收你写的内容，不能附带文件。',
-  acpNoHandoff: '{names} 只接收你写的内容，不能把已有会话移交过去。'
+  error: '出错了：{message}'
 }
 
 type Strings = typeof zh
@@ -1735,11 +1731,7 @@ const en: Strings = {
   discussionBusyReason: 'Members are still speaking; try again once they finish',
   discussionMemberGone: 'That member is no longer in the group chat',
   discussionStateChanged: 'The group chat has moved on; see where it stands now',
-  error: 'Something went wrong: {message}',
-  acpGone: 'This agent was removed on the computer and can no longer be used.',
-  acpRemovedChat: '“{name}” was removed on the computer. This conversation is read-only and cannot go on.',
-  acpMessageOnly: '“{name}” receives only what you write, so files cannot be attached.',
-  acpNoHandoff: '{names}: receives only what you write, so a conversation cannot be handed off to it.'
+  error: 'Something went wrong: {message}'
 }
 
 export const locale: 'zh' | 'en' = Intl.DateTimeFormat().resolvedOptions().locale.toLowerCase().startsWith('zh') ? 'zh' : 'en'

@@ -1,11 +1,10 @@
-import { ConversationAgentIcon } from './ConversationAgentIcon'
 import type { PetEdge } from '../../../shared/desktop-pet'
 import type { ActionableTarget } from '../attention'
 import { t, useLocale } from '../i18n'
 import type { CompanionSessionEntry, CompanionSummary } from '../pet-companion-state'
 import { hostOf } from '../hosts'
 import { RowHostMark } from './HostMark'
-import { BellIcon, CloseIcon, GearIcon, LockIcon, PauseIcon, PlusIcon, PopInIcon, PopOutIcon } from './icons'
+import { AgentIcon, BellIcon, CloseIcon, GearIcon, LockIcon, PauseIcon, PlusIcon, PopInIcon, PopOutIcon } from './icons'
 import './pet-companion.css'
 
 function sessionStateLabel(entry: CompanionSessionEntry): string {
@@ -151,7 +150,7 @@ export function PetHud({
                   onClick={() => onOpenTarget(entry.target)}
                 >
                   <span className="pet-hud-agent-ring" data-state={entry.state} aria-hidden="true">
-                    <ConversationAgentIcon conversation={{ id: entry.conversationId, agent: entry.agent }} />
+                    <AgentIcon agent={entry.agent} />
                   </span>
                   <span className="pet-hud-row-body">
                     <span className="pet-hud-row-top">

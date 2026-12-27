@@ -93,9 +93,23 @@
 .letter-postmark-day { font-size: 15px; }
 .letter-postmark-date { font: 10px Georgia, serif; }
 
-.letter-under { display: flex; justify-content: center; gap: 16px; padding: 16px 0 8px; color: rgb(255 255 255 / 72%); font-size: 12px; line-height: 20px; }
-.letter-under button { padding: 0; border: 0; background: none; color: rgb(255 255 255); font: inherit; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.letter-under { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 16px; padding: 16px 0 8px; color: rgb(255 255 255 / 72%); font-size: 12px; line-height: 20px; }
+.letter-under button:not(.letter-review) { padding: 0; border: 0; background: none; color: rgb(255 255 255); font: inherit; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+/* On a line of its own, in the red of the seal: what the letter leads to. */
+.letter-review { display: flex; align-items: center; gap: 8px; padding: 9px 20px 9px 24px; border: 0; border-radius: 999px; background: var(--letter-stamp); box-shadow: 0 4px 14px rgb(0 0 0 / 28%); color: #ffffff; font: inherit; font-size: 15px; font-weight: 600; line-height: 22px; white-space: nowrap; cursor: pointer; }
+.letter-under:has(.letter-review)::before { content: ''; order: 1; flex-basis: 100%; }
+.letter-under > :not(.letter-review) { order: 2; }
+.letter-review svg { width: 17px; height: 17px; }
+.letter-review:hover { background: color-mix(in srgb, var(--letter-stamp) 88%, #ffffff); }
 .letter-under button:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; border-radius: var(--radius-xs); }
+.letter-under .letter-review:focus-visible { outline-offset: 3px; border-radius: 999px; }
+
+/* A low window: less margin, so what is under the letter stays in sight. */
+@media (max-height: 840px) {
+  .letter { padding-top: 12px; }
+  .letter-sheet { padding-top: 36px; padding-bottom: 24px; }
+  .letter-under { padding-top: 12px; }
+}
 
 @media (max-width: 640px) { .letter { padding-inline: 16px; } .letter-sheet { padding-inline: 32px; } }
 

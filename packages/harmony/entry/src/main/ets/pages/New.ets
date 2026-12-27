@@ -6,8 +6,7 @@ import { ChatImage, commandsOf } from '../model/chat';
 import { SavedCommand, Suggestion, Trigger, agentPicks, commandPicks, expandSaved, filePicks, placeSuggestion, rankPicks, savedCommands, squadPicks,
   triggerAt } from '../model/mentions';
 import { FileToSend, Session } from '../session/session';
-import { folderName } from '../model/conversation';
-import { AgentChoice, agentChoices, keptMode } from '../model/start';
+import { agentName, folderName } from '../model/conversation';
 import { modeName } from '../model/chat-text';
 import { NewImage, PickedFile, carriedAttachments, filesOffered, imageRoom, taskImageRefs } from '../model/new-attachments';
 import { MAX_CHAT_FILES, MAX_FILE_BYTES, fileRoom } from '../model/uploaded-files';
@@ -120,7 +119,6 @@ struct NewPage {
   // Asked again on each connection, so a page opened while reconnecting fills in once online.
   private followSession(): void {
     const session = this.live();
-    this.keepPick();
     this.followDefaultMode();
     if (session.status === 'online') followAccount(session, this.pick);
     if (session.status !== 'online' || session.welcome === null || session.welcome === this.readOn) return;
@@ -144,7 +142,6 @@ struct NewPage {
     this.sheet = '';
     this.suggestions = [];
     ++this.queryVersion;
-    this.keepPick();
     this.followDefaultMode();
   }
 
@@ -166,12 +163,10 @@ struct NewPage {
 
   private async findPicks(session: Session, agent: string, trigger: Trigger, version: number): Promise<void> {
     const projects = this.picked;
-    const result = await session.draftCompletions(agent, projects, this.pick.provider, this.pick.shownMode(), trigger.kind, trigger.query,
-      this.pick.acpAgent);
+    const result = await session.draftCompletions(agent, projects, this.pick.provider, this.pick.shownMode(), trigger.kind, trigger.query);
     if (version !== this.queryVersion || result === null) return;
     if (trigger.kind === 'command') {
-      // A saved command goes as its prompt, not as typed: none for one taking only the user's words.
-      const saved = this.pick.messageOnly ? [] : savedCommands(await session.savedCommands(), projects);
+      const saved = savedCommands(await session.savedCommands(), projects);
       if (version !== this.queryVersion) return;
       this.saved = saved;
       this.suggestions = commandPicks(trigger, commandsOf(result['commands']), saved).slice(0, 30);
@@ -203,38 +198,15 @@ struct NewPage {
     const agents = await this.live().readyAgents();
     this.agentsFailed = agents === null;
     this.agents = agents ?? [];
-    this.keepPick();
+    if (agents === null || agents.length === 0) return;
+    const current = this.pick.agent;
+    if (current !== null && agents.indexOf(current) >= 0) return;
+    this.pickAgent(agents.indexOf(this.agentAsked) >= 0 ? this.agentAsked : agents[0]);
   }
 
-  // The agents to start with. The user's own only run conversations, never tasks.
-  private choices(): AgentChoice[] {
-    const session = this.live();
-    return agentChoices(this.agents ?? [], this.task() ? null : session.acpAgents, session.disabledAgents ?? []);
-  }
-
-  // Keeps the pick among what is offered: one removed, or no longer able to start, gives way to the
-  // first. One changed on the computer is read again, the model and mode picked here staying.
-  private keepPick(): void {
-    if (this.agents === null || this.agentsFailed) return;
-    const choices = this.choices();
-    const key = this.pick.key();
-    const held = choices.find((each: AgentChoice) => each.key === key);
-    if (held !== undefined) {
-      if (held.updatedAt !== this.pick.updatedAt) {
-        this.pick.take(held);
-        this.pick.mode = keptMode(this.pick.mode, this.pick.modes());
-        // Its command may have changed, and with it the models.
-        loadModels(this.live(), this.pick);
-      }
-      return;
-    }
-    if (choices.length > 0) this.pickAgent(choices.find((each: AgentChoice) => each.key === this.agentAsked) ?? choices[0]);
-    else if (this.pick.agent !== null) this.pick = new StartPick();
-  }
-
-  private pickAgent(choice: AgentChoice): void {
+  private pickAgent(agent: string): void {
     const pick = new StartPick();
-    pick.take(choice);
+    pick.agent = agent;
     pick.nativeModes = (this.live()?.welcome?.features.indexOf('codebuddy-native-permission-modes') ?? -1) >= 0;
     pick.nativeDshPresets = (this.live()?.welcome?.features.indexOf('dsh-native-permission-presets') ?? -1) >= 0;
     pick.defaultMode = this.kind === 'conversation' ? this.live().defaultPermissionMode : null;
@@ -292,7 +264,7 @@ struct NewPage {
 
   // Files go with a conversation, where the computer takes them; a task keeps them aside unsent.
   private filesTaken(): boolean {
-    return filesOffered(this.kind, this.live().filesSupported()) && !this.pick.messageOnly;
+    return filesOffered(this.kind, this.live().filesSupported());
   }
 
   private filesShown(): boolean {
@@ -305,7 +277,7 @@ struct NewPage {
     if (agent === null || !this.ready()) return;
     confirmTap();
     this.busy = true;
-    const carried = carriedAttachments(this.kind, this.live().filesSupported() && !this.pick.messageOnly, this.images, this.files);
+    const carried = carriedAttachments(this.kind, this.live().filesSupported(), this.images, this.files);
     const images = carried.images;
     if (this.task()) {
       const created = await session.createTask({
@@ -318,8 +290,7 @@ struct NewPage {
       return;
     }
     const id = await session.startConversation({
-      agent: agent, acpAgent: this.pick.acpAgent, projectPaths: this.picked, worktree: this.worktree && this.worktreeOffered(),
-      text: this.pick.messageOnly ? this.text : expandSaved(this.text, this.saved) ?? this.text.trim(),
+      agent: agent, projectPaths: this.picked, worktree: this.worktree && this.worktreeOffered(), text: expandSaved(this.text, this.saved) ?? this.text.trim(),
       images: images.map((image: NewImage): ChatImage => ({ id: image.id, width: image.width, height: image.height })),
       files: carried.files.map((file: PickedFile): FileToSend => ({ name: file.name, read: (): Uint8Array => readPickedFile(file.uri, MAX_FILE_BYTES) })),
       permissionMode: this.pick.shownMode(), modelProvider: this.pick.provider, model: this.pick.pickedModel(), effort: this.pick.pickedEffort(),
@@ -447,8 +418,8 @@ struct NewPage {
     }));
   }
 
-  private agentSheet(): SheetChoice[] {
-    return this.choices().map((choice: AgentChoice): SheetChoice => ({ value: choice.key, label: choice.name, detail: '' }));
+  private agentChoices(): SheetChoice[] {
+    return (this.agents ?? []).map((agent: string): SheetChoice => ({ value: agent, label: agentName(agent), detail: '' }));
   }
 
   @Builder
@@ -485,9 +456,8 @@ struct NewPage {
     } else if (this.sheet === 'agent') {
       Scroll() {
         Column() {
-          ChoiceList({ choices: this.agentSheet(), current: [this.pick.key()], onPick: (key: string) => {
-            const choice = this.choices().find((each: AgentChoice) => each.key === key);
-            if (choice !== undefined && key !== this.pick.key()) this.pickAgent(choice);
+          ChoiceList({ choices: this.agentChoices(), current: [this.pick.agent ?? ''], onPick: (agent: string) => {
+            if (agent !== this.pick.agent) this.pickAgent(agent);
             this.sheet = '';
           } })
         }
@@ -660,11 +630,10 @@ struct NewPage {
       }
       // The mark says what the chip is; a task's still says who will do it.
       Chip({
-        mark: this.pick.agent ?? '', markIcon: this.pick.icon, label: this.task() ? say('assignee') : '',
-        value: this.pick.agent !== null ? this.pick.shownName() : '…',
-        spoken: `${this.task() ? say('assignee') : say('agent')} ${this.pick.agent !== null ? this.pick.shownName() : '…'}`, maxWidth: this.rowWidth,
+        mark: this.pick.agent ?? '', label: this.task() ? say('assignee') : '', value: this.pick.agent !== null ? agentName(this.pick.agent) : '…',
+        spoken: `${this.task() ? say('assignee') : say('agent')} ${this.pick.agent !== null ? agentName(this.pick.agent) : '…'}`, maxWidth: this.rowWidth,
         onTap: () => {
-          if (this.agents !== null && this.choices().length > 0) this.sheet = 'agent';
+          if (this.agents !== null && this.agents.length > 0) this.sheet = 'agent';
         }
       })
       if (providerShown(this.session, this.pick)) {
@@ -720,11 +689,8 @@ struct NewPage {
       }
       .alignItems(HorizontalAlign.Start)
       .width('100%')
-    } else if (this.agents !== null && this.choices().length === 0) {
+    } else if (this.agents !== null && this.agents.length === 0) {
       this.Muted(say('no_agents'))
-    }
-    if (!this.task() && this.pick.messageOnly) {
-      this.Muted(say('acp_message_only', this.pick.shownName()))
     }
     if (this.noteShown()) {
       Text(this.pick.note().text)

@@ -1,4 +1,3 @@
-import { ConversationAgentName } from './ConversationAgentIcon'
 import { PluginOriginPill } from './PluginOriginPill'
 import { useSourceUpdateSummary } from '../source-updates'
 import { useAgentCalls, useAgentCallsSupported } from '../agent-calls'
@@ -9,10 +8,10 @@ import { useCallback, useEffect, useState, type DragEvent } from 'react'
 import { usePlans } from '../chat-state'
 import { markRoutineRunSeen, openBeside, selectConversation, useCodingRulesEnabled, useConversationRuleSnapshots, useCore, useWireLogShown, useHostKey } from '../core-store'
 import { openOverview, selectDiscussion, setConversationInspectorOpen, setRoutinesOpen, showConversationRules, useWindow } from '../window-store'
-import { useConversationAcpAgent } from '../acp-agents'
 import { summarizeConversationRules } from '../coding-rules-presentation'
 import { ChatRulesChip } from './ChatRulesChip'
 import { conversationState } from '../conversation-state'
+import { agentLabel } from '../labels'
 import { primaryProjectName } from './ProjectPicker'
 import { BranchStatus } from './BranchStatus'
 import { SourceLink } from './SourceLink'
@@ -89,8 +88,7 @@ export function ConversationView({ id, pane }: { id: string; pane?: Conversation
   const [renaming, setRenaming] = useState(false)
   const [busy, setBusy] = useState(false)
   const [handoffOpen, setHandoffOpen] = useState(false)
-  const { removed } = useConversationAcpAgent(conversation)
-  const reuseSupported = useReuseConversationSupported() && !removed
+  const reuseSupported = useReuseConversationSupported()
   const inspectorOpen = useWindow((state) => state.conversationInspectorOpen)
   const [panelRatio, setPanelRatio] = useState(DEFAULT_SIDE_PANEL_RATIO)
   const { hasPanel, wire, todoLeft, hint } = useConversationPanel(conversation)
@@ -159,7 +157,7 @@ export function ConversationView({ id, pane }: { id: string; pane?: Conversation
             ? <TitleEditor title={conversation.title} label={t('ConversationList.conversationTitle')} onSave={rename} onDone={() => setRenaming(false)} />
             : <button type="button" className="terminal-view-title conversation-title" title={t('ConversationView.clickToRename', { value1: conversation.title })} disabled={busy || outOfReach} onClick={() => setRenaming(true)}>{conversation.title}</button>}
         </div>
-        <span className="muted"><ConversationAgentName conversation={conversation} /></span>
+        <span className="muted">{agentLabel(conversation.agent)}</span>
         <RouteBadge conversation={conversation} />
         <span className="muted" title={conversation.projectPaths.join('\n') || conversation.workspacePath}>{primaryProjectName(host, conversation.projectPaths)}</span>
         <RowHostMark />

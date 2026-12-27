@@ -14,7 +14,10 @@ export const UsageEvent = ModelTokens.extend({
   // the session's running total.
   ownTurn: z.literal(true).optional(),
   // Left without a cost on purpose, on a model provider's plan: never estimated from list prices.
-  unpriced: z.literal(true).optional()
+  unpriced: z.literal(true).optional(),
+  // One day's use of a model, as a proxy in front of the agent added it up: counted only for a day
+  // (its own, YYYY-MM-DD) the ledger has nothing else of that agent.
+  proxied: z.object({ day: z.string(), requests: z.number().int().nonnegative() }).optional()
 })
 export type UsageEvent = z.infer<typeof UsageEvent>
 export const UsageFilter = z.object({

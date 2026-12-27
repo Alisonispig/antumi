@@ -86,7 +86,7 @@ export class AntumiRig {
     // As main.ts puts them together.
     chats.setAgentMemory(new AgentMemoryNotes(memories))
     chats.setProfiles((id) => profiles.saved(id))
-    chats.setDelegationAvailable((id) => profiles.delegates(id))
+    chats.setDelegationAvailable((id, agent) => profiles.delegates(id, agent))
     chats.setHandsOutTasks(true)
     chats.setUserBrowser(false)
     chats.setUserTodos(settings.userTodos)

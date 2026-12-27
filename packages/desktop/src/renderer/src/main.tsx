@@ -25,7 +25,8 @@ import { ContactAuthorDialog } from './components/ContactAuthor'
 import { WindowErrorBoundary } from './components/WindowErrorBoundary'
 import { ServerFolderDialog } from './components/ServerFolderDialog'
 import { SettingsPage } from './components/SettingsPage'
-import { applyTitleBar } from './desktop-bridge'
+import { applyTitleBar, onConversationLinked } from './desktop-bridge'
+import { openLinkedConversation } from './linked-conversation'
 import { startInboxSeen } from './inbox-news'
 import { closeAllOf } from './host-leaving'
 import { startHostLinks } from './host-links'
@@ -105,6 +106,7 @@ if (playground) {
   startCloseBehavior()
   // What speaks for every host at once, told by each as it comes and goes.
   startWindowNotifications()
+  onConversationLinked(openLinkedConversation)
   startProjectKeys()
   startPanelWindowHost()
   startPluginPanels()

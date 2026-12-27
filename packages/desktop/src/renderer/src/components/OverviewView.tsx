@@ -1,5 +1,3 @@
-import { ConversationAgentIcon } from './ConversationAgentIcon'
-import { conversationAgentLabel } from '../acp-agents'
 import { SupportActions } from './ContactAuthor'
 import { getLanguage, localized, t, tr } from '../i18n'
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
@@ -19,7 +17,7 @@ import {
   type TodoCheckOutcome, type TodoEntry, type TodoGrouping, type TodoOwnerFilter, type TodoTarget, type TodoProjectGroup
 } from '../overview-todos'
 import { KeepChecked, openTodos, TodoLineView, type TodoBatchControl } from './TodoLineView'
-import { agoText, chatDayAndTime, dayWithWeekday, timeOfDay } from '../labels'
+import { agentLabel, agoText, chatDayAndTime, dayWithWeekday, timeOfDay } from '../labels'
 import { laterByDay, waitBreakdown, type HostRow, type OverviewRow } from '../overview'
 import { markRoutineAllSeen, runRoutineNow } from '../routines'
 import { rescheduleRun, runScheduleNow, scheduleTime } from '../schedules'
@@ -161,11 +159,11 @@ function Avatar({ row }: { row: OverviewRow }) {
   })
   const agents = squad ? [...new Set(squad.members.map((member) => member.agent))].slice(0, 3) : []
   const Kind = KIND_ICON[row.kind]
-  const label = [KIND_LABEL[row.kind], squad?.name ?? (row.agent ? conversationAgentLabel({ id: row.conversationId, agent: row.agent }) : '')].filter(Boolean).join(' · ')
+  const label = [KIND_LABEL[row.kind], squad?.name ?? (row.agent ? agentLabel(row.agent) : '')].filter(Boolean).join(' · ')
   return (
     <span className="overview-avatar" role="img" aria-label={label}>
       {agents.length > 1 ? <span className="overview-avatar-stack">{agents.map((agent) => <AgentIcon key={agent} agent={agent} />)}</span>
-        : agents[0] ? <AgentIcon agent={agents[0]} /> : row.agent ? <ConversationAgentIcon conversation={{ id: row.conversationId, agent: row.agent }} /> : <Kind />}
+        : agents[0] ?? row.agent ? <AgentIcon agent={agents[0] ?? row.agent} /> : <Kind />}
     </span>
   )
 }
@@ -322,7 +320,7 @@ function TodoEntryView({ entry, now, batch, expanded, onToggleExpand }: { entry:
       <div className="overview-todo-head-row">
         {batch.active && <TodoGroupCheckbox label={entry.title} openKeys={openKeys} batch={batch} />}
         <button type="button" className="overview-todo-head" onClick={() => openTodos(entry)}>
-          <span className="overview-avatar" aria-hidden="true"><ConversationAgentIcon conversation={{ id: entry.conversationId, agent: entry.agent }} /></span>
+          <span className="overview-avatar" aria-hidden="true"><AgentIcon agent={entry.agent} /></span>
           <span className="overview-todo-title">{entry.title}</span>
           <span className="overview-count">{entry.mine + entry.agents > 0 ? t('OverviewView.items', { value1: entry.mine + entry.agents }) : t('OverviewView.allDone')}</span>
           <RowHostMark />

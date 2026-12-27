@@ -3885,6 +3885,8 @@ export interface MessageValues {
   "ChatMentionMenu.noMatches": NoValues
   "ChatMentionMenu.project": NoValues
   "ChatMentionMenu.navigateReferenceOpenFolderClose": { value1: unknown; value5: unknown; value2: unknown; value3: unknown; value4: unknown }
+  "ConversationReference.linkNotFound": NoValues
+  "ConversationReference.linkNotReached": { hosts: unknown }
   "ConversationReference.unavailable": NoValues
   "ChatMessageList.yourSentMessages": NoValues
   "ChatOptionsBar.defaultEffort": NoValues
@@ -4043,7 +4045,6 @@ export interface MessageValues {
   "ChatRequestCards.denyWithAReason": NoValues
   "ChatRequestCards.denyAndTellAgentWhyOptional": NoValues
   "ChatRequestCards.noRuleCanBeSavedForThisRequest": NoValues
-  "ChatRequestCards.noRuleCanBeSavedOnlyMode": NoValues
   "ChatRequestCards.memberModeFollowsCaller": { mode: unknown }
   "ChatRequestCards.memberModePicked": { mode: unknown }
   "ChatRequestCards.memberModeFromAgent": { mode: unknown }
@@ -4175,6 +4176,7 @@ export interface MessageValues {
   "ConversationActions.pin": NoValues
   "ConversationActions.rename": NoValues
   "ConversationActions.copyConversationId": NoValues
+  "ConversationActions.copyConversationLink": NoValues
   "ConversationActions.newWithSameConfiguration": NoValues
   "ConversationActions.handOff": NoValues
   "ConversationActions.summarizeToSkill": NoValues
@@ -8668,85 +8670,123 @@ export interface MessageValues {
   "Letters.author": NoValues
   "Letters.countedHere": NoValues
   "Letters.putAway": NoValues
-  "AcpAgents.title": NoValues
-  "AcpAgents.add": NoValues
-  "AcpAgents.hint": NoValues
-  "AcpAgents.listFailed": NoValues
-  "AcpAgents.retry": NoValues
-  "AcpAgents.messageOnlyPill": NoValues
-  "AcpAgents.commandMissing": { place: string; host: unknown }
-  "AcpAgents.ready": NoValues
-  "AcpAgents.editNamed": { name: unknown }
-  "AcpAgents.removeNamed": { name: unknown }
-  "AcpAgents.removeTitle": { name: unknown }
-  "AcpAgents.removeWarning": NoValues
-  "AcpAgents.back": NoValues
-  "AcpAgents.addTitle": NoValues
-  "AcpAgents.formHint": { place: string; host: unknown }
-  "AcpAgents.name": NoValues
-  "AcpAgents.icon": NoValues
-  "AcpAgents.chooseIcon": NoValues
-  "AcpAgents.replaceIcon": NoValues
-  "AcpAgents.removeIcon": NoValues
-  "AcpAgents.iconHint": NoValues
-  "AcpAgents.iconType": NoValues
-  "AcpAgents.iconSize": NoValues
-  "AcpAgents.iconUnreadable": NoValues
-  "AcpAgents.launch": NoValues
-  "AcpAgents.command": NoValues
-  "AcpAgents.commandHint": NoValues
-  "AcpAgents.commandRelative": NoValues
-  "AcpAgents.commandLine": NoValues
-  "AcpAgents.args": NoValues
-  "AcpAgents.arg": { index: unknown }
-  "AcpAgents.addArg": NoValues
-  "AcpAgents.moveArgUp": { index: unknown }
-  "AcpAgents.moveArgDown": { index: unknown }
-  "AcpAgents.removeArg": { index: unknown }
-  "AcpAgents.argsHint": NoValues
-  "AcpAgents.env": NoValues
-  "AcpAgents.addEnv": NoValues
-  "AcpAgents.envName": NoValues
-  "AcpAgents.envValue": NoValues
-  "AcpAgents.envValueOf": { name: unknown }
-  "AcpAgents.envStored": NoValues
-  "AcpAgents.clearEnv": NoValues
-  "AcpAgents.removeEnv": NoValues
-  "AcpAgents.removeEnvNamed": { name: unknown }
-  "AcpAgents.envBadName": NoValues
-  "AcpAgents.envDuplicate": NoValues
-  "AcpAgents.envHint": { place: string; host: unknown }
-  "AcpAgents.messageOnly": NoValues
-  "AcpAgents.messageOnlyHint": NoValues
-  "AcpAgents.testing": NoValues
-  "AcpAgents.testRunning": NoValues
-  "AcpAgents.testOk": NoValues
-  "AcpAgents.testOkNamed": { name: unknown }
-  "AcpAgents.testCanResume": NoValues
-  "AcpAgents.testCannotResume": NoValues
-  "AcpAgents.testImages": NoValues
-  "AcpAgents.testNoImages": NoValues
-  "AcpAgents.testNotFound": { command: unknown }
-  "AcpAgents.testExited": { code: unknown }
-  "AcpAgents.testKilled": NoValues
-  "AcpAgents.testTimeout": NoValues
-  "AcpAgents.testNotAcp": NoValues
-  "AcpAgents.testFailed": NoValues
-  "AcpAgents.testDetail": NoValues
-  "AcpAgents.refusedUnknown": NoValues
-  "AcpAgents.refusedRemoved": NoValues
-  "AcpAgents.refusedCommandMissing": NoValues
-  "AcpAgents.refusedEnvMissing": NoValues
-  "AcpAgents.refusedEnvDuplicate": NoValues
-  "AcpAgents.refusedUnreadable": NoValues
-  "AcpAgents.refusedUnavailable": NoValues
-  "AcpAgents.refusedHere": NoValues
-  "AcpAgents.refusedClient": NoValues
-  "AcpAgents.handoffMessageOnly": NoValues
-  "AcpAgents.refusedWordsUnsure": NoValues
-  "AcpAgents.removedNotice": { name: unknown }
-  "AcpAgents.removedPlaceholder": NoValues
-  "AcpAgents.filesRefused": { name: unknown }
-  "AcpAgents.modelless": NoValues
-  "AcpAgents.missingTag": NoValues
+  "Letters.yearEnds": { year: unknown }
+  "Letters.yearOver": { year: unknown }
+  "Letters.yearThanks": NoValues
+  "Letters.yearRest": NoValues
+  "Letters.yearNew": NoValues
+  "Letters.yearReview": { year: unknown }
+  "AnnualReview.turns": NoValues
+  "AnnualReview.heading": { year: unknown }
+  "AnnualReview.footer": { year: unknown }
+  "AnnualReview.covers": { from: unknown; to: unknown }
+  "AnnualReview.mine": NoValues
+  "AnnualReview.active": NoValues
+  "AnnualReview.sessions": NoValues
+  "AnnualReview.cellIsDay": NoValues
+  "AnnualReview.streakTitle": { days: number; day: unknown }
+  "AnnualReview.streakUntil": { day: unknown }
+  "AnnualReview.activeTitle": { days: number }
+  "AnnualReview.busiest": NoValues
+  "AnnualReview.thatDay": NoValues
+  "AnnualReview.weekend": NoValues
+  "AnnualReview.modelsTitle": { count: number; model: unknown }
+  "AnnualReview.oneModelTitle": { model: unknown }
+  "AnnualReview.modelsNote": NoValues
+  "AnnualReview.agentsTitle": { share: unknown; agent: unknown }
+  "AnnualReview.projectsTitle": { count: number }
+  "AnnualReview.antumiTitle": NoValues
+  "AnnualReview.antumiSince": { day: unknown; share: unknown }
+  "AnnualReview.antumiShare": { share: unknown }
+  "AnnualReview.worked": NoValues
+  "AnnualReview.hours": { count: number }
+  "AnnualReview.tasksDone": NoValues
+  "AnnualReview.delegations": NoValues
+  "AnnualReview.teamRuns": NoValues
+  "AnnualReview.wordsTitle": NoValues
+  "AnnualReview.kindsTitle": NoValues
+  "AnnualReview.myTitle": NoValues
+  "AnnualReview.busiestMonth": NoValues
+  "AnnualReview.cacheRead": NoValues
+  "AnnualReview.cards": NoValues
+  "AnnualReview.storyTab": NoValues
+  "AnnualReview.countWords": NoValues
+  "AnnualReview.countWordsHint": NoValues
+  "AnnualReview.readingWords": NoValues
+  "AnnualReview.fewWords": NoValues
+  "AnnualReview.hideWords": NoValues
+  "AnnualReview.privacy": NoValues
+  "AnnualReview.loading": NoValues
+  "AnnualReview.failed": NoValues
+  "AnnualReview.nothing": NoValues
+  "AnnualReview.card.days": NoValues
+  "AnnualReview.card.agents": NoValues
+  "AnnualReview.card.words": NoValues
+  "AnnualReview.card.title": NoValues
+  "AnnualReview.title.nonstop": NoValues
+  "AnnualReview.title.conductor": NoValues
+  "AnnualReview.title.polyglot": NoValues
+  "AnnualReview.title.weekender": NoValues
+  "AnnualReview.title.explorer": NoValues
+  "AnnualReview.title.loyal": NoValues
+  "AnnualReview.title.sprinter": NoValues
+  "AnnualReview.title.steady": NoValues
+  "AnnualReview.title.newcomer": NoValues
+  "AnnualReview.reason.nonstop": NoValues
+  "AnnualReview.reason.conductor": NoValues
+  "AnnualReview.reason.polyglot": NoValues
+  "AnnualReview.reason.weekender": NoValues
+  "AnnualReview.reason.explorer": NoValues
+  "AnnualReview.reason.loyal": NoValues
+  "AnnualReview.reason.sprinter": NoValues
+  "AnnualReview.reason.steady": NoValues
+  "AnnualReview.reason.newcomer": NoValues
+  "AnnualReview.work.fix": NoValues
+  "AnnualReview.work.build": NoValues
+  "AnnualReview.work.refactor": NoValues
+  "AnnualReview.work.test": NoValues
+  "AnnualReview.work.review": NoValues
+  "AnnualReview.work.design": NoValues
+  "AnnualReview.work.write": NoValues
+  "AnnualReview.work.ship": NoValues
+  "AnnualReview.work.ask": NoValues
+  "AnnualReview.story.opening": { days: number; tokens: unknown }
+  "AnnualReview.story.novel": { times: unknown }
+  "AnnualReview.story.startTitle": { day: unknown }
+  "AnnualReview.story.start": { agent: unknown; tokens: unknown }
+  "AnnualReview.story.times": { times: unknown }
+  "AnnualReview.story.grown": { day: unknown; tokens: unknown }
+  "AnnualReview.story.hoursTitle": { time: unknown }
+  "AnnualReview.story.hours": { days: number; active: number }
+  "AnnualReview.story.nightsTitle": { count: number }
+  "AnnualReview.story.nights": { day: unknown; time: unknown }
+  "AnnualReview.story.modelsTitle": { first: unknown; last: unknown }
+  "AnnualReview.story.models": { count: number }
+  "AnnualReview.story.busiestTitle": { weekday: unknown; day: unknown }
+  "AnnualReview.story.busiest": { sessions: number; projects: number }
+  "AnnualReview.story.busiestOne": { sessions: number }
+  "AnnualReview.story.busiestHour": { tokens: unknown; time: unknown }
+  "AnnualReview.story.streakTitle": { days: number }
+  "AnnualReview.story.streak": { from: unknown; to: unknown }
+  "AnnualReview.story.rest": { from: unknown; days: number }
+  "AnnualReview.story.workedDays": { days: number }
+  "AnnualReview.story.workedHours": { hours: number }
+  "AnnualReview.story.workedSince": { day: unknown; hours: unknown }
+  "AnnualReview.story.worked": { hours: unknown }
+  "AnnualReview.story.saidTitle": NoValues
+  "AnnualReview.story.said": { count: number }
+  "AnnualReview.story.endingOver": NoValues
+  "AnnualReview.story.ending": { year: unknown }
+  "AnnualReview.scene.opening": NoValues
+  "AnnualReview.scene.start": NoValues
+  "AnnualReview.scene.hours": NoValues
+  "AnnualReview.scene.nights": NoValues
+  "AnnualReview.scene.models": NoValues
+  "AnnualReview.scene.busiest": NoValues
+  "AnnualReview.scene.streak": NoValues
+  "AnnualReview.scene.worked": NoValues
+  "AnnualReview.scene.said": NoValues
+  "AnnualReview.scene.ending": NoValues
+  "AnnualReview.story.hoursMost": { time: unknown }
+  "AnnualReview.story.workedNote": NoValues
 }

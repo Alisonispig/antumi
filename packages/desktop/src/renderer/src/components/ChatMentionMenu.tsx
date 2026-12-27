@@ -1,4 +1,3 @@
-import { conversationAgentLabel } from '../acp-agents'
 import { SquadMark } from './TeamBadge'
 import type { HostKey } from '../../../shared/backend-location'
 import { useHostKey } from '../host-scope'
@@ -300,7 +299,7 @@ export function useChatMentionMenu({ value, setText, setValue, roots, cwd, agent
     const conversationRows = references ? matchConversations(Object.values(conversations), query, conversationId).map((entry): MentionEntry => ({
       key: `conversation:${entry.id}`, group: 'conversations', target: { kind: 'conversation', id: entry.id, title: entry.title },
       name: entry.title || entry.id.slice(0, 8),
-      detail: [conversationAgentLabel(entry), ...entry.projectPaths.map((path) => projectName(host, path)), entry.archivedAt != null ? t('ConversationList.archived') : '', entry.id.slice(0, 8)].filter(Boolean).join(' · '),
+      detail: [agentLabel(entry.agent), ...entry.projectPaths.map((path) => projectName(host, path)), entry.archivedAt != null ? t('ConversationList.archived') : '', entry.id.slice(0, 8)].filter(Boolean).join(' · '),
       opens: null, icon: <ChatIcon />
     })) : []
     const squadRows = teamsSupported ? teams.filter((entry) => entry.squad.name.toLocaleLowerCase().includes(query.toLocaleLowerCase())).map((entry): MentionEntry => ({

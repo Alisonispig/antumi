@@ -2,11 +2,10 @@ import { useState } from 'react'
 import { ActivityIndicator, Alert, Pressable, StyleSheet, TextInput, View } from 'react-native'
 import { ArrowUp } from 'lucide-react-native'
 import type { Conversation } from '@antumi/protocol'
-import { AgentPicker, StartOptionsGroup, choiceName, modelText, useReadyAgents, useStartOptions } from '../components/pickers'
+import { AgentPicker, StartOptionsGroup, modelText, useReadyAgents, useStartOptions } from '../components/pickers'
 import { QuotaWarning, useNow } from '../components/quota'
 import { Muted, Screen, confirmTap } from '../components/ui'
-import { choiceKey, type AgentChoice } from '../acp-agents'
-import { locale, t } from '../i18n'
+import { t } from '../i18n'
 import { agentName } from '../labels'
 import { pop } from '../navigation'
 import { startUsage } from '../account-choice'
@@ -21,18 +20,12 @@ export function handOffable(conversation: Conversation): boolean {
     && !conversation.squadRunId && !conversation.parentConversationId && !conversation.archivedAt
 }
 
-// One that receives only what the user writes cannot be handed what was said.
-const takesNoHandoff = (choice: AgentChoice) => choice.instance?.messageOnly === true
-
 // The chat goes on with another agent, in the same folders, handed what was said and the note.
 export function HandoffScreen({ id }: { id: string }) {
   const theme = useTheme()
   const conversation = useSession((s) => s.conversations[id])
-  const instances = useSession((s) => s.acpAgents)
-  const { choices, choice, agent, instance, pick, agentsFailed, retryAgents } = useReadyAgents({
-    ...(conversation ? { exclude: choiceKey(conversation.agent, conversation.acpAgent?.id) } : {}), blocked: takesNoHandoff
-  })
-  const options = useStartOptions(agent, { instance, modelProvider: conversation?.modelProvider, mode: conversation?.chatOptions?.permissionMode })
+  const { agents, agent, setAgent, agentsFailed, retryAgents } = useReadyAgents(conversation?.agent)
+  const options = useStartOptions(agent, { modelProvider: conversation?.modelProvider, mode: conversation?.chatOptions?.permissionMode })
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   const usage = useSession((s) => s.usage)
@@ -49,18 +42,16 @@ export function HandoffScreen({ id }: { id: string }) {
     if (!agent || !options) return
     confirmTap()
     setBusy(true)
-    const done = await handOff(id, { agent, ...(instance ? { acpAgent: instance.id } : {}), note: note.trim(), stopRunning, permissionMode: options.mode, ...options.picked })
+    const done = await handOff(id, { agent, note: note.trim(), stopRunning, permissionMode: options.mode, ...options.picked })
     setBusy(false)
     if (done) pop()
   }
-  const from = agentName(conversation.agent, conversation.acpAgent, instances)
-  const refusing = choices?.filter(takesNoHandoff).map(choiceName) ?? []
   const submit = () => {
-    if (!ready || !choice) return
+    if (!ready || !agent) return
     // A turn under way, or work left in the background, ends with the agent doing it.
     const running = conversation.sessionId !== null && conversation.chat?.turn !== 'idle'
     if (!running) return void go(false)
-    Alert.alert(t('handoff'), t('stopAndHandOffConfirm', { from, to: choiceName(choice) }), [
+    Alert.alert(t('handoff'), t('stopAndHandOffConfirm', { from: agentName(conversation.agent), to: agentName(agent) }), [
       { text: t('back'), style: 'cancel' },
       { text: t('stopAndHandOff'), style: 'destructive', onPress: () => void go(true) }
     ])
@@ -88,9 +79,8 @@ export function HandoffScreen({ id }: { id: string }) {
           </Pressable>
         </View>
       </View>
-      <Muted>{t('handoffHint', { agent: from })}</Muted>
-      <AgentPicker title={t('handOffTo')} choices={choices} selected={choice?.key ?? null} onPick={pick} failed={agentsFailed} onRetry={retryAgents} empty={t('noOtherAgents')} blocked={takesNoHandoff} />
-      {refusing.length > 0 ? <Muted>{t('acpNoHandoff', { names: refusing.join(locale === 'zh' ? '、' : ', ') })}</Muted> : null}
+      <Muted>{t('handoffHint', { agent: agentName(conversation.agent) })}</Muted>
+      <AgentPicker title={t('handOffTo')} agents={agents} agent={agent} onPick={setAgent} failed={agentsFailed} onRetry={retryAgents} empty={t('noOtherAgents')} />
       {exhausted ? <QuotaWarning text={exhausted} /> : null}
       {agent && options ? <StartOptionsGroup agent={agent} options={options} /> : null}
     </Screen>

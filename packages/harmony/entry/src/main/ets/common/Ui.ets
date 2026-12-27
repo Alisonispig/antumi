@@ -24,7 +24,7 @@ export class TypeSize {
 // Simple Icons 16.39.0's, as the desktop's (the drawing is CC0; the logo is ByteDance's trademark);
 // omp's is assets/icon.svg in can1357/oh-my-pi, in one colour, as the desktop's; Hermes Agent's is
 // the desktop's monogram. WorkBuddy's is its own logo (assets.workbuddy.cn), in its own colours, as the desktop's.
-const MARKED: string[] = ['claude', 'codex', 'cursor', 'opencode', 'pi', 'dsh', 'antigravity', 'zcode', 'kimi', 'gemini', 'codebuddy', 'codearts', 'trae', 'omp', 'hermes', 'workbuddy', 'mcode', 'qoder', 'qodercn', 'kiro', 'acp'];
+const MARKED: string[] = ['claude', 'codex', 'cursor', 'opencode', 'pi', 'dsh', 'antigravity', 'zcode', 'kimi', 'gemini', 'codebuddy', 'codearts', 'trae', 'omp', 'hermes', 'workbuddy', 'mcode', 'qoder', 'qodercn', 'kiro'];
 // Marks drawn in their own colours rather than the text's.
 const CLAUDE_ORANGE = '#D97757';
 const COLOURED: string[] = ['dsh', 'antigravity', 'gemini', 'codebuddy', 'codearts', 'workbuddy'];
@@ -49,7 +49,6 @@ export function agentMark(agent: string): Resource {
   if (agent === 'qoder') return $r('app.media.agent_qoder');
   if (agent === 'qodercn') return $r('app.media.agent_qodercn');
   if (agent === 'kiro') return $r('app.media.agent_kiro');
-  if (agent === 'acp') return $r('app.media.agent_acp');
   return $r('app.media.agent_codearts');
 }
 
@@ -69,49 +68,6 @@ export function markTint(agent: string, text: ResourceColor): ResourceColor | un
   return agent === 'claude' ? CLAUDE_ORANGE : text;
 }
 
-// An agent's mark: the icon of one the user added, where it has one that draws, else its kind's
-// mark, else its first letter. icon: a PNG data URL the rules let through (model/acp-agents.ts).
-@Component
-export struct AgentMark {
-  @Prop agent: string = '';
-  @Prop @Watch('retry') icon: string = '';
-  @Prop side: number = 14;
-  @Prop letterSize: number = 8;
-  // The colour of the text around it, for a one-colour mark, and of the letter.
-  @Prop ink: string = '';
-  @Prop letterInk: string = '';
-  @State private failed: boolean = false;
-
-  retry(): void {
-    this.failed = false;
-  }
-
-  build() {
-    if (this.icon.length > 0 && !this.failed) {
-      Image(this.icon)
-        .width(this.side)
-        .height(this.side)
-        .objectFit(ImageFit.Contain)
-        .draggable(false)
-        .onError(() => {
-          this.failed = true;
-        })
-    } else if (hasAgentMark(this.agent)) {
-      Image(agentMark(this.agent))
-        .width(this.side)
-        .height(this.side)
-        .objectFit(ImageFit.Contain)
-        .fillColor(markTint(this.agent, this.ink))
-        .draggable(false)
-    } else {
-      Text(this.agent.slice(0, 1).toUpperCase())
-        .fontSize(this.letterSize)
-        .fontWeight(FontWeight.Medium)
-        .fontColor(this.letterInk.length > 0 ? this.letterInk : this.ink)
-    }
-  }
-}
-
 // An agent's mark on a soft disc, with a corner dot for what it is doing: waiting, running, failed
 // or nothing (''). While it runs, a ring in the running colour breathes around the disc, the one
 // loop DESIGN.md keeps for work in progress; with motion off the ring stays, still.
@@ -120,7 +76,6 @@ export struct AgentAvatar {
   @StorageProp(PALETTE_KEY) colors: PaletteColors = currentColors();
   @StorageProp(MOTION_KEY) @Watch('breathe') motion: boolean = true;
   @Prop agent: string = '';
-  @Prop icon: string = '';
   @Prop side: number = 40;
   @Prop @Watch('breathe') status: string = '';
   @State private breath: number = 0;
@@ -160,8 +115,19 @@ export struct AgentAvatar {
           .onAppear(() => this.breathe())
       }
       Column() {
-        AgentMark({ agent: this.agent, icon: this.icon, side: this.side * 0.5, letterSize: this.side * 0.4, ink: this.colors.text,
-          letterInk: this.colors.textMuted })
+        if (hasAgentMark(this.agent)) {
+          Image(agentMark(this.agent))
+            .width(this.side * 0.5)
+            .height(this.side * 0.5)
+            .objectFit(ImageFit.Contain)
+            .fillColor(markTint(this.agent, this.colors.text))
+            .draggable(false)
+        } else {
+          Text(this.agent.slice(0, 1).toUpperCase())
+            .fontSize(this.side * 0.4)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(this.colors.textMuted)
+        }
       }
       .width(this.side)
       .height(this.side)
@@ -189,11 +155,22 @@ export struct AgentAvatar {
 export struct AgentTile {
   @StorageProp(PALETTE_KEY) colors: PaletteColors = currentColors();
   @Prop agent: string = '';
-  @Prop icon: string = '';
 
   build() {
     Column() {
-      AgentMark({ agent: this.agent, icon: this.icon, side: 9, letterSize: 8, ink: this.colors.textMuted })
+      if (hasAgentMark(this.agent)) {
+        Image(agentMark(this.agent))
+          .width(9)
+          .height(9)
+          .objectFit(ImageFit.Contain)
+          .fillColor(markTint(this.agent, this.colors.textMuted))
+          .draggable(false)
+      } else {
+        Text(this.agent.slice(0, 1).toUpperCase())
+          .fontSize(8)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(this.colors.textMuted)
+      }
     }
     .width(14)
     .height(14)
@@ -413,7 +390,6 @@ export struct Chip {
   icon: Resource | null = null;
   // An agent whose mark leads in place of an icon, '' for none.
   @Prop mark: string = '';
-  @Prop markIcon: string = '';
   // Words after the value that stay when it is cut short, as a 「+2」.
   @Prop trailing: string = '';
   // What a screen reader says in place of the label and value, where those are cut short.
@@ -431,7 +407,12 @@ export struct Chip {
           .fontColor([this.active ? this.colors.primaryText : this.colors.textMuted])
           .flexShrink(0)
       } else if (this.mark.length > 0 && hasAgentMark(this.mark)) {
-        AgentMark({ agent: this.mark, icon: this.markIcon, side: 14, ink: this.active ? this.colors.primaryText : this.colors.textMuted })
+        Image(agentMark(this.mark))
+          .width(14)
+          .height(14)
+          .objectFit(ImageFit.Contain)
+          .fillColor(markTint(this.mark, this.active ? this.colors.primaryText : this.colors.textMuted))
+          .draggable(false)
           .flexShrink(0)
       }
       Text() {

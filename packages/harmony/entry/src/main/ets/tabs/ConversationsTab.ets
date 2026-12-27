@@ -2,7 +2,6 @@ import { common } from '@kit.AbilityKit';
 import { Session } from '../session/session';
 import { Conversation } from '../model/conversation';
 import { commandRoom, filterConversations, waitingContext } from '../model/conversation-rows';
-import { acpIcon, acpStamp } from '../model/acp-agents';
 import { listedConversations } from '../model/listed-conversations';
 import { Discussion, DiscussionMember, canArchiveDiscussion } from '../model/discussion';
 import { ListEntry, ListSections, entryStart, filterDiscussions, inKnownGroup, listEntries, listSections, listedDiscussions, requestsCovered } from '../model/discussion-rows';
@@ -353,8 +352,7 @@ export struct ConversationsTab {
   }
 
   private context(conversation: Conversation): string {
-    return waitingContext(conversation, conversation.parentId !== null ? this.live().conversations.get(conversation.parentId) : undefined,
-      this.live().acpAgents);
+    return waitingContext(conversation, conversation.parentId !== null ? this.live().conversations.get(conversation.parentId) : undefined);
   }
 
   private profile(conversation: Conversation): AgentProfile | null {
@@ -406,8 +404,7 @@ export struct ConversationsTab {
   private rowKey(conversation: Conversation, index: number): string {
     return `${index === 0}:${conversation.id}:${conversation.updatedAt}:${conversation.title}:${conversation.turn}:${conversation.doing ?? ''}:` +
       `${conversation.request !== null ? conversation.request.requestId : ''}:${conversation.lastTurnState ?? ''}:${conversation.lastExitCode ?? ''}:` +
-      `${this.busyFor(conversation)}:${this.shown}:${this.operates()}:${this.room()}:${this.context(conversation)}:${faceIdOf(this.profile(conversation))}:${this.snippet(conversation)}:${this.holdable(conversation)}:` +
-      `${acpStamp(conversation.acpAgent, this.live().acpAgents)}`;
+      `${this.busyFor(conversation)}:${this.shown}:${this.operates()}:${this.room()}:${this.context(conversation)}:${faceIdOf(this.profile(conversation))}:${this.snippet(conversation)}:${this.holdable(conversation)}`;
   }
 
   private entryKey(entry: ListEntry, index: number): string {
@@ -466,7 +463,6 @@ export struct ConversationsTab {
       faceId: faceIdOf(this.profile(conversation)),
       mascot: mascotOf(this.profile(conversation)),
       faceColor: faceColorOf(this.profile(conversation)),
-      agentIcon: acpIcon(conversation.acpAgent, this.live().acpAgents),
       snippet: this.snippet(conversation),
       holdable: this.holdable(conversation),
       onOpen: () => this.open(conversation),

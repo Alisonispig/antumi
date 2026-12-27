@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { AgentKind, agentBypassMode, agentDescriptor } from '@antumi/protocol'
+import { AGENT_KINDS, agentBypassMode, agentDescriptor } from '@antumi/protocol'
 import { adapterOf, checkAdapter } from '.'
 import type { ChatDriver } from '../chat-driver'
 
@@ -20,7 +20,7 @@ function handshake(driver: ChatDriver): unknown[] {
 }
 
 describe('agent registry', () => {
-  it.each(AgentKind.options)('describes %s to clients as its adapter runs it', (kind) => {
+  it.each(AGENT_KINDS)('describes %s to clients as its adapter runs it', (kind) => {
     const adapter = adapterOf(kind)
     const descriptor = agentDescriptor(kind)
     expect(adapter.kind).toBe(kind)
@@ -47,15 +47,14 @@ describe('agent registry', () => {
     if (descriptor.legacyBackend !== undefined) expect(backends).toContain(descriptor.legacyBackend)
     // A client is told whether the agent takes a skills bundle only where it is given one: on its
     // command line, in its environment, or in its driver's handshake.
-    const launch = { providerSessionId: null, resume: false, handoffPath: null, extraProjects: [], skills: { dir: '/antumi/skills/bundles/abc' },
-      ...(descriptor.userDefined ? { acpAgent: { name: 'Mine', command: 'mine', args: [], env: {} } } : {}) }
+    const launch = { providerSessionId: null, resume: false, handoffPath: null, extraProjects: [], skills: { dir: '/antumi/skills/bundles/abc' } }
     const command = adapter.command(launch)
     const given = (value: string) => value.replace(/\\+/g, '/').includes('/antumi/skills/bundles/abc')
     expect([...command.args, ...Object.values(command.env ?? {})].some(given) || given(JSON.stringify(handshake(adapter.createDriver('stage', { cwd: '/tmp', extraDirs: [], resume: null, skills: launch.skills })))))
       .toBe(descriptor.capabilities.skills)
   })
 
-  it.each(AgentKind.options)('gives %s a driver for every turn hook it declares', (kind) => {
+  it.each(AGENT_KINDS)('gives %s a driver for every turn hook it declares', (kind) => {
     const adapter = adapterOf(kind)
     const driver = adapter.createDriver('stage', { cwd: '/tmp', extraDirs: [], resume: null })
     if (adapter.turns?.firstFrameTimeoutMs) expect(driver.turnSignal).toBeTypeOf('function')

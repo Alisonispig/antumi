@@ -1,14 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import type { Conversation, Discussion, ProjectBranches } from '@antumi/protocol'
-import { conversationAgentLabel } from '../acp-agents'
-import { ConversationAgentIcon } from './ConversationAgentIcon'
 import { useHostKey } from '../host-scope'
 import { useCore } from '../core-store'
 import { conversationState, timeAgo } from '../conversation-state'
 import { DISCUSSION_FORMATS } from '../discussion-formats'
 import { discussionProgress, MEMBER_STATUS_LABEL } from '../discussions'
 import { getLanguage, t } from '../i18n'
+import { agentLabel } from '../labels'
 import { conversationActivity } from '../work-activity'
+import { AgentIcon } from './icons'
 import { ProfileAvatar } from './AgentAvatar'
 import { DiscussionMemberMark } from './DiscussionMemberMark'
 import { ContextUsage } from './ContextUsage'
@@ -119,8 +119,8 @@ export function ConversationPeek({ conversation, row }: { conversation: Conversa
       <dl>
         <dt>{t('ConversationPeek.agent')}</dt>
         <dd className="conversation-peek-agent">
-          {conversation.profile ? <ProfileAvatar profile={conversation.profile} /> : <ConversationAgentIcon conversation={conversation} />}
-          <span>{[conversationAgentLabel(conversation), conversation.profile?.name, model].filter(Boolean).join(' · ')}</span>
+          {conversation.profile ? <ProfileAvatar profile={conversation.profile} /> : <AgentIcon agent={conversation.agent} />}
+          <span>{[agentLabel(conversation.agent), conversation.profile?.name, model].filter(Boolean).join(' · ')}</span>
         </dd>
         <dt>{t('ConversationPeek.status')}</dt>
         <dd className="conversation-live" data-state={activity?.state}>{state}</dd>

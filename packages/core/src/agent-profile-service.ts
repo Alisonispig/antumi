@@ -12,7 +12,6 @@ import type { TrustedSetup } from './project-config'
 import { withAsked, type InstructionMemory } from './message-additions'
 import type { PromptAddition } from './plugin-prompt-context'
 import { Rejection } from './rejection'
-import { refuseUserDefined } from './user-defined-agent'
 import { gitTopLevel } from './workspace'
 import type { CallWorktree } from './worktree-service'
 import type { WorktreeSetup } from './worktree-setup'
@@ -113,7 +112,6 @@ export class AgentProfileService {
   // groupId: the group a new profile goes in; an existing one stays in its own. createWithId: an
   // import keeps the id it came with, so references to it in the same file stay whole.
   save(fields: AgentProfileFields, id?: string, groupId?: string | null, options: { createWithId?: boolean; link?: MadeLink } = {}): AgentProfile {
-    refuseUserDefined(fields.agent)
     const existing = id ? this.store.find(id) : null
     const permitted = this.permitted(fields, existing, id)
     // A profile being created files into its group, including one an import names an id for. An
@@ -376,9 +374,14 @@ export class AgentProfileService {
   private canDelegate(parent: Conversation): boolean {
     return this.scopeAllowed(parent) && canDelegate(parent, false, parent.profile ? this.store.find(parent.profile.id) : null)
   }
-  available(id: string): AgentProfile[] {
+  // agent: the one about to take the conversation over, by default the one it has.
+  private caller(id: string, agent?: AgentKind): Conversation {
+    const saved = this.chats.get(id)
+    return agent ? { ...saved, agent } : saved
+  }
+  available(id: string, agent?: AgentKind): AgentProfile[] {
     if (this.closed) return []
-    const parent = this.chats.get(id)
+    const parent = this.caller(id, agent)
     if (!this.canDelegate(parent)) return []
     return this.availableTo(parent.profile)
   }
@@ -402,12 +405,12 @@ export class AgentProfileService {
     return all.length ? `能委派的：${all.join('、')}。` : '这个会话没有能委派的智能体。'
   }
   // A conversation running as a profile calls only the profiles it lists.
-  private agents(id: string): ReadyAgent[] {
+  private agents(id: string, agent?: AgentKind): ReadyAgent[] {
     if (this.closed) return []
-    const parent = this.chats.get(id)
+    const parent = this.caller(id, agent)
     return this.canDelegate(parent) && !parent.profile ? [...this.sources.ready()] : []
   }
-  delegates(id: string): boolean { return this.available(id).length > 0 || this.agents(id).length > 0 }
+  delegates(id: string, agent?: AgentKind): boolean { return this.available(id, agent).length > 0 || this.agents(id, agent).length > 0 }
   // Everyone it can delegate to, profiles first, each with what it has left.
   targets(id: string): DelegationTarget[] {
     return this.describeTargets(this.available(id), this.agents(id), this.closed ? false : callerFenced(this.chats.get(id)))
@@ -457,7 +460,6 @@ export class AgentProfileService {
   // profile asked to read does, and a reading one stays reading however it is asked.
   async dispatch(id: string, target: string | DirectAgentCall, instruction: string, ref?: string, workspace: AgentCallWorkspace = 'shared', scope?: readonly string[], picked?: DelegationMode, asked?: 'readOnly' | 'develop', serviceTier?: string): Promise<AgentCall> {
     return this.serially(async () => {
-      if (typeof target !== 'string') refuseUserDefined(target.agent)
       const parent = this.chats.get(id)
       if (!this.canDelegate(parent)) throw new Rejection('agent-call-unavailable', '当前会话不能委派子任务')
       if (scope && workspace === 'worktree') throw new Rejection('invalid-params', 'worktree 委派在自己的目录里工作，不需要 scope')
@@ -1031,7 +1033,7 @@ export class AgentProfileService {
         const profile = call.profile
         await this.chats.create(profile.agent, current.projectPaths.length ? current.projectPaths : [current.workspacePath], call.permissionMode === agentBypassMode(profile.agent),
           { permissionMode: call.permissionMode, model: profile.model ?? undefined, effort: profile.effort ?? undefined, serviceTier: call.serviceTier,
-            modelProvider: profile.modelProvider ?? undefined, profile, parentId: id, callId: call.id, readOnly: call.readOnly, readOnlyByInstruction: call.readOnlyByInstruction,
+            modelProvider: profile.modelProvider ?? undefined, profile, parentId: id, callId: call.id, work: call.instruction, readOnly: call.readOnly, readOnlyByInstruction: call.readOnlyByInstruction,
             referencePaths: current.referencePaths, deferStart: true }, null, call.conversationId)
         const asked = this.recalled(call)
         await this.chats.continue(call.conversationId)
@@ -1067,7 +1069,7 @@ export class AgentProfileService {
       const profile = call.profile
       await this.chats.create(profile.agent, [layout.dir], call.permissionMode === agentBypassMode(profile.agent),
         { permissionMode: call.permissionMode, model: profile.model ?? undefined, effort: profile.effort ?? undefined, serviceTier: call.serviceTier,
-          modelProvider: profile.modelProvider ?? undefined, profile, parentId: current.id, callId: call.id, readOnly: call.readOnly, readOnlyByInstruction: call.readOnlyByInstruction,
+          modelProvider: profile.modelProvider ?? undefined, profile, parentId: current.id, callId: call.id, work: call.instruction, readOnly: call.readOnly, readOnlyByInstruction: call.readOnlyByInstruction,
           referencePaths: current.referencePaths, deferStart: true, unlisted: true }, null, call.conversationId)
     } catch (error) {
       await this.end(call.id, { state: 'failed', error: failure(error) })
@@ -1126,6 +1128,14 @@ export class AgentProfileService {
   private message(call: AgentCall, parent: Conversation): string {
     const answered = answerToSend(call)
     return answered ? callerAnswerMessage(answered.question) : this.prompt(call, parent)
+  }
+  // What a message this service sent a member asks for, without the instructions around it: what
+  // naming its conversation goes by. Null for what the user wrote there themselves.
+  handedText(conversation: Conversation, eventKey: string): string | null {
+    const id = conversation.agentCallId
+    if (!id || ![`agent-call:${id}`, `agent-reply:${id}`].some((ref) => eventKey.includes(ref))) return null
+    const call = this.store.call(id)
+    return latestFollowUp(call)?.text ?? call.instruction
   }
   // A member that edits is told what other agents left running in the same directories (a dev
   // server, a watcher): its edits may meet them, and they are not its to stop. One in a worktree

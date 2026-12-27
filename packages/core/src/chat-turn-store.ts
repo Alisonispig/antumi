@@ -1,6 +1,6 @@
 import { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
-import { agentOrder, AgentKind, type ChatItem, type ConversationStats } from '@antumi/protocol'
+import { AGENT_KINDS, AgentKind, type ChatItem, type ConversationStats } from '@antumi/protocol'
 import type { ChatStageRef } from './conversation-service'
 import { median } from './median'
 
@@ -143,7 +143,7 @@ export function summarizeTurns(rows: readonly Row[]): ConversationStats[] {
   }))
   return stats.sort(
     (a, b) =>
-      agentOrder(a.agent) - agentOrder(b.agent) ||
+      AGENT_KINDS.indexOf(a.agent) - AGENT_KINDS.indexOf(b.agent) ||
       Number(a.model === null) - Number(b.model === null) ||
       b.turns - a.turns
   )

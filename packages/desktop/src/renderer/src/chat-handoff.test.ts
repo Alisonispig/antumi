@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { agentChoiceValue, agentOfChoice, cancelHandoff, chooseHandoffMode, chooseHandoffModel, proposeHandoff, useHandoffs } from './chat-handoff'
+import { cancelHandoff, chooseHandoffMode, chooseHandoffModel, proposeHandoff, useHandoffs } from './chat-handoff'
 
 describe('pending handoffs', () => {
   beforeEach(() => useHandoffs.setState({}, true))
@@ -32,15 +32,4 @@ describe('pending handoffs', () => {
     cancelHandoff('a')
     expect(useHandoffs.getState()).toEqual({})
   })
-})
-
-it('keeps which of the user’s own agents was picked through a change of model or mode', () => {
-  const own = '00000001-0000-4000-8000-000000000000'
-  const { agent, acpAgentId } = agentOfChoice(own)
-  proposeHandoff('a', agent, acpAgentId)
-  chooseHandoffModel('a', { model: 'm' })
-  chooseHandoffMode('a', 'ask')
-  expect(useHandoffs.getState().a).toMatchObject({ agent: 'acp', acpAgentId: own })
-  expect(agentChoiceValue({ agent, acpAgentId })).toBe(own)
-  expect(agentOfChoice('codex')).toEqual({ agent: 'codex' })
 })

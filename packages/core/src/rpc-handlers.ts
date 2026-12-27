@@ -87,7 +87,6 @@ import { cleanCommitMessage, commitContext, commitMessagePrompt } from './commit
 import { accountQuickDeps, QuickRequests } from './quick-request'
 import { chatItemsFor } from './plugin-chat-cards'
 import { MessageAdditions, withAsked } from './message-additions'
-import { refuseUserDefined } from './user-defined-agent'
 import { withPromptAddition, type PromptAddition } from './plugin-prompt-context'
 import { pluginFeatureReady, pluginRpcHandlers, type PluginRpcParts } from './plugin-rpc-handlers'
 import { TranslationService } from './translation-service'
@@ -104,7 +103,6 @@ import type { SkillsLibrary } from './skills-library'
 import { searchSkills } from './skills-search'
 import { learnedSkillPrompt } from './learned-skill'
 import type { McpServerStore } from './mcp-servers'
-import type { AcpAgentStore } from './acp-agents'
 import { modelProvidersFor, type ModelProviderStore } from './model-providers'
 import type { AgentAccountStore } from './agent-accounts'
 import type { SessionImports } from './session-imports'
@@ -200,8 +198,7 @@ export function createRpcHandlers(
   autostart = new BackendAutostartService(),
   hostId?: string,
   devices?: DeviceService,
-  milestones?: MilestoneStore,
-  acpAgents?: AcpAgentStore
+  milestones?: MilestoneStore
 ): RpcHandlers {
   const savingChannels = new Set<ChannelInput>()
   const pluginOrigins = pluginParts?.origins
@@ -278,7 +275,7 @@ export function createRpcHandlers(
     if (!wechat) throw new Rejection('wechat-unavailable')
     return wechat
   }
-  const hello = () => ({ protocolVersion: PROTOCOL_VERSION, serverVersion: packageJson.version, home: { path: homedir(), windows: process.platform === 'win32' }, worktreesDefault: worktrees.defaultRoot(), maxFrameBytes: RPC_MAX_FRAME_BYTES, hostId, hostName: hostName(), features: CORE_FEATURES.filter((feature) => (feature !== 'agent-proxy' || Boolean(agentProxy)) && (!['web-access', 'web-scan-sign-in'].includes(feature) || Boolean(web)) && (feature !== 'devices' || Boolean(devices)) && (feature !== 'milestones' || Boolean(milestones)) && (feature !== 'acp-agents' || Boolean(acpAgents)) && (!['agent-profiles', 'agent-delegation-fast', 'mobile-agent-calls', 'agent-groups', 'agent-profile-deletion', 'agent-profile-active-deletion', 'agent-permissions', 'routine-profiles', 'agent-home', 'task-profiles', 'agent-work', 'source-profiles', 'agent-call-questions', 'agent-work-tools', 'agent-coordinator', 'agent-mobile', 'caller-permission-mode', 'read-only-by-instruction', 'agent-avatar', 'agent-profile-draft', 'agent-profile-markdown-url', 'agent-profile-markdown-folder'].includes(feature) || Boolean(profiles)) && (!['agent-memory', 'agent-memory-review', 'agent-memory-history', 'agent-memory-pending'].includes(feature) || Boolean(memories)) && (feature !== 'project-star' || Boolean(projectStar)) && (feature !== 'bookmarks' || Boolean(bookmarks)) && (feature !== 'browser-history' || Boolean(browserHistory)) && (feature !== 'browser-sites' || Boolean(browserSites)) && (!['pets', 'pets-ecosystem', 'pets-community-thumbnails'].includes(feature) || Boolean(pets)) && (!['squads', 'source-squads', 'squad-permission-mode', 'squad-crests', 'squad-member-modes', 'squad-member-mode-switch', 'squad-member-model-switch'].includes(feature) || Boolean(squads)) && (!['squad-calls', 'squad-call-projects'].includes(feature) || Boolean(squadCalls)) && (feature !== 'task-calls' || Boolean(taskCalls && profiles)) && pluginFeatureReady(feature, plugins, pluginParts) && (!['skills-library', 'skills-search', 'skills-activation', 'skills-import-folder', 'skills-learned'].includes(feature) || Boolean(skills)) && (feature !== 'mcp-servers' || Boolean(mcpServers)) && (feature !== 'small-model-stats' || Boolean(smallModels)) && (!['model-providers', 'model-provider-models', 'model-provider-gemini', 'new-api-quota-refresh', 'cc-switch-import'].includes(feature) || Boolean(modelProviders)) && (feature !== 'agent-accounts' || Boolean(accounts)) && (!['pull-requests', 'pull-requests-gitlab', 'pull-requests-cnb', 'pull-request-conversations', 'pull-request-watch'].includes(feature) || Boolean(pullRequests)) && (!['mobile', 'mobile-project-folders', 'mobile-draft-completions'].includes(feature) || Boolean(mobile)) && (feature !== 'mobile-push-harmony' || Boolean(mobile?.pushesToHarmony())) && (feature !== 'webhook-notices' || Boolean(webhooks)) && (feature !== 'wechat-remote' || Boolean(wechat)) && (feature !== 'wechat-agents' || Boolean(wechat && profiles)) && (!['channels', 'channel-readiness', 'channel-tasks', 'channel-task-reports', 'channel-task-cards', 'channel-platform-tools'].includes(feature) || Boolean(channels)) && (feature !== 'channel-task-profile' || Boolean(channels && profiles)) && (feature !== 'attachment-sweep' || Boolean(attachments.sweeper)) && (feature !== 'discussion-presets' || Boolean(discussionPresets)) && (feature !== 'coding-rules' || Boolean(codingRules)) && (feature !== 'config-transfer' || Boolean(configTransfer)) && (!['source-writeback', 'source-writeback-lanes', 'source-writeback-per-type'].includes(feature) || Boolean(writeback))) })
+  const hello = () => ({ protocolVersion: PROTOCOL_VERSION, serverVersion: packageJson.version, home: { path: homedir(), windows: process.platform === 'win32' }, worktreesDefault: worktrees.defaultRoot(), maxFrameBytes: RPC_MAX_FRAME_BYTES, hostId, hostName: hostName(), features: CORE_FEATURES.filter((feature) => (feature !== 'agent-proxy' || Boolean(agentProxy)) && (!['web-access', 'web-scan-sign-in'].includes(feature) || Boolean(web)) && (feature !== 'devices' || Boolean(devices)) && (feature !== 'milestones' || Boolean(milestones)) && (feature !== 'annual-review' || Boolean(analytics)) && (!['agent-profiles', 'agent-delegation-fast', 'mobile-agent-calls', 'agent-groups', 'agent-profile-deletion', 'agent-profile-active-deletion', 'agent-permissions', 'routine-profiles', 'agent-home', 'task-profiles', 'agent-work', 'source-profiles', 'agent-call-questions', 'agent-work-tools', 'agent-coordinator', 'agent-mobile', 'caller-permission-mode', 'read-only-by-instruction', 'agent-avatar', 'agent-profile-draft', 'agent-profile-markdown-url', 'agent-profile-markdown-folder'].includes(feature) || Boolean(profiles)) && (!['agent-memory', 'agent-memory-review', 'agent-memory-history', 'agent-memory-pending'].includes(feature) || Boolean(memories)) && (feature !== 'project-star' || Boolean(projectStar)) && (feature !== 'bookmarks' || Boolean(bookmarks)) && (feature !== 'browser-history' || Boolean(browserHistory)) && (feature !== 'browser-sites' || Boolean(browserSites)) && (!['pets', 'pets-ecosystem', 'pets-community-thumbnails'].includes(feature) || Boolean(pets)) && (!['squads', 'source-squads', 'squad-permission-mode', 'squad-crests', 'squad-member-modes', 'squad-member-mode-switch', 'squad-member-model-switch'].includes(feature) || Boolean(squads)) && (!['squad-calls', 'squad-call-projects'].includes(feature) || Boolean(squadCalls)) && (feature !== 'task-calls' || Boolean(taskCalls && profiles)) && pluginFeatureReady(feature, plugins, pluginParts) && (!['skills-library', 'skills-search', 'skills-activation', 'skills-import-folder', 'skills-learned'].includes(feature) || Boolean(skills)) && (feature !== 'mcp-servers' || Boolean(mcpServers)) && (feature !== 'small-model-stats' || Boolean(smallModels)) && (!['model-providers', 'model-provider-models', 'model-provider-gemini', 'new-api-quota-refresh', 'cc-switch-import'].includes(feature) || Boolean(modelProviders)) && (feature !== 'agent-accounts' || Boolean(accounts)) && (!['pull-requests', 'pull-requests-gitlab', 'pull-requests-cnb', 'pull-request-conversations', 'pull-request-watch'].includes(feature) || Boolean(pullRequests)) && (!['mobile', 'mobile-project-folders', 'mobile-draft-completions'].includes(feature) || Boolean(mobile)) && (feature !== 'mobile-push-harmony' || Boolean(mobile?.pushesToHarmony())) && (feature !== 'webhook-notices' || Boolean(webhooks)) && (feature !== 'wechat-remote' || Boolean(wechat)) && (feature !== 'wechat-agents' || Boolean(wechat && profiles)) && (!['channels', 'channel-readiness', 'channel-tasks', 'channel-task-reports', 'channel-task-cards', 'channel-platform-tools'].includes(feature) || Boolean(channels)) && (feature !== 'channel-task-profile' || Boolean(channels && profiles)) && (feature !== 'attachment-sweep' || Boolean(attachments.sweeper)) && (feature !== 'discussion-presets' || Boolean(discussionPresets)) && (feature !== 'coding-rules' || Boolean(codingRules)) && (feature !== 'config-transfer' || Boolean(configTransfer)) && (!['source-writeback', 'source-writeback-lanes', 'source-writeback-per-type'].includes(feature) || Boolean(writeback))) })
   const presetService = (): DiscussionPresetService => {
     if (!discussionPresets) throw new Rejection('discussion-presets-unavailable')
     return discussionPresets
@@ -520,21 +517,11 @@ export function createRpcHandlers(
       return service.resumeChat(id, allowBypass, true)
     })
   }
-  // A message as it goes: trimmed, but for an agent set to get the user's words as they are.
-  const asSent = (id: string, text: string) => (conversations.sendsPlain(id) ? text : text.trim())
-  // A message of the user's that went, for the memories to keep; what they write to an agent set to
-  // get their words alone goes to nobody else.
-  const keepSaid = (id: string, text: string, ref: string | undefined, references: RpcParsedParams<'conversations.send'>['references'], at: number): void => {
-    if (conversations.sendsPlain(id)) return
-    reviews?.userSaid(id, text)
-    memory?.said(id, text, ref, references, 'own', at)
-  }
   // addition: what plugins added after the user's text, which goes to the agent with it; what reads
   // the user's words (repair replies, memory review) gets theirs alone. at: when the user sent it,
   // before that was asked for.
-  const sendUserMessage = ({ id, text: typed, images, queue, steer, ref, references, deliveryAttempt }: RpcParsedParams<'conversations.send'>, beforeSend?: () => void, addition?: PromptAddition, at = Date.now()) => {
+  const sendUserMessage = ({ id, text, images, queue, steer, ref, references, deliveryAttempt }: RpcParsedParams<'conversations.send'>, beforeSend?: () => void, addition?: PromptAddition, at = Date.now()) => {
     notChannel(id)
-    const text = asSent(id, typed)
     const sent = addition ? withPromptAddition(text, references, addition) : { text, references }
     let repair: ReturnType<NonNullable<typeof sources.automatic>['beforeUserReply']>
     return userSent(id, async () => {
@@ -552,13 +539,14 @@ export function createRpcHandlers(
         const messageRef = ref ?? randomUUID()
         repair = sources.automatic?.beforeUserReply(id, text, messageRef, !queue && !steer)
         try {
-          await conversations.send(id, sent.text, images, queue, steer, messageRef, sent.references, true, beforeSend, deliveryAttempt, { text, references })
+          await conversations.send(id, sent.text, images, queue, steer, messageRef, sent.references, true, beforeSend, deliveryAttempt)
         } catch (error) {
           repair?.(false)
           throw error
         }
       }
-      keepSaid(id, text, ref, references, at)
+      reviews?.userSaid(id, text)
+      memory?.said(id, text, ref, references, 'own', at)
       return OK
     }).then((result) => {
       repair?.(true)
@@ -606,7 +594,7 @@ export function createRpcHandlers(
     send: (id, text, ref, check) => {
       const message = { id, text, ref, queue: false, steer: false }
       const at = Date.now()
-      const adding = conversations.sendsPlain(id) ? null : additions.remembered(id, text, ref)
+      const adding = additions.remembered(id, text, ref)
       return adding ? additions.sending(id, adding, (addition) => sendUserMessage(message, check, addition ?? undefined, at)) : sendUserMessage(message, check)
     },
     interrupt: interruptUserTurn,
@@ -680,10 +668,6 @@ export function createRpcHandlers(
   const modelProviderStore = () => {
     if (!modelProviders) throw new Rejection('model-providers-unavailable')
     return modelProviders
-  }
-  const acpAgentStore = () => {
-    if (!acpAgents) throw new Rejection('acp-agents-unavailable')
-    return acpAgents
   }
   // A conversation's to-dos, once it is known to be one.
   const todosOf = (id: string) => {
@@ -1123,12 +1107,10 @@ export function createRpcHandlers(
       notChannel(id)
       const library = skillsLibrary()
       const conversation = conversations.get(id)
-      // The fixed ask is no word of the user's.
-      refuseUserDefined(conversation.agent)
       if (conversation.helperOf) throw new Rejection('skills-summarize-unavailable', '小助手会话不能总结成技能')
       const prompt = learnedSkillPrompt(library.learnedSkills())
       // Goes on as the user would: an agent's own run is taken over, a stopped conversation starts, and a running
-      // one takes it in the queue. The memories never see this fixed ask.
+      // one takes it in the queue. reviews.userSaid never sees this fixed ask.
       return userSent(id, async () => {
         profiles?.guardUser(id, true)
         squads?.guardUser(id, true)
@@ -1164,11 +1146,6 @@ export function createRpcHandlers(
     'workbenchImports.preview': ({ id }) => workbenchImports().preview(id),
     'workbenchImports.import': ({ id, projects: paths, setups }) => workbenchImports().import(id, paths, setups),
     'sessionImports.import': async ({ sessions }) => ({ conversations: await imports().import(sessions) }),
-    'acpAgents.list': () => acpAgentStore().all(),
-    'acpAgents.config': ({ id }) => acpAgentStore().config(id),
-    'acpAgents.save': (input) => acpAgentStore().save(input),
-    'acpAgents.remove': async ({ id }) => { await acpAgentStore().remove(id); return OK },
-    'acpAgents.test': (input) => acpAgentStore().test(input),
     'modelProviders.previewCcSwitch': ({ directory }) => ccSwitchImporter().preview(directory),
     'modelProviders.importCcSwitch': ({ token, ids }) => ccSwitchImporter().import(token, ids),
     'modelProviders.list': (_, connection) => modelProvidersFor(connection, modelProviderStore().list()),
@@ -1301,7 +1278,7 @@ export function createRpcHandlers(
       return { owns: await conversationOwnsProcess((params) => sessions.request('processUnder', params), id, pid, stageId) }
     },
     'conversations.helper': ({ id }) => conversations.helper(id),
-    'conversations.create': async ({ agent, acpAgent, projectPaths, worktree, branch, allowBypass, permissionMode, model, effort, serviceTier, deferStart, deferWorkspace, helperOf, helperContext, modelProvider, profileId, account, codingRulesDisabled, codingRuleIds }, connection) => {
+    'conversations.create': async ({ agent, projectPaths, worktree, branch, allowBypass, permissionMode, model, effort, serviceTier, deferStart, deferWorkspace, helperOf, helperContext, modelProvider, profileId, account, codingRulesDisabled, codingRuleIds }, connection) => {
       if (connection.mobile && (helperOf || profileId)) throw new Rejection('mobile-project-not-recent', 'pick a recent project')
       if (connection.mobile) {
         const recent = projects.recent()
@@ -1319,9 +1296,9 @@ export function createRpcHandlers(
         model: model ?? profile?.model ?? undefined, effort: effort ?? (model && model !== profile?.model ? undefined : profile?.effort ?? undefined), worktree, branch, deferStart, deferWorkspace, helperOf, helperContext: helperOf ? helperContext : undefined,
         codingRulesDisabled: codingRulesDisabled ? true : undefined,
         codingRuleIds: codingRuleIds ?? undefined,
-        modelProvider: profile?.modelProvider ?? modelProvider, profile, ...(account ? { account } : {}), ...(serviceTier ? { serviceTier } : {}), ...(acpAgent ? { acpAgent } : {}) })
+        modelProvider: profile?.modelProvider ?? modelProvider, profile, ...(account ? { account } : {}), ...(serviceTier ? { serviceTier } : {}) })
     },
-    'conversations.chatCatalog': ({ agent, acpAgent, modelProvider, refresh, account }, connection) => conversations.chatCatalog(agent, modelProvider, !connection.mobile && refresh, account, acpAgent),
+    'conversations.chatCatalog': ({ agent, modelProvider, refresh, account }, connection) => conversations.chatCatalog(agent, modelProvider, !connection.mobile && refresh, account),
     'conversations.chatCatalogProblem': ({ agent }) => conversations.chatCatalogProblem(agent),
     'conversations.chatCommands': (params) => {
       if ('id' in params) {
@@ -1386,26 +1363,26 @@ export function createRpcHandlers(
     'todos.remove': ({ id, groupId, itemId }) => todosOf(id).remove(id, groupId, itemId),
     'conversations.setArchived': ({ id, archived }) => { notChannel(id); return conversations.setArchived(id, archived) },
     'conversations.continue': ({ id, allowBypass, skipProjectSetup }) => continueAsUser(id, allowBypass, skipProjectSetup),
-    'conversations.handoff': async ({ id, agent, acpAgent, note, stopRunning, allowBypass, permissionMode, model, effort, references, images, modelProvider, serviceTier, account }) => {
+    'conversations.handoff': async ({ id, agent, note, stopRunning, allowBypass, permissionMode, model, effort, references, images, modelProvider, serviceTier, account }) => {
       sources.automatic?.takeover(id)
-      const said = await withAsked(conversations.messageOnly(acpAgent) ? null : additions.remembered(id, note, undefined, references), note, references)
-      return conversations.handoff(id, agent, said.text, stopRunning, allowBypass, { written: { text: note, references }, permissionMode, model, effort, references: said.references, images, modelProvider, serviceTier, account, ...(acpAgent ? { acpAgent } : {}) })
+      const said = await withAsked(additions.remembered(id, note, undefined, references), note, references)
+      return conversations.handoff(id, agent, said.text, stopRunning, allowBypass, { permissionMode, model, effort, references: said.references, images, modelProvider, serviceTier, account })
     },
     'conversations.fork': ({ id, stageId, itemId }) => conversations.fork(id, stageId, itemId),
     'conversations.rewindCheck': ({ id, stageId, itemId }) => conversations.rewindCheck(id, stageId, itemId),
-    'conversations.rewind': ({ id, stageId, itemId, text: typed, images, references, restoreFiles }) => {
+    'conversations.rewind': ({ id, stageId, itemId, text, images, references, restoreFiles }) => {
       notChannel(id)
       const at = Date.now()
-      const text = asSent(id, typed)
       return userSent(id, async () => {
         profiles?.guardUser(id, true)
         squads?.guardUser(id, true)
         // Sent again in its place, the edited message gets fresh context as a new one does.
-        const adding = conversations.sendsPlain(id) ? null : additions.prepare(id, text, undefined, references)
+        const adding = additions.prepare(id, text, undefined, references)
         const addition = adding ? await adding : null
         const sent = addition ? withPromptAddition(text, references, addition) : { text, references }
         const result = await conversations.rewind(id, stageId, itemId, sent.text, images, sent.references, restoreFiles)
-        keepSaid(id, text, undefined, references, at)
+        reviews?.userSaid(id, text)
+        memory?.said(id, text, undefined, references, 'own', at)
         return result
       })
     },
@@ -1435,7 +1412,7 @@ export function createRpcHandlers(
       // again): plugins may add context to it here, and the memory store what it remembers, and
       // nowhere a plugin, routine, channel, delegation or queue sends from.
       const at = Date.now()
-      const adding = conversations.sendsPlain(params.id) ? null : additions.prepare(params.id, params.text.trim(), params.ref, params.references)
+      const adding = additions.prepare(params.id, params.text, params.ref, params.references)
       if (!adding) return sendUserMessage(params, check)
       return additions.sending(params.id, adding, (addition) => sendUserMessage(params, check, addition ?? undefined, at))
     },
@@ -1488,8 +1465,7 @@ export function createRpcHandlers(
       return stopped
     },
     'conversations.stopBackground': async ({ id, itemId }) => { notChannel(id); await conversations.stopBackground(id, itemId); return OK },
-    'conversations.respond': ({ id, requestId, message, ...answer }) =>
-      respondAsUser(id, requestId, { ...answer, ...(message?.trim() ? { message: asSent(id, message) } : {}) }),
+    'conversations.respond': ({ id, requestId, ...answer }) => respondAsUser(id, requestId, answer),
     // Read after subscribing, so an item that changes in between reaches the client either way.
     'conversations.watchChat': ({ id, limit, delivery }, connection) => {
       connection.watching.add(id)
@@ -1790,6 +1766,8 @@ export function createRpcHandlers(
     'usage.list': ({ windowKinds }, connection) => readableUsage(connection.usageKinds, windowKinds, usage.list()),
     'usage.refresh': async ({ windowKinds }, connection) => readableUsage(connection.usageKinds, windowKinds, await usage.requestRefresh()),
     'usage.history': (filter) => { if (!analytics) throw new Rejection('usage-unavailable'); return analytics.history(filter) },
+    'usage.annual': (params) => { if (!analytics) throw new Rejection('usage-unavailable'); return analytics.annual(params) },
+    'usage.annualWords': (params) => { if (!analytics) throw new Rejection('usage-unavailable'); return analytics.annualWords(params) },
     'usage.scan': async () => { if (!analytics) throw new Rejection('usage-unavailable'); await analytics.scan(); return analytics.status() },
     'usage.forecasts': () => analytics?.forecasts(usage.list()) ?? [],
     'usage.automation': () => automation?.state() ?? { policies: [], recent: [] },

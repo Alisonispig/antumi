@@ -13,6 +13,13 @@ export function conversationReferenceId(url: string): string | null {
   return id.success ? id.data.toLowerCase() : null
 }
 
+// How a conversation is linked to from other apps, many of which make only https links clickable: a page
+// that hands the reference to the app. The id is in the fragment, which a browser sends to no server;
+// the parameter has Feishu open the page in the system's browser, which can start an app.
+export function conversationLink(id: string): string {
+  return `https://antumi.top/open/?lk_jump_to_browser=true#${id}`
+}
+
 export function conversationReference(id: string, title: string): string {
   const label = (title.replace(/\s+/g, ' ').trim() || id).replace(/[\\[\]<>*_]/g, '\\$&')
   return `[${label}](${conversationReferenceUrl(id)})`

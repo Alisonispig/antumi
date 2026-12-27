@@ -1,11 +1,10 @@
 import { editAgentProfile, openAgentProfile } from './AgentProfiles'
 import { t } from '../i18n'
-import { agentDescriptor, canReuseConversation, ChatPermissionMode, conversationCrashed, holdsPullRequests, isHelper, isLocked, shortTaskId, withoutAddedContext, type AcpAgent, type AgentKind, type ChatReference, type ChatImage, type ChatItem, type Conversation, type RpcConnection, type RpcResult, type Terminal } from '@antumi/protocol'
+import { agentDescriptor, canReuseConversation, ChatPermissionMode, conversationCrashed, conversationLink, holdsPullRequests, isHelper, isLocked, shortTaskId, withoutAddedContext, type AgentKind, type ChatReference, type ChatImage, type ChatItem, type Conversation, type RpcConnection, type RpcResult, type Terminal } from '@antumi/protocol'
 import { loadAgentProfiles, openBeside, openConversationDraft, perform, readsByInstruction, reusableAgentAccount, reusableAgentProfile, selectConversation, selectTask, showView, stopTerminals, useConversationArchiveSupported, useConversationPinSupported, useCore, useHostKey } from '../core-store'
 import { showError, useWindow } from '../window-store'
 import { performStart } from '../start-report'
 import { proposeHandoff } from '../chat-handoff'
-import { conversationAgentLabel, currentAcpAgents, isUserDefined, useConversationAcpAgent, USER_AGENT_KIND } from '../acp-agents'
 import { agentLabel, reasonText } from '../labels'
 import { offerDraft } from '../chat-drafts'
 import { saidText } from '../chat-state'
@@ -31,26 +30,18 @@ import { onHost } from '../host-links'
 import { hostPlace } from '../host-place'
 import type { HostKey } from '../../../shared/backend-location'
 
-// One of the user's own agents that could take the conversation over, where no other is here.
-function otherOwnAgent(conversation: Conversation, agents: readonly AcpAgent[] | null): AcpAgent | undefined {
-  if (conversation.taskId || conversation.squadRunId) return undefined
-  return currentAcpAgents(agents).find((agent) => agent.id !== conversation.acpAgent?.id && !agent.messageOnly && agent.status === 'ready')
-}
-
 // Every way into a handoff ends in the conversation's composer, with the agent picked there (by
 // default the other one here), to be sent from it with whatever the user adds.
 export function beginHandoff(conversation: Conversation, agent?: AgentKind): void {
   const host = hostOf(conversation.id)
   const state = coreOf(host).getState()
   const from = (conversation.taskId ? state.tasks[conversation.taskId]?.agent : null) ?? conversation.agent
-  const other = agent ?? otherInstalledAgent(from, currentInstalledAgents(host))
-  const own = other ? undefined : otherOwnAgent(conversation, state.acpAgents)
-  const target = own ? USER_AGENT_KIND : other
+  const target = agent ?? otherInstalledAgent(from, currentInstalledAgents(host))
   if (!target) {
-    useWindow.setState({ error: t('ConversationActions.onlyWasFoundOnThisComputerInstallAnother', { ...hostPlace(host ?? 'local'), value1: conversation.taskId ? agentLabel(from) : conversationAgentLabel(conversation) }) })
+    useWindow.setState({ error: t('ConversationActions.onlyWasFoundOnThisComputerInstallAnother', { ...hostPlace(host ?? 'local'), value1: agentLabel(from) }) })
     return
   }
-  proposeHandoff(conversation.id, target, own?.id)
+  proposeHandoff(conversation.id, target)
   if (conversation.taskId) {
     selectTask(conversation.taskId)
     showView('chat')
@@ -156,7 +147,6 @@ export async function sendToNewConversation(conversation: Conversation, text: st
     }
     return rpc.call('conversations.create', {
       agent,
-      ...(configuration.acpAgent ? { acpAgent: configuration.acpAgent.id } : {}),
       projectPaths,
       ...(deferred ? { deferStart: true, ...(rpc.features.includes('deferred-workspace') ? { deferWorkspace: true } : {}) } : {}),
       ...startOptions(host),
@@ -204,6 +194,10 @@ export function stopConversation(id: string) {
 
 export function copyConversationId(conversationId: string): void {
   void navigator.clipboard.writeText(conversationId).catch(() => {})
+}
+
+export function copyConversationLink(conversationId: string): void {
+  void navigator.clipboard.writeText(conversationLink(conversationId)).catch(() => {})
 }
 
 export function renameConversation(id: string, title: string) {
@@ -393,11 +387,7 @@ export function ConversationContextMenu({ conversation, at, onClose, onRename, o
     action()
   }
   // Offered only while another agent is installed to take the work.
-  const ownAgents = useCore((state) => state.acpAgents)
-  const other = otherInstalledAgent(conversation.agent, useInstalledAgents()) ?? otherOwnAgent(conversation, ownAgents)
-  // What takes more than a conversation with it is for the agents Antumi knows.
-  const own = isUserDefined(conversation.agent)
-  const { removed } = useConversationAcpAgent(conversation)
+  const other = otherInstalledAgent(conversation.agent, useInstalledAgents())
   // A chat-platform conversation is changed from its agent, and a helper's title is fixed: core refuses both.
   const locked = isLocked(conversation)
   const helper = isHelper(conversation)
@@ -413,27 +403,28 @@ export function ConversationContextMenu({ conversation, at, onClose, onRename, o
   const savedProfile = useCore((state) => conversation.profile && state.agentProfiles[conversation.profile.id] ? conversation.profile.id : null)
   const pinnedAgents = useHostPreferences((state) => state.pinnedAgentIds)
   const profileArchived = useCore((state) => savedProfile ? state.agentProfiles[savedProfile]?.archivedAt !== null : true)
-  const reusable = useReuseConversationSupported() && canReuseConversation(conversation) && !removed
+  const reusable = useReuseConversationSupported() && canReuseConversation(conversation)
   // A saved agent and a helper keep their agent; core refuses to hand them off, so the menu does not offer it.
   const handoff = other && !archived && !member && !conversation.profile && !helper
   // Delegated members and group members are removed with what owns them.
   const deletable = !member && !conversation.squadRunId
   const pullable = useConversationPullRequestsSupported() && !archived && !conversation.taskId && holdsPullRequests(conversation)
-  const restartable = !removed && !archived && !member && !conversation.taskId && !conversation.discussionId && !conversation.squadRunId && !locked && !conversation.starting && !conversation.preparing && conversationCrashed(conversation)
+  const restartable = !archived && !member && !conversation.taskId && !conversation.discussionId && !conversation.squadRunId && !locked && !conversation.starting && !conversation.preparing && conversationCrashed(conversation)
   return (
     <ContextMenu at={at} label={t('ConversationActions.actionsForConversation', { value1: conversation.title })} onClose={onClose}>
       {split && <MenuItem label={split === 'right' ? t('ConversationActions.openInRightSplitPane') : t('ConversationActions.openInOtherPane')} icon={<SplitIcon />} hint={t('ConversationActions.click', { PRIMARY_KEY_LABEL: PRIMARY_KEY_LABEL })} onSelect={pick(() => openBeside(conversation.id))} />}
       {onOpenSource && <MenuItem label={t('ConversationList.openSource')} icon={<ArrowUpIcon />} onSelect={pick(onOpenSource)} />}
       {pinnable && !archived && <MenuItem label={pinned ? t('ConversationActions.unpin') : t('ConversationActions.pin')} icon={<PinIcon />} onSelect={pick(() => void pinConversation(conversation.id, !pinned))} />}
       {!locked && !helper && <MenuItem label={t('ConversationActions.rename')} icon={<PencilIcon />} onSelect={pick(onRename)} />}
+      <MenuItem label={t('ConversationActions.copyConversationLink')} icon={<LinkIcon />} onSelect={pick(() => copyConversationLink(conversation.id))} />
       <MenuItem label={t('ConversationActions.copyConversationId')} icon={<CopyIcon />} hint={`${shortTaskId(conversation.id)}…`} onSelect={pick(() => copyConversationId(conversation.id))} />
       {/* A chat with an agent the user saved leads to that agent; saving it again would only copy it
           without its skills or servers. A direct call's stand-in profile is saved nowhere: it may be. */}
       {profilesSupported && savedProfile && <MenuItem label={t('AgentProfiles.details')} icon={<SquadIcon />} onSelect={pick(() => openAgentProfile(host, savedProfile))} />}
       {profilesSupported && savedProfile && !profileArchived && <MenuItem label={t(pinnedAgents.includes(savedProfile) ? 'AgentProfiles.unpinFromSidebar' : 'AgentProfiles.pinToSidebar')} icon={<PinIcon />} onSelect={pick(() => pinAgent(host, savedProfile, !pinnedAgents.includes(savedProfile)))} />}
-      {profilesSupported && !own && !savedProfile && canReuseConversation(conversation) && <MenuItem label={t('AgentProfiles.saveFromConversation')} icon={<SquadIcon />} onSelect={pick(() => editAgentProfile(host, { name: conversation.title.slice(0, 60), agent: conversation.agent, model: conversation.chatOptions?.model ?? null, effort: conversation.chatOptions?.effort ?? null, modelProvider: conversation.modelProvider ?? null, capability: conversation.workspaceReadOnly || conversation.planOnly ? 'readOnly' : 'develop', instructions: conversation.profile?.instructions ?? '' }))} />}
+      {profilesSupported && !savedProfile && canReuseConversation(conversation) && <MenuItem label={t('AgentProfiles.saveFromConversation')} icon={<SquadIcon />} onSelect={pick(() => editAgentProfile(host, { name: conversation.title.slice(0, 60), agent: conversation.agent, model: conversation.chatOptions?.model ?? null, effort: conversation.chatOptions?.effort ?? null, modelProvider: conversation.modelProvider ?? null, capability: conversation.workspaceReadOnly || conversation.planOnly ? 'readOnly' : 'develop', instructions: conversation.profile?.instructions ?? '' }))} />}
       {pullable && <MenuItem label={t('PullRequest.add')} icon={<LinkIcon />} onSelect={pick(() => openAddPullRequest(conversation.id))} />}
-      {learnedSupported && !own && !locked && !helper && !archived && !member && !conversation.squadRunId && <MenuItem label={t('ConversationActions.summarizeToSkill')} icon={<BoltIcon />} onSelect={pick(() => { selectConversation(conversation.id); void perform(host, (rpc) => rpc.call('skills.summarizeConversation', { id: conversation.id })) })} />}
+      {learnedSupported && !locked && !helper && !archived && !member && !conversation.squadRunId && <MenuItem label={t('ConversationActions.summarizeToSkill')} icon={<BoltIcon />} onSelect={pick(() => { selectConversation(conversation.id); void perform(host, (rpc) => rpc.call('skills.summarizeConversation', { id: conversation.id })) })} />}
       {(reusable || handoff || conversation.sessionId || restartable) && <>
         <div className="menu-separator" role="separator" />
         {reusable && <MenuItem label={t('ConversationActions.newWithSameConfiguration')} icon={<CopyIcon />} onSelect={pick(() => void newConversationFrom(conversation))} />}

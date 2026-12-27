@@ -1,6 +1,5 @@
 import { isPluginHostMethod, pluginAccessScopeText, pluginHostSchemas, type PluginHostErrorCode, type PluginHostMethod, type PluginManifest } from '@antumi/protocol'
 import type { z } from 'zod'
-import { namesUserDefined, userDefinedRefusal } from './user-defined-agent'
 
 // A refusal a handler means the plugin to read, by its code; any other error reads as failed.
 export class PluginHostError extends Error {
@@ -43,7 +42,6 @@ export class PluginHost {
     this.handlers.set(method, async (params, caller) => {
       const parsed = schemas.params.safeParse(params)
       if (!parsed.success) throw new PluginHostError('invalid-params', parsed.error.issues.map((issue) => `${issue.path.join('.') || 'params'}: ${issue.message}`).join('; ').slice(0, 500))
-      if (namesUserDefined(parsed.data)) throw userDefinedRefusal()
       const result = schemas.result.safeParse(await handler(parsed.data, caller))
       if (!result.success) throw new Error(`宿主方法 ${method} 返回了无效的结果`)
       return result.data

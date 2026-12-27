@@ -1,7 +1,7 @@
 import { createElement } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
-import type { AgentAccount, AgentKind, AgentUsage, Environment, EnvironmentCheck, EnvironmentTool } from '@antumi/protocol'
+import type { AgentAccount, AgentKind, AgentUsage, Environment, EnvironmentCheck } from '@antumi/protocol'
 import { useWindow } from '../window-store'
 import { UsageSettings } from './UsageSettings'
 import { accountPickerOptions } from './AccountPicker'
@@ -18,7 +18,7 @@ vi.mock('zustand', async (original) => {
 })
 
 const account = (agent: AgentKind, overrides: Partial<AgentAccount> = {}): AgentAccount => ({ id: 'default', agent, label: null, email: null, plan: null, signedIn: false, createdAt: 0, ...overrides })
-const check = (tool: EnvironmentTool, status: EnvironmentCheck['status']): EnvironmentCheck => ({ tool, status, path: status === 'missing' ? null : `/bin/${tool}`, version: null, signedIn: null })
+const check = (tool: AgentKind, status: EnvironmentCheck['status']): EnvironmentCheck => ({ tool, status, path: status === 'missing' ? null : `/bin/${tool}`, version: null, signedIn: null })
 const environment: Environment = { checks: [check('claude', 'ok'), check('codex', 'ok'), check('codebuddy', 'missing')], searchPath: [], checkedAt: 0 }
 const render = () => renderToStaticMarkup(createElement(AgentAccountSettings))
 

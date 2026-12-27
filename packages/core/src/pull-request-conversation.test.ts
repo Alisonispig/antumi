@@ -243,8 +243,6 @@ describe('the move to conversation pull requests', () => {
       const db = new DatabaseSync(file)
       new TaskStore(file).close()
       db.exec('DROP TABLE first_use; DROP TABLE pull_request_watches; DROP VIEW owned_pull_requests; DROP TABLE conversation_pull_requests')
-      db.exec(`DROP INDEX conversations_acp_agent; DROP INDEX conversation_stages_acp_agent;
-        ALTER TABLE conversations DROP COLUMN acp_agent_id; ALTER TABLE conversation_stages DROP COLUMN acp_agent_id`)
       db.exec(`PRAGMA user_version = ${index}`)
       db.prepare("INSERT INTO tasks (id, title, status, agent, created_at, updated_at) VALUES ('t', 'T', 'review', 'claude', 0, 0)").run()
       const link = { taskId: 't', repoPath: '/a', repo: { host: 'github', owner: 'o', name: 'r' }, number: 3, url: 'https://github.com/o/r/pull/3', headBranch: 'b', base: 'main', status: null, problem: null, fetchedAt: null, refreshing: false }

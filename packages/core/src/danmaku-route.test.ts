@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import type { AgentKind, EnvironmentCheck, EnvironmentTool, ModelProvider } from '@antumi/protocol'
+import type { AgentKind, EnvironmentCheck, ModelProvider } from '@antumi/protocol'
 import { DanmakuRoutes, type DanmakuRouteDeps } from './danmaku-route'
 import type { QuickProvider } from './quick-request'
 import { Rejection } from './rejection'
 
-const signedIn = (tool: EnvironmentTool, yes = true): EnvironmentCheck => ({ tool, status: 'ok', version: '1', path: `/bin/${tool}`, signedIn: yes })
+const signedIn = (tool: AgentKind, yes = true): EnvironmentCheck => ({ tool, status: 'ok', version: '1', path: `/bin/${tool}`, signedIn: yes })
 
 const provider = (id: string, fields: Partial<ModelProvider> = {}): ModelProvider => ({
   id, name: `Provider ${id}`, preset: 'custom', anthropic: { baseUrl: `https://${id}.test`, auth: 'api_key', env: {} }, openai: null,

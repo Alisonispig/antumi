@@ -20,7 +20,6 @@ import {
   DiscussionMemberFields,
   DiscussionPost,
   hasDiscussionAttachments,
-  headline,
   MAX_CHAT_IMAGES,
   PLAN_TOOLS,
   repeatedDiscussionProfile,
@@ -42,6 +41,7 @@ import {
 import type { AttachmentStore } from './attachment-store'
 import { FREED_ATTACHMENT_GRACE_MS, type AttachmentSweeper } from './attachment-sweep'
 import type { ConversationService } from './conversation-service'
+import { openingTitle } from './conversation-titles'
 import { draftPrompt, freeIntro, freePrompt, holdsPosition, openingPrompt, replyPrompt, reportPrompt, researchPrompt, reviewPrompt, reviewVerdict, speakerName, revisePrompt, roundPrompt, skipsTurn, splitPrompt, summaryPrompt, topicPrompt } from './discussion-prompt'
 import { nextResearchStep, researchAssignments, listedResearchers } from './discussion-research'
 import { nextReviewStep, reviewLastRound } from './discussion-review'
@@ -50,7 +50,6 @@ import type { InstructionMemory } from './message-additions'
 import type { PluginMemory } from './plugin-memory'
 import { withPromptAddition, type PromptAddition } from './plugin-prompt-context'
 import { Rejection } from './rejection'
-import { refuseUserDefined } from './user-defined-agent'
 
 const REF_PREFIX = 'discussion:'
 const TURN_PREFIX = `turn:${REF_PREFIX}`
@@ -86,7 +85,7 @@ type Ask = Pick<DiscussionPost, 'stage' | 'version'> & { visible?: (post: Discus
 
 // What a group chat is called until the user names it: its topic's first line.
 function titleOf(topic: string): string {
-  return [...(headline(topic) || '群聊')].slice(0, 40).join('')
+  return openingTitle(topic) || '群聊'
 }
 
 export type DiscussionEvents = {
@@ -162,7 +161,6 @@ export class DiscussionService {
   // A member that is a saved agent, as the agent is now (discussionMemberOf), in the mode the user
   // holds it to where the member picked none; one set up here alone, as it is.
   private async resolveMember(fields: MemberFields): Promise<{ member: MemberFields; profile: AgentProfile | null }> {
-    refuseUserDefined(fields.agent)
     if (!fields.profileId) return { member: fields, profile: null }
     const profile = this.profiles?.saved(fields.profileId) ?? null
     const blocked = checkDiscussionProfile(profile)

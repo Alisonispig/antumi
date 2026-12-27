@@ -194,8 +194,6 @@ export struct FaceTile {
   @Prop @Watch('draw') faceId: string = '';
   @Prop @Watch('draw') mascot: string = '';
   @Prop @Watch('draw') color: string = '';
-  // The icon of an agent the user added, '' otherwise.
-  @Prop icon: string = '';
   @State private uri: string = '';
   @State private failed: boolean = false;
 
@@ -226,7 +224,7 @@ export struct FaceTile {
           this.failed = true;
         })
     } else {
-      AgentTile({ agent: this.agent, icon: this.icon })
+      AgentTile({ agent: this.agent })
     }
   }
 }
