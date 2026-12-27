@@ -329,8 +329,8 @@ describe('reusable agent roles and delegated work', () => {
   })
   it('answers for the agent taking a conversation over, not the one without Antumi\'s tools it still names', () => {
     expect(profiles.delegates(parentId)).toBe(true)
-    expect(profiles.delegates(parentId, 'acp')).toBe(false)
-    conversations.update(parentId, { agent: 'acp' })
+    expect(profiles.delegates(parentId, 'penguin')).toBe(false)
+    conversations.update(parentId, { agent: 'penguin' })
     expect(profiles.delegates(parentId)).toBe(false)
     expect(profiles.delegates(parentId, 'claude')).toBe(true)
   })

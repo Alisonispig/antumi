@@ -2049,6 +2049,29 @@ describe('ConversationService', () => {
     expect(daemon.written(next.sessionId!).filter((frame) => JSON.stringify(frame).includes('"method":"turn/start"'))).toHaveLength(1)
   })
 
+  it('starts afresh once the process that lost its session is gone, not while it is still exiting', async () => {
+    const first = await codexOpens(service.create('codex', []), 'unsaved')
+    await service.stop(first.id)
+    const resuming = `pipe-${daemon.spawns.length + 1}`
+    const { request } = daemon
+    // The daemon acknowledges a kill before the process has exited.
+    vi.spyOn(daemon, 'request').mockImplementation(async (method, params) => {
+      if (method === 'kill' && 'sessionId' in params && params.sessionId === resuming) {
+        setTimeout(() => daemon.exit(resuming, 143), 20)
+        return request('awakeStatus', {})
+      }
+      return request(method, params)
+    })
+    const starting = service.continue(first.id)
+    const asked = (method: string) => daemon.written(resuming).some((frame) => JSON.stringify(frame).includes(`"method":"${method}"`))
+    while (!asked('initialize')) await settle()
+    daemon.emit(resuming, { id: 'antumi-init', result: {} })
+    while (!asked('thread/resume')) await settle()
+    daemon.emit(resuming, { id: 'antumi-thread', error: { code: -32600, message: 'no rollout found for thread id unsaved' } })
+    const next = await codexOpens(starting, 'saved')
+    expect(daemon.written(next.sessionId!).some((frame) => JSON.stringify(frame).includes('"method":"thread/start"'))).toBe(true)
+  })
+
   it('keeps the old queue when a handoff fails before the new stage commits', async () => {
     const first = await service.create('claude', [])
     const request = daemon.request
