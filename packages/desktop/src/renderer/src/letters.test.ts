@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dayOfUse, LetterState, planLetter } from './letters'
+import { dayOfUse, LetterState, letterYear, planLetter, yearLetterDue } from './letters'
 
 const startedAt = new Date(2026, 8, 28, 23, 30).getTime()
 const plan = (today: string, activeDays = 50, read = 0) => planLetter({ startedAt, activeDays }, read, today)
@@ -34,6 +34,19 @@ describe('planLetter', () => {
   })
 
   it('starts over from saved state it cannot read', () => {
-    expect(LetterState.parse({ askOn: 3 })).toEqual({ askOn: '', read: 0 })
+    expect(LetterState.parse({ askOn: 3 })).toEqual({ askOn: '', read: 0, yearRead: 0 })
+  })
+})
+
+describe('the letter at the end of a year', () => {
+  it('is out from the last days of December to two weeks into January', () => {
+    expect(['2026-12-27', '2026-12-28', '2027-01-14', '2027-01-15'].map(letterYear)).toEqual([null, 2026, 2026, null])
+  })
+
+  it('goes to those who used it in that year, and keeps what was read before it was known', () => {
+    expect(yearLetterDue({ startedAt, activeDays: 3 }, 2026)).toBe(true)
+    expect(yearLetterDue({ startedAt, activeDays: 2 }, 2026)).toBe(false)
+    expect(yearLetterDue({ startedAt: new Date(2027, 0, 2).getTime(), activeDays: 9 }, 2026)).toBe(false)
+    expect(LetterState.parse({ askOn: '2027-01-05', read: 30 })).toEqual({ askOn: '2027-01-05', read: 30, yearRead: 0 })
   })
 })

@@ -1,15 +1,18 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import dragonBoat from '../assets/occasions/dragon-boat.svg?raw'
 import envelope from '../assets/occasions/envelope.svg'
 import newYear from '../assets/occasions/new-year.svg?raw'
 import springFestival from '../assets/occasions/spring-festival.svg?raw'
-import { markLetterRead, useDueLetter } from '../due-letter'
+import { letterRead, markLetterRead, useDueLetter } from '../due-letter'
+import { useCore } from '../core-store'
 import type { Festival } from '../festivals'
 import { t } from '../i18n'
 import { usePreferences } from '../preferences'
 import { useRoomAtEnd } from '../room-at-end'
 import { LetterDialog } from './LetterDialog'
 import './occasions.css'
+
+const AnnualReviewDialog = lazy(() => import('./AnnualReviewDialog').then((module) => ({ default: module.AnnualReviewDialog })))
 
 const SCENES: Record<Festival, string> = { newYear, springEve: springFestival, spring: springFestival, dragonBoat }
 // What a picture takes, and an envelope with its words beside it.
@@ -24,14 +27,17 @@ export function OccasionOrnament({ festival }: { festival: Festival | null }) {
   const ref = useRef<HTMLDivElement>(null)
   const room = useRoomAtEnd(ref, WIDTHS)
   const due = useDueLetter()
-  const read = usePreferences((s) => s.letters.read)
+  const letters = usePreferences((s) => s.letters)
   const [open, setOpen] = useState(false)
-  const waiting = due && read < due.letter
+  const [reviewing, setReviewing] = useState<number | null>(null)
+  const reviewable = useCore((state) => state.rpc?.features.includes('annual-review') === true)
+  const waiting = due && !letterRead(due, letters)
   return (
     <div ref={ref} className="occasion-ornament">
       {waiting ? room > 0 && <Envelope words={room > 1} onOpen={() => { setOpen(true); markLetterRead(due.letter) }} />
         : due !== undefined && festival && room > 0 && !open && <Scene drawing={SCENES[festival]} />}
-      {open && due && <LetterDialog due={due} onClose={() => setOpen(false)} />}
+      {open && due && <LetterDialog due={due} onClose={() => setOpen(false)} onReview={reviewable ? (year) => { setOpen(false); setReviewing(year) } : undefined} />}
+      {reviewing !== null && <Suspense fallback={null}><AnnualReviewDialog year={reviewing} onClose={() => setReviewing(null)} /></Suspense>}
     </div>
   )
 }

@@ -8643,6 +8643,12 @@ export interface MessageValues {
   "Letters.author": NoValues
   "Letters.countedHere": NoValues
   "Letters.putAway": NoValues
+  "Letters.yearEnds": { year: unknown }
+  "Letters.yearOver": { year: unknown }
+  "Letters.yearThanks": NoValues
+  "Letters.yearRest": NoValues
+  "Letters.yearNew": NoValues
+  "Letters.yearReview": { year: unknown }
   "AcpAgents.title": NoValues
   "AcpAgents.add": NoValues
   "AcpAgents.hint": NoValues

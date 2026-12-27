@@ -9391,7 +9391,13 @@
     "noReply": "No need to write back. Carry on.",
     "author": "Author of Antumi",
     "countedHere": "Counted on this computer only, never uploaded",
-    "putAway": "Put away"
+    "putAway": "Put away",
+    "yearEnds": "{year} is almost over.",
+    "yearOver": "{year} is behind us.",
+    "yearThanks": "Some of that work must have gone well, and some must have made you want to close the window. The rough parts are mine, and I will keep working on them. Thank you for handing it some of your work this year.",
+    "yearRest": "There are a few days left. Rest while you can.",
+    "yearNew": "May the new year bring you less work and more good news.",
+    "yearReview": "See my {year} in review"
   },
   "AcpAgents": {
     "title": "Custom agents (ACP)",

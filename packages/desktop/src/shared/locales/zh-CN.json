@@ -9391,7 +9391,13 @@
     "noReply": "不用回信，接着忙你的吧。",
     "author": "Antumi 作者",
     "countedHere": "数字只在这台电脑上统计，不会上传",
-    "putAway": "收好"
+    "putAway": "收好",
+    "yearEnds": "{year} 年就要过完了。",
+    "yearOver": "{year} 年过完了。",
+    "yearThanks": "有些活干得漂亮，有些大概让你想直接关窗口。别扭的地方算我的，明年接着改。谢谢你今年把手上的活分了一些给它。",
+    "yearRest": "剩下这几天，能歇就歇会儿。",
+    "yearNew": "新的一年，愿你活少一点，好消息多一点。",
+    "yearReview": "看看我的 {year} 年度回顾"
   },
   "AcpAgents": {
     "title": "自定义智能体（ACP）",

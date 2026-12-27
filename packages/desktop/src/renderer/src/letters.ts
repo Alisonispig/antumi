@@ -14,8 +14,10 @@ export const LetterState = z.object({
   // Core is not asked before this day; empty, it has not been yet.
   askOn: z.string(),
   // The latest letter opened, by its day; 0 for none.
-  read: z.number()
-}).catch({ askOn: '', read: 0 })
+  read: z.number(),
+  // The latest year whose letter at its end was opened; 0 for none.
+  yearRead: z.number().default(0)
+}).catch({ askOn: '', read: 0, yearRead: 0 })
 export type LetterState = z.infer<typeof LetterState>
 
 // The letter whose envelope is out today, if any, and the next day worth asking again.
@@ -29,6 +31,16 @@ export function planLetter(use: Pick<Milestones, 'startedAt' | 'activeDays'>, re
   }
   return { due: null, askOn: NEVER }
 }
+
+// The year whose letter may be out today: from the last days of December to two weeks into January.
+export function letterYear(today: string): number | null {
+  const [year = 0, month, day = 0] = today.split('-').map(Number)
+  return month === 12 && day >= 28 ? year : month === 1 && day <= 14 ? year - 1 : null
+}
+
+// Not for one who first used it after that year, or has hardly used it.
+export const yearLetterDue = (use: Pick<Milestones, 'startedAt' | 'activeDays'>, year: number): boolean =>
+  new Date(use.startedAt).getFullYear() <= year && use.activeDays >= LETTERS[0].active
 
 // Which day of use today is, the first being 1.
 export const dayOfUse = (startedAt: number, today: string): number => daysBetween(dayKey(new Date(startedAt)), today) + 1

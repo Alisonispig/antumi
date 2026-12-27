@@ -3,10 +3,11 @@ import { useOccludesBrowser } from '../browser-occlusion'
 import type { DueLetter } from '../due-letter'
 import { getLanguage, t } from '../i18n'
 import { dayOfUse } from '../letters'
+import { ArrowRightIcon } from './icons'
 
 const AUTHOR = 'flyhero'
 
-export function LetterDialog({ due, onClose }: { due: DueLetter; onClose: () => void }) {
+export function LetterDialog({ due, onClose, onReview }: { due: DueLetter; onClose: () => void; onReview?: (year: number) => void }) {
   useOccludesBrowser()
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => {
@@ -16,6 +17,10 @@ export function LetterDialog({ due, onClose }: { due: DueLetter; onClose: () => 
   }, [])
   const { letter, use, today } = due
   const day = dayOfUse(use.startedAt, today)
+  const year = typeof letter === 'number' ? null : letter.year
+  const over = year !== null && today > `${year}-12-31`
+  // Counted from the first use on: the year's own only where it began in it.
+  const counted = year === null ? letter !== 7 : new Date(use.startedAt).getFullYear() === year
   const language = getLanguage()
   const date = new Date(`${today}T12:00:00`)
   const stampDay = t('Letters.stampDay', { day })
@@ -28,18 +33,20 @@ export function LetterDialog({ due, onClose }: { due: DueLetter; onClose: () => 
         <div className="letter-lines" data-indent={language.startsWith('zh') || undefined}>
           <p className="letter-hello">{t('Letters.hello')}</p>
           <p className="letter-blank" aria-hidden="true" />
-          <p>{t('Letters.today', { day })}</p>
-          {letter !== 7 && <p>{sinceThen(due, language)}</p>}
+          <p>{year === null ? t('Letters.today', { day }) : t(over ? 'Letters.yearOver' : 'Letters.yearEnds', { year: String(year) })}</p>
+          {counted && <p>{sinceThen(due, language)}</p>}
           {letter === 7 && <><p>{t('Letters.weekAwkward')}</p><p>{t('Letters.weekThanks')}</p></>}
           {letter === 30 && <p>{t('Letters.monthThanks')}</p>}
           {letter === 100 && <><p>{t('Letters.hundredThanks')}</p><p>{t('Letters.noReply')}</p></>}
+          {year !== null && <><p>{t('Letters.yearThanks')}</p><p>{t(over ? 'Letters.yearNew' : 'Letters.yearRest')}</p></>}
           <p className="letter-end">{AUTHOR}</p>
           <p className="letter-end letter-role">{t('Letters.author')}</p>
           <p className="letter-end">{date.toLocaleDateString(language, { dateStyle: 'long' })}</p>
         </div>
       </article>
       <footer className="letter-under">
-        {letter !== 7 && <span>{t('Letters.countedHere')}</span>}
+        {year !== null && onReview && <button type="button" className="letter-review" onClick={() => onReview(year)}>{t('Letters.yearReview', { year: String(year) })}<ArrowRightIcon /></button>}
+        {counted && <span>{t('Letters.countedHere')}</span>}
         <button type="button" onClick={onClose}>{t('Letters.putAway')}</button>
       </footer>
     </dialog>
