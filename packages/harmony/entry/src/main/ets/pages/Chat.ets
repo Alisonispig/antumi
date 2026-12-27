@@ -25,7 +25,7 @@ import { say } from '../model/words';
 import { PALETTE_KEY, Radius, Space, Type, currentColors } from '../common/Theme';
 import { PaletteColors } from '../model/palettes';
 import { TranslationState, needsTranslation } from '../model/translation';
-import { AgentAvatar, TypeSize } from '../common/Ui';
+import { AgentAvatar, NoticeToast, TypeSize } from '../common/Ui';
 import { MOTION_KEY } from '../common/Motion';
 import { barGlass } from '../common/Glass';
 import { withAlpha } from '../model/backdrops';
@@ -1087,14 +1087,6 @@ struct ChatPage {
         .onDidScroll((_: number, state: ScrollState) => {
           if (state === ScrollState.Scroll && this.keyboard > 0) this.dismissKeyboard();
         })
-        if (this.live().notice !== null) {
-          Text(this.live().notice)
-            .fontSize(13)
-            .fontColor(this.colors.danger)
-            .padding({ left: Space.lg, right: Space.lg, top: Space.xs })
-            .width('100%')
-            .onClick(() => this.live().dismissNotice())
-        }
       }
     }
     .width('100%')
@@ -1128,6 +1120,10 @@ struct ChatPage {
   @Builder
   Dock() {
     Flex({ direction: FlexDirection.Column, alignItems: ItemAlign.Center, space: { main: LengthMetrics.vp(Space.sm) } }) {
+      if (this.live().notice !== null) {
+        NoticeToast({ text: this.live().notice ?? '', onDismiss: () => this.live().dismissNotice() })
+          .flexShrink(0)
+      }
       // What it handed out comes first: the tasks back for review, the members and tasks waiting on
       // the user, and what they asked it.
       ForEach(this.reviews(), (review: TaskReview) => {
