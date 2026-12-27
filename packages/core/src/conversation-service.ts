@@ -4408,12 +4408,14 @@ export class ConversationService {
   }
 
   // The ended stage that keeps what waits while no agent runs, or until one starting has taken it
-  // over. Null with one running, or where one may be that core has not taken back yet.
+  // over. Null with one running, or where one may be that core has not taken back yet. A stage whose
+  // start failed keeps nothing and is about to go.
   private leftWaiting(conversation: Conversation): ChatStage | null {
     const { id } = conversation
     const launching = this.launching.has(id)
     if (!launching && this.chats.activity(id) !== null) return null
-    const stages = this.store.stages(id)
+    const failed = this.store.pendingLaunch(id)?.stage.id
+    const stages = this.store.stages(id).filter((each) => each.id !== failed)
     if (!launching && stages.at(-1)?.endedAt === null) return null
     const stage = stages.findLast((each) => each.endedAt !== null)
     return stage ? this.chatStage(conversation, stage) : null

@@ -1950,6 +1950,34 @@ describe('ConversationService', () => {
     expect(service.get(chat.id)).toMatchObject({ agent: 'codex', chatOptions: { permissionMode: 'ask' } })
   })
 
+  it('cancels what waited while a start that failed is being cleared away', async () => {
+    const chat = await bypassWithWaiting()
+    daemon.exit(chat.sessionId!, 137)
+    await settle()
+    const [kept] = service.stages(chat.id)
+    daemon.answerInit = false
+    const { request } = daemon
+    let go = () => {}
+    const held = new Promise<void>((resolve) => { go = resolve })
+    const releasing = vi.spyOn(daemon, 'request').mockImplementation(async (method, params) => {
+      if (method === 'release') await held
+      return request(method, params)
+    })
+    try {
+      const failed = expect(service.continue(chat.id)).rejects.toMatchObject({ reason: 'chat-start-failed' })
+      while (daemon.written('pipe-2').length === 0) await settle()
+      daemon.exit('pipe-2', 1)
+      while (!releasing.mock.calls.some(([method]) => method === 'release')) await settle()
+      expect(service.stages(chat.id)).toHaveLength(2)
+      expect(service.stages(chat.id)[1]?.endedAt).not.toBeNull()
+      service.cancelQueued(chat.id, 'waited')
+      go()
+      await failed
+    } finally { go(); releasing.mockRestore() }
+    expect(service.stages(chat.id).map((stage) => stage.id)).toEqual([kept!.id])
+    expect(queueOf(chat.id)).toEqual([])
+  })
+
   it('leaves nothing to restore after a clean exit', async () => {
     const first = await service.create('claude', [])
     daemon.exit(first.sessionId!, 0)
