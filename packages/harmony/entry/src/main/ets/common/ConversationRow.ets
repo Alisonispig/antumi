@@ -24,8 +24,6 @@ export struct ConversationRow {
   @Prop faceId: string = '';
   @Prop mascot: string = '';
   @Prop faceColor: string = '';
-  // The icon of an agent the user added, '' otherwise.
-  @Prop agentIcon: string = '';
   // A search hit in its chat's text, shown in place of the preview; '' for none.
   @Prop snippet: string = '';
   // Where the row may be archived or deleted: a long press opens its actions.
@@ -101,8 +99,7 @@ export struct ConversationRow {
       onHold: () => this.onHold(),
       onAnswer: (decision: string) => this.onAnswer(decision)
     }) {
-      FaceTile({ agent: this.conversation !== null ? this.conversation.agent : '', faceId: this.faceId, mascot: this.mascot, color: this.faceColor,
-        icon: this.agentIcon })
+      FaceTile({ agent: this.conversation !== null ? this.conversation.agent : '', faceId: this.faceId, mascot: this.mascot, color: this.faceColor })
     }
   }
 }

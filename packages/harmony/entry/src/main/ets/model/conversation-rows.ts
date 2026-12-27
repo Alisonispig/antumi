@@ -5,7 +5,6 @@ import type { Discussion } from './discussion'
 import { listedConversations, outOfGroup } from './listed-conversations'
 import type { Task } from './task'
 import { say } from './words'
-import type { AcpAgent } from './acp-agents'
 
 // How the conversation list reads a conversation, as the Android app's conversation-rows.ts and
 // waiting-items.ts: its state, the word for it, its section, and whether a waiting one is answered
@@ -103,10 +102,10 @@ export function filterConversations(conversations: Conversation[], project: stri
 // Where a waiting conversation comes from, as waiting-items.ts's waitingContext: the conversation
 // that delegated it, else where it works. A team's or a group chat's member is listed only while
 // it waits, so it says so, lest it read as a conversation of the user's own.
-export function waitingContext(conversation: Conversation, caller: Conversation | undefined, instances: AcpAgent[] | null = null): string {
-  if (caller !== undefined) return say('delegated_by', caller.title.length > 0 ? caller.title : where(caller, instances))
+export function waitingContext(conversation: Conversation, caller: Conversation | undefined): string {
+  if (caller !== undefined) return say('delegated_by', caller.title.length > 0 ? caller.title : where(caller))
   const member = conversation.squadRunId !== null ? say('team_member') : conversation.discussionId !== null ? say('group_member') : ''
-  return member.length > 0 ? `${member} · ${where(conversation, instances)}` : where(conversation, instances)
+  return member.length > 0 ? `${member} · ${where(conversation)}` : where(conversation)
 }
 
 function plainApproval(request: ConversationRequest | null): boolean {

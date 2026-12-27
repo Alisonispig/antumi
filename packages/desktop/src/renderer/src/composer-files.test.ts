@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRpcClient, type RpcConnection } from '@antumi/protocol'
 import { CLIPBOARD_TYPE, placeTargets, type MentionedText } from './chat-mentions'
 import { pathForFile } from './desktop-bridge'
-import { holdPaste, keepHeldPastes, lostPastes, pastedLines, plainText, useComposerFiles, wordsToSend } from './composer-files'
+import { holdPaste, keepHeldPastes, lostPastes, pastedLines, useComposerFiles } from './composer-files'
 import { useWindow } from './window-store'
 import { seedConversation, testCore, renderToStaticMarkup } from './test-host'
 
@@ -101,19 +101,6 @@ describe('files pasted into the composer', () => {
     return Object.assign(new Event('paste', { cancelable: true }), { clipboardData })
   }
 
-  it('refuses files with the reason, and leaves a long paste as text, for an agent that takes neither', () => {
-    const input = composer({ mentions: false, pastes: false, refusal: 'words only' })
-    const files = paste([new File(['one'], 'one.txt')])
-    input.handlers.onPasteCapture(files)
-    expect(files.defaultPrevented).toBe(true)
-    expect(useWindow.getState().error).toBe('words only')
-    expect(input.value().text).toBe('看看')
-    const long = paste([], 'x'.repeat(20_000))
-    input.handlers.onPasteCapture(long)
-    expect(long.defaultPrevented).toBe(false)
-    expect(input.handlers.picksFiles).toBe(false)
-  })
-
   it('inserts copied files as references even when long-paste support is off', () => {
     const input = composer({ pastes: false })
     const event = paste([new File(['one'], 'one.txt'), new File(['two'], 'two.txt')], 'do not insert clipboard fallback text')
@@ -166,28 +153,5 @@ describe('files pasted into the composer', () => {
     browser.handlers.onPasteCapture(browserPaste)
     expect(browserPaste.defaultPrevented).toBe(false)
     expect(browser.value().mentions).toEqual([])
-  })
-})
-
-describe('an agent given only what the user wrote', () => {
-  it('has its pastes as text and its files as paths, with no reference left', () => {
-    const target = holdPaste('long\ntext')
-    const value = placeTargets({ text: 'see ', mentions: [] }, 4, 4, [target, { kind: 'file', path: '/repo/a.ts', relative: 'a.ts' }]).value
-    const plain = plainText(value)
-    expect(plain.mentions).toEqual([])
-    expect(plain.text).toContain('long\ntext')
-    expect(plain.text).toContain('a.ts')
-  })
-})
-
-describe('wordsToSend', () => {
-  const typed = '\n  first line\n\tsecond line  \n\n'
-
-  it('hands an agent given only the user\'s words the blanks and line breaks around them', () => {
-    expect(wordsToSend(typed, true)).toBe(typed)
-  })
-
-  it('trims them for every other agent', () => {
-    expect(wordsToSend(typed, false)).toBe('first line\n\tsecond line')
   })
 })

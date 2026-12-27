@@ -162,9 +162,8 @@ function approvalOptions(item: ApprovalItem): ApprovalOption[] {
   }))
 }
 
-// conversation: the one it waits in, which says whether it is a delegated member's. modes: the ones
-// it can be switched between; an agent may list none.
-export function ChatApprovalCard({ conversationId, item, tool, singleApproval = false, autoFocus = true, conversation, modes = [] }: { conversationId: string; item: ApprovalItem; tool: ToolItem | undefined; singleApproval?: boolean; autoFocus?: boolean; conversation?: Conversation; modes?: readonly string[] }) {
+// conversation: the one it waits in, which says whether it is a delegated member's.
+export function ChatApprovalCard({ conversationId, item, tool, singleApproval = false, autoFocus = true, conversation }: { conversationId: string; item: ApprovalItem; tool: ToolItem | undefined; singleApproval?: boolean; autoFocus?: boolean; conversation?: Conversation }) {
   const { busy, respond } = useResponder(conversationId, item.requestId)
   const [reason, setReason] = useState('')
   const options = approvalOptions(item).filter((option) => !singleApproval || (option.decision !== 'allowForSession' && !item.choices?.find((choice) => choice.id === option.choice)?.grants.some((grant) => grant.behavior === 'allow')))
@@ -288,7 +287,7 @@ export function ChatApprovalCard({ conversationId, item, tool, singleApproval = 
           </div>
         ))}
       </div>
-      {!singleApproval && remembersNothing && <p className="chat-request-detail muted">{memberHint ?? t(modes.length > 1 ? 'ChatRequestCards.noRuleCanBeSavedForThisRequest' : 'ChatRequestCards.noRuleCanBeSavedOnlyMode')}</p>}
+      {!singleApproval && remembersNothing && <p className="chat-request-detail muted">{memberHint ?? t('ChatRequestCards.noRuleCanBeSavedForThisRequest')}</p>}
       <div className="chat-approve-footer">
         <span className="chat-approve-hint">{t('ChatRequestCards.numberKeysToSelectEnterToSubmit')}</span>
         <button type="button" className="button primary" disabled={busy || !current} onClick={submit}>

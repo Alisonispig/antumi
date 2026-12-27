@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
-import { agentDescriptor, AgentKind, AgentProfile, BACKGROUND_ASSISTANT_PREFIX, ChatContextUse, ChatServiceTierId, Conversation, ConversationChannel, ConversationMessage, ConversationStage, ProviderRoute, TaskSource, type AgentTold, type RenewalReason } from '@antumi/protocol'
+import { AgentKind, AgentProfile, BACKGROUND_ASSISTANT_PREFIX, ChatContextUse, ChatServiceTierId, Conversation, ConversationChannel, ConversationMessage, ConversationStage, ProviderRoute, TaskSource, type AgentTold, type RenewalReason } from '@antumi/protocol'
 import { isSqliteBusy } from './sqlite-busy'
 
 const lastEnded = (column: string) => `(SELECT ${column} FROM conversation_stages
@@ -21,14 +21,14 @@ const SELECT = `SELECT id, title, title_locked AS titleLocked, agent, workspace_
   discussion_id AS discussionId, squad_run_id AS squadRunId, workspace_read_only AS workspaceReadOnly, read_only_by_instruction AS readOnlyByInstruction, helper_of AS helperOf, source,
   agent_profile AS profile, parent_conversation_id AS parentConversationId, agent_call_id AS agentCallId,
   model_provider AS modelProvider, auto_investigation_id AS autoInvestigationId, channel,
-  coding_rules_disabled AS codingRulesDisabled, coding_rule_ids AS codingRuleIds, plugin_id AS plugin, acp_agent_id AS acpAgentId,
+  coding_rules_disabled AS codingRulesDisabled, coding_rule_ids AS codingRuleIds, plugin_id AS plugin,
   (SELECT context_usage FROM conversation_stages WHERE conversation_id = conversations.id ORDER BY started_at DESC, rowid DESC LIMIT 1) AS context
   FROM conversations`
 const STAGE_SELECT = `SELECT id, conversation_id AS conversationId, agent, provider_session_id AS providerSessionId,
   session_id AS sessionId, received_sequence AS receivedSequence, started_at AS startedAt,
   ended_at AS endedAt, exit_code AS exitCode, plan_only AS planOnly, provider_route AS route, account, backend,
   workspace_path AS workspacePath, rewound_at AS rewoundAt, launch_pending_at AS launchPendingAt,
-  isolated_history AS isolatedHistory, acp_agent_id AS acpAgentId FROM conversation_stages`
+  isolated_history AS isolatedHistory FROM conversation_stages`
 const MESSAGE_SELECT = `SELECT sequence, conversation_id AS conversationId, stage_id AS stageId,
   role, agent, text, event_key AS eventKey, complete, created_at AS createdAt FROM conversation_messages`
 
@@ -75,8 +75,8 @@ function parsedJson<T>(raw: unknown, schema: z.ZodType<T>): T | null {
   }
 }
 
-function conversation(row: Record<string, unknown>, acpAgentName: (id: string) => string | null): Conversation {
-  const { lastExitCode, lastExitAt, codingRulesDisabled, codingRuleIds, plugin, acpAgentId, ...rest } = row
+function conversation(row: Record<string, unknown>): Conversation {
+  const { lastExitCode, lastExitAt, codingRulesDisabled, codingRuleIds, plugin, ...rest } = row
   const references: unknown = JSON.parse(String(row.referencePaths ?? '[]'))
   const selectedRuleIds = parsedJson(codingRuleIds, z.array(z.string().uuid()))
   return Conversation.parse({ ...rest, context: parsedJson(row.context, ChatContextUse), profile: parsedJson(row.profile, AgentProfile), source: source(row.source), channel: parsedJson(row.channel, ConversationChannel), projectPaths: JSON.parse(String(row.projectPaths)),
@@ -85,7 +85,6 @@ function conversation(row: Record<string, unknown>, acpAgentName: (id: string) =
     ...(codingRulesDisabled ? { codingRulesDisabled: true } : {}),
     ...(selectedRuleIds ? { codingRuleIds: selectedRuleIds } : {}),
     ...(typeof plugin === 'string' ? { plugin } : {}),
-    ...(typeof acpAgentId === 'string' ? { acpAgent: { id: acpAgentId, name: acpAgentName(acpAgentId) ?? agentDescriptor(AgentKind.parse(row.agent)).label } } : {}),
     lastExit: lastExitAt === null ? null : { code: lastExitCode, at: lastExitAt } })
 }
 // An unreadable route is kept as an unknown provider's rather than as the agent's own account, so
@@ -94,8 +93,8 @@ const UNREADABLE_ROUTE: ProviderRoute = { providerId: 'unreadable', name: '', wi
 
 function stage(row: Record<string, unknown>): ConversationStage {
   const route = row.route == null ? null : parsedJson(row.route, ProviderRoute) ?? UNREADABLE_ROUTE
-  const { isolatedHistory, acpAgentId, ...record } = row
-  return ConversationStage.parse({ ...record, planOnly: Boolean(row.planOnly), ...(isolatedHistory ? { isolatedHistory: true } : {}), ...(acpAgentId ? { acpAgentId } : {}), route })
+  const { isolatedHistory, ...record } = row
+  return ConversationStage.parse({ ...record, planOnly: Boolean(row.planOnly), ...(isolatedHistory ? { isolatedHistory: true } : {}), route })
 }
 function message(row: Record<string, unknown>): ConversationMessage {
   return ConversationMessage.parse({ ...row, complete: Boolean(row.complete) })
@@ -110,8 +109,6 @@ export class ConversationStore {
   private chatOptionsRetry: NodeJS.Timeout | null = null
   private readonly pendingStageContexts = new Map<string, string>()
   private stageContextRetry: NodeJS.Timeout | null = null
-  // Their names are core's to look up (AcpAgentStore): the rows keep only which one.
-  private acpAgentName: (id: string) => string | null = () => null
 
   constructor(file: string, private readonly now: () => number = Date.now) {
     this.db = new DatabaseSync(file)
@@ -126,34 +123,34 @@ export class ConversationStore {
   }
 
   list(): Conversation[] {
-    return this.db.prepare(`${SELECT} ORDER BY updated_at DESC`).all().map((row) => conversation(row, this.acpAgentName))
+    return this.db.prepare(`${SELECT} ORDER BY updated_at DESC`).all().map(conversation)
   }
 
   // Those opened for an issue themselves, not through a task.
   ofIssues(): Conversation[] {
-    return this.db.prepare(`${SELECT} WHERE source IS NOT NULL AND task_id IS NULL ORDER BY updated_at DESC`).all().map((row) => conversation(row, this.acpAgentName))
+    return this.db.prepare(`${SELECT} WHERE source IS NOT NULL AND task_id IS NULL ORDER BY updated_at DESC`).all().map(conversation)
   }
 
   helper(parentId: string): Conversation | null {
     const row = this.db.prepare(`${SELECT} WHERE helper_of = ?`).get(parentId)
-    return row ? conversation(row, this.acpAgentName) : null
+    return row ? conversation(row) : null
   }
 
   // The members a conversation delegated to, or every delegated member.
   children(parentId?: string): Conversation[] {
     const rows = parentId ? this.db.prepare(`${SELECT} WHERE parent_conversation_id = ?`).all(parentId)
       : this.db.prepare(`${SELECT} WHERE parent_conversation_id IS NOT NULL`).all()
-    return rows.map((row) => conversation(row, this.acpAgentName))
+    return rows.map(conversation)
   }
 
   byTask(taskId: string): Conversation | null {
     const row = this.db.prepare(`${SELECT} WHERE task_id = ? ORDER BY created_at DESC LIMIT 1`).get(taskId)
-    return row ? conversation(row, this.acpAgentName) : null
+    return row ? conversation(row) : null
   }
 
   get(id: string): Conversation | null {
     const row = this.db.prepare(`${SELECT} WHERE id = ?`).get(id)
-    return row ? conversation(row, this.acpAgentName) : null
+    return row ? conversation(row) : null
   }
 
   create(
@@ -187,27 +184,6 @@ export class ConversationStore {
   // The plugin that opened it (Conversation.plugin), set once as it is made.
   setPlugin(id: string, plugin: string): void {
     this.db.prepare('UPDATE conversations SET plugin_id = ? WHERE id = ?').run(plugin, id)
-  }
-
-  nameAcpAgents(name: (id: string) => string | null): void {
-    this.acpAgentName = name
-  }
-
-  setAcpAgent(id: string, acpAgentId: string | null): void {
-    this.db.prepare('UPDATE conversations SET acp_agent_id = ? WHERE id = ?').run(acpAgentId, id)
-    this.acpConversationIds = null
-  }
-
-  private acpConversationIds: ReadonlySet<string> | null = null
-
-  // The conversations that run one of the user's own agents now. Kept, as it is asked of every message sent out.
-  acpConversations(): ReadonlySet<string> {
-    return this.acpConversationIds ??= new Set(this.db.prepare('SELECT id FROM conversations WHERE acp_agent_id IS NOT NULL').all().map((row) => String(row.id)))
-  }
-
-  // Whether a conversation runs it now, or a stage of one did.
-  usesAcpAgent(acpAgentId: string): boolean {
-    return this.db.prepare('SELECT 1 FROM conversations WHERE acp_agent_id = ? UNION ALL SELECT 1 FROM conversation_stages WHERE acp_agent_id = ? LIMIT 1').get(acpAgentId, acpAgentId) !== undefined
   }
 
   setCodingRulesDisabled(id: string, disabled: boolean): void {
@@ -483,7 +459,7 @@ export class ConversationStore {
 
   bySession(sessionId: string): Conversation | null {
     const row = this.db.prepare(`${SELECT} WHERE session_id = ?`).get(sessionId)
-    return row ? conversation(row, this.acpAgentName) : null
+    return row ? conversation(row) : null
   }
 
   stages(id: string): ConversationStage[] {
@@ -513,11 +489,8 @@ export class ConversationStore {
     return row ? stage(row) : null
   }
 
-  // acpAgentId: only of this one of the user's own agents, for a kind that stands for several.
-  latestStage(id: string, agent: AgentKind, acpAgentId?: string | null): ConversationStage | null {
-    const row = acpAgentId
-      ? this.db.prepare(`${STAGE_SELECT} WHERE conversation_id = ? AND agent = ? AND acp_agent_id = ? ORDER BY rowid DESC LIMIT 1`).get(id, agent, acpAgentId)
-      : this.db.prepare(`${STAGE_SELECT} WHERE conversation_id = ? AND agent = ? ORDER BY rowid DESC LIMIT 1`).get(id, agent)
+  latestStage(id: string, agent: AgentKind): ConversationStage | null {
+    const row = this.db.prepare(`${STAGE_SELECT} WHERE conversation_id = ? AND agent = ? ORDER BY rowid DESC LIMIT 1`).get(id, agent)
     return row ? stage(row) : null
   }
 
@@ -533,11 +506,6 @@ export class ConversationStore {
     return row ? stage(row) : null
   }
 
-  // The newest stages one of the user's own agents ran, in any conversation.
-  recentAcpStages(acpAgentId: string, limit: number): ConversationStage[] {
-    return this.db.prepare(`${STAGE_SELECT} WHERE acp_agent_id = ? ORDER BY started_at DESC, rowid DESC LIMIT ?`).all(acpAgentId, limit).map((row) => stage(row))
-  }
-
   // The agent's newest chat stages across accounts and providers, for reusing observed model efforts.
   recentChatStages(agent: AgentKind, limit = 10): ConversationStage[] {
     return this.db.prepare(`${STAGE_SELECT} WHERE agent = ? ORDER BY started_at DESC, rowid DESC LIMIT ?`).all(agent, limit).map((row) => stage(row))
@@ -548,10 +516,10 @@ export class ConversationStore {
     return row ? stage(row) : null
   }
 
-  startStage(conversationId: string, agent: AgentKind, providerSessionId: string | null, receivedSequence: number, id: string = randomUUID(), planOnly = false, route: ProviderRoute | null = null, account: string | null = null, backend: string | null = null, workspacePath: string | null = null, isolatedHistory = false, acpAgentId: string | null = null): ConversationStage {
+  startStage(conversationId: string, agent: AgentKind, providerSessionId: string | null, receivedSequence: number, id: string = randomUUID(), planOnly = false, route: ProviderRoute | null = null, account: string | null = null, backend: string | null = null, workspacePath: string | null = null, isolatedHistory = false): ConversationStage {
     this.db.prepare(`INSERT INTO conversation_stages
-      (id, conversation_id, agent, provider_session_id, received_sequence, started_at, plan_only, provider_route, account, backend, workspace_path, isolated_history, acp_agent_id)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(id, conversationId, agent, providerSessionId, receivedSequence, this.now(), Number(planOnly), route ? JSON.stringify(route) : null, account, backend, workspacePath, Number(isolatedHistory), acpAgentId)
+      (id, conversation_id, agent, provider_session_id, received_sequence, started_at, plan_only, provider_route, account, backend, workspace_path, isolated_history)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(id, conversationId, agent, providerSessionId, receivedSequence, this.now(), Number(planOnly), route ? JSON.stringify(route) : null, account, backend, workspacePath, Number(isolatedHistory))
     return this.stage(id)!
   }
 
@@ -793,7 +761,6 @@ export class ConversationStore {
 
   delete(id: string): void {
     this.db.prepare('DELETE FROM conversations WHERE id = ?').run(id)
-    this.acpConversationIds = null
   }
 
   // Every agent session a stage here ran or resumed, by agent: imported ones among them.

@@ -325,10 +325,3 @@ describe('lineage in the conversation list', () => {
     expect(relationLabel('delegated')).toBe('由此委派')
   })
 })
-
-it('groups conversations of the user’s own agents by the agent, not by the kind they share', () => {
-  const own = (n: number) => ({ agent: 'acp' as const, acpAgent: { id: id(900 + n), name: `Mine ${n}` } })
-  const groups = arrangeItems([chat(1, own(1)), chat(2, own(2)), chat(3, own(1)), chat(4)], 'agent', 'created')
-  expect(groups.map((each) => each.label)).toEqual(expect.arrayContaining(['Mine 1', 'Mine 2', 'Claude Code']))
-  expect(groups).toHaveLength(3)
-})

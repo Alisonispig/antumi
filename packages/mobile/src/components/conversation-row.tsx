@@ -56,7 +56,6 @@ export const ConversationRow = memo(function ConversationRow({ conversation, sni
   const caller = useSession((s) => conversation.parentConversationId ? s.conversations[conversation.parentConversationId] : undefined)
   const started = turnStart(conversation)
   const face = useSavedFace(conversation.profile?.id)
-  const instances = useSession((s) => s.acpAgents)
   const text = preview(conversation, snippet)
   const title = conversation.title || t('untitled')
   const question = openRequestOf(conversation)?.kind === 'question'
@@ -83,8 +82,8 @@ export const ConversationRow = memo(function ConversationRow({ conversation, sni
           </Text>
         ) : null}
         <View style={styles.line3}>
-          <AgentTile agent={conversation.agent} acpAgent={conversation.acpAgent?.id} face={face} />
-          <Text style={[type.meta, styles.shrink, { color: theme.text3 }]} numberOfLines={1}>{caller ? waitingContext(conversation, caller, instances) : where(conversation, instances)}</Text>
+          <AgentTile agent={conversation.agent} face={face} />
+          <Text style={[type.meta, styles.shrink, { color: theme.text3 }]} numberOfLines={1}>{caller ? waitingContext(conversation, caller) : where(conversation)}</Text>
           {answers && status === 'waiting' && ((question && operate) || opens) ? (
             <Pressable accessibilityRole="button" hitSlop={12} onPress={() => { tap(); open() }} style={styles.answer}>
               <Text style={[type.rowSub, styles.strong, { color: theme.accent }]}>{t(question ? 'answer' : 'viewRequest')}</Text>

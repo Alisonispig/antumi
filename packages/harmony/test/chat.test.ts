@@ -356,7 +356,6 @@ describe('the HarmonyOS chat model', () => {
       id: 'old-c',
       title: '',
       agent: 'codex',
-      acpAgent: null,
       projectPaths: [],
       sessionId: null,
       updatedAt: 0,

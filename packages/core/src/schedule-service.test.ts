@@ -60,7 +60,6 @@ describe('ScheduleService', () => {
   function serve(autoRun = false): void {
     conversations = new ConversationService(store, daemon, path.join(root, 'sessions'),
       (event) => {
-        if (event.type === 'changed') schedules.conversationChanged(event.conversation)
         if (event.type !== 'chatItems') return
         limits.observe(event.conversationId, event.items)
         schedules.observe(event.conversationId, event.items)
@@ -201,42 +200,6 @@ describe('ScheduleService', () => {
     await due()
     expect(run(scheduled.id)).toMatchObject({ status: 'failed', error: 'agent-unattended-unsupported' })
     expect(starts).toEqual([])
-  })
-
-  it('drops what is booked in a chat once an agent the user added has it, and nothing where the handoff failed or went elsewhere', async () => {
-    const mine = { id: '00000001-0000-4000-8000-000000000000', name: 'Mine', icon: null, modes: ['ask' as const], messageOnly: false, createdAt: 1, updatedAt: 1, removedAt: null }
-    conversations.setAcpAgents({ get: () => mine, available: () => mine, launch: () => ({ name: 'Mine', command: 'mine', args: [], env: {} }) })
-    const [chat, other] = [await conversations.create('claude', []), await conversations.create('claude', [])]
-    conversations.setWakes(schedules)
-    const own = schedules.create({ kind: 'conversation', conversationId: chat.id, text: 'later' }, clock + HOUR)
-    const wake = conversations.wakeMe(chat.id, { after_minutes: 20, note: 'look' }).wake
-    const elsewhere = schedules.create({ kind: 'conversation', conversationId: other.id, text: 'later' }, clock + HOUR)
-
-    // The daemon, answering for an agent that speaks ACP.
-    const request = daemon.request
-    let refuses = true
-    vi.spyOn(daemon, 'request').mockImplementation(async (method, params) => {
-      if (method === 'spawnPipe' && refuses) throw new Rejection('spawn-failed')
-      const answer = await request(method, params)
-      if (method !== 'write' || !('sessionId' in params) || !('data' in params)) return answer
-      const { id, method: asked } = JSON.parse(params.data)
-      const result = asked === 'initialize' ? { protocolVersion: 1, agentCapabilities: {} } : asked === 'session/new' ? { sessionId: 's' } : asked === 'session/prompt' ? { stopReason: 'end_turn' } : null
-      if (result) queueMicrotask(() => daemon.emit(params.sessionId, { jsonrpc: '2.0', id, result }))
-      return answer
-    })
-    const handoff = () => conversations.handoff(chat.id, 'acp', 'go on', true, undefined, { acpAgent: mine.id })
-    await expect(handoff()).rejects.toThrow()
-    expect(conversations.get(chat.id).agent).toBe('claude')
-    for (const { id } of [own, wake]) expect(run(id)).toMatchObject({ status: 'waiting' })
-
-    refuses = false
-    await handoff()
-    expect(conversations.get(chat.id).agent).toBe('acp')
-    for (const { id } of [own, wake]) expect(run(id)).toMatchObject({ status: 'cancelled', error: 'agent-changed' })
-    expect(run(elsewhere.id)).toMatchObject({ status: 'waiting' })
-    // Between any others, what the user booked stays.
-    schedules.conversationChanged({ id: other.id, agent: 'codex' })
-    expect(run(elsewhere.id)).toMatchObject({ status: 'waiting' })
   })
 
   it('gives a scheduled message what the memory store has on it, and asks nothing about going on in Antumi\'s words', async () => {

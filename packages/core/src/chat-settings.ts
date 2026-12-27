@@ -1,6 +1,5 @@
 import { ANTUMI_TOOL_DEFAULTS, AgentProxySettings, DEFAULT_AGENT_PROXY_SETTINGS, antumiToolsOn, isAgentKind, validateAgentProxySettings } from '@antumi/protocol'
 import { Rejection } from './rejection'
-import { refuseUserDefined } from './user-defined-agent'
 import path from 'node:path'
 import { z } from 'zod'
 import { AgentDefaultModel, type AgentKind, AgentStartTimeoutSeconds, ChatPermissionMode, ChatSettings, DEFAULT_AGENT_CONCURRENCY, DEFAULT_WORKTREE_CLEAN_DAYS, KnowledgeBase, ProjectColors, TitleNaming, UnattendedMode, freshBackends, normalizeProjectColors } from '@antumi/protocol'
@@ -191,9 +190,6 @@ export class ChatSettingsStore {
   }
 
   private async write(patch: Partial<ChatSettings>): Promise<Required<ChatSettings>> {
-    for (const chosen of [patch.titleModels, patch.agentDefaultModels, patch.agentBackends]) {
-      for (const agent of Object.keys(chosen ?? {})) if (isAgentKind(agent)) refuseUserDefined(agent)
-    }
     if (patch.agentProxy !== undefined) {
       const check = validateAgentProxySettings(patch.agentProxy)
       if (!check.ok) throw new Rejection(check.error, check.field + ': ' + check.error)

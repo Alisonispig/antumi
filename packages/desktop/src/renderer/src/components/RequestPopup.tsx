@@ -1,10 +1,8 @@
-import { ConversationAgentIcon } from './ConversationAgentIcon'
-import { type RunBy, agentMarkKey, conversationAgentLabel, oneOfEachAgent } from '../acp-agents'
 import { taskPlanActions } from './task-plan-actions'
 import { getLanguage, t, useLocale } from '../i18n'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type JSX } from 'react'
 import { create } from 'zustand'
-import type { ChatItem, Conversation, Squad, Task } from '@antumi/protocol'
+import type { AgentKind, ChatItem, Conversation, Squad, Task } from '@antumi/protocol'
 import { pathShortener } from '../chat-state'
 import { useWatchedChatOf } from '../chat-watch'
 import { useHostOf } from '../front-host'
@@ -15,6 +13,7 @@ import type { HostKey } from '../../../shared/backend-location'
 import { dismissError, useWindow } from '../window-store'
 import { layoutRequestPopup, onRequestPopupAttention, onRequestPopupGeometry, onRequestPopupWanted, openFromRequestPopup, setRequestPopupComposing, setRequestPopupInteractive, type PopupGeometry } from '../desktop-bridge'
 import type { ActionableTarget } from '../attention'
+import { agentLabel } from '../labels'
 import { usePreferences } from '../preferences'
 import { followPopupComposition, islandActivity, popupKey, popupKind, popupLabel, popupQueue, type ActivityEntry, type PopupEntry, type PopupKind } from '../request-popup'
 import { ChatSurfaceContext, type ChatSurface } from './chat-surface'
@@ -24,7 +23,7 @@ import type { RequestItem } from './ChatRequestCards'
 import { ChatPaths } from './ChatToolCard'
 import { scheduleErrorToastDismiss } from './ErrorToast'
 import { CountHostMark, RowHostMark } from './HostMark'
-import { ChevronRightIcon, CloseIcon, DocumentIcon, HelpIcon, LockIcon, PopInIcon } from './icons'
+import { AgentIcon, ChevronRightIcon, CloseIcon, DocumentIcon, HelpIcon, LockIcon, PopInIcon } from './icons'
 import { ProfileAvatar } from './AgentAvatar'
 import { AntHead, AntMoodMark, antMood } from './AntHead'
 
@@ -242,11 +241,11 @@ export function RequestPopup() {
   if (!present && !entry) return <div ref={frame} />
   // The folded island's leading ear: the agents of what its trailing ear speaks of, those
   // waiting on the user first, then those with a reply not looked at, then those at work.
-  const marks = oneOfEachAgent([
-    ...queue.flatMap((each) => conversations[each.conversationId] ?? []),
-    ...[...activity.filter((each) => each.state === 'replied'), ...activity.filter((each) => each.state === 'running')]
-      .map((each) => ({ id: each.conversationId, agent: each.agent }))
-  ]).slice(0, EAR_MARKS)
+  const marks = [...new Set([
+    ...queue.flatMap((each) => conversations[each.conversationId]?.agent ?? []),
+    ...activity.filter((each) => each.state === 'replied').map((each) => each.agent),
+    ...activity.filter((each) => each.state === 'running').map((each) => each.agent)
+  ])].slice(0, EAR_MARKS)
   // Both fold the island at once, though the pointer is still on it from the click: it opens
   // again once the pointer leaves and comes back.
   const close = () => {
@@ -267,7 +266,7 @@ export function RequestPopup() {
             <header className="request-popup-header">
               <span className="request-popup-label" role="img" aria-label={popupLabel(entry.request)} title={popupLabel(entry.request)}>{KIND_ICON[popupKind(entry.request)]}</span>
               <span className="request-popup-title" title={entry.title}>{entry.title}</span>
-              <span className="request-popup-agent" role="img" aria-label={conversation.profile?.name ?? conversationAgentLabel(conversation)} title={conversation.profile?.name ?? conversationAgentLabel(conversation)}>{conversation.profile ? <ProfileAvatar profile={conversation.profile} /> : <ConversationAgentIcon conversation={conversation} />}</span>
+              <span className="request-popup-agent" role="img" aria-label={conversation.profile?.name ?? agentLabel(conversation.agent)} title={conversation.profile?.name ?? agentLabel(conversation.agent)}>{conversation.profile ? <ProfileAvatar profile={conversation.profile} /> : <AgentIcon agent={conversation.agent} />}</span>
               <RowHostMark />
               <span className="request-popup-spacer" />
               {queue.length > 1 && (
@@ -304,7 +303,7 @@ export function RequestPopup() {
 // The island folded: the agents' marks on one side of the notch, and on the other what waits on
 // the user, else the replies not looked at, else how many are at work. With nothing to say it
 // is the notch's size, and shows as nothing until pointed at.
-function Compact({ host, waiting, activity, agents }: { host: HostKey; waiting: readonly PopupEntry[]; activity: readonly ActivityEntry[]; agents: readonly RunBy[] }) {
+function Compact({ host, waiting, activity, agents }: { host: HostKey; waiting: readonly PopupEntry[]; activity: readonly ActivityEntry[]; agents: readonly AgentKind[] }) {
   const notch = useGeometry((s) => s.notch)
   const replied = activity.filter((entry) => entry.state === 'replied')
   const running = activity.length - replied.length
@@ -316,7 +315,7 @@ function Compact({ host, waiting, activity, agents }: { host: HostKey; waiting: 
       <span className="island-ear island-ear-leading">
         {idle
           ? <AntHead asleep={mood === 'sleep'} />
-          : agents.map((by) => <span key={agentMarkKey(by)} className="island-mark" role="img" aria-label={conversationAgentLabel(by)}><ConversationAgentIcon conversation={by} /></span>)}
+          : agents.map((agent) => <span key={agent} className="island-mark" role="img" aria-label={agentLabel(agent)}><AgentIcon agent={agent} /></span>)}
       </span>
       {notch && <span className="island-notch" aria-hidden="true" />}
       <span className="island-ear island-ear-trailing">
@@ -342,7 +341,7 @@ function Activity({ entries, onOpen }: { entries: readonly ActivityEntry[]; onOp
     <section className="island-activity" aria-label={t('RequestPopup.agentsAtWork')}>
       {entries.map((entry) => (
         <button key={entry.conversationId} type="button" className="island-row" onClick={() => onOpen(entry.target)}>
-          <span className="island-mark"><ConversationAgentIcon conversation={{ id: entry.conversationId, agent: entry.agent }} /></span>
+          <span className="island-mark"><AgentIcon agent={entry.agent} /></span>
           <span className="island-row-title">{entry.title}</span>
           <RowHostMark host={hostOf(entry.conversationId) ?? undefined} />
           <span className="island-row-state" data-state={entry.state}>{entry.state === 'replied' ? t('RequestPopup.replied') : t('TaskActivity.running')}</span>

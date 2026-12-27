@@ -5,15 +5,14 @@ import { File as ExpoFile } from 'expo-file-system'
 import { Brain, CircleUser, Cpu, Folder, GitBranch, Plus, ShieldCheck, X, Zap } from 'lucide-react-native'
 import { MAX_CHAT_FILES, type AgentKind } from '@antumi/protocol'
 import { AttachmentStrip, useAttachmentPicker } from '../components/attachment-picker'
-import { ComposerInput, NO_SAVED, expandSaved, useSavedCommands } from '../components/ComposerInput'
+import { ComposerInput, expandSaved, useSavedCommands } from '../components/ComposerInput'
 import { AgentMark } from '../components/agent-mark'
-import { ProjectsSheet, ProviderChoice, StartOptionSheet, choiceName, modelText, startModeNote, useStartChoices, useStartOptions, type StartOptionKind } from '../components/pickers'
+import { ProjectsSheet, ProviderChoice, StartOptionSheet, modelText, startModeNote, useStartChoices, useStartOptions, type StartOptionKind } from '../components/pickers'
 import { QuotaWarning, useNow } from '../components/quota'
 import { ChoiceList, Sheet } from '../components/sheet'
 import { Button, Chip, DRAG_DISMISSES_KEYBOARD, EmptyState, KeyboardLift, LinkBanner, Muted, SectionLabel, Segmented, confirmTap, tap, useKeyboardCovers } from '../components/ui'
-import { choiceKey } from '../acp-agents'
 import { t } from '../i18n'
-import { effortName, folderName, modeName } from '../labels'
+import { agentName, effortName, folderName, modeName } from '../labels'
 import { serviceTierName } from '../service-tier'
 import { pop, push } from '../navigation'
 import { startUsage } from '../account-choice'
@@ -28,26 +27,22 @@ export type { NewKind }
 // One sheet for starting a conversation or writing down a task, switched at its top: what to do,
 // then where, by whom and how as chips, and the button that starts it. A task also has a title and
 // whether it plans first.
-// agent: the one to start with, where the computer has it ready; acpAgent: which of the user's own.
-export function NewScreen({ initial, agent: initialAgent, acpAgent: initialAcpAgent }: { initial: NewKind; agent?: AgentKind; acpAgent?: string }) {
+// agent: the one to start with, where the computer has it ready.
+export function NewScreen({ initial, agent: initialAgent }: { initial: NewKind; agent?: AgentKind }) {
   const theme = useTheme()
   const insets = useSafeAreaInsets()
   const keyboardOpen = useKeyboardCovers()
   const [kind, setKind] = useState<NewKind>(initial)
   const task = kind === 'task'
-  const { projects, project, choices, choice: selected, agent, instance, backend, pick, agentsFailed, retryAgents } = useStartChoices(initialAgent ? choiceKey(initialAgent, initialAcpAgent) : undefined, !task)
-  const agentLabel = selected ? choiceName(selected) : '…'
-  // Sent as it reads in the box: no saved command expanded, no files.
-  const verbatim = instance?.messageOnly === true
+  const { projects, project, agents, agent, backend, setAgent, agentsFailed, retryAgents } = useStartChoices(initialAgent)
   // The primary first; until the user picks, the project the choices start on.
   const [chosen, setChosen] = useState<string[] | null>(null)
   const picked = useMemo(() => chosen ?? (project ? [project] : []), [chosen, project])
   const primary = picked[0] ?? null
-  const savedCommands = useSavedCommands(picked)
-  const saved = verbatim ? NO_SAVED : savedCommands
+  const saved = useSavedCommands(picked)
   const defaultPermissionMode = useSession((s) => s.defaultPermissionMode)
   const status = useSession((s) => s.status)
-  const options = useStartOptions(agent, task ? {} : { instance, defaultMode: defaultPermissionMode, backend, accounts: true })
+  const options = useStartOptions(agent, task ? {} : { defaultMode: defaultPermissionMode, backend, accounts: true })
   const [worktree, setWorktree] = useState(false)
   // What the computer said of each project; one it has not answered for yet counts as git, so the
   // choice does not flicker away while it is asked.
@@ -62,8 +57,8 @@ export function NewScreen({ initial, agent: initialAgent, acpAgent: initialAcpAg
   const latest = useRef(attached)
   latest.current = attached
   const supportsFiles = useSession((s) => Boolean(s.welcome?.features.includes('mobile-file-attachments') && s.welcome.features.includes('chat-references')))
-  const offersFiles = filesOffered(kind, supportsFiles && !verbatim)
-  const carried = carriedAttachments(kind, supportsFiles && !verbatim, attached.images, attached.files)
+  const offersFiles = filesOffered(kind, supportsFiles)
+  const carried = carriedAttachments(kind, supportsFiles, attached.images, attached.files)
   const picker = useAttachmentPicker({
     images: {
       count: () => latest.current.images.length, max: NEW_IMAGE_LIMIT,
@@ -125,7 +120,7 @@ export function NewScreen({ initial, agent: initialAgent, acpAgent: initialAcpAg
     }
     if (!options) return setBusy(false)
     const id = await startConversation({
-      agent, ...(instance ? { acpAgent: instance.id } : {}), projectPaths: picked, worktree: worktree && worktreeOffered, text: verbatim ? text : expandSaved(text, saved) ?? text.trim(), images: carried.images.map((image) => image.id),
+      agent, projectPaths: picked, worktree: worktree && worktreeOffered, text: expandSaved(text, saved) ?? text.trim(), images: carried.images.map((image) => image.id),
       files: carried.files.map((file) => ({ name: file.name, read: () => new ExpoFile(file.uri).bytes() })),
       permissionMode: options.mode, ...options.picked, account: options.account, ...(options.serviceTier ? { serviceTier: options.serviceTier } : {})
     })
@@ -163,7 +158,7 @@ export function NewScreen({ initial, agent: initialAgent, acpAgent: initialAcpAg
                     <TextInput key="details" style={[styles.input, styles.multiline, { color: theme.text }]} placeholder={t('taskDetailsPlaceholder')} placeholderTextColor={theme.text3}
                       accessibilityLabel={t('taskDetailsPlaceholder')} value={text} onChangeText={setText} multiline />
                   ) : (
-                    <ComposerInput key="message" agent={agent} acpAgent={instance?.id} projects={picked} saved={saved} provider={options?.modelProvider} mode={options?.mode}
+                    <ComposerInput key="message" agent={agent} projects={picked} saved={saved} provider={options?.modelProvider} mode={options?.mode}
                       style={[styles.input, styles.multiline, { color: theme.text }]} placeholder={t('whatToDo')} placeholderTextColor={theme.text3}
                       accessibilityLabel={t('whatToDo')} value={text} onChangeText={setText} multiline autoFocus />
                   )}
@@ -182,8 +177,8 @@ export function NewScreen({ initial, agent: initialAgent, acpAgent: initialAcpAg
                     disabled={!projects} onPress={() => setSheet('projects')} />
                   {!task && worktreeOffered ? <Chip icon={GitBranch} value={t('newWorktree')} active={worktree} shrink={false} onPress={() => setWorktree(!worktree)} /> : null}
                   {/* The mark says what the chip is; a task's still says who will do it. */}
-                  <Chip leading={agent ? <AgentMark agent={agent} acpAgent={instance?.id} size={14} color={theme.textMuted} /> : undefined} label={task ? t('assignee') : undefined}
-                    value={agentLabel} spoken={`${t(task ? 'assignee' : 'agent')} ${agentLabel}`} onPress={() => setSheet('agent')} />
+                  <Chip leading={agent ? <AgentMark agent={agent} size={14} color={theme.textMuted} /> : undefined} label={task ? t('assignee') : undefined}
+                    value={agent ? agentName(agent) : '…'} spoken={`${t(task ? 'assignee' : 'agent')} ${agent ? agentName(agent) : '…'}`} onPress={() => setSheet('agent')} />
                   {agent && options ? <ProviderChoice chip agent={agent} value={options.modelProvider} onChange={options.pickProvider} /> : null}
                   {options?.accounts ? <Chip icon={CircleUser} label={t('account')} value={options.accounts.name} onPress={() => setSheet('account')} /> : null}
                   {options && (options.loading || options.models.length > 0) ? (
@@ -198,8 +193,7 @@ export function NewScreen({ initial, agent: initialAgent, acpAgent: initialAcpAg
                   ) : null}
                 </View>
                 {agentsFailed ? <View style={styles.inline}><Muted>{t('agentsUnavailable')}</Muted><Button label={t('retry')} onPress={retryAgents} /></View>
-                  : choices?.length === 0 ? <Muted>{t('noAgents')}</Muted> : null}
-                {!task && verbatim && supportsFiles ? <Muted>{t('acpMessageOnly', { name: agentLabel })}</Muted> : null}
+                  : agents?.length === 0 ? <Muted>{t('noAgents')}</Muted> : null}
                 {note?.text && note.tone !== 'muted' ? <Text style={[type.meta, { color: note.tone === 'danger' ? theme.danger : theme.waiting }]}>{note.text}</Text> : null}
                 {!task && status === 'online' && defaultPermissionMode === undefined ? <Muted>{t('syncingPermissionMode')}</Muted> : null}
                 {!task && worktree && worktreeOffered ? <Muted>{t(picked.length > 1 ? 'worktreesHint' : 'worktreeHint')}</Muted> : null}
@@ -226,8 +220,8 @@ export function NewScreen({ initial, agent: initialAgent, acpAgent: initialAcpAg
       {sheet === 'projects' && projects ? <ProjectsSheet browse={!task && browse} projects={projects} picked={picked} onChange={setChosen} onClose={() => setSheet(null)} /> : null}
       {sheet === 'agent' ? (
         <Sheet title={t(task ? 'assignee' : 'agent')} onClose={() => setSheet(null)}>
-          <ChoiceList choices={(choices ?? []).map((each) => ({ value: each.key, label: choiceName(each) }))} current={selected?.key ?? null}
-            onPick={(key) => { pick(key); setSheet(null) }} />
+          <ChoiceList choices={(agents ?? []).map((each) => ({ value: each, label: agentName(each) }))} current={agent}
+            onPick={(value) => { const found = agents?.find((each) => each === value); if (found) setAgent(found); setSheet(null) }} />
         </Sheet>
       ) : null}
       {agent && options && (sheet === 'mode' || sheet === 'model' || sheet === 'effort' || sheet === 'serviceTier' || sheet === 'account') ? (

@@ -45,12 +45,6 @@ export interface AcpDialect {
   // The mode list a session opens with may still lack some, the rest following in a
   // config_option_update: a start whose mode is not listed yet waits for it rather than fail.
   readonly lateModes?: boolean
-  // Resuming is not something every agent of the dialect can do: a session it cannot reopen counts as
-  // lost, so core opens a new one, and none is remembered where it could never be reopened.
-  readonly resumeOptional?: boolean
-  // A denial that names no option takes the agent's own reject_once, where it offers one: cancelled
-  // says the turn was stopped, and an agent told so may end it.
-  readonly denialPicksOption?: boolean
   // Send additionalDirectories on session open even when initialize omits the capability flag.
   readonly additionalDirectories?: boolean
   // Context usage reported on session_info_update where an agent does not emit standard usage_update.

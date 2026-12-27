@@ -31,15 +31,6 @@ describe('approval card', () => {
     expect(line({ ...approval, resolution: 'denied', refusedBy: said })).toContain('插件「守门」拒绝了：会改写远端历史')
     expect(line({ ...approval, resolution: 'denied' })).toContain('已拒绝')
   })
-  it('suggests another permission mode only where there is one to pick', () => {
-    const item: ApprovalItem = { ...approval, choices: [{ id: 'once', label: 'Allow', decision: 'allow', grants: [] }, { id: 'no', label: 'Reject', decision: 'deny', grants: [] }] }
-    const card = (modes: string[]) => renderToStaticMarkup(createElement(ChatApprovalCard, { conversationId: 'conversation', item, tool: undefined, modes }))
-    for (const modes of [[], ['ask']]) {
-      expect(card(modes)).toContain('同类调用之后还会问')
-      expect(card(modes)).not.toContain('换个权限模式')
-    }
-    expect(card(['ask', 'auto'])).toContain('换个权限模式')
-  })
   it('names a call to Antumi\'s tools as the timeline does, not by the agent\'s title for it', () => {
     const input = JSON.stringify({ agent: 'claude', instruction: '计算 1+2', ref: 'calc-1-plus-2' })
     const item: ApprovalItem = { ...approval, tool: 'antumi.antumi_agent_dispatch', title: 'antumi-antumi_agent_dispatch: antumi_agent_dispatch', detail: null, toolItemId: 'tool:call' }
@@ -213,13 +204,13 @@ it.each([false, 'choice__other'] as const)('keeps the form controls within the s
 
 it('tells a delegated member\'s card where its mode is set, not to switch one it has no picker for', () => {
   const item: ApprovalItem = { ...approval, choices: [{ id: 'once', decision: 'allow', grants: [] }, { id: 'deny', decision: 'deny', grants: [] }] }
-  const own = renderToStaticMarkup(createElement(ChatApprovalCard, { conversationId: 'conversation', item, tool: undefined, modes: ['ask', 'auto'] }))
+  const own = renderToStaticMarkup(createElement(ChatApprovalCard, { conversationId: 'conversation', item, tool: undefined }))
   expect(own).toContain('换个权限模式')
   const member = Conversation.parse({
     id: '11111111-1111-4111-8111-111111111111', title: 'm', titleLocked: false, agent: 'codex', projectPaths: ['/p'], workspacePath: '/p', managedWorkspace: false, sessionId: null, createdAt: 0, updatedAt: 0,
     parentConversationId: '22222222-2222-4222-8222-222222222222', agentCallId: '33333333-3333-4333-8333-333333333333', chatOptions: { permissionMode: 'acceptEdits', model: null, effort: null }
   })
-  const html = renderToStaticMarkup(createElement(ChatApprovalCard, { conversationId: member.id, item, tool: undefined, conversation: member, modes: ['ask', 'auto'] }))
+  const html = renderToStaticMarkup(createElement(ChatApprovalCard, { conversationId: member.id, item, tool: undefined, conversation: member }))
   expect(html).not.toContain('换个权限模式')
   expect(html).toContain('在委派时定下')
 })

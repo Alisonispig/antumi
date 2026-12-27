@@ -286,7 +286,7 @@ describe('the agent switch in the route', () => {
   const working = { ...state, permissionMode: 'acceptEdits', permissionModes: ['ask', 'acceptEdits'], models: [model], model: model.id, context: { used: 10, window: 100 } }
   const busy: Conversation = { ...conversation, sessionId: 'session', chat: { turn: 'running' } }
   const route = { providers: [], provider: '', onProvider() {}, accounts: [], account: '', onAccount() {}, placeholder: '', models: [{ value: 'gpt-6', label: 'GPT-6', efforts: [] }], model: 'gpt-6', resolvedModel: 'gpt-6', effort: null, tier: null, onModel() {}, onEffort() {}, onTier() {}, refreshing: false, refreshFailed: false }
-  const handoff = (target: ComposerHandoff['target'] = null): ComposerHandoff => ({ from: 'zcode', fromName: 'ZCode', targets: ['codex'], agents, target, blocker: null, stopsRunning: true, send: async () => false })
+  const handoff = (target: ComposerHandoff['target'] = null): ComposerHandoff => ({ from: 'zcode', targets: ['codex'], agents, target, blocker: null, stopsRunning: true, send: async () => false })
   const opening = (html: string, label: string) => {
     const at = html.indexOf(`aria-label="${label}`)
     return html.slice(html.lastIndexOf('<button', at), html.indexOf('>', at))
@@ -303,7 +303,7 @@ describe('the agent switch in the route', () => {
   })
 
   it('shows the agent taking over in the same menu, with its route and mode, and no context gauge', () => {
-    const target = { agent: 'codex' as const, name: 'Codex', model: undefined, modes: ['ask' as const, 'readOnly' as const], mode: 'ask' as const, options: {}, route }
+    const target = { agent: 'codex' as const, model: undefined, modes: ['ask' as const, 'readOnly' as const], mode: 'ask' as const, options: {}, route }
     const html = renderToStaticMarkup(createElement(ChatOptionsBar, { conversation: busy, state: working, handoff: handoff(target) }))
     expect(opening(html, `${t('ModelRoutePicker.agentLabel')}：Codex`)).toContain('data-tone="handoff"')
     expect(opening(html, `${t('ModelRoutePicker.agentLabel')}：Codex`)).not.toContain('disabled')

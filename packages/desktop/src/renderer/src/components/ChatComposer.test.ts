@@ -64,25 +64,6 @@ describe('commands on stopped and running chat surfaces', () => {
     expect(render({ ...conversation, workspaceReadOnly: true, readOnlyByInstruction: true })).toContain('chat-schedule-button')
   })
 
-  it('offers no scheduling to an agent of the user’s own, whatever its input or plan', () => {
-    const rpc = testCore.getState().rpc
-    if (!rpc) throw new Error('missing test connection')
-    testCore.setState({ rpc: { ...rpc, features: ['schedules'] } })
-    const own: Conversation = { ...conversation, agent: 'acp', acpAgent: { id: '22222222-2222-4222-8222-222222222222', name: 'Muse' } }
-    const item: Extract<ChatItem, { kind: 'approval' }> = {
-      id: 'plan', stageId: 'first', requestId: 'plan', kind: 'approval', revision: 1, at: 0,
-      tool: 'ExitPlanMode', toolItemId: null, title: 'Plan', detail: '# Plan', decisions: ['allow', 'deny'], resolution: null
-    }
-    const shown = (value: Conversation) => {
-      testCore.setState({ conversations: { [value.id]: value } })
-      const plan = renderToStaticMarkup(createElement(ChatSurfaceContext.Provider, { value: conversationSurface(value) },
-        createElement(ChatPlanCard, { conversationId: value.id, item, modes: [] })))
-      return { composer: render(value).includes('chat-schedule-button'), plan: plan.includes('chat-plan-schedule') }
-    }
-    expect(shown(conversation)).toEqual({ composer: true, plan: true })
-    expect(shown(own)).toEqual({ composer: false, plan: false })
-  })
-
   it('hides scheduled plan approval for a forced read-only workspace', () => {
     const rpc = testCore.getState().rpc
     if (!rpc) throw new Error('missing test connection')

@@ -795,12 +795,9 @@ export const MIGRATIONS = [
        AND (title_locked = 0 OR title = (SELECT title FROM tasks WHERE tasks.id = conversations.task_id AND tasks.id IN (SELECT task_id FROM squad_calls)));
    UPDATE tasks SET title = trim(ltrim(title, '#'))
      WHERE title GLOB '#*' AND ltrim(title, '#') GLOB ' *' AND id IN (SELECT task_id FROM squad_calls);`,
-  // Which of the user's own ACP agents a conversation and each stage of it runs (AcpAgent.id). The
-  // indexes hold those rows alone: whether one is still named is asked as it is removed.
-  `ALTER TABLE conversations ADD COLUMN acp_agent_id TEXT;
-   ALTER TABLE conversation_stages ADD COLUMN acp_agent_id TEXT;
-   CREATE INDEX conversations_acp_agent ON conversations (acp_agent_id) WHERE acp_agent_id IS NOT NULL;
-   CREATE INDEX conversation_stages_acp_agent ON conversation_stages (acp_agent_id) WHERE acp_agent_id IS NOT NULL;`
+  // Added two columns for a feature taken out before any release. Its place stays, so that a home
+  // which ran it still runs the next one.
+  `SELECT 1;`
 ]
 
 

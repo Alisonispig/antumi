@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import type { ProjectFileMatch } from '@antumi/protocol'
 import { shallow } from 'zustand/shallow'
-import { ConversationAgentIcon } from './ConversationAgentIcon'
 import type { HostKey } from '../../../shared/backend-location'
 import { useInterruptedHosts } from '../host-links'
 import { useRowMark } from '../host-marks'
@@ -160,7 +159,7 @@ export function SearchPalette({ initial }: { initial: SearchCategory }) {
     if (entry.discussion) return <GroupChatIcon />
     if (entry.kind === 'conversations') {
       const conversation = coreOf(entry.host ?? host).getState().conversations[entry.id]
-      return conversation?.profile ? <ProfileAvatar profile={conversation.profile} /> : conversation ? <ConversationAgentIcon conversation={conversation} /> : <AgentIcon agent={null} />
+      return conversation?.profile ? <ProfileAvatar profile={conversation.profile} /> : <AgentIcon agent={conversation?.agent ?? null} />
     }
     if (entry.kind === 'commands') return <PlugIcon />
     if (entry.kind === 'tasks') return <BoardIcon />

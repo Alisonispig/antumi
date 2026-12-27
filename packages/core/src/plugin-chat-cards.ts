@@ -1,5 +1,5 @@
 import { PLUGIN_CARD_LIMITS, PLUGIN_CHAT_CARDS_READ, pluginViewProblem, type ChatItem, type Conversation, type PluginView } from '@antumi/protocol'
-import { pluginCardBlocker, sendRefusal } from './plugin-conversations'
+import { pluginSendBlocker, sendRefusal } from './plugin-conversations'
 import { PluginHostError, type PluginHostHandlers } from './plugin-host'
 import type { PluginRateLimits } from './plugin-rate-limits'
 import { refusing } from './plugin-refusal'
@@ -28,7 +28,7 @@ export function pluginCardMethods(deps: PluginCardDeps): PluginHostHandlers {
       const problem = pluginViewProblem(view, PLUGIN_CARD_LIMITS, new Set((manifest.contributes.commands ?? []).map((command) => command.id)))
       if (problem) throw new PluginHostError('invalid-params', problem)
       deps.limits.take(manifest.id, 'message')
-      const blocker = pluginCardBlocker(conversation)
+      const blocker = pluginSendBlocker(conversation)
       if (blocker) return sendRefusal(blocker, conversation, manifest)
       return refusing(async () => ({ ok: true as const, id: await deps.chats.addPluginCard(conversationId, { plugin: manifest.id, view, fallback }) }))
     }

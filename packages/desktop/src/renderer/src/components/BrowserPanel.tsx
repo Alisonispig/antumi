@@ -1,4 +1,3 @@
-import { ConversationAgentIcon } from './ConversationAgentIcon'
 import { localized, t, tr } from '../i18n'
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import type { BrowserTab, BrowserViewport } from '@antumi/protocol'
@@ -9,7 +8,7 @@ import { useBrowserBackdrop } from '../browser-occlusion'
 import { BookmarksButton, BookmarkStar } from './BrowserBookmarks'
 import { ProfileAvatar } from './AgentAvatar'
 import { ChatPicker } from './ChatPicker'
-import { ArrowLeftIcon, ArrowRightIcon, CameraIcon, CloseIcon, CustomSizeIcon, FitPanelIcon, GlobeIcon, LaptopIcon, MonitorIcon, PhoneIcon, PlusIcon, RefreshIcon, TabletIcon } from './icons'
+import { AgentIcon, ArrowLeftIcon, ArrowRightIcon, CameraIcon, CloseIcon, CustomSizeIcon, FitPanelIcon, GlobeIcon, LaptopIcon, MonitorIcon, PhoneIcon, PlusIcon, RefreshIcon, TabletIcon } from './icons'
 import { Spinner } from './Spinner'
 import { BrowserCaptureButton, BrowserDeveloperButton, BrowserShareButton } from './BrowserActions'
 import { BrowserDownloadsButton, useBrowserDownloads } from './BrowserDownloads'
@@ -54,7 +53,7 @@ export function BrowserTabStrip({ scope, tabs, selectedId }: BrowserPanelTabs) {
         return (
         <div key={each.id} className="browser-tab" data-tab-id={each.id} data-active={each.id === selectedId || undefined} data-loading={each.loading || undefined}>
           <button type="button" role="tab" aria-selected={each.id === selectedId} aria-label={owner ? t('BrowserPanel.tabOfConversation', { value1: tabName(each), value2: owner }) : undefined} title={owner ? t('BrowserPanel.tabOwnerTooltip', { value1: owner, value2: each.url }) : each.url} onClick={() => selectBrowserTab(host, scope, each.id)}>
-            <span className="browser-tab-icon" aria-hidden="true">{profile ? <ProfileAvatar profile={profile} /> : agent ? <ConversationAgentIcon conversation={{ id: each.conversationId, agent }} /> : <GlobeIcon />}</span>
+            <span className="browser-tab-icon" aria-hidden="true">{profile ? <ProfileAvatar profile={profile} /> : agent ? <AgentIcon agent={agent} /> : <GlobeIcon />}</span>
             <span className="browser-tab-name">{tabName(each)}</span>
           </button>
           <button type="button" className="browser-tab-close" aria-label={t('BrowserPanel.closeTab', { value1: tabName(each) })} onClick={() => void perform((rpc) => rpc.call('browser.closeTab', { tabId: each.id }))}>

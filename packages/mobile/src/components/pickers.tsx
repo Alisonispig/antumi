@@ -1,29 +1,26 @@
 import { useEffect, useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { Brain, Cpu, ShieldCheck } from 'lucide-react-native'
-import { permissionModesForClient, startModes, agentDescriptor, providerEndpoint, type AcpAgent, type AgentKind, type ChatCatalog, type ChatPermissionMode } from '@antumi/protocol'
+import { permissionModesForClient, startModes, agentDescriptor, providerEndpoint, type AgentKind, type ChatCatalog, type ChatPermissionMode } from '@antumi/protocol'
 import { AgentMark } from './agent-mark'
 import { ChoiceList, Sheet } from './sheet'
 import { Button, Chip, ListGroup, ListRow, Muted, SectionLabel, tap } from './ui'
 import { accountChoices } from '../account-choice'
-import { acpStartModes, agentChoices, isUserDefined, type AgentChoice } from '../acp-agents'
 import { providerChoiceShown, servingProviders } from '../provider-choice'
 import { requestFailure } from '../request-failure'
 import { t } from '../i18n'
 import { agentName, effortDetail, effortName, folderName, globalPermissionModeName, modeDescription, modeName } from '../labels'
 import { resolveStartPermissionMode } from '../start-permission'
 import { keptStartTier, serviceTierChoices } from '../service-tier'
-import { keptStartMode, startKeys } from '../start-pick'
 import { agentCatalog, readyAgents, projectFolders, recentProjects, useSession, rememberProvider } from '../session'
 import { radius, space, type, useTheme } from '../theme'
 
 // What a new conversation or task is made with: an agent the computer has ready, in one of its
-// recent projects by default. Each starts on the first offered, or on initial (a choiceKey) where
-// it is ready. instances: whether the user's own agents are offered; a task takes none.
-export function useStartChoices(initial?: string, instances = true) {
+// recent projects by default. Each starts on the first offered, or on initialAgent where it is ready.
+export function useStartChoices(initialAgent?: AgentKind) {
   const [projects, setProjects] = useState<string[] | null>(null)
   const [project, setProject] = useState<string | null>(null)
-  const choices = useReadyAgents({ initial, instances })
+  const choices = useReadyAgents(undefined, initialAgent)
   // Asked again on each connection, so a sheet opened while reconnecting fills in once online.
   const welcome = useSession((state) => state.welcome)
   useEffect(() => {
@@ -39,14 +36,12 @@ export function useStartChoices(initial?: string, instances = true) {
   return { projects, project, setProject, ...choices }
 }
 
-// exclude and initial are choiceKeys. blocked: why one listed cannot be picked.
-export function useReadyAgents({ exclude, initial, instances = true, blocked }: { exclude?: string; initial?: string; instances?: boolean; blocked?: (choice: AgentChoice) => boolean } = {}) {
+export function useReadyAgents(exclude?: AgentKind, initial?: AgentKind) {
   const welcome = useSession((state) => state.welcome)
   const disabledAgents = useSession((state) => state.disabledAgents)
-  const added = useSession((state) => state.acpAgents)
   const disabledKey = disabledAgents === undefined ? undefined : [...disabledAgents].sort().join(',')
   const [result, setResult] = useState<{ welcome: typeof welcome; disabledKey: string | undefined; attempt: number; agents: Awaited<ReturnType<typeof readyAgents>> } | null>(null)
-  const [picked, setPicked] = useState<string | null>(initial ?? null)
+  const [pickedAgent, setAgent] = useState<AgentKind | null>(initial ?? null)
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     if (!welcome) return
@@ -61,45 +56,31 @@ export function useReadyAgents({ exclude, initial, instances = true, blocked }: 
     return () => { live = false }
   }, [welcome, disabledKey, attempt, result])
   const current = result?.welcome === welcome ? result : null
-  const offered = current?.agents
-    ? agentChoices(current.agents.map(({ agent }) => agent), instances ? added : null, disabledAgents)
-      .filter((choice) => choice.key !== exclude && !disabledAgents?.includes(choice.agent))
-    : null
-  // A pick that is gone, as an instance removed on the computer, falls back to the first.
-  const open = offered?.filter((choice) => !blocked?.(choice))
-  const selected = open?.find(({ key }) => key === picked) ?? open?.[0] ?? null
+  const offered = current?.agents?.filter(({ agent }) => agent !== exclude && !disabledAgents?.includes(agent))
+  const selected = offered?.find(({ agent }) => agent === pickedAgent) ?? offered?.[0]
   return {
-    choices: offered,
-    choice: selected,
+    agents: offered?.map(({ agent }) => agent) ?? null,
     agent: selected?.agent ?? null,
-    instance: selected?.instance ?? null,
-    backend: current?.agents?.find(({ agent }) => agent === selected?.agent)?.backend ?? null,
-    pick: setPicked,
+    backend: selected?.backend ?? null,
+    setAgent,
     agentsFailed: current?.agents === null,
     retryAgents: () => { setResult(null); setAttempt((current) => current + 1) }
   }
 }
 
-// An agent's name as a choice shows it: an instance by its own.
-export function choiceName(choice: AgentChoice): string {
-  return choice.instance?.name ?? agentName(choice.agent)
-}
-
-export function AgentPicker({ title, choices, selected, onPick, failed = false, onRetry, empty = t('noAgents'), blocked }: { title: string; choices: readonly AgentChoice[] | null; selected: string | null; onPick: (key: string) => void; failed?: boolean; onRetry?: () => void; empty?: string; blocked?: (choice: AgentChoice) => boolean }) {
+export function AgentPicker({ title, agents, agent, onPick, failed = false, onRetry, empty = t('noAgents') }: { title: string; agents: readonly AgentKind[] | null; agent: AgentKind | null; onPick: (agent: AgentKind) => void; failed?: boolean; onRetry?: () => void; empty?: string }) {
   const theme = useTheme()
   return (
     <View style={styles.section}>
       <SectionLabel title={title} />
-      {failed ? <><Muted>{t('agentsUnavailable')}</Muted>{onRetry ? <Button label={t('retry')} onPress={onRetry} /> : null}</> : choices?.length === 0 ? <Muted>{empty}</Muted> : null}
+      {failed ? <><Muted>{t('agentsUnavailable')}</Muted>{onRetry ? <Button label={t('retry')} onPress={onRetry} /> : null}</> : agents?.length === 0 ? <Muted>{empty}</Muted> : null}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.agentScroll} contentContainerStyle={styles.agents}>
-        {choices?.map((choice) => {
-          const on = choice.key === selected
-          const off = Boolean(blocked?.(choice))
+        {agents?.map((kind) => {
+          const selected = kind === agent
           return (
-            <Pressable key={choice.key} accessibilityRole="button" accessibilityState={{ selected: on, disabled: off }} disabled={off} onPress={() => { tap(); onPick(choice.key) }}
-              style={[styles.agent, { backgroundColor: on ? theme.accentSoft : theme.surface, borderColor: on ? theme.accent : theme.border, opacity: off ? 0.45 : 1 }]}>
-              <AgentMark agent={choice.agent} acpAgent={choice.instance?.id} size={16} color={on ? theme.accent : theme.text} />
-              <Text style={[type.secondary, styles.agentName, { color: on ? theme.accent : theme.text }]} numberOfLines={1}>{choiceName(choice)}</Text>
+            <Pressable key={kind} onPress={() => { tap(); onPick(kind) }} style={[styles.agent, { backgroundColor: selected ? theme.accentSoft : theme.surface, borderColor: selected ? theme.accent : theme.border }]}>
+              <AgentMark agent={kind} size={16} color={selected ? theme.accent : theme.text} />
+              <Text style={[type.secondary, styles.agentName, { color: selected ? theme.accent : theme.text }]}>{agentName(kind)}</Text>
             </Pressable>
           )
         })}
@@ -166,37 +147,37 @@ type StartPick = { model?: string; effort?: string; mode?: ChatPermissionMode; s
 // switching back finds them; a mode or effort the picked model does not take falls back. A handoff
 // passes the chat's provider, and its mode, which an agent offering it takes over in unless picked.
 // accounts: whether what is started may keep an account of its own, as a new conversation does.
-// instance: which of the user's own agents, which starts in its own modes, on no provider of Antumi's.
-export function useStartOptions(agent: AgentKind | null, from: { instance?: AcpAgent | null; modelProvider?: string | null; mode?: string | null; defaultMode?: ChatPermissionMode | null; backend?: string | null; accounts?: boolean } = {}) {
+export function useStartOptions(agent: AgentKind | null, from: { modelProvider?: string | null; mode?: string | null; defaultMode?: ChatPermissionMode | null; backend?: string | null; accounts?: boolean } = {}) {
   const defaults = useSession((state) => state.settings.defaultProviders?.[state.current ?? ''] ?? EMPTY_PROVIDER_DEFAULTS)
   const providers = useSession((state) => state.providers)
   const [providerPicks, setProviderPicks] = useState<Partial<Record<AgentKind, string | null>>>({})
-  const instance = from.instance ?? null
-  const providerId = agent && !isUserDefined(agent) ? providerPicks[agent] !== undefined ? providerPicks[agent] : from.modelProvider !== undefined ? from.modelProvider : defaults[agent] ?? null : null
+  const providerId = agent ? providerPicks[agent] !== undefined ? providerPicks[agent] : from.modelProvider !== undefined ? from.modelProvider : defaults[agent] ?? null : null
   const selected = providers.find((provider) => provider.id === providerId)
   const [accountPicks, setAccountPicks] = useState<Partial<Record<AgentKind, string>>>({})
   const signedIn = useSession((state) => state.accounts)
   const offeredAccounts = agent && from.accounts && !providerId ? accountChoices(signedIn, agent, accountPicks[agent]) : null
   const account = offeredAccounts?.current || null
-  const { key, catalogKey } = startKeys({ agent, instance, providerId, providerRevision: selected?.revision, account: account ?? (agent && !providerId ? signedIn?.active[agent] : null) })
+  const key = `${agent}|${providerId ?? ''}|${selected?.revision ?? ''}`
+  // Accounts differ in the models they list; a pick stays the user's across them.
+  const catalogKey = `${key}|${account ?? (agent && !providerId ? signedIn?.active[agent] : null) ?? ''}`
   const [catalogs, setCatalogs] = useState<Record<string, ChatCatalog | null>>({})
   const [picks, setPicks] = useState<Record<string, StartPick>>({})
   const features = useSession((state) => state.welcome?.features ?? EMPTY_FEATURES)
   useEffect(() => {
     if (!agent || catalogKey in catalogs) return
     let live = true
-    void agentCatalog(agent, providerId, account, instance?.id).then((catalog) => {
+    void agentCatalog(agent, providerId, account).then((catalog) => {
       if (live) setCatalogs((current) => ({ ...current, [catalogKey]: catalog }))
     })
     return () => { live = false }
-  }, [agent, catalogs, providerId, account, catalogKey, instance?.id])
+  }, [agent, catalogs, providerId, account, catalogKey])
   if (!agent) return null
   const pick = picks[key] ?? {}
   const models = catalogs[catalogKey]?.models ?? []
   const model = models.find((each) => each.id === pick.model) ?? models.find((each) => each.isDefault) ?? models[0] ?? null
   const onProvider = Boolean(selected && providerEndpoint(selected, agent))
   const nativeModes = features.includes('codebuddy-native-permission-modes')
-  const modes = permissionModesForClient(agent, instance ? acpStartModes(instance) : startModes(agent, model ?? undefined, from.backend, onProvider), features.includes('dsh-native-permission-presets'))
+  const modes = permissionModesForClient(agent, startModes(agent, model ?? undefined, from.backend, onProvider), features.includes('dsh-native-permission-presets'))
     .filter((mode) => nativeModes || (mode !== 'dontAsk' && mode !== 'fullAccess'))
   const efforts = model?.efforts ?? []
   // The agent's speed tiers on its own account; unpicked, the computer starts at the agent's default.
@@ -206,7 +187,7 @@ export function useStartOptions(agent: AgentKind | null, from: { instance?: AcpA
   const resolvedMode = resolveStartPermissionMode({
     agent,
     offeredModes: modes,
-    pickedMode: keptStartMode(pick.mode, modes, instance),
+    pickedMode: pick.mode,
     fromMode: from.mode,
     defaultMode: from.defaultMode,
     loading,
@@ -215,7 +196,6 @@ export function useStartOptions(agent: AgentKind | null, from: { instance?: AcpA
   })
   const set = (next: StartPick) => setPicks((current) => ({ ...current, [key]: { ...current[key], ...next } }))
   return {
-    name: instance?.name ?? agentName(agent),
     modelProvider: providerId ?? null,
     pickProvider: (value: string | null) => { setProviderPicks((current) => ({ ...current, [agent]: value })); void rememberProvider(agent, value) },
     accounts: offeredAccounts,
@@ -292,7 +272,7 @@ export function startModeNote(agent: AgentKind, options: StartOptions): { text: 
   const text = options.defaultModeFallback
     ? t(description ? 'defaultPermissionFallbackWithDescription' : 'defaultPermissionFallback', {
         requested: globalPermissionModeName(options.defaultModeFallback),
-        agent: options.name,
+        agent: agentName(agent),
         actual: modeName(agent, options.mode),
         description: description ?? ''
       })

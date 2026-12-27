@@ -8,7 +8,7 @@ import type { HostKey } from '../../../shared/backend-location'
 import { SupportActions } from './ContactAuthor'
 import { getLanguage, localized, t, tr } from '../i18n'
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
-import { agentDescriptor, agentMode, AgentKind, checkRoutineProfile, HOURLY_EVERY, MAX_CRON_LENGTH, MAX_PRECHECK_TIMEOUT_SECONDS, nextOccurrence, precheckFolder, PRECHECK_TIMEOUT_SECONDS, RoutinePrecheck, routineProfileRun, routineReads, RoutineAgent, type CronPreview, isBuiltInAgent, type Routine, type RoutineConversationMode, type RoutineFields, type RoutineHandoff, type RoutineSchedule } from '@antumi/protocol'
+import { agentDescriptor, agentMode, AgentKind, checkRoutineProfile, HOURLY_EVERY, MAX_CRON_LENGTH, MAX_PRECHECK_TIMEOUT_SECONDS, nextOccurrence, precheckFolder, PRECHECK_TIMEOUT_SECONDS, RoutinePrecheck, routineProfileRun, routineReads, RoutineAgent, type CronPreview, type Routine, type RoutineConversationMode, type RoutineFields, type RoutineHandoff, type RoutineSchedule } from '@antumi/protocol'
 import type { RoutineTemplate } from '../routine-templates'
 import { useChatOptionsSupported, useCore, useHostKey } from '../core-store'
 import { useHostsToChoose } from '../host-choice'
@@ -93,7 +93,7 @@ export function RoutineEditor({ routine, seed = null, template = null, moved = n
   const providersSupported = features?.includes('provider-selection-v2') ?? false
   const cronSupported = features?.includes('routine-cron') ?? false
   const conversationModeSupported = features?.includes('routine-conversation-mode') ?? false
-  const installed = useLastReached(useInstalledAgents()).filter(isBuiltInAgent).filter((agent) => agentDescriptor(agent).capabilities.unattended)
+  const installed = useLastReached(useInstalledAgents()).filter((agent) => agentDescriptor(agent).capabilities.unattended)
   // A copy starts from the fields of the routine it came from, without that routine's id or history.
   const [start] = useState(() => moved?.draft ?? routineDraft(host, routine ?? seed, template, installed[0] ?? 'auto'))
   const [conversationMode, setConversationMode] = useState<RoutineConversationMode>(start.conversationMode)

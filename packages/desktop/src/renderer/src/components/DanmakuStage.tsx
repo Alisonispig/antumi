@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type Ref } from 'react'
-import { ConversationAgentIcon } from './ConversationAgentIcon'
 import { useBackgroundRest } from '../background-rest'
 import { t } from '../i18n'
 import { computeSafeBounds, DanmakuLaneAllocator, pickDanmakuSkin, type SafeBounds } from '../danmaku-lanes'
@@ -14,6 +13,7 @@ import {
 } from '../danmaku-preferences'
 import type { DanmakuRenderItem } from '../danmaku-scheduler'
 import { hideReason, rectOf } from '../pet-yield'
+import { AgentIcon } from './icons'
 import './danmaku-stage.css'
 
 export type DanmakuStageHandle = {
@@ -224,7 +224,7 @@ function DanmakuBubble({
       )}
       {item.agent && (
         <span className="danmaku-agent" aria-hidden="true">
-          <ConversationAgentIcon conversation={{ id: item.conversationId, agent: item.agent }} />
+          <AgentIcon agent={item.agent} />
         </span>
       )}
       {item.badge && <span className="danmaku-badge">{item.badge}</span>}

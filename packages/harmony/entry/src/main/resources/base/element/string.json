@@ -605,30 +605,6 @@
       "value": "查看下载"
     },
     {
-      "name": "mode_acp_ask",
-      "value": "默认"
-    },
-    {
-      "name": "mode_desc_acp_ask",
-      "value": "沿用该智能体自己的设置，它请求批准时在聊天里询问"
-    },
-    {
-      "name": "acp_gone",
-      "value": "这个智能体已在电脑上被删除，不能继续使用。"
-    },
-    {
-      "name": "acp_removed_chat",
-      "value": "「%s」已在电脑上被删除，这个会话只能查看，不能继续。"
-    },
-    {
-      "name": "acp_message_only",
-      "value": "「%s」只接收你写的内容，不能附带文件。"
-    },
-    {
-      "name": "acp_no_handoff",
-      "value": "%s 只接收你写的内容，不能把已有会话移交过去。"
-    },
-    {
       "name": "mode_claude_ask",
       "value": "逐项确认"
     },

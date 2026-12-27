@@ -371,16 +371,7 @@ function PenguinMark() {
   )
 }
 
-// Antumi's own: a plug, for an agent the user added that has no icon.
-function UserAgentMark() {
-  return (
-    <svg className="agent-mark" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-      <path d="M8 2v5H6v4a6 6 0 0 0 5 5.92V22h2v-5.08A6 6 0 0 0 18 11V7h-2V2h-2v5h-4V2H8Z" />
-    </svg>
-  )
-}
-
-const AGENT_MARKS = { claude: ClaudeMark, codex: CodexMark, cursor: CursorMark, opencode: OpenCodeMark, pi: PiMark, dsh: DeepSeekMark, antigravity: AntigravityMark, zcode: ZCodeMark, kimi: KimiMark, gemini: GeminiMark, codebuddy: CodeBuddyMark, codearts: CodeArtsMark, trae: TraeMark, omp: OmpMark, hermes: HermesMark, workbuddy: WorkBuddyMark, mcode: MiniMaxMark, qoder: QoderMark, qodercn: QoderMark, kiro: KiroMark, doubao: DoubaoMark, raccoon: RaccoonMark, openclaw: OpenClawMark, penguin: PenguinMark, acp: UserAgentMark } satisfies Record<AgentKind, () => ReactElement>
+const AGENT_MARKS = { claude: ClaudeMark, codex: CodexMark, cursor: CursorMark, opencode: OpenCodeMark, pi: PiMark, dsh: DeepSeekMark, antigravity: AntigravityMark, zcode: ZCodeMark, kimi: KimiMark, gemini: GeminiMark, codebuddy: CodeBuddyMark, codearts: CodeArtsMark, trae: TraeMark, omp: OmpMark, hermes: HermesMark, workbuddy: WorkBuddyMark, mcode: MiniMaxMark, qoder: QoderMark, qodercn: QoderMark, kiro: KiroMark, doubao: DoubaoMark, raccoon: RaccoonMark, openclaw: OpenClawMark, penguin: PenguinMark } satisfies Record<AgentKind, () => ReactElement>
 
 export function AgentIcon({ agent }: { agent: AgentKind | null }) {
   if (agent === null) return <NoAgentMark />

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { AgentKind } from './agent'
+import { AGENT_KINDS } from './agent'
 import { agentProxyPolicy } from './agent-proxy-policy'
 import { AgentProxySettings, DEFAULT_AGENT_PROXY_SETTINGS, formatCliNoProxy, hasEffectiveManualProxy, normalizeProxyUrl, parseNoProxyEntries, redactProxyUrl, sanitizeProxyErrorMessage, validateAgentProxySettings } from './agent-proxy'
 
@@ -30,7 +30,7 @@ describe('proxy addresses', () => {
     expect(hasEffectiveManualProxy({ ...settings.manual, url: 'localhost:80' })).toBe(true)
     expect(hasEffectiveManualProxy({ ...settings.manual, advanced: true, allProxy: 'socks5h://localhost:1080' })).toBe(true)
     // Services in mainland China go direct by default; the rest follow the global proxy.
-    for (const agent of AgentKind.options) expect(agentProxyPolicy(undefined, agent)).toBe(agent === 'kimi' || agent === 'codearts' || agent === 'qodercn' || agent === 'doubao' || agent === 'raccoon' ? 'noProxy' : 'followGlobal')
+    for (const agent of AGENT_KINDS) expect(agentProxyPolicy(undefined, agent)).toBe(agent === 'kimi' || agent === 'codearts' || agent === 'qodercn' || agent === 'doubao' || agent === 'raccoon' ? 'noProxy' : 'followGlobal')
     expect(agentProxyPolicy(AgentProxySettings.parse({ agents: { kimi: 'followGlobal' } }), 'kimi')).toBe('followGlobal')
   })
 })

@@ -1,10 +1,9 @@
 import { z } from 'zod'
-import { agentDescriptor } from './agents'
 import { forChannels, type AgentProfile } from './agent-profile'
 import { canReuseConversation, type Conversation } from './conversation'
 
 export function canBindWechatConversation(conversation: Conversation): boolean {
-  return !agentDescriptor(conversation.agent).userDefined && canReuseConversation(conversation) && conversation.archivedAt == null && !conversation.autoInvestigationId
+  return canReuseConversation(conversation) && conversation.archivedAt == null && !conversation.autoInvestigationId
 }
 
 // Whether WeChat may be given a saved agent, which means its home conversation whichever that is

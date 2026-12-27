@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { addQuote, composeFeedback, composeMessage, FEEDBACK_LIMIT, parseQuotes, quotedText, quoteReply, readQuotes, setQuotes, type ChatQuote } from './chat-quotes'
+import { addQuote, composeFeedback, composeMessage, FEEDBACK_LIMIT, parseQuotes, quoteReply, readQuotes, setQuotes, type ChatQuote } from './chat-quotes'
 import { saveComposerDraft } from './composer-drafts'
 
 describe('composeMessage', () => {
@@ -127,8 +127,4 @@ describe('the quotes waiting in a chat\'s input', () => {
       vi.unstubAllGlobals()
     }
   })
-})
-
-it('quotes in plain words, with no marker, for an agent given only what the user wrote', () => {
-  expect(quotedText([{ text: 'one\n\ntwo', note: 'why?' }])).toBe('> one\n>\n> two\n\nwhy?')
 })

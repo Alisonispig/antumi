@@ -24,7 +24,7 @@ import { investigationRef, SourceInvestigationService } from './source-investiga
 import { hubAgent, proposalExecutor, sourceExecutorStart, sourceHubLaunch } from './source-hub'
 import { SourceInvestigationStore, type InvestigationRun } from './source-investigation-store'
 import { Rejection } from './rejection'
-import { issueSendBlocker, SourceUpdates, type SourceUpdateOwner } from './source-updates'
+import { SourceUpdates, type SourceUpdateOwner } from './source-updates'
 import { SourceUpdateStore, transferSourceUpdates } from './source-update-store'
 import { SourceWritebackStore } from './source-writeback-store'
 import { SourceWriteback } from './source-writeback'
@@ -42,7 +42,7 @@ import { randomBytes } from 'node:crypto'
 import { mkdir, realpath, rm, stat } from 'node:fs/promises'
 import path from 'node:path'
 import os from 'node:os'
-import { isPluginToolsServer, agentCallOpen, antumiToolsOff, handedOutItems, channelPlatform, isHome, isLocked, mobileAccounts, coreUrl, untrustedSource, SOURCE_REPORT_LIMIT, isStartRef, AGENT_KINDS, agentReadiness, backendChoice, agentDescriptor, agentQuestionCallIds, agentResultCallIds, providerEndpoint, PLUGIN_INTERFACE_VERSION, PROTOCOL_VERSION, sourceExecutors, quotaVerdict, sameProjectColors, usageAccount, usageReadable, type AgentAuthentication, type AgentKind, type AgentUsage, type ChatItem, type ChatSettings, type Task, type SourceTaskProposal, isTaskOver } from '@antumi/protocol'
+import { isPluginToolsServer, agentCallOpen, antumiToolsOff, handedOutItems, channelPlatform, isHome, isLocked, latestStartedAgent, mobileAccounts, coreUrl, untrustedSource, SOURCE_REPORT_LIMIT, isStartRef, AGENT_KINDS, agentReadiness, backendChoice, agentDescriptor, agentQuestionCallIds, agentResultCallIds, providerEndpoint, PLUGIN_INTERFACE_VERSION, PROTOCOL_VERSION, sourceExecutors, quotaVerdict, sameProjectColors, usageAccount, usageReadable, type AgentAuthentication, type AgentKind, type AgentUsage, type ChatItem, type ChatSettings, type Task, type SourceTaskProposal, isTaskOver } from '@antumi/protocol'
 import packageJson from '../package.json' with { type: 'json' }
 import { removeCoreEndpoint, antumiPaths, writeCoreEndpoint } from '@antumi/protocol/node'
 import { adapterOf } from './agents'
@@ -132,9 +132,6 @@ import { productHelpSkill } from './product-help-skill'
 import { PluginPets } from './plugin-pets'
 import { PluginSkills } from './plugin-skills'
 import { McpServerStore } from './mcp-servers'
-import { UnreadAgentFilter } from './unread-agent-filter'
-import { latestTaskAgent } from './user-defined-agent'
-import { AcpAgentStore } from './acp-agents'
 import { ModelProviderStore, modelProvidersFor } from './model-providers'
 import { PLAN_USAGE_READERS, PlanUsageService } from './plan-usage'
 import { AgentAccountStore } from './agent-accounts'
@@ -548,7 +545,7 @@ sourceUpdates = new SourceUpdates(sourceUpdateStore, sources, {
     for (const conversation of conversations.issueConversations()) {
       owners.push({ target: { kind: 'conversation', id: conversation.id }, source: conversation.source, snapshot: null,
         active: conversation.archivedAt == null && !conversation.preparing, conversationId: conversation.id,
-        sendBlocker: issueSendBlocker(conversation) })
+        sendBlocker: conversation.archivedAt != null ? '请先取消归档' : conversation.preparing ? '问题仍在准备中' : null })
     }
     return owners
   },
@@ -614,7 +611,7 @@ sourceUpdates.setOwnComments((source) => writeback.ownComments(source))
 // The agent new work takes, as the desktop picks it for a new task: the latest the user started,
 // when it is here. Null leaves the choice to the owner.
 const taskAgent = (): AgentKind | null => {
-  const agent = latestTaskAgent(service.list(), conversations.list())
+  const agent = latestStartedAgent(service.list(), conversations.list())
   const check = agent ? environment.current()?.checks.find((entry) => entry.tool === agent) : undefined
   return agent && (!check || check.status !== 'missing') ? agent : null
 }
@@ -1296,14 +1293,6 @@ const modelProviders = new ModelProviderStore(paths.modelProviders, credentials,
   planUsage.sync()
 }, undefined, (id) => conversations.providerCredentialsChanged(id))
 await modelProviders.load()
-const acpAgents = new AcpAgentStore(paths.acpAgents, credentials, {
-  used: (id) => conversationsStore.usesAcpAgent(id),
-  changed: (agent) => server?.broadcast('acpAgents.changed', { agent }),
-  removed: (id) => conversations.stopAcpAgent(id)
-})
-await acpAgents.load()
-conversationsStore.nameAcpAgents((id) => acpAgents.get(id)?.name ?? null)
-conversations.setAcpAgents(acpAgents)
 const configTransfer = new ConfigTransferService({
   profiles, squads, presets: discussionPresets, chatCommands, providers: modelProviders, mcp: mcpServers,
   registry: new ConfigImportStore(path.join(paths.home, 'config-imports.json')),
@@ -1771,7 +1760,6 @@ const token = randomBytes(32).toString('hex')
 server = await startRpcServer({
   port: Number(process.env.ANTUMI_PORT ?? 0),
   token,
-  unread: new UnreadAgentFilter(() => conversationsStore.acpConversations()),
   handlers: createRpcHandlers(service, conversations, projects, gitFavorites, daemon, usage, sources, {
     store: attachments,
     uploads: new AttachmentUploads(attachments),
@@ -1781,7 +1769,7 @@ server = await startRpcServer({
     { store: pullRequestStore, changed: (taskId, links) => {
       server?.connections.forEach((connection) => connection.notify('pullRequests.changed', { taskId, links: linksFor(connection, links) }))
       if (service.find(taskId)) pluginSystem?.pullRequestsChanged(taskId, links)
-    }, ready: (service, watcher) => { pullRequests.current = service; pullRequests.watcher = watcher }, followed: (id, taskId) => Boolean(sourceInvestigations?.managed(id)) || (taskId !== null && Boolean(sourceFixes?.followsPulls(taskId))) }, browserSites, mobile, channels, squadCalls, writeback, agentProxy, wechat, memories, danmakuCorpus, workbuddy.plugins, discussionPresets, taskCalls, codingRules, configTransfer, { ...pluginRpc, tools: pluginTools }, webhooks, web, undefined, hostId, devices, milestones, acpAgents)
+    }, ready: (service, watcher) => { pullRequests.current = service; pullRequests.watcher = watcher }, followed: (id, taskId) => Boolean(sourceInvestigations?.managed(id)) || (taskId !== null && Boolean(sourceFixes?.followsPulls(taskId))) }, browserSites, mobile, channels, squadCalls, writeback, agentProxy, wechat, memories, danmakuCorpus, workbuddy.plugins, discussionPresets, taskCalls, codingRules, configTransfer, { ...pluginRpc, tools: pluginTools }, webhooks, web, undefined, hostId, devices, milestones)
 })
 await writeCoreEndpoint({ port: server.port, token, pid: process.pid, protocolVersion: PROTOCOL_VERSION, version: packageJson.version })
 console.log(`[antumi-core] pid ${process.pid} published endpoint after ${process.uptime().toFixed(1)}s`)

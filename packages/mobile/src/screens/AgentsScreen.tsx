@@ -1,12 +1,11 @@
 import { useMemo } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { Bot, NotebookText } from 'lucide-react-native'
-import type { AgentProfile } from '@antumi/protocol'
-import type { AgentChoice } from '../acp-agents'
+import type { AgentKind, AgentProfile } from '@antumi/protocol'
 import { agentActivity, type PhoneFacts } from '../agent-activity'
 import { profileFace } from '../components/agent-face'
 import { AgentMark } from '../components/agent-mark'
-import { choiceName, useReadyAgents } from '../components/pickers'
+import { useReadyAgents } from '../components/pickers'
 import { RingedAvatar, ringOf } from '../components/ringed-avatar'
 import { RoutineRow } from '../components/routine-row'
 import { TabScreen } from '../components/tab-screen'
@@ -31,7 +30,7 @@ export function AgentsScreen() {
   const unsupported = useSession((s) => s.welcome !== null && !agentsSupported(s))
   const listed = useMemo(() => listedAgents(agents ?? []), [agents])
   const facts = useMemo(() => ({ conversations, tasks, routines }), [conversations, tasks, routines])
-  const ready = useReadyAgents().choices
+  const ready = useReadyAgents().agents
   return (
     <TabScreen title={t('tabAgents')} note={listed.length > 0 ? t('agentsNote', { count: listed.length }) : undefined} onRefresh={online ? refresh : undefined}>
       {unsupported ? <Muted>{t('agentsUnsupported')}</Muted> : agents === null ? <Muted>{t('loadingAgents')}</Muted> : listed.length === 0 ? <EmptyState icon={Bot} title={t('noSavedAgents')} /> : (
@@ -40,7 +39,7 @@ export function AgentsScreen() {
       {routines && routines.length > 0 ? (
         <ListGroup title={t('routines')} count={routines.length}>{routines.map((routine) => <RoutineRow key={routine.id} routine={routine} />)}</ListGroup>
       ) : null}
-      {operates && ready && ready.length > 0 ? <DirectAgents choices={ready} /> : null}
+      {operates && ready && ready.length > 0 ? <DirectAgents agents={ready} /> : null}
     </TabScreen>
   )
 }
@@ -77,17 +76,17 @@ function AgentRow({ profile, facts }: { profile: AgentProfile; facts: PhoneFacts
 
 // The agents the computer has ready, each starting the new-conversation sheet with it picked. Its
 // mark alone: the names run long, and the sheet it opens says which it is.
-function DirectAgents({ choices }: { choices: readonly AgentChoice[] }) {
+function DirectAgents({ agents }: { agents: readonly AgentKind[] }) {
   const theme = useTheme()
   return (
     <View style={styles.direct}>
       <SectionLabel title={t('directAgents')} right={<Text style={[type.meta, { color: theme.text3 }]}>{t('directAgentsNote')}</Text>} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tilesScroll} contentContainerStyle={styles.tiles}>
-        {choices.map((choice) => (
-          <Pressable key={choice.key} accessibilityRole="button" accessibilityLabel={`${t('newConversation')} · ${choiceName(choice)}`}
-            onPress={() => { tap(); push({ name: 'new', agent: choice.agent, ...(choice.instance ? { acpAgent: choice.instance.id } : {}) }) }}
+        {agents.map((agent) => (
+          <Pressable key={agent} accessibilityRole="button" accessibilityLabel={`${t('newConversation')} · ${agentName(agent)}`}
+            onPress={() => { tap(); push({ name: 'new', agent }) }}
             style={({ pressed }) => [styles.tile, { backgroundColor: pressed ? theme.raised : theme.surface }]}>
-            <AgentMark agent={choice.agent} acpAgent={choice.instance?.id} size={24} color={theme.text} />
+            <AgentMark agent={agent} size={24} color={theme.text} />
           </Pressable>
         ))}
       </ScrollView>

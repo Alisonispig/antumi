@@ -1,6 +1,6 @@
 import { t } from '../i18n'
 import type { WorkActivity } from '../work-activity'
-import { ConversationAgentIcon } from './ConversationAgentIcon'
+import { AgentIcon } from './icons'
 
 // Who is at work, as one mark wherever it shows: their icons, overlapped past the first, then
 // who works (the words shimmer while they do) or that the user is waited on (still, in the warning
@@ -11,7 +11,7 @@ export function WorkingSummary({ activity, detail = true }: { activity: WorkActi
   return (
     <span className="working-summary" data-state={activity.state} title={activity.detail ?? label}>
       <span className="working-stack" aria-hidden="true">
-        {activity.workers.slice(0, 3).map((worker, index) => <ConversationAgentIcon key={`${worker.name}-${index}`} conversation={worker} />)}
+        {activity.workers.slice(0, 3).map((worker, index) => <AgentIcon key={`${worker.name}-${index}`} agent={worker.agent} />)}
       </span>
       <span className="working-label">{label}</span>
       {detail && activity.detail && <span className="working-detail">{activity.detail}</span>}

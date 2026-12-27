@@ -12,7 +12,6 @@ import type { TrustedSetup } from './project-config'
 import { withAsked, type InstructionMemory } from './message-additions'
 import type { PromptAddition } from './plugin-prompt-context'
 import { Rejection } from './rejection'
-import { refuseUserDefined } from './user-defined-agent'
 import { gitTopLevel } from './workspace'
 import type { CallWorktree } from './worktree-service'
 import type { WorktreeSetup } from './worktree-setup'
@@ -113,7 +112,6 @@ export class AgentProfileService {
   // groupId: the group a new profile goes in; an existing one stays in its own. createWithId: an
   // import keeps the id it came with, so references to it in the same file stay whole.
   save(fields: AgentProfileFields, id?: string, groupId?: string | null, options: { createWithId?: boolean; link?: MadeLink } = {}): AgentProfile {
-    refuseUserDefined(fields.agent)
     const existing = id ? this.store.find(id) : null
     const permitted = this.permitted(fields, existing, id)
     // A profile being created files into its group, including one an import names an id for. An
@@ -457,7 +455,6 @@ export class AgentProfileService {
   // profile asked to read does, and a reading one stays reading however it is asked.
   async dispatch(id: string, target: string | DirectAgentCall, instruction: string, ref?: string, workspace: AgentCallWorkspace = 'shared', scope?: readonly string[], picked?: DelegationMode, asked?: 'readOnly' | 'develop', serviceTier?: string): Promise<AgentCall> {
     return this.serially(async () => {
-      if (typeof target !== 'string') refuseUserDefined(target.agent)
       const parent = this.chats.get(id)
       if (!this.canDelegate(parent)) throw new Rejection('agent-call-unavailable', '当前会话不能委派子任务')
       if (scope && workspace === 'worktree') throw new Rejection('invalid-params', 'worktree 委派在自己的目录里工作，不需要 scope')

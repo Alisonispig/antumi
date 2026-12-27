@@ -7,7 +7,6 @@ import {
 } from '@antumi/protocol'
 import type { DiscussionPresetStore } from './discussion-preset-store'
 import { Rejection } from './rejection'
-import { refuseUserDefined } from './user-defined-agent'
 
 function toPresetRejection(error: unknown): Rejection {
   if (error instanceof Rejection) return error
@@ -38,7 +37,6 @@ export class DiscussionPresetService {
     } catch (error) {
       throw toPresetRejection(error)
     }
-    for (const member of parsed.members) refuseUserDefined(member.agent)
     if (this.store.findByName(parsed.name, id)) {
       throw new Rejection('discussion-preset-name-taken', '已有同名群聊配置')
     }
