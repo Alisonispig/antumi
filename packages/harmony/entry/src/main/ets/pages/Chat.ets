@@ -474,9 +474,12 @@ struct ChatPage {
       UserMessage({ text: this.said(item), images: item.images, files: uploadedFiles(item.references), session: this.live() })
       if (this.delivery(item) !== null) {
         Row({ space: Space.sm }) {
+          // What is left beside the action, wrapping: a long reason would push it off the screen.
           Text(this.deliveryText(this.delivery(item)!))
             .fontSize(12)
             .fontColor(this.deliveryFailed(this.delivery(item)!) ? this.colors.danger : this.colors.textMuted)
+            .textAlign(TextAlign.End)
+            .layoutWeight(1)
           if (this.deliveryFailed(this.delivery(item)!) && this.operate()) {
             Text($r('app.string.restore_message'))
               .fontSize(12)
@@ -493,6 +496,7 @@ struct ChatPage {
               })
           }
         }
+        .width('100%')
       } else if (item.delivery === 'undelivered') {
         Text($r('app.string.message_failed'))
           .fontSize(12)
