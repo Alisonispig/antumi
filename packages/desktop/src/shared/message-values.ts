@@ -2381,6 +2381,8 @@ export interface MessageValues {
   "SettingsPage.islandWhenNeeded": NoValues
   "SettingsPage.automatic": { cheapestLabel: unknown }
   "SettingsPage.cheapestSmallModel": NoValues
+  "SettingsPage.pickQuickModel": NoValues
+  "SettingsPage.unavailablePickQuickModel": { picked: unknown }
   "SettingsPage.unavailableUsingAutomatic": { picked: unknown; cheapestLabel: unknown }
   "SettingsPage.automatic_1569": NoValues
   "SettingsPage.theConnectedCoreIsTooOldToTranslate": NoValues
@@ -7464,6 +7466,7 @@ export interface MessageValues {
   "Danmaku.routeAgentNeedsSignIn": NoValues
   "Danmaku.routeMatchedAuto": { target: unknown; model: unknown }
   "Danmaku.routeMatchedAutoDefault": { target: unknown }
+  "Danmaku.routeNeedsModel": { target: unknown }
   "Danmaku.routeMatchedSelected": { target: unknown; model: unknown }
   "Danmaku.routeMatchedUnavailable": NoValues
   "Danmaku.providerOption": { name: unknown }
