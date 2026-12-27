@@ -28,6 +28,9 @@ export type ConversationRequest = z.infer<typeof ConversationRequest>
 export const ConversationDoing = z.object({ tool: z.string().nullable(), title: z.string() })
 export type ConversationDoing = z.infer<typeof ConversationDoing>
 
+// The title core gives a conversation until something names it, for a client to show in its own language.
+export const UNNAMED_CONVERSATION = '新会话'
+
 export const DelegationWriter = z.object({
   name: z.string(),
   roots: z.array(z.string()),

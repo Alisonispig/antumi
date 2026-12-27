@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
-import { agentDescriptor, AgentKind, AgentProfile, BACKGROUND_ASSISTANT_PREFIX, ChatContextUse, ChatServiceTierId, Conversation, ConversationChannel, ConversationMessage, ConversationStage, ProviderRoute, TaskSource, type AgentTold, type RenewalReason } from '@antumi/protocol'
+import { agentDescriptor, AgentKind, AgentProfile, BACKGROUND_ASSISTANT_PREFIX, ChatContextUse, ChatServiceTierId, Conversation, ConversationChannel, ConversationMessage, ConversationStage, ProviderRoute, TaskSource, type AgentTold, type RenewalReason, UNNAMED_CONVERSATION } from '@antumi/protocol'
 import { isSqliteBusy } from './sqlite-busy'
 
 const lastEnded = (column: string) => `(SELECT ${column} FROM conversation_stages
@@ -178,7 +178,7 @@ export class ConversationStore {
     this.db.prepare(`INSERT INTO conversations
       (id, title, title_locked, agent, workspace_path, project_paths, project_starts, managed_workspace, task_id, routine_id, discussion_id, helper_of, created_at, updated_at, source, auto_investigation_id, project_group_path)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
-      id, named?.title ?? '新会话', Number(named !== null), agent, workspacePath, JSON.stringify(projectPaths), JSON.stringify(projectStarts),
+      id, named?.title ?? UNNAMED_CONVERSATION, Number(named !== null), agent, workspacePath, JSON.stringify(projectPaths), JSON.stringify(projectStarts),
       Number(projectPaths.length === 0), task?.id ?? null, routine?.id ?? null, discussion?.id ?? null, helperOf, now, now,
       investigation ? JSON.stringify({ ...investigation.source, title: investigation.title }) : null, investigation?.automaticId ?? null, projectGroupPath)
     return this.get(id)!
