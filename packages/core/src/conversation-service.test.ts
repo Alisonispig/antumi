@@ -1,3 +1,4 @@
+import { AgentProxyService, setActiveAgentProxy } from './agent-proxy'
 import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
@@ -5501,6 +5502,39 @@ describe('ConversationService', () => {
     expect(daemon.spawns).toHaveLength(2)
     expect(daemon.spawns.at(-1)?.args).toEqual(expect.arrayContaining(['--resume', sessionArg(first), '--add-dir', realpathSync(web)]))
     expect(JSON.stringify(daemon.written(service.get(started.id).sessionId!))).not.toContain('请先阅读 Antumi 移交文件')
+  })
+
+  it('resumes an idle session after system proxy changes, including scheduled turns, without interrupting work', async () => {
+    let port = 7897
+    const proxy = new AgentProxyService(undefined, { platform: 'darwin', env: {}, run: async () =>
+      port ? `HTTPSEnable : 1\nHTTPSProxy : 127.0.0.1\nHTTPSPort : ${port}` : 'HTTPSEnable : 0' })
+    setActiveAgentProxy(proxy)
+    try {
+      const { id } = await service.create('claude', [root])
+      const first = daemon.spawns[0]!
+      expect(first.env?.HTTPS_PROXY).toContain('127.0.0.1:7897')
+      await service.send(id, 'hello')
+      await settle()
+      expect(daemon.spawns).toHaveLength(1)
+      port = 0
+      await service.runScheduled(id, 'later', [], 'acceptEdits', () => service.continue(id), 'scheduled')
+      await settle()
+      expect(daemon.spawns).toHaveLength(2)
+      expect(daemon.spawns[1]?.env?.HTTPS_PROXY).toBeUndefined()
+      expect(daemon.spawns[1]?.args).toEqual(expect.arrayContaining(['--resume', sessionArg(first.args)]))
+      port = 7898
+      daemon.reply = () => {}
+      await service.send(id, 'still going')
+      await settle()
+      expect(daemon.spawns).toHaveLength(3)
+      expect(daemon.spawns[2]?.env?.HTTPS_PROXY).toContain('127.0.0.1:7898')
+      port = 0
+      expect(await service.leaveStaleLaunch(id)).toBe(false)
+      expect(service.get(id).sessionId).not.toBeNull()
+    } finally {
+      setActiveAgentProxy(null)
+      await proxy.close()
+    }
   })
 
   it('restarts an idle chat agent on its session to give it the additional projects, the primary kept', async () => {

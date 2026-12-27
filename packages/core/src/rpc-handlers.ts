@@ -535,7 +535,7 @@ export function createRpcHandlers(
         profiles?.guardUser(id, true)
         squads?.guardUser(id, true)
         // Its agent started before the account was signed in as another: a task's comes back through its task.
-        if (taskId && !steer && !squadRunId && await conversations.leaveChangedSignIn(id)) await service.resumeChat(taskId, undefined, true)
+        if (taskId && !steer && !squadRunId && await conversations.leaveStaleLaunch(id)) await service.resumeChat(taskId, undefined, true)
         const messageRef = ref ?? randomUUID()
         repair = sources.automatic?.beforeUserReply(id, text, messageRef, !queue && !steer)
         try {
