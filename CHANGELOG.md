@@ -6,7 +6,7 @@
 
 ### 新功能
 
-- Agent 长时间没有响应、可能卡住时，会通过桌面通知、手机推送和 Webhook 提醒你；已有的 Webhook 要自己勾选。目前支持 OpenCode、Cursor 等经 ACP 接入的 Agent 和 Claude Code，不含 Codex。（感谢 @Tong-bit-art 贡献）
+- Agent 长时间没有响应、可能卡住时，会通过桌面通知、手机推送和 Webhook 提醒你；已有的 Webhook 要自己勾选。目前支持 OpenCode、Cursor 等经 ACP 接入的 Agent、Claude Code 和 Codex。（感谢 @Tong-bit-art 贡献）
 
 ### 改进
 

@@ -9,7 +9,7 @@ import { wrappedShellScript } from '../../command-rules'
 import { describeBrowserTool, showBrowserInput } from '../../browser-tools'
 import { keepImageBlocks, markKeptImages, stripImageBytes } from '../../image-frames'
 import { AntumiRequests } from '../../antumi-requests'
-import { messageText, QUESTION_REPLY_PREFIX, steerRefusedText, type ChatAnswer, type ChatDriver, type ChatImageFile, type ChatOutgoing, type ChatPreferences, type ChatRecord, type ChatStageOptions, type StageMessage } from '../../chat-driver'
+import { messageText, QUESTION_REPLY_PREFIX, steerRefusedText, type ChatAnswer, type ChatDriver, type ChatImageFile, type ChatOutgoing, type ChatPreferences, type ChatRecord, type ChatStageOptions, type StageMessage, type TurnSignal } from '../../chat-driver'
 import { ChatItems, clip, type UsageLimitHit } from '../../chat-items'
 import { ChatQueue } from '../../chat-queue'
 import { StageState } from '../../chat-stage-state'
@@ -189,6 +189,22 @@ const SkillEntry = z.looseObject({
 })
 // The requests that start a turn: a message, and the commands Antumi offers.
 const TURN_METHODS: ReadonlySet<string> = new Set(['turn/start', 'thread/compact/start', 'review/start'])
+// The little of a frame turnSignal reads to tell whose work it is.
+const SignalWhere = z.looseObject({
+  threadId: z.string().optional().catch(undefined),
+  turnId: z.string().optional().catch(undefined),
+  itemId: z.string().optional().catch(undefined)
+})
+// Notifications that show the turn itself is moving: its turn and item lifecycle, streamed output,
+// reasoning progress and token usage, and the errors Codex retries from. Housekeeping and unknown
+// notifications are left out so a kind a later CLI adds does not hide a stall.
+const TURN_NOTIFICATIONS: ReadonlySet<string> = new Set([
+  'turn/started', 'turn/completed', 'turn/plan/updated', 'turn/diff/updated',
+  'item/started', 'item/completed', 'item/agentMessage/delta', 'item/plan/delta',
+  'item/commandExecution/outputDelta', 'item/fileChange/outputDelta', 'item/mcpToolCall/progress',
+  'item/reasoning/summaryPartAdded', 'item/reasoning/summaryTextDelta', 'item/reasoning/textDelta',
+  'thread/tokenUsage/updated', 'error'
+])
 // Antumi's own requests that have Codex predict the user's next message on a throwaway fork of the
 // thread: `antumi-predict-fork:<turn>` opens it, `antumi-predict-turn:<turn>` asks it. Nothing of
 // them is a turn of the chat, so none is kept in the log or counted as one.
@@ -509,6 +525,9 @@ export class CodexAppServer implements ChatDriver {
   private threadId: string | null = null
   // The subagents this thread sent off, by their own thread, to the call that spawned each.
   private readonly agents = new Map<string, string>()
+  // Subagent threads the running turn spawned: their work belongs to the turn. A subagent left
+  // from an earlier turn is background work and does not count.
+  private readonly turnChildren = new Set<string>()
   // What files a subagent's pending change touches, to name them when it asks to make it.
   private readonly childFiles = new Map<string, string>()
   private startError: string | null = null
@@ -778,6 +797,37 @@ export class CodexAppServer implements ChatDriver {
 
   activeTurnRef(): string | null { return this.turn?.ref ?? null }
   interruptTurnKey(): string | null { return this.turn ? String(this.turns) : null }
+
+  // Only what comes in is told apart: no first-frame timeout is set for Codex, so nothing asks
+  // about what goes out. The turn's own items, streamed output, usage updates and server requests
+  // count, as do errors Codex retries from. Housekeeping notifications, background command output,
+  // subagents left from an earlier turn and prediction forks do not.
+  turnSignal(frame: unknown, dir: 'in' | 'out'): TurnSignal | null {
+    if (dir === 'out') return null
+    const parsed = Frame.safeParse(frame)
+    if (!parsed.success) return null
+    const { id, method, params } = parsed.data
+    if (method === undefined || this.forkOf(params)) return null
+    const where = SignalWhere.safeParse(params).data
+    const thread = where?.threadId
+    const child = thread !== undefined && thread !== this.threadId
+    if (child && !this.turnChildren.has(thread)) return null
+    // A request the server sends while it works is part of the turn's activity.
+    if (id !== undefined) return 'turn'
+    if (!TURN_NOTIFICATIONS.has(method)) return null
+    if (!child && where?.turnId !== undefined && this.turn?.turnId && where.turnId !== this.turn.turnId) return null
+    if (method === 'item/commandExecution/outputDelta' && where?.itemId && this.isBackgroundItem(where.itemId)) return null
+    if (method === 'item/started' || method === 'item/completed') {
+      const itemId = ItemEvent.safeParse(params).data?.item.id
+      if (itemId && this.isBackgroundItem(itemId)) return null
+    }
+    return 'turn'
+  }
+
+  private isBackgroundItem(itemId: string): boolean {
+    const item = this.items.get(`t:${itemId}`)
+    return item?.kind === 'tool' && item.background === true
+  }
 
   // Between turns, a command left running in its session keeps the stage busy, so it is neither
   // stopped as idle nor out of sight.
@@ -1775,6 +1825,7 @@ export class CodexAppServer implements ChatDriver {
     const prompt = item.prompt ?? ''
     const receiver = item.receiverThreadIds?.[0]
     if (receiver) this.agents.set(receiver, id)
+    if (this.turn) for (const thread of item.receiverThreadIds ?? []) this.turnChildren.add(thread)
     const state = receiver ? item.agentsStates?.[receiver] : undefined
     const spawnFailed = completed && item.status !== 'completed'
     this.items.put({
@@ -1992,6 +2043,7 @@ export class CodexAppServer implements ChatDriver {
     this.completedRequests = []
     this.currentRequest = null
     this.activeToolItems.clear()
+    this.turnChildren.clear()
     this.sawStreamDeltas = false
     this.state.set({ turnUsage: null })
     const params = TurnParams.safeParse(frame.params)
@@ -2099,6 +2151,7 @@ export class CodexAppServer implements ChatDriver {
     this.completedRequests = []
     this.currentRequest = null
     this.activeToolItems.clear()
+    this.turnChildren.clear()
     this.sawStreamDeltas = false
     this.state.set({ turnUsage: null })
     if (turn?.assistant) {
