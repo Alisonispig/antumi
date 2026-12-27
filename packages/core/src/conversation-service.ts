@@ -3030,8 +3030,10 @@ export class ConversationService {
         this.store.markLaunchPending(stage.id, Date.now())
       } finally {
         this.chats.forget(sessionId, stage.id)
-        // The daemon acknowledges a kill before the process exits. Wait for the exit before starting a replacement.
-        if (retryFailure || startRetryDelayMs !== undefined) await this.stopAgent(sessionId).catch((failure: unknown) => this.failedLaunchRecovery(id, failure))
+        // The daemon acknowledges a kill before the process exits. Wait for the exit before starting a
+        // replacement, which start() does too for a session that is gone.
+        const sessionLost = error instanceof Rejection && error.reason === 'chat-session-lost'
+        if (retryFailure || startRetryDelayMs !== undefined || sessionLost) await this.stopAgent(sessionId).catch((failure: unknown) => this.failedLaunchRecovery(id, failure))
         await this.stopFailedLaunch(stage, sessionId).catch((failure: unknown) => this.failedLaunchRecovery(id, failure))
       }
       if (opening.stop && await opening.stop.then(() => true, () => false)) throw new Rejection('chat-start-cancelled', '智能体启动已取消')
