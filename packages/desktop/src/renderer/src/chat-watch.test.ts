@@ -100,8 +100,8 @@ describe('holding a chat', () => {
     expect(rpc.params[0]).toEqual({ id: 'c3', limit: 300 })
     const cursor = useChat.getState().c3?.before
     expect(cursor).toBe(`${stage}/u:a/b`)
-    expect(olderChatParams(rpc, 'c3', cursor!)).toEqual({ id: 'c3', before: stage, beforeItem: 'u:a/b', limit: 300 })
-    expect(olderChatParams(rpc, 'c3', stage)).toEqual({ id: 'c3', before: stage, limit: 300 })
+    expect(olderChatParams(rpc, 'c3', cursor!)).toEqual({ id: 'c3', before: stage, beforeItem: 'u:a/b', limit: 1000 })
+    expect(olderChatParams(rpc, 'c3', stage)).toEqual({ id: 'c3', before: stage, limit: 1000 })
     release()
   })
 

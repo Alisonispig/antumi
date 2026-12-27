@@ -18,10 +18,12 @@ type ReceivedPage = { items: ChatItem[]; before: string | null; resume?: { stage
 
 // A long chat opens on its newest items and fills in as the user scrolls back: rendering a
 // thousand at once is most of what opening it costs.
-const CHAT_PAGE_ITEMS = 300
+const FIRST_PAGE_ITEMS = 300
+// Search, export and jumping to an entry read page after page, each one rendered, so these are larger.
+const OLDER_PAGE_ITEMS = 1000
 
 export function watchChatParams(rpc: Pick<RpcConnection, 'features'>, id: string): { id: string; limit?: number } {
-  return rpc.features.includes('chat-page-resume') ? { id, limit: CHAT_PAGE_ITEMS } : { id }
+  return rpc.features.includes('chat-page-resume') ? { id, limit: FIRST_PAGE_ITEMS } : { id }
 }
 
 // Where paging back goes on: the rest of a stage cut short, else the stage before. One string, so
@@ -31,7 +33,7 @@ export function chatPageCursor(page: ReceivedPage): string | null {
 }
 
 export function olderChatParams(rpc: Pick<RpcConnection, 'features'>, id: string, cursor: string) {
-  const params = watchChatParams(rpc, id)
+  const params = rpc.features.includes('chat-page-resume') ? { id, limit: OLDER_PAGE_ITEMS } : { id }
   const slash = cursor.indexOf('/')
   return slash < 0 ? { ...params, before: cursor } : { ...params, before: cursor.slice(0, slash), beforeItem: cursor.slice(slash + 1) }
 }
