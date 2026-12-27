@@ -40,11 +40,11 @@ function recordedDays(db: DatabaseSync, since: number, events: readonly UsageEve
   return days
 }
 
-// The ledger's events since then, each counted once: a request several logs hold, and a live turn
-// whose native requests have been written since.
-export function usageEvents(db: DatabaseSync, since: number, routed: ReadonlySet<string> = new Set(), listed: readonly ModelPrice[] = []): CountedEvent[] {
+// The ledger's events since then (and before `until`), each counted once: a request several logs
+// hold, and a live turn whose native requests have been written since.
+export function usageEvents(db: DatabaseSync, since: number, routed: ReadonlySet<string> = new Set(), listed: readonly ModelPrice[] = [], until = Number.MAX_SAFE_INTEGER): CountedEvent[] {
   const canonical = new Map<string, UsageEvent>()
-  for (const row of db.prepare('SELECT data FROM usage_records WHERE at >= ? ORDER BY file,id').all(since)) {
+  for (const row of db.prepare('SELECT data FROM usage_records WHERE at >= ? AND at < ? ORDER BY file,id').iterate(since, until)) {
     const event = priced(UsageEvent.parse(JSON.parse(String(row.data))), routed, listed)
     if (event.origin === 'live' && !event.ownTurn && TOTALS_AS_TURNS.has(event.agent)) continue
     const key = `${event.agent}/${event.id}`
@@ -129,12 +129,13 @@ type Scope = {
 // How far back a report reads: its own days, as many before them, and the edges of a time zone.
 export const usageReach = (filter: Pick<UsageFilter, 'range'>, now: number) => now - (filter.range * 2 + 2) * DAY_MS
 
-export function usageReport(all: readonly CountedEvent[], filter: UsageFilter, { now, project, since }: Scope): LedgerReport {
-  const date = new Intl.DateTimeFormat('en-CA', { timeZone: filter.timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })
-  // Formatting a date costs far more than the rest of a row, and every time zone changes its day
-  // on a quarter of an hour, so the events of one quarter share the answer.
+// Which day a moment falls on in a time zone, as YYYY-MM-DD. Formatting a date costs far more than
+// the rest of a row, and every time zone changes its day on a quarter of an hour, so the events of
+// one quarter share the answer.
+export function zonedDays(timeZone: string): (at: number) => string {
+  const date = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })
   const quarters = new Map<number, string>()
-  const key = (at: number) => {
+  return (at) => {
     const quarter = Math.floor(at / QUARTER_MS)
     const known = quarters.get(quarter)
     if (known !== undefined) return known
@@ -143,6 +144,26 @@ export function usageReport(all: readonly CountedEvent[], filter: UsageFilter, {
     quarters.set(quarter, day)
     return day
   }
+}
+
+// The minute of the day an event fell on there.
+export function zonedMinutes(timeZone: string): (at: number) => number {
+  const time = new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+  const quarters = new Map<number, number>()
+  return (at) => {
+    const quarter = Math.floor(at / QUARTER_MS)
+    let start = quarters.get(quarter)
+    if (start === undefined) {
+      const parts = Object.fromEntries(time.formatToParts(quarter * QUARTER_MS).map((part) => [part.type, Number(part.value)]))
+      start = (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
+      quarters.set(quarter, start)
+    }
+    return start + Math.floor((at - quarter * QUARTER_MS) / 60_000)
+  }
+}
+
+export function usageReport(all: readonly CountedEvent[], filter: UsageFilter, { now, project, since }: Scope): LedgerReport {
+  const key = zonedDays(filter.timeZone)
   const calendar = calendarDays(key(now), filter.range * 2)
   const days = calendar.slice(-filter.range)
   const current = new Set(days), before = new Set(calendar.slice(0, filter.range))

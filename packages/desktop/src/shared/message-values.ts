@@ -8724,4 +8724,117 @@ export interface MessageValues {
   "AcpAgents.filesRefused": { name: unknown }
   "AcpAgents.modelless": NoValues
   "AcpAgents.missingTag": NoValues
+  "AnnualReview.turns": NoValues
+  "AnnualReview.heading": { year: unknown }
+  "AnnualReview.footer": { year: unknown }
+  "AnnualReview.covers": { from: unknown; to: unknown }
+  "AnnualReview.mine": NoValues
+  "AnnualReview.active": NoValues
+  "AnnualReview.sessions": NoValues
+  "AnnualReview.cellIsDay": NoValues
+  "AnnualReview.streakTitle": { days: number; day: unknown }
+  "AnnualReview.streakUntil": { day: unknown }
+  "AnnualReview.activeTitle": { days: number }
+  "AnnualReview.busiest": NoValues
+  "AnnualReview.thatDay": NoValues
+  "AnnualReview.weekend": NoValues
+  "AnnualReview.modelsTitle": { count: number; model: unknown }
+  "AnnualReview.oneModelTitle": { model: unknown }
+  "AnnualReview.modelsNote": NoValues
+  "AnnualReview.agentsTitle": { share: unknown; agent: unknown }
+  "AnnualReview.projectsTitle": { count: number }
+  "AnnualReview.antumiTitle": NoValues
+  "AnnualReview.antumiSince": { day: unknown; share: unknown }
+  "AnnualReview.antumiShare": { share: unknown }
+  "AnnualReview.worked": NoValues
+  "AnnualReview.hours": { count: number }
+  "AnnualReview.tasksDone": NoValues
+  "AnnualReview.delegations": NoValues
+  "AnnualReview.teamRuns": NoValues
+  "AnnualReview.wordsTitle": NoValues
+  "AnnualReview.kindsTitle": NoValues
+  "AnnualReview.myTitle": NoValues
+  "AnnualReview.busiestMonth": NoValues
+  "AnnualReview.cacheRead": NoValues
+  "AnnualReview.cards": NoValues
+  "AnnualReview.storyTab": NoValues
+  "AnnualReview.countWords": NoValues
+  "AnnualReview.countWordsHint": NoValues
+  "AnnualReview.readingWords": NoValues
+  "AnnualReview.fewWords": NoValues
+  "AnnualReview.hideWords": NoValues
+  "AnnualReview.privacy": NoValues
+  "AnnualReview.loading": NoValues
+  "AnnualReview.failed": NoValues
+  "AnnualReview.nothing": NoValues
+  "AnnualReview.card.days": NoValues
+  "AnnualReview.card.agents": NoValues
+  "AnnualReview.card.words": NoValues
+  "AnnualReview.card.title": NoValues
+  "AnnualReview.title.nonstop": NoValues
+  "AnnualReview.title.conductor": NoValues
+  "AnnualReview.title.polyglot": NoValues
+  "AnnualReview.title.weekender": NoValues
+  "AnnualReview.title.explorer": NoValues
+  "AnnualReview.title.loyal": NoValues
+  "AnnualReview.title.sprinter": NoValues
+  "AnnualReview.title.steady": NoValues
+  "AnnualReview.title.newcomer": NoValues
+  "AnnualReview.reason.nonstop": NoValues
+  "AnnualReview.reason.conductor": NoValues
+  "AnnualReview.reason.polyglot": NoValues
+  "AnnualReview.reason.weekender": NoValues
+  "AnnualReview.reason.explorer": NoValues
+  "AnnualReview.reason.loyal": NoValues
+  "AnnualReview.reason.sprinter": NoValues
+  "AnnualReview.reason.steady": NoValues
+  "AnnualReview.reason.newcomer": NoValues
+  "AnnualReview.work.fix": NoValues
+  "AnnualReview.work.build": NoValues
+  "AnnualReview.work.refactor": NoValues
+  "AnnualReview.work.test": NoValues
+  "AnnualReview.work.review": NoValues
+  "AnnualReview.work.design": NoValues
+  "AnnualReview.work.write": NoValues
+  "AnnualReview.work.ship": NoValues
+  "AnnualReview.work.ask": NoValues
+  "AnnualReview.story.opening": { days: number; tokens: unknown }
+  "AnnualReview.story.novel": { times: unknown }
+  "AnnualReview.story.startTitle": { day: unknown }
+  "AnnualReview.story.start": { agent: unknown; tokens: unknown }
+  "AnnualReview.story.times": { times: unknown }
+  "AnnualReview.story.grown": { day: unknown; tokens: unknown }
+  "AnnualReview.story.hoursTitle": { time: unknown }
+  "AnnualReview.story.hours": { days: number; active: number }
+  "AnnualReview.story.nightsTitle": { count: number }
+  "AnnualReview.story.nights": { day: unknown; time: unknown }
+  "AnnualReview.story.modelsTitle": { first: unknown; last: unknown }
+  "AnnualReview.story.models": { count: number }
+  "AnnualReview.story.busiestTitle": { weekday: unknown; day: unknown }
+  "AnnualReview.story.busiest": { sessions: number; projects: number }
+  "AnnualReview.story.busiestOne": { sessions: number }
+  "AnnualReview.story.busiestHour": { tokens: unknown; time: unknown }
+  "AnnualReview.story.streakTitle": { days: number }
+  "AnnualReview.story.streak": { from: unknown; to: unknown }
+  "AnnualReview.story.rest": { from: unknown; days: number }
+  "AnnualReview.story.workedDays": { days: number }
+  "AnnualReview.story.workedHours": { hours: number }
+  "AnnualReview.story.workedSince": { day: unknown; hours: unknown }
+  "AnnualReview.story.worked": { hours: unknown }
+  "AnnualReview.story.saidTitle": NoValues
+  "AnnualReview.story.said": { count: number }
+  "AnnualReview.story.endingOver": NoValues
+  "AnnualReview.story.ending": { year: unknown }
+  "AnnualReview.scene.opening": NoValues
+  "AnnualReview.scene.start": NoValues
+  "AnnualReview.scene.hours": NoValues
+  "AnnualReview.scene.nights": NoValues
+  "AnnualReview.scene.models": NoValues
+  "AnnualReview.scene.busiest": NoValues
+  "AnnualReview.scene.streak": NoValues
+  "AnnualReview.scene.worked": NoValues
+  "AnnualReview.scene.said": NoValues
+  "AnnualReview.scene.ending": NoValues
+  "AnnualReview.story.hoursMost": { time: unknown }
+  "AnnualReview.story.workedNote": NoValues
 }
