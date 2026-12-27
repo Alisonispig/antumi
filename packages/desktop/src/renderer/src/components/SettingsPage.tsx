@@ -527,6 +527,7 @@ const TOOL_GROUP_TEXT: Record<AntumiToolGroup, ToolGroupText> = {
   terminal: () => ({ label: t('AntumiToolSettings.terminal'), description: t('AntumiToolSettings.terminalDescription') }),
   pullRequests: () => ({ label: t('AntumiToolSettings.pullRequests'), description: t('AntumiToolSettings.pullRequestsDescription') }),
   browser: () => ({ label: t('AntumiToolSettings.browser'), description: t('AntumiToolSettings.browserDescription') }),
+  wakes: () => ({ label: t('AntumiToolSettings.wakes'), description: t('AntumiToolSettings.wakesDescription') }),
   devices: () => ({ label: t('AntumiToolSettings.devices'), description: t('AntumiToolSettings.devicesDescription') }),
   profiles: () => ({ label: t('AntumiToolSettings.profiles'), description: t('AntumiToolSettings.profilesDescription') }),
   squads: () => ({ label: t('AntumiToolSettings.squads'), description: t('AntumiToolSettings.squadsDescription') }),
@@ -560,6 +561,8 @@ function AntumiToolSettings() {
   const chatSettings = useCore((s) => s.chatSettings)
   const groups = chatSettings?.antumiTools
   const emulators = useCore((s) => s.rpc?.features.includes('devices') ?? false)
+  // An older core names no such group, and hands them out whatever is set.
+  const wakes = groups?.wakes !== undefined
   const on = antumiToolsOn(groups)
   // Folded like the per-agent limits: what is on still reads at a glance.
   const [managementOpen, setManagementOpen] = useState(false)
@@ -594,7 +597,7 @@ function AntumiToolSettings() {
           )}
         />
       )}
-      {groups !== undefined && ANTUMI_TOOL_GROUPS.filter((group) => !isManagementToolGroup(group) && (group !== 'devices' || emulators)).map((group) => (
+      {groups !== undefined && ANTUMI_TOOL_GROUPS.filter((group) => !isManagementToolGroup(group) && (group !== 'devices' || emulators) && (group !== 'wakes' || wakes)).map((group) => (
         <ToolGroupRow key={group} group={group} on={on[group]} />
       ))}
       {groups !== undefined && (

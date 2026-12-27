@@ -42,7 +42,7 @@ import { randomBytes } from 'node:crypto'
 import { mkdir, realpath, rm, stat } from 'node:fs/promises'
 import path from 'node:path'
 import os from 'node:os'
-import { isPluginToolsServer, agentCallOpen, antumiToolsOff, handedOutItems, channelPlatform, isHome, isLocked, mobileAccounts, coreUrl, untrustedSource, SOURCE_REPORT_LIMIT, isStartRef, AGENT_KINDS, agentReadiness, backendChoice, agentDescriptor, agentQuestionCallIds, agentResultCallIds, providerEndpoint, PLUGIN_INTERFACE_VERSION, PROTOCOL_VERSION, sourceExecutors, quotaVerdict, sameProjectColors, usageAccount, usageReadable, type AgentAuthentication, type AgentKind, type AgentUsage, type ChatItem, type ChatSettings, type Task, type SourceTaskProposal, isTaskOver } from '@antumi/protocol'
+import { isPluginToolsServer, agentCallOpen, antumiToolsOff, antumiToolsOn, handedOutItems, channelPlatform, isHome, isLocked, mobileAccounts, coreUrl, untrustedSource, SOURCE_REPORT_LIMIT, isStartRef, AGENT_KINDS, agentReadiness, backendChoice, agentDescriptor, agentQuestionCallIds, agentResultCallIds, providerEndpoint, PLUGIN_INTERFACE_VERSION, PROTOCOL_VERSION, sourceExecutors, quotaVerdict, sameProjectColors, usageAccount, usageReadable, type AgentAuthentication, type AgentKind, type AgentUsage, type ChatItem, type ChatSettings, type Task, type SourceTaskProposal, isTaskOver } from '@antumi/protocol'
 import packageJson from '../package.json' with { type: 'json' }
 import { removeCoreEndpoint, antumiPaths, writeCoreEndpoint } from '@antumi/protocol/node'
 import { adapterOf } from './agents'
@@ -1099,6 +1099,7 @@ const chatSettings = new ChatSettingsStore(paths.chatSettings, (settings) => {
   conversations.setTitleNaming(settings.titleNaming ?? 'off')
   conversations.setUserBrowser(settings.userBrowser ?? true)
   conversations.setUserTodos(settings.userTodos ?? true)
+  conversations.setWakeTools(antumiToolsOn(settings.antumiTools).wakes)
   conversations.setClaudeAutoCompactWindow(settings.claudeAutoCompactWindow ?? null)
   conversations.setCodexContext(settings.codexContextWindow ?? null, settings.codexAutoCompactLimit ?? null)
   conversations.setIsolatedHistory(settings.isolatedHistoryByAgent ?? {})
@@ -1327,6 +1328,7 @@ conversations.setPromptSuggestions(initialChatSettings.promptSuggestionsByAgent)
 conversations.setTitleNaming(initialChatSettings.titleNaming)
 conversations.setUserBrowser(initialChatSettings.userBrowser)
 conversations.setUserTodos(initialChatSettings.userTodos)
+conversations.setWakeTools(antumiToolsOn(initialChatSettings.antumiTools).wakes)
 conversations.setClaudeAutoCompactWindow(initialChatSettings.claudeAutoCompactWindow ?? null)
 conversations.setCodexContext(initialChatSettings.codexContextWindow, initialChatSettings.codexAutoCompactLimit)
 conversations.setIsolatedHistory(initialChatSettings.isolatedHistoryByAgent)

@@ -468,7 +468,7 @@ export async function serveMcp(home: string | undefined, conversationId?: string
     ...(conversationId && scope?.asks ? { askCaller: askCallerToolOverCore(withCore, conversationId) } : {}),
     ...(conversationId && scope?.asksUser ? { askUser: askUserToolOverCore(withCore, conversationId) } : {}),
     ...(conversationId && scope?.features.includes('proposals') ? { propose: proposeToolOverCore(withCore, conversationId, proposableKinds(scope.asksUser, off)) } : {}),
-    ...(conversationId && scope?.wakes ? { wake: wakeToolsOverCore(withCore, conversationId) } : {}),
+    ...(conversationId && scope?.wakes && !off.includes('wakes') ? { wake: wakeToolsOverCore(withCore, conversationId) } : {}),
     initialized,
     ...(listed ? { listed } : {}),
     ...(conversationId && previewDirectory

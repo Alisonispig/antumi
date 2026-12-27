@@ -287,9 +287,10 @@ const PROPOSED: Readonly<Record<ProposalKind, string>> = { agent: '新的智能�
 export function proposeNote(tool: (name: string) => string, kinds: readonly ProposalKind[]): string {
   return `用户想要${kinds.map((kind) => PROPOSED[kind]).join('或')}、而你没有直接创建它的工具时，用 ${tool(PROPOSE_TOOL)} 提议：用户点了才会建。不要让用户去设置里新建，也不要在提议被采纳前当它已经存在。不要用你自带的定时或提醒工具代替：那样建的不在 Antumi 里，用户看不到也管不了，这个进程一停就没了。`
 }
-// What one that may book its own wake-ups is told of them, beside the note above.
-export function wakeNote(tool: (name: string) => string): string {
-  return `要过一会儿再看结果时（等 CI、等别人回复、到时间复查），用 ${tool(WAKE_TOOL)} 约一次叫醒，然后结束这一轮，不要用 sleep、轮询或你自带的定时、提醒工具干等：它们随这个进程结束就失效。没有约叫醒、也没有派出会把结果送回来的活，就不要承诺「稍后告诉你」：这一轮结束后没有别的东西会叫醒你。`
+// What one that may book its own wake-ups is told of them, beside the note above. backgroundWake:
+// its agent goes on by itself when a command it left running ends, which it may promise on too.
+export function wakeNote(tool: (name: string) => string, backgroundWake = false): string {
+  return `要过一会儿再看结果时（等 CI、等别人回复、到时间复查），用 ${tool(WAKE_TOOL)} 约一次叫醒，然后结束这一轮，不要用 sleep、轮询或你自带的定时、提醒工具干等：它们随这个进程结束就失效。${backgroundWake ? '没有约叫醒、没有派出会把结果送回来的活、也没有留在后台跑的命令' : '没有约叫醒、也没有派出会把结果送回来的活'}，就不要承诺「稍后告诉你」：这一轮结束后没有别的东西会叫醒你。`
 }
 // Added to the word an unattended run gets when nobody answered its agent's own question.
 export const unattendedAskUserNote = (tool: string) => `真要用户决定的事，用 ${tool} 留给他，不要替他定。`

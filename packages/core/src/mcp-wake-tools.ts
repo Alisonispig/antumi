@@ -1,8 +1,8 @@
 import { z } from 'zod'
-import { MAX_WAKES, MAX_WAKE_DAYS, MIN_WAKE_MINUTES, WAKE_CANCEL_TOOL, WAKE_TOOL, WakeInput, type RpcConnection, type Wake } from '@antumi/protocol'
+import { WAKE_CANCEL_TOOL, WAKE_TOOL, WakeInput, type RpcConnection, type Wake } from '@antumi/protocol'
 import { mcpInputSchema } from './mcp-schema'
 
-const wakeDescription = `给自己约一次叫醒：到点时 note 会作为新消息发进这条会话，必要时把你重新启动。要过一会儿再看结果时用（等 CI、等别人回复、到时间复查），约完就结束这一轮，不要用 sleep 或轮询干等。after_minutes（几分钟后）和 at（带时区的 ISO 时间）给一个，最短 ${MIN_WAKE_MINUTES} 分钟，最长 ${MAX_WAKE_DAYS} 天；note 写清到时候要看什么、做什么。额度用完时会晚到。只能约这条会话自己，同时最多 ${MAX_WAKES} 个；用户看得到，也能取消。叫醒后权限和现在一样，要用户批准的操作照常等用户。`
+const wakeDescription = '到点把 note 作为新消息发进这条会话，叫醒你自己。after_minutes（几分钟后）和 at（带时区的 ISO 时间）给一个；note 写清到时候要看什么、做什么。约完没有别的事就结束这一轮。'
 const cancelDescription = `取消这条会话里还没到点的一个叫醒，id 来自 ${WAKE_TOOL} 的返回。要等的事已经有结果时用。`
 const CancelInput = z.object({ id: z.string().uuid() })
 const annotations = { readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: false }

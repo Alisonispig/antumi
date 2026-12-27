@@ -269,7 +269,7 @@ Claude Code 的快速模式走同一套：`initialize` 回的模型行带 `suppo
 - 桌面端的「先改再建」把内容填进原有的编辑界面，保存走 `conversations.acceptProposal`：建和处理掉提议是一步，被拒绝时提议照旧开着。智能体的编辑页保存或取消后回到原来的会话。
 - 和问题不同的地方：用户另外发消息不关掉它；智能体的活不等它（`heldByRequest`、`leftOpen` 不算它），所以事项自动化照常往下走，「执行后移交」和抄送也不等它、不取它引出的那一轮。「在等你」的提醒照算，有提议没处理的会话不自动归档。用户撤回提议之前的消息，提议随之关闭；任务结束时也关闭。
 
-**给自己约叫醒**（core 声明 `agent-wake`）：智能体用 `wake_me` 约一次叫醒（`after_minutes` 或带时区的 `at`，1 分钟到 30 天，每条会话同时最多 5 个没到点的），用 `wake_cancel` 取消；只能约自己这条会话。给谁由 protocol 的 `mayWake` 定：能用 `ask_user` 的会话里，外部智能体支持无人值守的那些。
+**给自己约叫醒**（core 声明 `agent-wake`）：智能体用 `wake_me` 约一次叫醒（`after_minutes` 或带时区的 `at`，1 分钟到 30 天，每条会话同时最多 5 个没到点的），用 `wake_cancel` 取消；只能约自己这条会话。给谁由 protocol 的 `mayWake` 定：能用 `ask_user` 的会话里，外部智能体支持无人值守的那些。用户可以在 设置 → 运行与权限 → 内置工具 关掉这两个工具（`antumiTools.wakes`）。
 
 - 它就是一条预约：`ScheduledRun`，目标是这条会话，`ConversationTarget.wake` 标明是智能体约的（只有 core 能写，旧客户端当普通预约显示）。落盘、到点、额度和排队都走 `ScheduleService`，没有另外的定时器。
 - **权限不放宽**（纯函数 `conversationRunRule`）：用户自己建的会话预约按无人值守的规则走，会话切到全部放行，core 代答。叫醒不同：沿用会话当时的权限模式，不改它，也不改下次启动的模式；会问的照常等用户，core 不代答，待批的计划仍由用户批准。否则智能体给自己约一次叫醒就能把权限升到全部放行。事项自动化还在管着的中枢会话例外：继续按那次自动化自己的规则答。
@@ -1145,6 +1145,7 @@ Antumi 的 MCP 工具定义（名称、说明和参数 schema）每一轮都占 
 | 终端（`terminal`） | `terminal_*` | 开 |
 | Pull Request（`pullRequests`） | `antumi_pull_request_*` | 开 |
 | 内置浏览器（`browser`） | `browser_*`，含收藏 `browser_bookmarks` | 开 |
+| 智能体约叫醒（`wakes`） | `wake_me`、`wake_cancel`；关掉后启动说明里也不提，盯 PR 不受影响 | 开 |
 | 手机模拟器（`devices`） | `device_*`，另要在「设置 → 手机模拟器」启用（docs/DEVICES.md） | 关 |
 | 管理：智能体（`profiles`）、团队（`squads`）、预约（`schedules`）、例程（`routines`）、技能（`skills`）、聊天命令（`chatCommands`） | 见上节 Antumi 管理工具，按类分组（`MANAGEMENT_GROUP_TOOLS`） | 关 |
 

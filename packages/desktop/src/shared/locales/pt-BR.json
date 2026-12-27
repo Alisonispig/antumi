@@ -5878,6 +5878,8 @@
     "skillsDescription": "Liste, pesquise, instale e ative ou desative habilidades.",
     "chatCommands": "Comandos de bate-papo",
     "chatCommandsDescription": "Visualize, crie e edite comandos de barra para bate-papo.",
+    "wakes": "Despertares dos agentes",
+    "wakesDescription": "Os agentes marcam uma hora para voltar à conversa, por exemplo para ver a CI.",
     "devices": "Emuladores de celular",
     "devicesDescription": "Os agentes usam os emuladores deste computador: abrem, leem a tela, tocam, digitam e instalam apps.",
     "devicesOff": "Primeiro ative os emuladores em Configurações → Emuladores de celular."

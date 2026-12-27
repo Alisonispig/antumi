@@ -1821,5 +1821,13 @@ describe('ScheduleService', () => {
       expect(conversations.mayWake(handed.id)).toBe(false)
       expect(() => conversations.wakeMe(handed.id, { after_minutes: 5, note: '看看' })).toThrow(expect.objectContaining({ reason: 'wake-unavailable' }))
     })
+
+    it('says nothing of the tool where the user turned it off, and still wakes the chat for a pull request', async () => {
+      await chatIn('ask')
+      conversations.setWakeTools(false)
+      const chat = await conversations.create('claude', [])
+      expect(JSON.stringify(daemon.spawns.at(-1))).not.toContain('wake_me')
+      expect(conversations.mayWake(chat.id)).toBe(true)
+    })
   })
 })

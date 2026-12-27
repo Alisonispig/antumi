@@ -5878,6 +5878,8 @@
     "skillsDescription": "List, search, install, and turn skills on or off.",
     "chatCommands": "Chat commands",
     "chatCommandsDescription": "View, create, and edit slash commands for chat.",
+    "wakes": "Agent wake-ups",
+    "wakesDescription": "Agents set a time to come back to the conversation, such as to check on CI.",
     "devices": "Phone emulators",
     "devicesDescription": "Agents use this computer’s phone emulators: open them, read the screen, tap, type and install apps.",
     "devicesOff": "Turn on emulators in Settings → Phone emulators first."

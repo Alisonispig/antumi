@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { WAKE_CANCEL_TOOL, WAKE_TOOL } from './agent-wake'
 import { BROWSER_TOOL_KINDS } from './chat'
 import { DEVICE_TOOL_KINDS } from './device'
 import { MANAGEMENT_TOOLS } from './mcp-management'
@@ -22,7 +23,7 @@ export const MANAGEMENT_GROUP_TOOLS: Readonly<Record<ManagementToolGroup, readon
 // The groups of Antumi's own tools the user can switch off for agents (ChatSettings.antumiTools),
 // served or not from an agent's next start. To-dos and history have settings of their own
 // (userTodos, readHistory); the rest of Antumi's tools are always served.
-export const AntumiToolGroup = z.enum(['terminal', 'pullRequests', 'browser', 'devices', ...MANAGEMENT_TOOL_GROUPS])
+export const AntumiToolGroup = z.enum(['terminal', 'pullRequests', 'browser', 'wakes', 'devices', ...MANAGEMENT_TOOL_GROUPS])
 export type AntumiToolGroup = z.infer<typeof AntumiToolGroup>
 export const ANTUMI_TOOL_GROUPS = AntumiToolGroup.options
 
@@ -34,7 +35,7 @@ export function isManagementToolGroup(group: AntumiToolGroup): group is Manageme
 // few conversations need, so all of it is off, for a home that had it before too. So are the phone
 // emulators', which few use.
 export const ANTUMI_TOOL_DEFAULTS: Readonly<Record<AntumiToolGroup, boolean>> = {
-  terminal: true, pullRequests: true, browser: true, devices: false,
+  terminal: true, pullRequests: true, browser: true, wakes: true, devices: false,
   profiles: false, squads: false, schedules: false, routines: false, skills: false, chatCommands: false
 }
 
@@ -43,6 +44,7 @@ export const ANTUMI_TOOL_COUNTS: Readonly<Record<AntumiToolGroup, number>> = {
   terminal: TERMINAL_TOOLS.length,
   pullRequests: Object.keys(PULL_REQUEST_TOOLS).length,
   browser: BROWSER_TOOL_KINDS.length + 1,
+  wakes: [WAKE_TOOL, WAKE_CANCEL_TOOL].length,
   devices: DEVICE_TOOL_KINDS.length,
   profiles: MANAGEMENT_GROUP_TOOLS.profiles.length,
   squads: MANAGEMENT_GROUP_TOOLS.squads.length,
@@ -59,7 +61,7 @@ export function antumiToolsOn(saved: Readonly<Record<string, unknown>> | undefin
     return typeof value === 'boolean' ? value : ANTUMI_TOOL_DEFAULTS[group]
   }
   return {
-    terminal: on('terminal'), pullRequests: on('pullRequests'), browser: on('browser'), devices: on('devices'),
+    terminal: on('terminal'), pullRequests: on('pullRequests'), browser: on('browser'), wakes: on('wakes'), devices: on('devices'),
     profiles: on('profiles'), squads: on('squads'), schedules: on('schedules'), routines: on('routines'), skills: on('skills'), chatCommands: on('chatCommands')
   }
 }

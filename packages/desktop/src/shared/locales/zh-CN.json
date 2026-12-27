@@ -5878,6 +5878,8 @@
     "skillsDescription": "查看、搜索、安装技能，以及开启或停用。",
     "chatCommands": "聊天命令",
     "chatCommandsDescription": "查看、新建和修改聊天里的斜杠命令。",
+    "wakes": "智能体约叫醒",
+    "wakesDescription": "Agent 给自己定个时间，到点回到会话接着看，比如等 CI。",
     "devices": "手机模拟器",
     "devicesDescription": "Agent 使用这台电脑上的模拟器：打开、读取画面、点击、输入、安装应用。",
     "devicesOff": "要先在「设置 → 手机模拟器」里启用。"

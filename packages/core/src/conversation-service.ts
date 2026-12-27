@@ -368,6 +368,7 @@ export class ConversationService {
   private promptSuggestions: Readonly<Record<string, boolean>> = {}
   private userBrowser: boolean | undefined
   private userTodos = true
+  private wakeTools = true
   private claudeAutoCompactWindow: number | null = null
   private codexContext: { window?: number; compactLimit?: number } = {}
   private isolatedHistory: Record<string, boolean> = {}
@@ -727,6 +728,10 @@ export class ConversationService {
 
   setUserTodos(enabled: boolean): void {
     this.userTodos = enabled
+  }
+
+  setWakeTools(enabled: boolean): void {
+    this.wakeTools = enabled
   }
 
   // Read at each start; null leaves Claude Code's own default.
@@ -3360,7 +3365,7 @@ export class ConversationService {
       const kinds = this.userQuestions?.proposalKinds() ?? []
       if (kinds.length) notes.push(proposeNote(tool, kinds))
     }
-    if (this.booksWakes(conversation)) notes.push(wakeNote(tool))
+    if (this.wakeTools && this.booksWakes(conversation)) notes.push(wakeNote(tool, agentDescriptor(agent).capabilities.backgroundWake))
     if (memory) notes.push(memory)
     return notes.filter(Boolean).join('\n\n')
   }
