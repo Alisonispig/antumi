@@ -5916,7 +5916,8 @@ export interface MessageValues {
   "UsageBar.useOneResetCard": NoValues
   "UsageBar.upcomingSource": NoValues
   "UsageBar.latestSource": NoValues
-  "UsageBar.basedOnAnnouncementsOnXUnofficialInformationData": { value1: unknown; value2: unknown }
+  "UsageBar.resetNewsFromOne": { source: unknown }
+  "UsageBar.resetNewsFromTwo": { first: unknown; second: unknown }
   "UsageBar.dataSources": NoValues
   "UsageBar.advice": NoValues
   "UsageBar.dataAsOf": { value1: unknown }
