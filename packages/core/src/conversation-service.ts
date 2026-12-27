@@ -4386,14 +4386,28 @@ export class ConversationService {
     if (requireQueued && this.chats.activity(id) === null) {
       throw new Rejection('chat-nothing-queued', 'the message is no longer waiting in the queue')
     }
-    const dropped = this.chats.queuedMessages(id).filter((entry) => ref === undefined || entry.ref === ref)
-    this.chats.cancelQueued(id, ref, requireQueued)
+    // One taken back to edit must still wait in a running stage.
+    const left = requireQueued ? null : this.leftWaiting(conversation)
+    const dropped = [...this.chats.queuedMessages(id), ...(left ? this.chats.waitingIn(left) : [])].filter((entry) => ref === undefined || entry.ref === ref)
+    this.chats.cancelQueued(id, ref, requireQueued, left)
     // The edit of its agent it was to tell never went: the next message says it.
     const known = dropped.some((entry) => hasAgentUpdateNote(withoutDelegationWritingNote(withoutMemoryUpdateNote(withoutWorkNote(withoutRoutineRunsNote(withoutUserQuestionNote(entry.text))))))) ? this.store.homeTold(id) : null
     if (known) this.store.setHomeTold(id, { ...known, lost: true })
     this.runNotes?.untold(id, dropped.map((entry) => entry.ref))
     if (ref) this.scheduledPrompts.get(id)?.delete(ref)
     else this.scheduledPrompts.delete(id)
+  }
+
+  // The ended stage that keeps what waits while no agent runs, or until one starting has taken it
+  // over. Null with one running, or where one may be that core has not taken back yet.
+  private leftWaiting(conversation: Conversation): ChatStage | null {
+    const { id } = conversation
+    const launching = this.launching.has(id)
+    if (!launching && this.chats.activity(id) !== null) return null
+    const stages = this.store.stages(id)
+    if (!launching && stages.at(-1)?.endedAt === null) return null
+    const stage = stages.findLast((each) => each.endedAt !== null)
+    return stage ? this.chatStage(conversation, stage) : null
   }
 
   async sendQueued(id: string, ref?: string, now = false): Promise<void> {

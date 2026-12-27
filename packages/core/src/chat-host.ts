@@ -776,8 +776,22 @@ export class ChatHost {
     return live ? this.queued(live) : []
   }
 
-  // Drops the waiting message with this ref, or all of them.
-  cancelQueued(conversationId: string, ref?: string, requireQueued = false): void {
+  // What still waits in a stage, an ended one too.
+  waitingIn(stage: ChatStage): ChatQueued[] {
+    const state = this.items(stage).find((item) => item.kind === 'state')
+    return state?.kind === 'state' ? state.queue : []
+  }
+
+  // Drops the waiting message with this ref, or all of them. left: the ended stage whose waiting
+  // messages no agent has taken over, dropped in its log, where the next start looks for them
+  // (restoreQueue); with one starting, both are told, as either may hold it by now.
+  cancelQueued(conversationId: string, ref?: string, requireQueued = false, left: ChatStage | null = null): void {
+    if (left) {
+      if (this.waitingIn(left).some((entry) => ref === undefined || entry.ref === ref)) {
+        this.amend(left, { dir: 'queue', at: this.now(), text: null, ...(ref ? { ref } : {}) }, 'state')
+      }
+      if (!this.liveOf(conversationId)?.attached) return
+    }
     const live = this.running(conversationId)
     if (requireQueued) {
       const records = live.log.read().records
@@ -840,7 +854,7 @@ export class ChatHost {
     this.amend(stage, { dir: 'item', at: item.at, item }, item.id)
   }
 
-  private amend(stage: ChatStage, record: Extract<ChatRecord, { dir: 'note' | 'item' }>, id: string | undefined): void {
+  private amend(stage: ChatStage, record: Extract<ChatRecord, { dir: 'note' | 'item' | 'queue' }>, id: string | undefined): void {
     const live = [...this.lives.values()].find((candidate) => candidate.stageId === stage.stageId)
     if (live) {
       this.record(live, record)
