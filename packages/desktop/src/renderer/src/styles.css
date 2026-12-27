@@ -458,11 +458,11 @@ textarea {
   margin-left: 8px;
 }
 
-/* A panel in a window of its own fills it, the way a maximized dock panel fills the main window. */
+/* Detached panels meet the native window edges even with a gradient frame. */
 .panel-window > .side-panel {
   flex: 1;
-  margin: 8px;
-  min-width: 0;
+  border: 0;
+  border-radius: 0;
   animation: none;
 }
 
