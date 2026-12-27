@@ -10,17 +10,24 @@ export const WAKE_NOTE = '（这是你自己用 wake_me 约的叫醒，由 Antum
 export const LOOK_ONLY_NOTE = '这次只看不改：只阅读、检查和汇报，可以运行不改动项目的命令，不要修改、新建或删除文件，也不要提交或运行会写入项目的命令；需要改的写进总结，由我决定。'
 // Ends a message nobody waits on the answer of (a routine's run, a wake-up): how to say there is
 // nothing to say. Last and on its own, so a client from before it still knows the note at the start.
-export const QUIET_RUN_NOTE = `（Antumi 附：没有需要告诉用户的，最后只回 ${QUIET_REPLY}，不加别的字。）`
+// What there is to say comes first: told only how to say nothing, an agent that had found what it
+// was asked for often kept it to itself.
+export const QUIET_RUN_NOTE = `（Antumi 附：上面要你告诉用户的，查到了就写在最后的回复里，哪怕很短。只有确实没有要告诉用户的，最后才只回 ${QUIET_REPLY}，不加别的字。）`
+// A wake-up's own: it was booked for something the user waits to hear of.
+export const QUIET_WAKE_NOTE = `（Antumi 附：要等的事有了结果，就把结果告诉用户，哪怕很短。只有还没有结果、也没有别的要告诉用户时，最后才只回 ${QUIET_REPLY}，不加别的字。）`
+// How both ended before each had its own: read still, in the messages there are, never written.
+export const EARLIER_QUIET_NOTE = `（Antumi 附：没有需要告诉用户的，最后只回 ${QUIET_REPLY}，不加别的字。）`
 
 // A routine's run names the routine before the note, so a client can say which one sent it.
 const ROUTINE_PREFIX = '（定时任务「'
 const ROUTINE_END = '」）'
 const NOTES = [UNATTENDED_NOTE, UNATTENDED_WAITS_NOTE, WAKE_NOTE]
+const QUIET_NOTES = [QUIET_RUN_NOTE, QUIET_WAKE_NOTE, EARLIER_QUIET_NOTE]
 
 // quiet: whether it may be answered with nothing to say.
 export function scheduledRunMessage(note: string, text: string, routine?: string | null, quiet = false): string {
   const message = `${routine ? `${ROUTINE_PREFIX}${routine}${ROUTINE_END}` : ''}${note}\n\n${text}`.trim()
-  return quiet ? `${message}\n\n${QUIET_RUN_NOTE}` : message
+  return quiet ? `${message}\n\n${note.startsWith(WAKE_NOTE) ? QUIET_WAKE_NOTE : QUIET_RUN_NOTE}` : message
 }
 
 // routine: the routine's title, null for a run from before titles or of a one-off schedule.
@@ -42,12 +49,12 @@ export function parseScheduledRun(message: string): ScheduledRunMessage | null {
   const said = NOTES.find((note) => rest.startsWith(note))
   if (!said) return null
   const note = rest.startsWith(LOOK_ONLY_NOTE, said.length) ? said + LOOK_ONLY_NOTE : said
-  const quiet = rest.endsWith(`\n\n${QUIET_RUN_NOTE}`)
-  const after = quiet ? rest.slice(note.length, -QUIET_RUN_NOTE.length).trimEnd() : rest.slice(note.length)
+  const quiet = QUIET_NOTES.find((each) => rest.endsWith(`\n\n${each}`))
+  const after = quiet ? rest.slice(note.length, -quiet.length).trimEnd() : rest.slice(note.length)
   // The note is the whole message, or a paragraph of its own: never the start of something the user wrote.
   if (after && !after.startsWith('\n\n')) return null
-  return { routine, note: quiet ? `${note}${QUIET_RUN_NOTE}` : note, text: after.trimStart(), ...(said === WAKE_NOTE ? { wake: true as const } : {}) }
+  return { routine, note: quiet ? `${note}${quiet}` : note, text: after.trimStart(), ...(said === WAKE_NOTE ? { wake: true as const } : {}) }
 }
 
 // Whether the turn the message began may end with nothing to say (quiet-reply.ts).
-export const mayEndQuietly = (message: string): boolean => message.trimEnd().endsWith(QUIET_RUN_NOTE)
+export const mayEndQuietly = (message: string): boolean => QUIET_NOTES.some((each) => message.trimEnd().endsWith(each))

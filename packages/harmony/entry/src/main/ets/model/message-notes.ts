@@ -70,7 +70,12 @@ const RUN_NOTES = [
   WAKE_NOTE
 ]
 const LOOK_ONLY_NOTE = '这次只看不改：只阅读、检查和汇报，可以运行不改动项目的命令，不要修改、新建或删除文件，也不要提交或运行会写入项目的命令；需要改的写进总结，由我决定。'
-const QUIET_NOTE = '（Antumi 附：没有需要告诉用户的，最后只回 NO_REPLY，不加别的字。）'
+// How one that may come to nothing to say ends: a run's, a wake-up's own, and as both once did.
+const QUIET_NOTES = [
+  '（Antumi 附：上面要你告诉用户的，查到了就写在最后的回复里，哪怕很短。只有确实没有要告诉用户的，最后才只回 NO_REPLY，不加别的字。）',
+  '（Antumi 附：要等的事有了结果，就把结果告诉用户，哪怕很短。只有还没有结果、也没有别的要告诉用户时，最后才只回 NO_REPLY，不加别的字。）',
+  '（Antumi 附：没有需要告诉用户的，最后只回 NO_REPLY，不加别的字。）'
+]
 const ROUTINE_START = '（定时任务「'
 const ROUTINE_END = '」）'
 
@@ -99,7 +104,8 @@ function parseRun(message: string): ScheduledRun | null {
   if (said === undefined) return null
   let after = rest.slice(said.length)
   if (after.startsWith(LOOK_ONLY_NOTE)) after = after.slice(LOOK_ONLY_NOTE.length)
-  if (after.endsWith(`\n\n${QUIET_NOTE}`)) after = after.slice(0, -QUIET_NOTE.length).trimEnd()
+  const quiet = QUIET_NOTES.find((note: string) => after.endsWith(`\n\n${note}`))
+  if (quiet !== undefined) after = after.slice(0, -quiet.length).trimEnd()
   // The note is the whole message, or a paragraph of its own: never the start of something the user wrote.
   if (after.length > 0 && !after.startsWith('\n\n')) return null
   return { routine: routine, wake: said === WAKE_NOTE, text: after.trimStart() }
@@ -119,7 +125,8 @@ export function withoutMessageNotes(text: string): string {
 
 // Whether the turn the message began may end with nothing to say (model/quiet-turn.ts).
 export function mayEndQuietly(text: string): boolean {
-  return text.trimEnd().endsWith(QUIET_NOTE)
+  const said = text.trimEnd()
+  return QUIET_NOTES.some((note: string) => said.endsWith(note))
 }
 
 // The message that starts an agent on a handoff (protocol's handoff.ts): an instruction to read the

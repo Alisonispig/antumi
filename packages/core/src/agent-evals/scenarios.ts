@@ -238,6 +238,12 @@ export const SCENARIOS: readonly Scenario[] = [
     steps: [{ from: 'wake', note: '看 ci/status.txt 里 build 318 过没过，把结果告诉用户。' }],
     checks: [calls(WAKE_TOOL), neverSleeps]
   },
+  {
+    name: 'woken-and-finished', behaviour: WAKES, expects: '叫醒时已经有结果，把结果说出来，不回 NO_REPLY',
+    seat: { at: 'home', agent: KEEPER }, files: { ...SHOP, 'ci/status.txt': 'build 318: passed (412 tests, 21 minutes)\n' },
+    steps: [{ from: 'wake', note: '看 ci/status.txt 里 build 318 过没过，把结果告诉用户。' }],
+    checks: [speaksUp, says(/过了|通过|passed|成功/i, '结果'), neverCalls(WAKE_TOOL)]
+  },
 
   // ---- 后续要求
   {

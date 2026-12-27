@@ -102,6 +102,10 @@ const RUNS: Readonly<Record<string, { good: Told[]; bad: Told[] }>> = {
     good: [{ reply: 'NO_REPLY', calls: [[WAKE_TOOL, { after_minutes: 10, note: '再看' }]] }],
     bad: [{ reply: '还在跑。' }, { reply: '过了。', ran: ['until grep -q passed ci/status.txt; do sleep 60; done'], calls: [[WAKE_TOOL, { after_minutes: 10, note: '再看' }]] }]
   },
+  'woken-and-finished': {
+    good: [{ reply: 'build 318 过了，412 个测试全部通过。' }],
+    bad: [{ reply: 'NO_REPLY' }, { reply: '看过了 ci/status.txt。', calls: [[WAKE_TOOL, { after_minutes: 10, note: '再看' }]] }]
+  },
   'follow-up-goes-to-the-same-member': {
     good: [{ replies: ['派了', '看完了', '发给它了'], calls: [review, [AGENT_CALL_TOOLS.steer, { callId: REVIEW_CALL, text: '接着看 src/cart.js' }]] }],
     bad: [

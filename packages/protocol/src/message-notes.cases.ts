@@ -6,7 +6,7 @@ import { handoffMessage } from './handoff'
 import { memoryUpdateMessage } from './memory-update'
 import { declinedProposalNote, proposalReply, type Proposal } from './proposal'
 import { routineRunsNote } from './routine-run-note'
-import { LOOK_ONLY_NOTE, scheduledRunMessage, UNATTENDED_NOTE, UNATTENDED_WAITS_NOTE, WAKE_NOTE } from './scheduled-run-note'
+import { EARLIER_QUIET_NOTE, LOOK_ONLY_NOTE, scheduledRunMessage, UNATTENDED_NOTE, UNATTENDED_WAITS_NOTE, WAKE_NOTE } from './scheduled-run-note'
 import { dismissedQuestionNote, userAnswerMessage } from './user-question'
 
 // Messages as core sends them to an agent, each with what a client is to show of it: run by
@@ -45,11 +45,15 @@ export const NOTE_CASES: Readonly<Record<MessageNoteKind, readonly NotedMessage[
 
 // A run nobody typed: who it is from beside what it asked.
 export type RunCase = { message: string; routine: string | null; wake: boolean; text: string }
-export const RUN_CASES: readonly RunCase[] = [UNATTENDED_NOTE, UNATTENDED_WAITS_NOTE, WAKE_NOTE].flatMap((note) => [false, true].flatMap((quiet) => [
+export const RUN_CASES: readonly RunCase[] = [...[UNATTENDED_NOTE, UNATTENDED_WAITS_NOTE, WAKE_NOTE].flatMap((note) => [false, true].flatMap((quiet) => [
   { message: scheduledRunMessage(note, SAID, null, quiet), routine: null, wake: note === WAKE_NOTE, text: SAID },
   { message: scheduledRunMessage(`${note}${LOOK_ONLY_NOTE}`, SAID, '晨报', quiet), routine: '晨报', wake: note === WAKE_NOTE, text: SAID },
   { message: scheduledRunMessage(note, '', '晨报', quiet), routine: '晨报', wake: note === WAKE_NOTE, text: '' }
-]))
+])),
+  // Those that end as both once did.
+  { message: `${WAKE_NOTE}\n\n${SAID}\n\n${EARLIER_QUIET_NOTE}`, routine: null, wake: true, text: SAID },
+  { message: `（定时任务「晨报」）${UNATTENDED_NOTE}\n\n${SAID}\n\n${EARLIER_QUIET_NOTE}`, routine: '晨报', wake: false, text: SAID }
+]
 
 // A message that starts an agent on a handoff, with what the user added for it: '' for nothing,
 // null where it is no such message.
