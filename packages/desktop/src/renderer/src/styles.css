@@ -2580,7 +2580,7 @@ button.task-tag:hover {
 
 /* A menu of actions is as tall as its rows, as a native one is: it scrolls only in a window too
    short for them. A list of choices keeps the cap of .menu. */
-.context-menu:not(:has(.chat-picker-item)) {
+.context-menu:not(:has(.chat-picker-item, .chat-projects-item)) {
   max-height: calc(100dvh - 16px);
 }
 
