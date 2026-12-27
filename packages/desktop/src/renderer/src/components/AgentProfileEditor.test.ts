@@ -91,11 +91,12 @@ it('heads a saved agent’s page with its face, its name and what it runs on', (
   expect(page().match(/agents-page-header/g)).toHaveLength(1)
 })
 
-it('offers avatar shuffle on the badge and compact header only on supported hosts', () => {
+it('offers the avatar picker on the badge and compact header only on supported hosts', () => {
   openAgentProfile(TEST_HOST, profile.id)
   expect(page()).not.toContain('class="profile-shuffle"')
   testCore.setState({ rpc: { ...rpc, features: [...features, 'agent-avatar'] } })
   const markup = page()
+  expect(markup.match(/aria-label="选择头像"[^>]*aria-haspopup="dialog"/g)).toHaveLength(2)
   expect(markup.match(/class="profile-shuffle"/g)).toHaveLength(2)
   expect(markup.match(/class="profile-shuffle-icon"><svg/g)).toHaveLength(2)
 })

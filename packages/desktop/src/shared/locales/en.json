@@ -939,6 +939,15 @@
     "pairExpired": "The code has expired.",
     "pairAgain": "New code"
   },
+  "AvatarPicker": {
+    "title": "Choose avatar",
+    "bot": "AI Bot",
+    "people": "People",
+    "palette": "Color",
+    "apply": "Apply",
+    "shape": "{id, select, mochi {Orbit} drop {Inspector} kitten {Cat ears} bunny {Beacon} bear {Manager} penguin {Reviewer} chick {Lightning} octopus {Server} mushroom {Artist} star {Crown} cloud {Terminal} flame {Captain} sprout {Sprout} ghost {Night flight} frog {Sound wave} pudding {Heartbeat} robot {Helper} capsule {Fast forward} engineer {Programmer} frontend {Frontend engineer} backend {Backend engineer} algo {Algorithm engineer} devops {DevOps} qa {Tester} pm {Product manager} pjm {Project manager} designer {Designer} writer {Copywriter} marketing {Marketing} ops {Operations} sales {Sales} success {Customer success} support {Customer support} hr {Human resources} finance {Finance} legal {Legal} assistant {Administrative assistant} data {Data analyst} hardware {Hardware engineer} boss {Boss} architect {Architect} intern {Intern} other {{id}}}",
+    "color": "{id, select, coral {Coral} tangerine {Tangerine} honey {Honey} mint {Mint} aqua {Aqua} sky {Sky blue} lilac {Lilac} rose {Rose} other {{id}}}"
+  },
   "ProfileEditor": {
     "createRoute": "Agent and model",
     "basics": "Basics",
@@ -947,7 +956,7 @@
     "collaboration": "Collaboration",
     "expandEditor": "Expand editor",
     "updateDraft": "Apply to draft",
-    "previewHint": "Click the name to rename or the avatar to shuffle. Save to apply changes.",
+    "previewHint": "Click the name to rename or the avatar to choose a design and color. Save to apply changes.",
     "rename": "Click to rename",
     "work": "Work",
     "none": "None",
@@ -965,8 +974,6 @@
     "platformOnly": "Chat platforms only",
     "unsaved": "Unsaved changes",
     "rerollAvatar": "Shuffle avatar",
-    "rerollFace": "Shuffle avatar",
-    "rerollAvatarHint": "Pick another face at random; saving keeps it",
     "saved": "Configuration saved",
     "newDraft": "New agent draft",
     "draftRetained": "The draft is kept on this device; you can come back to it.",

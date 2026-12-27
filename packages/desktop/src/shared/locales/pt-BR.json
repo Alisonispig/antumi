@@ -939,6 +939,15 @@
     "pairExpired": "O código expirou.",
     "pairAgain": "Novo código"
   },
+  "AvatarPicker": {
+    "title": "Escolher avatar",
+    "bot": "AI Bot",
+    "people": "Pessoas",
+    "palette": "Cor",
+    "apply": "Aplicar",
+    "shape": "{id, select, mochi {Órbita} drop {Inspetor} kitten {Orelhas de gato} bunny {Farol} bear {Gerente} penguin {Revisor} chick {Raio} octopus {Servidor} mushroom {Artista} star {Coroa} cloud {Terminal} flame {Capitão} sprout {Broto} ghost {Voo noturno} frog {Onda sonora} pudding {Batimento} robot {Ajudante} capsule {Avançar} engineer {Programador} frontend {Engenheiro de front-end} backend {Engenheiro de back-end} algo {Engenheiro de algoritmos} devops {DevOps} qa {Testes} pm {Gerente de produto} pjm {Gerente de projeto} designer {Designer} writer {Redator} marketing {Marketing} ops {Operações} sales {Vendas} success {Sucesso do cliente} support {Atendimento ao cliente} hr {Recursos humanos} finance {Finanças} legal {Jurídico} assistant {Assistente administrativo} data {Analista de dados} hardware {Engenheiro de hardware} boss {Chefe} architect {Arquiteto} intern {Estagiário} other {{id}}}",
+    "color": "{id, select, coral {Coral} tangerine {Tangerina} honey {Mel} mint {Menta} aqua {Turquesa} sky {Azul-celeste} lilac {Lilás} rose {Rosa} other {{id}}}"
+  },
   "ProfileEditor": {
     "createRoute": "Agente e modelo",
     "basics": "Dados básicos",
@@ -947,7 +956,7 @@
     "collaboration": "Colaboração",
     "expandEditor": "Expandir editor",
     "updateDraft": "Atualizar rascunho",
-    "previewHint": "Clique no nome para editar ou no avatar para sortear outro. Salve para aplicar.",
+    "previewHint": "Clique no nome para editar ou no avatar para escolher o desenho e a cor. Salve para aplicar.",
     "rename": "Clique para renomear",
     "work": "Trabalhar",
     "none": "Nenhum",
@@ -965,8 +974,6 @@
     "platformOnly": "Somente plataformas de bate-papo",
     "unsaved": "Alterações não salvas",
     "rerollAvatar": "Sortear avatar",
-    "rerollFace": "Sortear avatar",
-    "rerollAvatarHint": "Escolha outro rosto aleatoriamente; salvar mantém",
     "saved": "Configuração salva",
     "newDraft": "Rascunho de novo agente",
     "draftRetained": "O rascunho é mantido neste dispositivo; você pode voltar a isso.",

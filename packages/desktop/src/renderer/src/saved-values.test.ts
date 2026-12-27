@@ -51,6 +51,7 @@ it('has no field that is both', () => {
 // Values outside the preferences, by the file that reads and writes them. What is a host's goes
 // through host-storage.ts, so a file is here only for what is not.
 const OWN_KEYS: Record<string, string> = {
+  'avatar-style.ts': 'the last avatar series chosen on this computer, shared across hosts',
   'host-storage.ts': 'each host\'s values, by host',
   'host-preferences.ts': 'reads the keys of before values were kept by host',
   'preferences.ts': 'this computer\'s preferences',

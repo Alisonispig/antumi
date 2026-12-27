@@ -915,6 +915,13 @@ export interface MessageValues {
   "AgentChannels.pairLocked": NoValues
   "AgentChannels.pairExpired": NoValues
   "AgentChannels.pairAgain": NoValues
+  "AvatarPicker.title": NoValues
+  "AvatarPicker.bot": NoValues
+  "AvatarPicker.people": NoValues
+  "AvatarPicker.palette": NoValues
+  "AvatarPicker.apply": NoValues
+  "AvatarPicker.shape": { id: string }
+  "AvatarPicker.color": { id: string }
   "ProfileEditor.createRoute": NoValues
   "ProfileEditor.basics": NoValues
   "ProfileEditor.modelPermissions": NoValues
@@ -940,8 +947,6 @@ export interface MessageValues {
   "ProfileEditor.platformOnly": NoValues
   "ProfileEditor.unsaved": NoValues
   "ProfileEditor.rerollAvatar": NoValues
-  "ProfileEditor.rerollFace": NoValues
-  "ProfileEditor.rerollAvatarHint": NoValues
   "ProfileEditor.saved": NoValues
   "ProfileEditor.newDraft": NoValues
   "ProfileEditor.draftRetained": NoValues

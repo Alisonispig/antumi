@@ -1,10 +1,11 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { agentSupportsReadOnly, rerolledAvatar, type AgentProfile } from '@antumi/protocol'
+import { agentSupportsReadOnly, type AgentProfile } from '@antumi/protocol'
 import { agentDefaultModelChoice, useAgentCatalogState } from '../agent-models'
 import { useAgentProfileDraft } from '../agent-profile-drafts'
 import { coreOf } from '../hosts'
 import { AgentRoutePicker } from './AgentRoutePicker'
-import { MascotAvatar } from './AgentAvatar'
+import { AvatarPicker } from './AvatarPicker'
+import { randomAvatar, rememberAvatarStyle } from '../avatar-style'
 import { agentLabel } from '../labels'
 import { AGENT_PROFILE_TEMPLATES, AGENT_PROFILE_TEMPLATE_SCENES, agentProfileTemplateSeed, startingAgent, templatesIn, type AgentProfileTemplate, type AgentProfileTemplateTab } from '../agent-profile-templates'
 import { draftAskers, requestAgentProfileDraft, type DraftFailure } from '../agent-profile-drafting'
@@ -14,7 +15,7 @@ import { useInstalledAgents } from '../installed-agents'
 import { useHostPreferences } from '../host-preferences'
 import { t } from '../i18n'
 import { useHostPlace } from '../host-place'
-import { BookIcon, BugIcon, ClockIcon, CloseIcon, DocumentIcon, FileChangesIcon, GlobeIcon, MergeIcon, PenLineIcon, ShuffleIcon, PulseIcon, SearchIcon, SparkIcon, WarningIcon } from './icons'
+import { BookIcon, BugIcon, ClockIcon, CloseIcon, DocumentIcon, FileChangesIcon, GlobeIcon, MergeIcon, PenLineIcon, PulseIcon, SearchIcon, SparkIcon, WarningIcon } from './icons'
 import { Segmented } from './SettingsControls'
 import { NamedTitle } from './HostPicker'
 import { Spinner } from './Spinner'
@@ -51,7 +52,7 @@ export function AgentProfileTemplatesDialog({ description, onDescriptionChange, 
   const draft = useAgentProfileDraft(null, null, undefined, startingAgent(installed), null, 'create-dialog')
   const { fields, setFields } = draft
   const [faceKey] = useState(() => crypto.randomUUID())
-  const [face] = useState(() => rerolledAvatar(faceKey, undefined))
+  const [face] = useState(() => randomAvatar())
   const faces = useAgentAvatarSupported()
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -104,6 +105,7 @@ export function AgentProfileTemplatesDialog({ description, onDescriptionChange, 
     }), setError)
     if (!saved) { setSaving(false); return }
     coreOf(host).setState((state) => ({ agentProfiles: { ...state.agentProfiles, [saved.id]: saved } }))
+    if (faces) rememberAvatarStyle(saved.avatar)
     draft.commit(saved)
     if (open.current) choose(() => onCreated(saved))
   }
@@ -134,10 +136,7 @@ export function AgentProfileTemplatesDialog({ description, onDescriptionChange, 
       <header className="modal-header"><NamedTitle id={titleId}>{t('AgentProfiles.create')}</NamedTitle><button type="button" className="icon-button modal-close" disabled={saving} aria-label={t('BackdropPicker.close')} onClick={dismiss}><CloseIcon /></button></header>
       <div className="agent-create-controls" inert={busy}>
         <div className="agent-create-identity">
-          {faces && <button type="button" className="profile-shuffle" aria-label={t('ProfileEditor.rerollFace')} title={t('ProfileEditor.rerollAvatarHint')}
-            onClick={() => setFields({ ...fields, avatar: rerolledAvatar(faceKey, fields.avatar ?? face) })}>
-            <MascotAvatar id={faceKey} avatar={fields.avatar ?? face} /><span className="profile-shuffle-icon"><ShuffleIcon /></span>
-          </button>}
+          {faces && <AvatarPicker id={faceKey} avatar={fields.avatar ?? face} disabled={busy} onChange={(avatar) => setFields({ ...fields, avatar })} />}
           <label>{t('AgentProfiles.name')}<input autoFocus className="input" required maxLength={60} value={fields.name}
             onChange={(event) => { setError(null); setFields({ ...fields, name: event.target.value }) }} /></label>
         </div>

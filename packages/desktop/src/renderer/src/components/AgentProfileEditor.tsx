@@ -1,6 +1,6 @@
 import { SupportActions } from './ContactAuthor'
 import { Fragment, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { agentDescriptor, agentMode, MAX_CALLABLE_TARGETS, agentSupportsReadOnly, AgentProfileFields, DELEGATION_MODES, AGENT_KINDS, delegatesUnattended, forChannels, channelOpenings, unattendedPermission, savesMemoryDirectly, takesWork, rerolledAvatar, type AgentKind, type AgentProfile, type DelegationMode, type SkillRef, type SkillRepo } from '@antumi/protocol'
+import { agentDescriptor, agentMode, MAX_CALLABLE_TARGETS, agentSupportsReadOnly, AgentProfileFields, DELEGATION_MODES, AGENT_KINDS, delegatesUnattended, forChannels, channelOpenings, unattendedPermission, savesMemoryDirectly, takesWork, type AgentKind, type AgentProfile, type DelegationMode, type SkillRef, type SkillRepo } from '@antumi/protocol'
 import { agentDefaultModelChoice, useAgentCatalogState } from '../agent-models'
 import { agentProfileTemplateModel, startingAgent, type AgentProfileTemplate } from '../agent-profile-templates'
 import { draftAskers, draftedText, redrafted, redraftOverwrites, requestAgentProfileDraft, type DraftFailure } from '../agent-profile-drafting'
@@ -22,7 +22,9 @@ import { askConfirm } from '../confirm-dialog'
 import { channelAgentChoices, channelBlocker, newlyAllowed, openChannelRun, withMemory, withMode, withUnattendedDelegation } from '../agent-permission-fields'
 import { AgentChatActions } from './AgentChatActions'
 import { MascotAvatar } from './AgentAvatar'
-import { AgentIcon, BoardIcon, BookmarkIcon, ChatIcon, CheckIcon, ChevronDownIcon, ChevronRightIcon, ClockIcon, GroupChatIcon, PencilIcon, PersonIcon, PuzzleIcon, RefreshIcon, ShieldCheckIcon, ShuffleIcon, SlidersIcon, SquadIcon, WarningIcon } from './icons'
+import { AvatarPicker } from './AvatarPicker'
+import { randomAvatar, rememberAvatarStyle } from '../avatar-style'
+import { AgentIcon, BoardIcon, BookmarkIcon, ChatIcon, CheckIcon, ChevronDownIcon, ChevronRightIcon, ClockIcon, GroupChatIcon, PencilIcon, PersonIcon, PuzzleIcon, RefreshIcon, ShieldCheckIcon, SlidersIcon, SquadIcon, WarningIcon } from './icons'
 import { Spinner } from './Spinner'
 import { agentStatus, useAgentFacts } from '../agent-status'
 import { useAgentWork, useAgentWorkSupported } from '../agent-work'
@@ -164,12 +166,12 @@ export function AgentProfileEditor({ profile, seed, template, copyFrom, imported
   const permissionsSupported = useLastReached(useAgentPermissionsSupported())
   const coordinatorSupported = useLastReached(useAgentCoordinatorSupported())
   const codingRulesEnabled = useCodingRulesEnabled()
-  // A face can be rerolled only on a core that keeps it.
+  // A face can be changed only on a core that keeps it.
   const faces = useLastReached(useAgentAvatarSupported())
   // A new agent has no id to draw its face from yet: it gets a random one now, which the user may
-  // reroll and which is saved with it, so the face seen here is the one it keeps.
+  // change and which is saved with it, so the face seen here is the one it keeps.
   const [faceKey] = useState(() => crypto.randomUUID())
-  const [newFace] = useState(() => rerolledAvatar(faceKey, undefined))
+  const [newFace] = useState(() => randomAvatar())
   const homes = useLastReached(useAgentHomeSupported())
   const patrols = useLastReached(useAgentPatrolSupported())
   // The agent as core has it now, which names its home conversation once one is open.
@@ -265,6 +267,7 @@ export function AgentProfileEditor({ profile, seed, template, copyFrom, imported
     saving.current = false
     if (saved) {
       coreOf(host).setState((state) => ({ agentProfiles: { ...state.agentProfiles, [saved.id]: saved } }))
+      if (faces && (saved.avatar?.mascot !== profile?.avatar?.mascot || saved.avatar?.color !== profile?.avatar?.color)) rememberAvatarStyle(saved.avatar)
       draft.commit(saved, saved.id)
     }
     if (!form.current) return
@@ -597,13 +600,9 @@ export function AgentProfileEditor({ profile, seed, template, copyFrom, imported
       event.preventDefault()
       event.currentTarget.blur()
     }} />
-  const face = profile && <MascotAvatar id={profile.id} avatar={fields.avatar} />
-  const avatar = profile && faces
-    ? <button type="button" className="profile-shuffle" aria-label={t('ProfileEditor.rerollFace')} title={t('ProfileEditor.rerollAvatarHint')}
-        disabled={busy} onClick={() => setFields({ ...fields, avatar: rerolledAvatar(profile.id, fields.avatar) })}>
-        {face}<span className="profile-shuffle-icon"><ShuffleIcon /></span>
-      </button>
-    : face
+  const avatar = profile && (faces
+    ? <AvatarPicker id={profile.id} avatar={fields.avatar} disabled={busy} onChange={(avatar) => setFields({ ...fields, avatar })} />
+    : <MascotAvatar id={profile.id} avatar={fields.avatar} />)
   return <>
     {profile && <AgentsPageHeader mark={avatar} title={nameField} hosted="named"
       actions={<>{!away && profile.archivedAt === null && !forChannels(profile) && <AgentChatActions id={profile.id} />}{actions}</>}
@@ -665,10 +664,7 @@ export function AgentProfileEditor({ profile, seed, template, copyFrom, imported
           <div className="profile-editor-field-head"><label htmlFor={`${formId}-name`} className="profile-editor-label">{t('AgentProfiles.name')}</label></div>
           <div className="profile-editor-identity">
             {faces
-              ? <button type="button" className="profile-shuffle" disabled={busy} aria-label={t('ProfileEditor.rerollAvatar')} title={t('ProfileEditor.rerollAvatarHint')}
-                  onClick={() => setFields({ ...fields, avatar: rerolledAvatar(faceKey, fields.avatar ?? newFace) })}>
-                  <MascotAvatar id={faceKey} avatar={fields.avatar ?? newFace} /><span className="profile-shuffle-icon"><ShuffleIcon /></span>
-                </button>
+              ? <AvatarPicker id={faceKey} avatar={fields.avatar ?? newFace} disabled={busy} onChange={(avatar) => setFields({ ...fields, avatar })} />
               : <span className="profile-editor-avatar" aria-hidden="true"><AgentIcon agent={fields.agent} /></span>}
             <input id={`${formId}-name`} className="input" required autoFocus maxLength={60} value={fields.name} onChange={(event) => setFields({ ...fields, name: event.target.value })} />
           </div>
