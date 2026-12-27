@@ -84,6 +84,17 @@ export const CLAUDE_MODE_NAMES: Record<string, string> = {
 const CHOSEN: Record<string, string> = { allowed: 'allow', allowedForSession: 'allowForSession', denied: 'deny' }
 
 const Head = z.looseObject({ type: z.string() })
+// The little of a frame turnSignal reads, whatever its type.
+const SignalFrame = z.looseObject({
+  type: z.string(),
+  subtype: z.string().optional(),
+  isReplay: z.boolean().optional(),
+  parent_tool_use_id: z.string().nullish(),
+  event: z.looseObject({ type: z.string() }).optional().catch(undefined)
+})
+// The system frames that are a turn's own. The task_* ones are left out: they tell of background
+// work too, and a subagent the turn waits on sends messages of its own.
+const TURN_SUBTYPES: ReadonlySet<string> = new Set(['init', 'api_retry', 'thinking_tokens', 'task_summary', 'compact_boundary'])
 const SuggestionFrame = z.looseObject({ suggestion: z.string() })
 const Block = z.looseObject({
   type: z.string(),
@@ -662,37 +673,26 @@ export class ClaudeStream implements ChatDriver {
   // start a turn of its own when they report.
   activeTurnRef(): string | null { return this.turn?.ref ?? null }
 
-  // What a frame means to a turn Antumi watches: an outgoing user message starts one when none is
-  // running (into a running turn it steers that one), and an interrupt cancels. Coming in, the
-  // turn's streamed and complete messages, tool results and system progress belong to it. A retry
-  // (api_retry) and thinking tokens show the agent is still working; keep_alive ticks, config
-  // answers, rate limits and permission status do not.
+  // Only what comes in is told apart: no first-frame timeout is set for Claude, so nothing asks
+  // about what goes out. An api_retry counts, since the CLI is still trying. What only shows the
+  // process or the connection is up does not (keep_alive, the API's pings, config answers), nor
+  // does background work, which goes on while the turn itself is stalled.
   turnSignal(frame: unknown, dir: 'in' | 'out'): TurnSignal | null {
-    const head = Head.safeParse(frame)
-    if (!head.success) return null
-    if (dir === 'out') {
-      if (head.data.type === 'user') return this.turn ? null : 'prompt'
-      if (head.data.type === 'control_request') {
-        const request = z.looseObject({ request: z.looseObject({ subtype: z.string() }) }).safeParse(frame)
-        return request.success && request.data.request.subtype === 'interrupt' ? 'cancel' : null
-      }
-      return null
-    }
-    switch (head.data.type) {
+    const head = SignalFrame.safeParse(frame)
+    if (dir === 'out' || !head.success) return null
+    const { type, subtype, isReplay, parent_tool_use_id: parent, event } = head.data
+    if (parent && this.inBackground(parent)) return null
+    switch (type) {
       case 'stream_event':
+        return event?.type === 'ping' ? null : 'turn'
+      case 'user':
+        return isReplay ? null : 'turn'
       case 'assistant':
       case 'result':
       case 'control_request':
         return 'turn'
-      case 'user': {
-        const user = UserFrame.safeParse(frame)
-        return user.success && !user.data.isReplay ? 'turn' : null
-      }
-      case 'system': {
-        const subtype = z.looseObject({ subtype: z.string().optional() }).safeParse(frame).data?.subtype
-        if (!subtype) return null
-        return subtype === 'status' || subtype === 'commands_changed' ? null : 'turn'
-      }
+      case 'system':
+        return subtype && TURN_SUBTYPES.has(subtype) ? 'turn' : null
       default:
         return null
     }

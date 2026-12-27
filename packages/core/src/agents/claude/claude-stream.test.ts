@@ -1379,16 +1379,12 @@ describe('ClaudeStream step_progress checklist', () => {
     expect(shown(replayed.items.list())).toEqual(shown(live.items.list()))
   })
 
-  it('tells a turn\'s own frames from heartbeats, config answers and status updates', () => {
+  it('tells a turn\'s own frames from heartbeats, config answers and background work', () => {
     const driver = new ClaudeStream('stage-1', OPTIONS)
     const incoming = (frame: unknown) => driver.turnSignal(frame, 'in')
-    const outgoing = (frame: unknown) => driver.turnSignal(frame, 'out')
-    const prompt = { type: 'user', message: { role: 'user', content: 'work' } }
-    expect(outgoing(prompt)).toBe('prompt')
-    driver.apply({ dir: 'out', at: 1, frame: prompt, ref: 'ref-1' })
-    expect(outgoing(prompt)).toBeNull()
-    expect(outgoing({ type: 'control_request', request_id: 'antumi-init', request: { subtype: 'initialize' } })).toBeNull()
-    expect(outgoing({ type: 'control_request', request_id: 'antumi-interrupt-1', request: { subtype: 'interrupt' } })).toBe('cancel')
+    // A subagent the turn left in the background, and one it waits on.
+    driver.apply({ dir: 'in', at: 1, frame: { type: 'system', subtype: 'task_started', task_id: 'T1', tool_use_id: 'background', task_type: 'local_agent', is_backgrounded: true } })
+    const text = [{ type: 'text', text: 'working' }]
 
     for (const frame of [
       { type: 'system', subtype: 'init', session_id: 's-1' },
@@ -1396,7 +1392,8 @@ describe('ClaudeStream step_progress checklist', () => {
       { type: 'system', subtype: 'thinking_tokens', estimated_tokens: 50 },
       { type: 'system', subtype: 'task_summary', detail: 'Running tests' },
       { type: 'stream_event', event: { type: 'message_start', message: { id: 'm1' } } },
-      { type: 'assistant', message: { id: 'm1', content: [{ type: 'text', text: 'working' }] } },
+      { type: 'assistant', parent_tool_use_id: null, message: { id: 'm1', content: text } },
+      { type: 'assistant', parent_tool_use_id: 'foreground', message: { id: 'm2', content: text } },
       { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 't1', content: 'ok' }] } },
       { type: 'control_request', request_id: 'r1', request: { subtype: 'can_use_tool' } },
       { type: 'result', subtype: 'success', is_error: false, result: 'done' }
@@ -1404,6 +1401,11 @@ describe('ClaudeStream step_progress checklist', () => {
 
     for (const frame of [
       { type: 'keep_alive' },
+      { type: 'stream_event', event: { type: 'ping' }, parent_tool_use_id: null },
+      { type: 'assistant', parent_tool_use_id: 'background', message: { id: 'm3', content: text } },
+      { type: 'user', parent_tool_use_id: 'background', message: { content: [{ type: 'tool_result', tool_use_id: 't2', content: 'ok' }] } },
+      { type: 'system', subtype: 'task_progress', task_id: 'T1', tool_use_id: 'background' },
+      { type: 'system', subtype: 'background_tasks_changed', tasks: [] },
       { type: 'rate_limit_event', rate_limit_info: { status: 'allowed' } },
       { type: 'control_response', response: { subtype: 'success', request_id: 'antumi-settings', response: {} } },
       { type: 'prompt_suggestion', suggestion: 'next' },

@@ -833,8 +833,10 @@ describe('ChatHost', () => {
       daemon.emit(sessionId, { type: 'system', subtype: 'api_retry', attempt: 1, retry_delay_ms: 500 })
       expect(host.stuckSince(STAGE.conversationId)).toBeNull()
       await vi.advanceTimersByTimeAsync(4 * 60_000)
-      // Heartbeats, config answers, rate-limit ticks and status updates are not turn progress.
+      // Heartbeats, config answers, rate-limit ticks and status updates are not turn progress: a
+      // stream that stalled halfway goes on passing the API's pings.
       daemon.emit(sessionId, { type: 'keep_alive' })
+      daemon.emit(sessionId, { type: 'stream_event', event: { type: 'ping' }, parent_tool_use_id: null })
       daemon.emit(sessionId, { type: 'control_response', response: { subtype: 'success', request_id: 'antumi-settings', response: {} } })
       daemon.emit(sessionId, { type: 'rate_limit_event', rate_limit_info: { status: 'allowed' } })
       daemon.emit(sessionId, { type: 'system', subtype: 'status', status: 'requesting' })
