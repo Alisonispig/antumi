@@ -9,7 +9,7 @@ import { claudeBashRules, claudeChoices, claudeGrants } from '../../approval-cho
 import { describeBrowserTool, showBrowserInput } from '../../browser-tools'
 import { keepImageBlocks, markKeptImages, stripImageBytes } from '../../image-frames'
 import { AntumiRequests } from '../../antumi-requests'
-import { messageText, type ChatAnswer, type ChatDriver, type ChatImageFile, type ChatOutgoing, type ChatRecord, type ChatStageOptions, type HeldCall, type StageMessage } from '../../chat-driver'
+import { messageText, type ChatAnswer, type ChatDriver, type ChatImageFile, type ChatOutgoing, type ChatRecord, type ChatStageOptions, type HeldCall, type StageMessage, type TurnSignal } from '../../chat-driver'
 import { ChatItems, clip, type UsageLimitHit } from '../../chat-items'
 import { ChatQueue } from '../../chat-queue'
 import { StageState } from '../../chat-stage-state'
@@ -661,6 +661,42 @@ export class ClaudeStream implements ChatDriver {
   // Between turns, subagents the agent left working in the background keep it busy: the CLI will
   // start a turn of its own when they report.
   activeTurnRef(): string | null { return this.turn?.ref ?? null }
+
+  // What a frame means to a turn Antumi watches: an outgoing user message starts one when none is
+  // running (into a running turn it steers that one), and an interrupt cancels. Coming in, the
+  // turn's streamed and complete messages, tool results and system progress belong to it. A retry
+  // (api_retry) and thinking tokens show the agent is still working; keep_alive ticks, config
+  // answers, rate limits and permission status do not.
+  turnSignal(frame: unknown, dir: 'in' | 'out'): TurnSignal | null {
+    const head = Head.safeParse(frame)
+    if (!head.success) return null
+    if (dir === 'out') {
+      if (head.data.type === 'user') return this.turn ? null : 'prompt'
+      if (head.data.type === 'control_request') {
+        const request = z.looseObject({ request: z.looseObject({ subtype: z.string() }) }).safeParse(frame)
+        return request.success && request.data.request.subtype === 'interrupt' ? 'cancel' : null
+      }
+      return null
+    }
+    switch (head.data.type) {
+      case 'stream_event':
+      case 'assistant':
+      case 'result':
+      case 'control_request':
+        return 'turn'
+      case 'user': {
+        const user = UserFrame.safeParse(frame)
+        return user.success && !user.data.isReplay ? 'turn' : null
+      }
+      case 'system': {
+        const subtype = z.looseObject({ subtype: z.string().optional() }).safeParse(frame).data?.subtype
+        if (!subtype) return null
+        return subtype === 'status' || subtype === 'commands_changed' ? null : 'turn'
+      }
+      default:
+        return null
+    }
+  }
 
   activity(): ChatTurnActivity {
     // A request the user has to answer holds the chat wherever it comes from: a subagent's work

@@ -820,6 +820,43 @@ describe('ChatHost', () => {
     } finally { vi.useRealTimers() }
   })
 
+  it('watches Claude turns, counting retries and turn frames but not heartbeats or config answers', async () => {
+    vi.useFakeTimers()
+    try {
+      const { host, sessionId } = await started()
+      daemon.reply = () => {}
+      await host.send(STAGE.conversationId, 'work')
+      expect(host.stuckSince(STAGE.conversationId)).toBeNull()
+      await vi.advanceTimersByTimeAsync(6 * 60_000)
+      // A retry shows the agent is still working, so the wait starts over from that frame.
+      const retryAt = Date.now()
+      daemon.emit(sessionId, { type: 'system', subtype: 'api_retry', attempt: 1, retry_delay_ms: 500 })
+      expect(host.stuckSince(STAGE.conversationId)).toBeNull()
+      await vi.advanceTimersByTimeAsync(4 * 60_000)
+      // Heartbeats, config answers, rate-limit ticks and status updates are not turn progress.
+      daemon.emit(sessionId, { type: 'keep_alive' })
+      daemon.emit(sessionId, { type: 'control_response', response: { subtype: 'success', request_id: 'antumi-settings', response: {} } })
+      daemon.emit(sessionId, { type: 'rate_limit_event', rate_limit_info: { status: 'allowed' } })
+      daemon.emit(sessionId, { type: 'system', subtype: 'status', status: 'requesting' })
+      await vi.advanceTimersByTimeAsync(STUCK_TIMING.noticeMs - 4 * 60_000 - 1)
+      expect(host.stuckSince(STAGE.conversationId)).toBeNull()
+      await vi.advanceTimersByTimeAsync(1)
+      expect(host.stuckSince(STAGE.conversationId)).toBe(retryAt)
+      // A real frame of the turn clears the warning, and the next wait starts from it.
+      const resumedAt = Date.now()
+      daemon.emit(sessionId, { type: 'stream_event', event: { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'working' } } })
+      expect(host.stuckSince(STAGE.conversationId)).toBeNull()
+      await vi.advanceTimersByTimeAsync(STUCK_TIMING.noticeMs)
+      expect(host.stuckSince(STAGE.conversationId)).toBe(resumedAt)
+      finish(sessionId, 'completed')
+      expect(host.activity(STAGE.conversationId)).toBe('idle')
+      expect(host.stuckSince(STAGE.conversationId)).toBeNull()
+      await vi.advanceTimersByTimeAsync(STUCK_TIMING.toolNoticeMs)
+      expect(host.stuckSince(STAGE.conversationId)).toBeNull()
+      host.forget(sessionId, STAGE.stageId)
+    } finally { vi.useRealTimers() }
+  })
+
   it('passes on the limits the agent reports while it runs', async () => {
     const recorded = recordingSink()
     const { sessionId } = await started(recorded.sink)
