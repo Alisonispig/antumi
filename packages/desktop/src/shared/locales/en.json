@@ -5532,7 +5532,7 @@
   },
   "OverviewEntry": {
     "overview": "Overview{value1}",
-    "itemsNeedYourResponse": ", {count} {count, plural, one {item} other {items}} need your response",
+    "itemsNeedYourResponse": ", {count} {count, plural, one {item needs} other {items need}} your response",
     "overview_1276": "Overview"
   },
   "OverviewView": {
@@ -5936,8 +5936,8 @@
   },
   "SidebarTasks": {
     "tasks": "Tasks{value1}",
-    "needYourResponse": ", {waiting} need your response",
-    "tasksNeedYourResponse": "{waiting} {waiting, plural, one {task} other {tasks}} need your response"
+    "needYourResponse": ", {waiting} awaiting your response",
+    "tasksNeedYourResponse": "{waiting} {waiting, plural, one {task needs} other {tasks need}} your response"
   },
   "SmallModelStats": {
     "smallModelUsage": "Small-model usage",
