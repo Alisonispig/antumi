@@ -2197,6 +2197,7 @@
     "askUser": "给用户留问题",
     "wakeMe": "约一次叫醒",
     "wakeCancel": "取消叫醒",
+    "conversationLink": "获取会话链接",
     "taskDispatch": "派出任务",
     "taskStatus": "查看派出的任务",
     "taskMessage": "给任务发后续要求",

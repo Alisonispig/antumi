@@ -2197,6 +2197,7 @@
     "askUser": "Perguntar ao usuário",
     "wakeMe": "Agendar um despertar",
     "wakeCancel": "Cancelar um despertar",
+    "conversationLink": "Obter o link da conversa",
     "taskDispatch": "Distribuir uma tarefa",
     "taskStatus": "Verificar tarefas distribuídas",
     "taskMessage": "Acompanhar uma tarefa",

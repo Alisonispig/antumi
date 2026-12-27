@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { AGENT_CALL_TOOLS, AgentKind, CORE_FEATURES, MANAGEMENT_TOOLS, RoutineAgent, SquadRun, createRpcClient, type RpcConnection } from '@antumi/protocol'
 import { agentToolsOverCore, askCallerToolOverCore } from './mcp-agent-tools'
+import { conversationLinkToolOverCore } from './mcp-conversation-link-tool'
 import { bookmarkToolsOverCore } from './mcp-bookmark-tools'
 import { deviceToolsOverCore } from './mcp-device-tools'
 import { managementToolsOverCore } from './mcp-management-tools'
@@ -75,6 +76,7 @@ async function fullToolList(previewDirectory: string) {
     teams: teamToolsOverCore(withCore, conversationId, CORE_FEATURES),
     askCaller: askCallerToolOverCore(withCore, conversationId),
     wake: wakeToolsOverCore(withCore, conversationId),
+    conversationLink: conversationLinkToolOverCore(withCore, conversationId),
     squad: squadToolsOverCore(withCore, conversationId, squadRun, CORE_FEATURES),
     management: await managementToolsOverCore(withCore, conversationId),
     stepProgress: stepProgressTools(),

@@ -13,6 +13,9 @@ export function conversationReferenceId(url: string): string | null {
   return id.success ? id.data.toLowerCase() : null
 }
 
+// The tool that gives an agent its own conversation's link, or another's.
+export const CONVERSATION_LINK_TOOL = 'conversation_link'
+
 // How a conversation is linked to from other apps, many of which make only https links clickable: a page
 // that hands the reference to the app. The id is in the fragment, which a browser sends to no server;
 // the parameter has Feishu open the page in the system's browser, which can start an app.

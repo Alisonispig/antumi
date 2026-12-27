@@ -2,6 +2,7 @@ import { teamToolsOverCore } from './mcp-team-tools'
 import { agentToolsOverCore, askCallerToolOverCore } from './mcp-agent-tools'
 import { askUserToolOverCore } from './mcp-ask-user-tool'
 import { proposeToolOverCore } from './mcp-propose-tool'
+import { conversationLinkToolOverCore } from './mcp-conversation-link-tool'
 import { wakeToolsOverCore } from './mcp-wake-tools'
 import { workToolsOverCore } from './mcp-work-tools'
 import { taskCallToolsOverCore } from './mcp-task-call-tools'
@@ -118,6 +119,8 @@ export type McpTools = {
   propose?: ReturnType<typeof proposeToolOverCore>
   // Wake-ups for the conversation itself (mayWake).
   wake?: ReturnType<typeof wakeToolsOverCore>
+  // The link to the conversation itself.
+  conversationLink?: ReturnType<typeof conversationLinkToolOverCore>
   squad?: SquadTools
   management?: Awaited<ReturnType<typeof managementToolsOverCore>>
   // The agent's own in-place step checklist, for agents whose headless wire omits a native one.
@@ -190,7 +193,7 @@ const describe = (error: unknown) => (error instanceof Error ? error.message : S
 // arguments are the model's to fix, so they come back as a tool error it can read.
 type ToolEntry = { spec: object & { name: string }; run(args: Record<string, unknown>): Promise<McpResult> }
 
-function toolTable({ preview, previewDirectory, browser, bookmarks, images, videos, terminal, history, squad, agents, work, tasks, askCaller, askUser, propose, wake, teams, management, stepProgress, todo, memory, pullRequests, source, devices, planOnly }: McpTools): ToolEntry[] {
+function toolTable({ preview, previewDirectory, browser, bookmarks, images, videos, terminal, history, squad, agents, work, tasks, askCaller, askUser, propose, wake, conversationLink, teams, management, stepProgress, todo, memory, pullRequests, source, devices, planOnly }: McpTools): ToolEntry[] {
   const entries: ToolEntry[] = [
     {
       // The directory goes in the description: not every host shows a server's instructions.
@@ -276,6 +279,7 @@ function toolTable({ preview, previewDirectory, browser, bookmarks, images, vide
   if (askUser) entries.push(...askUser)
   if (propose) entries.push(...propose)
   if (wake) entries.push(...wake)
+  if (conversationLink) entries.push(...conversationLink)
   if (teams) entries.push(...teams)
   if (management) entries.push(...management.filter((entry) => !planOnly || entry.spec.annotations.readOnlyHint))
   if (stepProgress) entries.push(...stepProgress)
@@ -469,6 +473,8 @@ export async function serveMcp(home: string | undefined, conversationId?: string
     ...(conversationId && scope?.asksUser ? { askUser: askUserToolOverCore(withCore, conversationId) } : {}),
     ...(conversationId && scope?.features.includes('proposals') ? { propose: proposeToolOverCore(withCore, conversationId, proposableKinds(scope.asksUser, off)) } : {}),
     ...(conversationId && scope?.wakes && !off.includes('wakes') ? { wake: wakeToolsOverCore(withCore, conversationId) } : {}),
+    // A group chat's member speaks in a conversation the user never opens.
+    ...(conversationId && !scope?.discussion ? { conversationLink: conversationLinkToolOverCore(withCore, conversationId) } : {}),
     initialized,
     ...(listed ? { listed } : {}),
     ...(conversationId && previewDirectory
