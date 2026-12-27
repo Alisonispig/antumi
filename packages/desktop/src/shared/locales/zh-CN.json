@@ -5236,6 +5236,7 @@
   },
   "FileMenu": {
     "openInSidebar": "在侧栏打开",
+    "openInBrowser": "在内置浏览器中打开",
     "copyAbsolutePath": "复制绝对路径",
     "copyProjectRelativePath": "复制项目相对路径",
     "showIn": "在{FILE_MANAGER}中显示",

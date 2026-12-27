@@ -33,7 +33,7 @@ import { keepActualSize } from './fixed-zoom'
 import { trafficLights } from './traffic-lights'
 import { PanelWindows, parseDockPayload, parseHandoff, parsePanelCommands, parsePanelKind } from './panel-windows'
 import { panelWindowBounds, panelWindowHash, type PanelKind } from '../shared/panel-window'
-import { PanelBrowserContext, PanelQuote, PanelReceipt } from '../shared/panel-window'
+import { PanelBrowserContext, PanelPage, PanelQuote, PanelReceipt } from '../shared/panel-window'
 import { startBrowserHost, type BrowserHost } from './browser/browser-host'
 import { BrowserPartitions } from './browser/browser-partitions'
 import type { AskedPermission, TabPermissionRequest } from './browser/tab-permissions'
@@ -556,6 +556,13 @@ ipcMain.handle('antumi:panel-quote', (event, payload: unknown) => {
   if (!parsed.success) return false
   if (!mainWindow) createWindow()
   return panelWindows.deliver({ type: 'quote', ...parsed.data })
+})
+ipcMain.handle('antumi:panel-open-page', (event, payload: unknown) => {
+  if (!panelWindows.owns(event.sender)) return false
+  const parsed = PanelPage.safeParse(payload)
+  if (!parsed.success) return false
+  if (!mainWindow) createWindow()
+  return panelWindows.deliver({ type: 'open-page', ...parsed.data })
 })
 ipcMain.handle('antumi:panel-browser-context', (event, payload: unknown) => {
   if (!panelWindows.owns(event.sender)) return false

@@ -4852,6 +4852,7 @@ export interface MessageValues {
   "FileMarkdown.image": NoValues
   "FileMarkdown.frontmatter": NoValues
   "FileMenu.openInSidebar": NoValues
+  "FileMenu.openInBrowser": NoValues
   "FileMenu.copyAbsolutePath": NoValues
   "FileMenu.copyProjectRelativePath": NoValues
   "FileMenu.showIn": { FILE_MANAGER: unknown }

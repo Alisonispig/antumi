@@ -3192,6 +3192,7 @@ body.side-panel-resizing * {
 .file-editor-pane { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; }
 .file-editor-location { display: flex; align-items: center; flex-shrink: 0; min-width: 0; border-bottom: 1px solid var(--border); }
 .file-editor-location .file-editor-crumbs { flex: 1; border-bottom: 0; }
+.file-editor-browse { margin-right: 8px; }
 .file-editor-mode { flex-shrink: 0; padding: 4px 8px; }
 .file-editor-mode .segmented button { height: 20px; padding: 0 8px; font-size: var(--chat-font-small, 12px); }
 .file-editor-crumbs { display: flex; align-items: center; flex-shrink: 0; gap: 4px; padding: 4px 12px; min-width: 0; overflow: hidden; white-space: nowrap; color: var(--text-muted); font-size: var(--chat-font-small, 12px); border-bottom: 1px solid var(--border); }

@@ -5236,6 +5236,7 @@
   },
   "FileMenu": {
     "openInSidebar": "Abrir na barra lateral",
+    "openInBrowser": "Abrir no navegador integrado",
     "copyAbsolutePath": "Copiar caminho absoluto",
     "copyProjectRelativePath": "Copiar caminho relativo ao projeto",
     "showIn": "Mostrar em {FILE_MANAGER}",
