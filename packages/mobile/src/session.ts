@@ -17,7 +17,6 @@ import {
   RpcError,
   usageAccount, USAGE_WINDOW_KINDS, type MobileAccounts,
   appendChatText,
-  type AcpAgent,
   conversationAlert,
   conversationAsking,
   conversationWaiting,
@@ -60,7 +59,6 @@ import { fromBase64, toBase64 } from './base64'
 import { attachDiscussions, clearDiscussions, conversationRoute, refreshDiscussions, showCachedDiscussions, useDiscussions } from './discussions'
 import { clock, t } from './i18n'
 import { requestModelCatalog } from './model-catalog'
-import { acpMessageOnly, acpRemoved, upsertAcpAgent } from './acp-agents'
 import { androidNotices, backgroundService, computerNotices, networkChanges, networkNow, scheduleLink, type NetworkSnapshot } from './android-connection'
 import { LiveListUpdates, routeNotification, samePairing, type ConversationNoticeTarget, type NotificationTarget } from './conversation-notifications'
 import { OfflineAlerts } from './offline-alerts'
@@ -69,7 +67,6 @@ import { push, reset, useNavigation, type Route } from './navigation'
 import { reconcileDeliveries, type ChatDelivery } from './chat-deliveries'
 import { requestFailure as failure } from './request-failure'
 import { quotaProviders } from './quota-text'
-import { agentName } from './labels'
 import { quotaNotices, forgetPush, isOnScreen, onPushChanged, pushOwnsAlert, stopPush, syncPush } from './push'
 import { appearanceOf, paletteOf, type AppearanceChoice, type PaletteName } from './appearance-choice'
 import { applyLook } from './theme'
@@ -119,9 +116,6 @@ type State = {
   accounts: MobileAccounts | null
   // The computer's saved agents (agent-mobile); null until it says, or where it cannot.
   agents: AgentProfile[] | null
-  // The agents the user added on the computer (acp-agents), those removed that a conversation
-  // still names among them; null until it says, or where it cannot.
-  acpAgents: AcpAgent[] | null
   // How many entries of each agent's memory wait for the user (mobile-agent-memories), by agent;
   // null until it says, or where it cannot.
   memoryPending: Readonly<Record<string, number>> | null
@@ -153,7 +147,6 @@ export const useSession = create<State>()(() => ({
   usage: null,
   accounts: null,
   agents: null,
-  acpAgents: null,
   memoryPending: null,
   drafts: {},
   deliveries: {},
@@ -204,7 +197,6 @@ let refreshId = 0
 // A refresh must leave any setting change received while its snapshot was in flight intact.
 let chatDefaultsRevision = 0
 let agentsRevision = 0
-let acpAgentsRevision = 0
 let memoryRevision = 0
 let routeTarget: NotificationTarget | null = null
 let pushRevocation = 0
@@ -1004,7 +996,7 @@ async function connectComputer(computer: Computer, explicit: boolean): Promise<v
     opened.length = 0
     clearDiscussions()
   }
-  useSession.setState({ current: computerKey, status: 'connecting', defaultPermissionMode: undefined, disabledAgents: undefined, ...(switching ? { welcome: null, conversations: {}, routines: null, tasks: {}, chats: {}, providers: [], projectColors: {}, usage: null, accounts: null, memoryPending: null, agents: null, acpAgents: null, drafts: {}, deliveries: {} } : {}) })
+  useSession.setState({ current: computerKey, status: 'connecting', defaultPermissionMode: undefined, disabledAgents: undefined, ...(switching ? { welcome: null, conversations: {}, routines: null, tasks: {}, chats: {}, providers: [], projectColors: {}, usage: null, accounts: null, memoryPending: null, agents: null, drafts: {}, deliveries: {} } : {}) })
   if (switching || explicit) startBackgroundConnection()
   // The stored choice applies while the handshake runs too, so a cold start during the same outage
   // neither counts down for a notice that was already shown nor for one that is turned off.
@@ -1076,7 +1068,7 @@ function revoked(computerKey: string): void {
   void enqueueDropDrafts(computerKey)
   forgetPush(computerKey)
   clearDiscussions()
-  useSession.setState({ status: 'revoked', welcome: null, conversations: {}, routines: null, tasks: {}, chats: {}, providers: [], defaultPermissionMode: null, projectColors: {}, disabledAgents: [], usage: null, accounts: null, memoryPending: null, agents: null, acpAgents: null, drafts: {}, deliveries: {} })
+  useSession.setState({ status: 'revoked', welcome: null, conversations: {}, routines: null, tasks: {}, chats: {}, providers: [], defaultPermissionMode: null, projectColors: {}, disabledAgents: [], usage: null, accounts: null, memoryPending: null, agents: null, drafts: {}, deliveries: {} })
   void updateComputers((computers) => computers.map((each) => each.key === computerKey ? { ...each, paused: 'revoked' } : each)).catch(() => {})
 }
 
@@ -1163,11 +1155,6 @@ async function connected(link: MobileConnection, computer: Computer): Promise<vo
     agentsRevision++
     useSession.setState((state) => ({ agents: state.agents ? [...state.agents.filter((each) => each.id !== profile.id), profile] : state.agents }))
   })
-  if (welcome.features.includes('acp-agents')) link.on('acpAgents.changed', ({ agent }) => {
-    if (connection !== link) return
-    acpAgentsRevision++
-    useSession.setState((state) => ({ acpAgents: state.acpAgents ? upsertAcpAgent(state.acpAgents, agent) : null }))
-  })
   if (welcome.features.includes('agent-profile-deletion')) link.on('agentProfiles.deleted', ({ id }) => {
     if (connection !== link) return
     agentsRevision++
@@ -1247,8 +1234,7 @@ async function connected(link: MobileConnection, computer: Computer): Promise<vo
     disabledAgents: hasDisabledAgents ? undefined : [],
     ...(!hasProjectColors ? { projectColors: {} } : {}),
     ...(!welcome.features.includes('mobile-routines') ? { routines: null } : {}),
-    ...(!memoriesSupported(welcome) ? { memoryPending: null } : {}),
-    ...(!welcome.features.includes('acp-agents') ? { acpAgents: null } : {})
+    ...(!memoriesSupported(welcome) ? { memoryPending: null } : {})
   })
   link.startReceiving()
   scheduleProbe(link)
@@ -1329,8 +1315,6 @@ export async function refresh(): Promise<void> {
   if (!link) return
   const id = ++refreshId
   useSession.setState({ listsReady: false })
-  // Beside the lists: their rows name an agent by the conversation until this answers.
-  const acpAgents = loadAcpAgents(link)
   const merge = conversationUpdates.snapshot()
   try {
     const hasDefaultMode = link.welcome.features.includes('default-permission-mode')
@@ -1378,7 +1362,7 @@ export async function refresh(): Promise<void> {
     if (connection === link) say(failure(error))
   }
   await Promise.all([loadUsage(link), loadAccounts(link), loadRoutines(link, id)])
-  await Promise.all([loadAgents(link), loadMemoryPending(link), acpAgents])
+  await Promise.all([loadAgents(link), loadMemoryPending(link)])
 }
 
 // Apart from the rest too: the list of conversations does not wait on the agents.
@@ -1391,20 +1375,6 @@ async function loadAgents(link: MobileConnection): Promise<void> {
       if (connection !== link) return
       if (revision !== agentsRevision) continue
       useSession.setState({ agents })
-      return
-    }
-  } catch {}
-}
-
-async function loadAcpAgents(link: MobileConnection): Promise<void> {
-  if (!link.welcome.features.includes('acp-agents')) return
-  try {
-    while (connection === link) {
-      const revision = acpAgentsRevision
-      const acpAgents = await link.call('acpAgents.list', {})
-      if (connection !== link) return
-      if (revision !== acpAgentsRevision) continue
-      useSession.setState({ acpAgents })
       return
     }
   } catch {}
@@ -1929,17 +1899,12 @@ export function submitDraft(id: string, expandedText?: string, steer = false): v
   if (draft.images.length > MAX_CHAT_IMAGES) { say(t('draftImagesFull', { count: MAX_CHAT_IMAGES })); return }
   if (files.length > MAX_CHAT_FILES) { say(t('draftFilesFull', { count: MAX_CHAT_FILES })); return }
   if (viewsOnly()) { say(t('viewOnly')); return }
-  const { current: origin, status, conversations, acpAgents } = useSession.getState()
+  const { current: origin, status, conversations } = useSession.getState()
   const conversation = conversations[id]
   if (files.length > 0 && !conversation) return
-  if (conversation && acpRemoved(conversation, acpAgents)) { say(t('acpGone')); return }
-  // Sent as it reads in the box: no saved command put in its place, no file or reference added.
-  const verbatim = conversation !== undefined && acpMessageOnly(conversation, acpAgents)
-  if (verbatim && files.length > 0) { say(t('acpMessageOnly', { name: agentName(conversation.agent, conversation.acpAgent, acpAgents) })); return }
   const computer = computerOf()
-  const expanded = verbatim ? undefined : expandedText
-  const written = expanded ?? (verbatim ? draft.text : draft.text.trim())
-  const writtenReferences = verbatim ? [] : expanded === undefined ? chatReferencesIn(draft.text, written, draft.references) : shiftChatReferences(draft.text, written, draft.references ?? [])
+  const written = expandedText ?? draft.text.trim()
+  const writtenReferences = expandedText === undefined ? chatReferencesIn(draft.text, written, draft.references) : shiftChatReferences(draft.text, written, draft.references ?? [])
   const composed = files.length > 0 && conversation ? appendUploadedFiles(written, files, conversation.agent) : { text: written, references: [] }
   const references = [...writtenReferences, ...composed.references]
   const message: ChatDelivery = { ref: randomUUID(), text: composed.text, images: [...draft.images], ...(references.length ? { references } : {}), at: Date.now(), phase: 'sending', error: null }
@@ -2215,8 +2180,8 @@ export async function readyAgents() {
 // takes the agent's own.
 // With a provider, the models it serves the agent; one that does not serve it leaves the agent on
 // its own account, as core routes a handoff.
-export async function agentCatalog(agent: AgentKind, modelProvider?: string | null, account?: string | null, acpAgent?: string | null): Promise<ChatCatalog | null> {
-  return requestModelCatalog((params) => connection?.call('conversations.chatCatalog', params) ?? Promise.resolve(null), agent, modelProvider, account, acpAgent)
+export async function agentCatalog(agent: AgentKind, modelProvider?: string | null, account?: string | null): Promise<ChatCatalog | null> {
+  return requestModelCatalog((params) => connection?.call('conversations.chatCatalog', params) ?? Promise.resolve(null), agent, modelProvider, account)
 }
 
 // Whether the computer takes a handoff from a phone.
@@ -2228,10 +2193,10 @@ export function canHandOff(): boolean {
 // is stopped for it only with stopRunning; allowBypass as from the computer. A model or effort left
 // out goes back to the agent's default, as shown, not to what it last ran here.
 export async function handOff(id: string, options: {
-  agent: AgentKind; acpAgent?: string; note: string; stopRunning: boolean; permissionMode: ChatPermissionMode; model?: string; effort?: string; modelProvider?: string | null
+  agent: AgentKind; note: string; stopRunning: boolean; permissionMode: ChatPermissionMode; model?: string; effort?: string; modelProvider?: string | null
 }): Promise<boolean> {
   const done = await call('conversations.handoff', {
-    id, agent: options.agent, ...(options.acpAgent ? { acpAgent: options.acpAgent } : {}), note: options.note, stopRunning: options.stopRunning, allowBypass: true,
+    id, agent: options.agent, note: options.note, stopRunning: options.stopRunning, allowBypass: true,
     permissionMode: options.permissionMode, model: options.model ?? null, effort: options.effort ?? null, ...(options.modelProvider !== undefined ? { modelProvider: options.modelProvider } : {})
   })
   if (done) useSession.setState((state) => ({ conversations: { ...state.conversations, [done.id]: done } }))
@@ -2244,14 +2209,14 @@ export async function handOff(id: string, options: {
 // starts. One that cannot be takes the conversation away again, so backing out of the error leaves
 // nothing half made.
 export async function startConversation(options: {
-  agent: Conversation['agent']; acpAgent?: string; projectPaths: readonly string[]; worktree: boolean; text: string; images: readonly string[]
+  agent: Conversation['agent']; projectPaths: readonly string[]; worktree: boolean; text: string; images: readonly string[]
   files?: readonly { name: string; read: () => Promise<Uint8Array> }[]
   permissionMode: ChatPermissionMode; model?: string; effort?: string; modelProvider?: string | null; account?: string | null; serviceTier?: string
 }): Promise<string | null> {
   if (connection && useSession.getState().defaultPermissionMode === undefined) return null
   const computer = computerOf()
   const created = await call('conversations.create', {
-    agent: options.agent, ...(options.acpAgent ? { acpAgent: options.acpAgent } : {}), projectPaths: [...options.projectPaths], deferStart: true, allowBypass: true, permissionMode: options.permissionMode,
+    agent: options.agent, projectPaths: [...options.projectPaths], deferStart: true, allowBypass: true, permissionMode: options.permissionMode,
     ...(options.modelProvider ? { modelProvider: options.modelProvider } : options.account ? { account: options.account } : {}),
     ...(options.model ? { model: options.model } : {}), ...(options.effort ? { effort: options.effort } : {}), ...(options.worktree ? { worktree: true } : {}),
     ...(options.serviceTier ? { serviceTier: options.serviceTier } : {})

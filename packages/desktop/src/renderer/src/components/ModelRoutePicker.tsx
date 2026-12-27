@@ -57,7 +57,7 @@ function RouteSettings({ efforts, effort, tiers, tier, disabled, onEffort, onTie
   )
 }
 
-export function ModelRoutePicker({ agents = [], agent, onAgent, providers = [], provider, onProvider, closeOnProvider = false, accounts = [], account, onAccount, onManage, providersLocked = false, providerFixed = false, split = false, placeholder, modelless = false, models, model, resolvedModel, effort, tier, onModel, onEffort, onTier, defaultChoice = null, onDefault, disabled = false, routeLocked = false, title, tone, align = 'start', placement = 'below', size, onRefresh, refreshing = false, refreshFailed = false }: {
+export function ModelRoutePicker({ agents = [], agent, onAgent, providers = [], provider, onProvider, closeOnProvider = false, accounts = [], account, onAccount, onManage, providersLocked = false, providerFixed = false, split = false, placeholder, models, model, resolvedModel, effort, tier, onModel, onEffort, onTier, defaultChoice = null, onDefault, disabled = false, routeLocked = false, title, tone, align = 'start', placement = 'below', size, onRefresh, refreshing = false, refreshFailed = false }: {
   // The agents the route may run on, each with its mark as icon, as a row above the rest; picking one
   // is the caller's to follow with its providers and models. A disabled one says why in description.
   agents?: readonly PickerOption[]
@@ -83,8 +83,6 @@ export function ModelRoutePicker({ agents = [], agent, onAgent, providers = [], 
   split?: boolean
   // What the button says while no model is known: the catalog loading, or the agent's own default.
   placeholder?: string
-  // An agent that offers no models: nothing is shown for them.
-  modelless?: boolean
   models: readonly RouteModel[]
   model: string | null
   // What runs while nothing is picked; the button names it as the menu keeps the default checked.
@@ -185,7 +183,7 @@ export function ModelRoutePicker({ agents = [], agent, onAgent, providers = [], 
         </div>
       )}
       <div className="model-route-models" role="presentation">
-        {modelless ? <p className="menu-note model-route-empty">{t('AcpAgents.modelless')}</p> : models.length === 0 && placeholder ? <p className="menu-note model-route-empty">{placeholder}</p> : <RouteModels
+        {models.length === 0 && placeholder ? <p className="menu-note model-route-empty">{placeholder}</p> : <RouteModels
           key={agent}
           locked={routeLocked}
           models={models}
@@ -253,7 +251,7 @@ export function ModelRoutePicker({ agents = [], agent, onAgent, providers = [], 
           {routeMenu}
         </PickerShell>
       )}
-      {!unpicked && !modelless && (
+      {!unpicked && (
         <PickerShell
           label={t('AgentModelPicker.model')}
           spoken={labelValue(t('AgentModelPicker.model'), modelName)}

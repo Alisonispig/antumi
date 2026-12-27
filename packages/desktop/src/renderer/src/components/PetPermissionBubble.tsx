@@ -1,13 +1,12 @@
 import { useEffect, useMemo, type JSX } from 'react'
 import type { ChatItem, Conversation, Task } from '@antumi/protocol'
-import { ConversationAgentIcon } from './ConversationAgentIcon'
-import { conversationAgentLabel } from '../acp-agents'
 import type { ActionableTarget } from '../attention'
 import { pathShortener } from '../chat-state'
 import { useWatchedChat } from '../chat-watch'
 import { perform, useCore, useHostKey } from '../core-store'
 import { dismissError, useWindow } from '../window-store'
 import { t, useLocale } from '../i18n'
+import { agentLabel } from '../labels'
 import { usePreferences } from '../preferences'
 import { projectName } from '../project-names'
 import { popupKind, popupLabel, type PopupEntry, type PopupKind } from '../request-popup'
@@ -21,7 +20,7 @@ import type { RequestItem } from './ChatRequestCards'
 import { ChatPaths } from './ChatToolCard'
 import { scheduleErrorToastDismiss } from './ErrorToast'
 import { ProfileAvatar } from './AgentAvatar'
-import { ChevronRightIcon, CloseIcon, DocumentIcon, HelpIcon, LockIcon, PopInIcon } from './icons'
+import { AgentIcon, ChevronRightIcon, CloseIcon, DocumentIcon, HelpIcon, LockIcon, PopInIcon } from './icons'
 import './pet-companion.css'
 import type { HostKey } from '../../../shared/backend-location'
 
@@ -123,7 +122,7 @@ function PermissionCard({
 
   const ownerTask = conversation.taskId ? tasks[conversation.taskId] : undefined
   const projectPath = conversation.projectPaths[0] ?? ownerTask?.repos[0]?.path ?? null
-  const agentName = (conversation.profile ? agentProfiles[conversation.profile.id]?.name ?? conversation.profile.name : null) ?? conversationAgentLabel(conversation)
+  const agentName = (conversation.profile ? agentProfiles[conversation.profile.id]?.name ?? conversation.profile.name : null) ?? agentLabel(conversation.agent)
   const step = (by: number) => {
     const next = queue[(at + by + queue.length) % queue.length]
     if (next) onPick(next.conversationId)
@@ -147,7 +146,7 @@ function PermissionCard({
           </div>
           <div className="pet-permission-sub">
             <span className="pet-permission-agent">
-              {conversation.profile ? <ProfileAvatar profile={conversation.profile} /> : <ConversationAgentIcon conversation={conversation} />}
+              {conversation.profile ? <ProfileAvatar profile={conversation.profile} /> : <AgentIcon agent={conversation.agent} />}
               <span>{agentName}</span>
             </span>
             {projectPath && (

@@ -47,7 +47,7 @@ describe('who is at work', () => {
   })
 
   it('reads a chat\'s turn: what it is on, or what it asked', () => {
-    expect(conversationActivity(conversation(7, { turn: 'running', doing: { tool: 'Bash', title: 'pnpm test' } }), 'codex')).toEqual({ state: 'running', workers: [{ id: id(7), agent: 'codex', name: 'Codex' }], detail: '命令 pnpm test' })
+    expect(conversationActivity(conversation(7, { turn: 'running', doing: { tool: 'Bash', title: 'pnpm test' } }), 'codex')).toEqual({ state: 'running', workers: [{ agent: 'codex', name: 'Codex' }], detail: '命令 pnpm test' })
     expect(conversationActivity(conversation(7, { turn: 'awaiting', request: { requestId: 'r', kind: 'approval', tool: 'Bash', title: 'git push', decisions: [], open: 1 } }), 'codex')).toMatchObject({ state: 'awaiting', detail: 'git push' })
     expect(conversationActivity(conversation(7, { turn: 'idle' }), 'codex')).toBeNull()
     expect(taskActivity(task, { [id(7)]: conversation(7, { turn: 'running' }) }, {})).toMatchObject({ state: 'running', detail: null })

@@ -50,23 +50,6 @@ describe('durable delegation result delivery', () => {
     delivery = openDelivery()
   })
   afterEach(async () => { await delivery.close(); tasks.close(); rmSync(root, { recursive: true, force: true }) })
-  it('pauses at once where the caller now takes only the user\'s words, and goes on when asked to', async () => {
-    const refused = vi.fn(async () => { throw new Rejection('agent-user-defined') })
-    const resume = chats.resumeDelegation
-    chats.resumeDelegation = refused
-    parent = { ...parent, sessionId: null }
-    entries = [result('agent')]
-    delivery.tick()
-    await expect.poll(() => delivery.status(parent.id)).toMatchObject({ state: 'paused', reason: 'agent-user-defined' })
-    now += 60_000
-    delivery.tick()
-    await new Promise((resolve) => setTimeout(resolve, 20))
-    expect(refused).toHaveBeenCalledTimes(1)
-    expect(delivery.hasPending(parent.id)).toBe(true)
-    chats.resumeDelegation = resume
-    await delivery.resolve(parent.id, delivery.status(parent.id)?.batchId ?? '', 'retry')
-    await expect.poll(() => delivery.hasPending(parent.id)).toBe(false)
-  })
   it('sees pending results before the batch exists and clears them after delivery', async () => {
     entries = [result('agent')]
     expect(delivery.hasPending(parent.id)).toBe(true)

@@ -327,6 +327,20 @@ describe('reusable agent roles and delegated work', () => {
     // Named by its agent kind, a saved agent is refused with how to name the ones it may call.
     await expect(profiles.dispatch(parentId, { agent: 'claude' }, 'Wrongly named')).rejects.toMatchObject({ reason: 'agent-call-forbidden', message: expect.stringContaining(`「Developer」（只传 profileId ${developer.id}）`) })
   })
+  it('answers for the agent taking a conversation over, not the one without Antumi\'s tools it still names', () => {
+    expect(profiles.delegates(parentId)).toBe(true)
+    expect(profiles.delegates(parentId, 'penguin')).toBe(false)
+    conversations.update(parentId, { agent: 'penguin' })
+    expect(profiles.delegates(parentId)).toBe(false)
+    expect(profiles.delegates(parentId, 'claude')).toBe(true)
+  })
+  it('tells an agent of its delegation tools as it takes over from one without them', async () => {
+    chats.setDelegationAvailable((id, agent) => profiles.delegates(id, agent))
+    await chats.stop(parentId)
+    conversations.update(parentId, { agent: 'penguin' })
+    await chats.handoff(parentId, 'claude', 'go on', true)
+    expect(daemon.spawns.at(-1)?.args.join(' ')).toContain('antumi_agent_dispatch')
+  })
   it('lets a routine\'s run delegate only as an agent the user lets delegate with nobody watching, as it is saved now', async () => {
     const paths = chats.get(parentId).projectPaths
     const run = async (profile?: AgentProfile) => (await chats.create('claude', paths, true, profile ? { profile } : {}, { id: crypto.randomUUID(), title: 'Nightly' })).id

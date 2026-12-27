@@ -49,7 +49,7 @@
 | `packages/harmony` | 鸿蒙原生版手机端（ArkTS）：功能同 Android 版；只经过 core 的手机网关连接，见 [MOBILE.md](MOBILE.md) 的「鸿蒙原生版」 |
 | `packages/harmony-pc` | 鸿蒙 PC 版（ArkTS）：ArkWeb 页面层承载桌面渲染层与应用内浏览器；宿主与 core 跑在应用外，见 [packages/harmony-pc/README.md](../packages/harmony-pc/README.md) |
 
-运行时数据在 `~/.antumi/`（可用 `ANTUMI_HOME` 覆盖）：`antumi.db`、`core.json`（端口与 token，权限 0600）、`host-id`（这台机器的随机标识，core 第一次启动时生成；复制的机器镜像要删掉它再重启后端）、`worktrees/`（新建的 worktree 可在设置里改放到别处，见「存放位置」）、`sessions/`、`browser/`（`host.json`，桌面端主进程或鸿蒙宿主里的浏览器桥写入的浏览器宿主地址）、`skills/`（技能库：`skills.json` 锁文件、`repos/` 里的 git 克隆、`bundles/` 里交给 Agent 的目录）、`mcp-servers.json`（用户的 MCP 服务器，不含密钥）、`acp-agents.json`（用户添加的自定义 ACP 智能体，不含环境变量）、`credentials.json`（任务来源和 MCP 服务器的密钥、自定义智能体的环境变量等，权限 0600）。
+运行时数据在 `~/.antumi/`（可用 `ANTUMI_HOME` 覆盖）：`antumi.db`、`core.json`（端口与 token，权限 0600）、`host-id`（这台机器的随机标识，core 第一次启动时生成；复制的机器镜像要删掉它再重启后端）、`worktrees/`（新建的 worktree 可在设置里改放到别处，见「存放位置」）、`sessions/`、`browser/`（`host.json`，桌面端主进程或鸿蒙宿主里的浏览器桥写入的浏览器宿主地址）、`skills/`（技能库：`skills.json` 锁文件、`repos/` 里的 git 克隆、`bundles/` 里交给 Agent 的目录）、`mcp-servers.json`（用户的 MCP 服务器，不含密钥）、`credentials.json`（任务来源和 MCP 服务器的密钥，权限 0600）。
 
 ### 进程边界
 
@@ -808,7 +808,7 @@ Codex 首条消息未送达时，线程可能尚无 rollout 文件。恢复若�
 
 发送记录先于写入落盘，避免回执丢失后重复执行。只有 daemon 明确返回 `session-not-found`，才能追加内部 `undelivered` 记录，结束失效 stage 并允许同一消息 ref 重试；断连或其他错误仍视为送达未知，不自动重发。写入成功会追加 `receipt`，它只证明 daemon 接受写入；丢失回执后收到 Agent 的回合结束或插话确认，也会补记回执，本地进程退出不算确认。旧日志没有确认凭据时保持原来的去重行为；明确发生写入错误后，同 ref 重试必须先确认原消息的送达结果。
 
-用户气泡的可选 `delivery` 字段把提交结果同步给客户端；旧客户端可忽略，不提升协议版本。确认成功后可消除旧阶段遗留的发送失败状态，迟到的写入错误不能覆盖已有确认。Codex 已结束或与当前回合 id 不符的结束通知不能确认新消息。送达未知时可将原文、图片和引用恢复到当前输入框，由用户检查本轮输出后决定是否再次发送，也可单独移除本地发送记录，不会撤销 Agent 的执行。未送达的排队消息留在原 stage，可通过错误提示重试；后续排队消息仅在新阶段完成启动和移交后迁入，并保持暂停，启动回滚不会删除原队列。失败消息借助内部队列记录的可选 `before` 保留位置，不通过清空队列再重建来排序。旧版 core 会跳过不认识的 `undelivered` 记录，忽略 `before`，保守地保持原来的去重行为。
+用户气泡的可选 `delivery` 字段把提交结果同步给客户端；旧客户端可忽略，不提升协议版本。确认成功后可消除旧阶段遗留的发送失败状态，迟到的写入错误不能覆盖已有确认。Codex 已结束或与当前回合 id 不符的结束通知不能确认新消息。送达未知时可将原文、图片和引用恢复到当前输入框，由用户检查本轮输出后决定是否再次发送，也可单独移除本地发送记录，不会撤销 Agent 的执行。未送达的排队消息留在原 stage，可通过错误提示重试；后续排队消息仅在新阶段完成启动和移交后迁入，并保持暂停，启动回滚不会删除原队列。没有进程或正在启动时取消排队的消息，取消也写进原 stage 的记录，所以不会再迁入新阶段。失败消息借助内部队列记录的可选 `before` 保留位置，不通过清空队列再重建来排序。旧版 core 会跳过不认识的 `undelivered` 记录，忽略 `before`，保守地保持原来的去重行为。
 
 所有聊天 Agent 的回合连续 5 分钟没有可见进展时，core 会留下软提示，不会自动停止或重发。助手输出、推理、工具和审批进展会重置计时，心跳和配置响应不会；前台工具运行及等待审批时不提示。提示期间会话的 `chat.silentSince` 带上次可见进展的时间，主会话的委派卡片据此换提示行，委派状态不变。该提示不证明请求是否到达模型服务。各 Agent 既有的首帧超时策略独立保留。
 
@@ -988,14 +988,6 @@ Kiro CLI（`kiro`）使用官方 `kiro-cli acp --agent-engine=v3` 和通用 ACP 
 OpenClaw 使用官方 `openclaw acp` 桥接用户已配置的 Gateway。默认由桥为每个新会话分配独立的 Gateway 键，重开优先走 `session/resume`。ACP 模式表示思考强度，权限由 Gateway 管理，Antumi 只接收它转交的命令审批。桥拒绝会话级 MCP，因此不传服务器，也不提供依赖 Antumi MCP 的委派工具。见 [OpenClaw](OPENCLAW.md)。
 
 PenguinHarness（`penguin`）不说 ACP，但本机服务提供 Agent API（AMSP，SSE）：Antumi 带一个桥（`penguin-bridge-main.ts`，打包为 `penguin-bridge.mjs`），一侧说 ACP，一侧调 `POST /agents/:project/:agent/runs` 的记录流，把 session_meta、文本、思维链、工具调用与输出、token 用量转成 ACP update；`always-ask` 下挂起的工具调用经 `GET /sessions/:id/approvals` 长轮询转成 `session/request_permission`，答案 POST 回同一个资源。连接来自 `penguin agent ls --json` 和 `penguin agent api status --json`，key 取自环境变量 `PENGUIN_AGENT_KEY`，也可用 `PENGUIN_AGENT_API_ID`、`PENGUIN_AGENT_API_URL` 覆盖。审批模式、模型和工作目录都是该 Agent 的 API 配置，Antumi 只提供 `ask` 一种模式，启动时核对 Agent API 的工作区与当前工作目录一致，首轮的 `session_meta` 也会再比一次；ACP 会话 id → AMSP 会话 id 记在会话目录（`penguin/sessions.json`），`session/load` 继续原会话。细节见 [PenguinHarness](PENGUIN.md)。
-
-`acp` 是通用类型：用户自己添加的说 ACP 的智能体（见 [自定义 ACP 智能体](CUSTOM-ACP.md)），一个类型下有多个实例。它在 `AgentKind` 里，但不在 `AGENT_KINDS` 里：`AGENT_KINDS` 是按类型在本机查找的内置 Agent，已安装、要记录和可指派的清单都按它走，而 `acp` 没有自己的 CLI，能不能用是每个实例的事。descriptor 标 `userDefined: true`，需要区别对待的代码问这个字段，不判断 `agent === 'acp'`。adapter 是 `agents/acp/user-agent-adapter.ts`，用通用 ACP driver 加一个不带任何扩展的 dialect。
-
-- **实例注册表**是 core 的 `AcpAgentStore`（`acp-agents.ts`）：名称、图标、命令、参数和开关存 `acp-agents.json`；环境变量连名带值是 `CredentialStore` 里的一条记录（`acp-agent/<id>.<revision>`），每次改动写一条新的，先写凭据、再写文件、最后删旧记录，启动时清掉没人引用的。值不出现在任何返回、通知和日志里，客户端只看得到变量名（`acpAgents.config`，不给手机）。错误帧、错误输出和启动失败提示里与启动命令、参数、变量名和值相同的文字换成「•••」，通信日志里换掉变量值（`acp-agent-output.ts`）；智能体正常回复里的内容不遮。
-- **删除留墓碑**：停掉正在运行的会话，命令、参数和变量清掉；还有会话或阶段引用它时，保留名称和图标并记 `removedAt`，没有引用的直接去掉。
-- **会话记实例**：`conversations` 和 `conversation_stages` 各有一列 `acp_agent_id`，分别是会话现在跑哪个实例、每个阶段跑的是哪个；客户端读到的是 `Conversation.acpAgent`（id 和名称）。模型列表按实例从最近阶段记下的状态取，从不为它单独开进程。
-- **接口**是 `acpAgents.list` / `config` / `save` / `remove` / `test` 和通知 `acpAgents.changed`（功能标记 `acp-agents`）；`conversations.create`、`handoff`、`chatCatalog` 等另带可选的 `acpAgent`。不能用它的入口由 `rpc-server.ts` 集中拒绝：方法不在白名单 `TAKES_USER_AGENTS` 里、参数却出现这个类型的，一律 `agent-user-defined`；不带 `agent` 参数的路径（如只给会话 id）由各 service 自己拒绝。任务、团队、例程、群聊和聊天平台都用不了它，也不能被派活。
-- **旧客户端**：`clientRead` 是 `agent-acp`，连接时没声明能读它的客户端，列表里看不到这类会话，单独访问返回 `agent-client-unsupported`，其他内容照常。过滤集中在 `rpc-server.ts`，对请求、返回和通知统一套用 `unread-agent-filter.ts`。
 
 ### 项目 Star
 

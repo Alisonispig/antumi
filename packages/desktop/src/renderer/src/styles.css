@@ -10227,7 +10227,6 @@ div.inspector-empty > p { margin: 0 0 8px; }
   position: relative;
   display: flex;
   flex: 0 0 92px;
-  min-width: 0;
   flex-direction: column;
   align-items: center;
   justify-content: center;
@@ -10481,7 +10480,7 @@ div.inspector-empty > p { margin: 0 0 8px; }
   background: color-mix(in srgb, var(--warning) 70%, transparent);
 }
 @keyframes chat-halo { to { --chat-halo: 360deg; } }
-.chat-turn-head-name { min-width: 0; max-width: 50%; overflow: hidden; color: var(--text-muted); text-overflow: ellipsis; white-space: nowrap; }
+.chat-turn-head-name { color: var(--text-muted); }
 .chat-turn-head-model { min-width: 0; overflow: hidden; color: var(--text-3); text-overflow: ellipsis; white-space: nowrap; }
 .chat-turn-head-effort { flex-shrink: 0; color: var(--text-3); white-space: nowrap; }
 .chat-turn-head-model::before,
@@ -11157,7 +11156,7 @@ summary.agent-group-head:focus-visible { outline: 2px solid var(--focus); outlin
   width: 32px;
   height: 32px;
 }
-.agent-row-icon > svg { width: 20px; height: 20px; }
+.agent-row-icon > :is(svg, img) { width: 20px; height: 20px; }
 .agent-row-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .agent-row-pill {
   padding: 0 6px;

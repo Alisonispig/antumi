@@ -1,7 +1,6 @@
 import { memo, type DragEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { shallow } from 'zustand/shallow'
 import { checkMoveConversationProject, sourceLabel, type Conversation, type ConversationSearchHit, type Discussion, type LineageNode, type OriginKind, type Task } from '@antumi/protocol'
-import { ConversationAgentIcon, useConversationAgentLabel } from './ConversationAgentIcon'
 import type { HostKey } from '../../../shared/backend-location'
 import { requestChatFind } from '../chat-find-requests'
 import { sameItem, type ListItem } from '../conversation-list-items'
@@ -14,7 +13,7 @@ import { useHostPreferences } from '../host-preferences'
 import type { RowMark } from '../host-marks'
 import { HostScope, useHostKey } from '../host-scope'
 import { getLanguage, t } from '../i18n'
-import { STATUS_LABEL } from '../labels'
+import { agentLabel, STATUS_LABEL } from '../labels'
 import { usePreferences, type Preferences } from '../preferences'
 import type { PullRequestLine } from '../pull-requests'
 import type { ProjectDragSource } from '../sidebar-order'
@@ -30,7 +29,7 @@ import type { useConversationPeek } from './ConversationPeek'
 import { ConversationMark } from './ConversationStatus'
 import { DiscussionMark, DiscussionMarks } from './DiscussionActions'
 import { Mark, ShortMark } from './HostMark'
-import { BoardIcon, ChevronDownIcon } from './icons'
+import { AgentIcon, BoardIcon, ChevronDownIcon } from './icons'
 import { PluginBadges } from './PluginBadges'
 import { ProjectIcon } from './ProjectIcon'
 import { projectName, projectNames } from './ProjectPicker'
@@ -169,7 +168,7 @@ function standing(conversation: Conversation, pull: PullRequestLine | undefined)
 function ConversationMeta({ conversation, pull, heading = 'none', origin = null }: { conversation: Conversation; pull?: PullRequestLine; heading?: GroupBy; origin?: string | null }) {
   const host = useHostKey()
   useHostPreferences((p) => p.projectNames)
-  const agent = useConversationAgentLabel(conversation)
+  const agent = agentLabel(conversation.agent)
   const activity = conversationActivity(conversation, conversation.agent)
   const state = activity?.detail ?? standing(conversation, pull)
   const paths = conversation.projectGroupPath ? [conversation.projectGroupPath, ...conversation.projectPaths.slice(1)] : conversation.projectPaths
@@ -186,7 +185,7 @@ function ConversationMeta({ conversation, pull, heading = 'none', origin = null 
           icon takes it instead, so a saved agent under a source shows its avatar here. */}
       {heading !== 'agent' && (conversation.source && conversation.profile
         ? <span className="conversation-agent" role="img" aria-label={conversation.profile.name} title={conversation.profile.name}><ProfileAvatar profile={conversation.profile} /></span>
-        : (conversation.profile || conversation.source) && <span className="conversation-agent" role="img" aria-label={agent} title={agent}><ConversationAgentIcon conversation={conversation} /></span>)}
+        : (conversation.profile || conversation.source) && <span className="conversation-agent" role="img" aria-label={agent} title={agent}><AgentIcon agent={conversation.agent} /></span>)}
       {projects !== null && <><span className="conversation-projects">{marked && heading !== 'project' && paths[0] && <ProjectIcon path={paths[0]} />}{projects}</span>{' · '}</>}
       <span className="conversation-live" data-state={activity?.state}>{state}</span>
     </>
@@ -214,7 +213,7 @@ function TaskMark({ task, conversation, team, waiting = false }: { task: Task; c
 function TaskMeta({ task, conversation, team, pull, heading = 'none', origin = null }: { task: Task; conversation: Conversation; team?: TeamStatus; pull?: PullRequestLine; heading?: GroupBy; origin?: string | null }) {
   const host = useHostKey()
   useHostPreferences((p) => p.projectNames)
-  const agent = useConversationAgentLabel(conversation)
+  const agent = agentLabel(conversation.agent)
   const activity = conversationActivity(conversation, conversation.agent)
   const state = activity?.detail ?? standing(conversation, pull)
   const projects = metaProjects(host, task.repos.map((repo) => repo.path), heading === 'project')
@@ -223,7 +222,7 @@ function TaskMeta({ task, conversation, team, pull, heading = 'none', origin = n
       <OriginLabel label={origin} />
       {heading !== 'agent' && (conversation.profile
         ? <span className="conversation-agent" role="img" aria-label={conversation.profile.name} title={conversation.profile.name}><ProfileAvatar profile={conversation.profile} /></span>
-        : <span className="conversation-agent" role="img" aria-label={agent} title={agent}><ConversationAgentIcon conversation={conversation} /></span>)}
+        : <span className="conversation-agent" role="img" aria-label={agent} title={agent}><AgentIcon agent={conversation.agent} /></span>)}
       {team ? <>
         <span className="conversation-live conversation-task-status" data-state={team.glyph} data-status={task.status}>{team.label}</span>
         {projects !== null && <> · {projects}</>}

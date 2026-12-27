@@ -25,8 +25,7 @@ import { say } from '../model/words';
 import { PALETTE_KEY, Radius, Space, Type, currentColors } from '../common/Theme';
 import { PaletteColors } from '../model/palettes';
 import { TranslationState, needsTranslation } from '../model/translation';
-import { ActionButton, AgentAvatar, TypeSize } from '../common/Ui';
-import { acpIcon, acpRemoved } from '../model/acp-agents';
+import { AgentAvatar, NoticeToast, TypeSize } from '../common/Ui';
 import { MOTION_KEY } from '../common/Motion';
 import { barGlass } from '../common/Glass';
 import { withAlpha } from '../model/backdrops';
@@ -303,22 +302,6 @@ struct ChatPage {
     return this.live().conversations.get(this.conversationId) ?? null;
   }
 
-  // The conversation's agent by name; one the user added goes by its own.
-  private shownAgentName(): string {
-    const conversation = this.conversation();
-    return conversation === null ? '' : agentName(conversation.agent, conversation.acpAgent, this.live().acpAgents);
-  }
-
-  // Its agent was removed on the computer: it is read, and goes on only with another.
-  private removed(): boolean {
-    const conversation = this.conversation();
-    return conversation !== null && acpRemoved(conversation.acpAgent, this.live().acpAgents);
-  }
-
-  private handOff(): void {
-    if (this.pathStack !== null) this.pathStack.pushPathByName('handoff', this.conversationId);
-  }
-
   private items(): ChatItem[] {
     return this.live().chatItems(this.conversationId);
   }
@@ -459,7 +442,7 @@ struct ChatPage {
   TitleBar() {
     ChatTitle({
       title: this.conversation() !== null && this.conversation()!.title.length > 0 ? this.conversation()!.title : say('untitled'),
-      place: this.conversation() !== null ? where(this.conversation()!, this.live().acpAgents) : '',
+      place: this.conversation() !== null ? where(this.conversation()!) : '',
       context: this.context() !== null ? this.context()!.text : '',
       tone: this.context() !== null ? this.context()!.tone : 'quiet'
     })
@@ -491,9 +474,12 @@ struct ChatPage {
       UserMessage({ text: this.said(item), images: item.images, files: uploadedFiles(item.references), session: this.live() })
       if (this.delivery(item) !== null) {
         Row({ space: Space.sm }) {
+          // What is left beside the action, wrapping: a long reason would push it off the screen.
           Text(this.deliveryText(this.delivery(item)!))
             .fontSize(12)
             .fontColor(this.deliveryFailed(this.delivery(item)!) ? this.colors.danger : this.colors.textMuted)
+            .textAlign(TextAlign.End)
+            .layoutWeight(1)
           if (this.deliveryFailed(this.delivery(item)!) && this.operate()) {
             Text($r('app.string.restore_message'))
               .fontSize(12)
@@ -510,6 +496,7 @@ struct ChatPage {
               })
           }
         }
+        .width('100%')
       } else if (item.delivery === 'undelivered') {
         Text($r('app.string.message_failed'))
           .fontSize(12)
@@ -531,7 +518,7 @@ struct ChatPage {
     const note = handoffNote(written);
     if (note === null) return withoutMessageNotes(written);
     const conversation = this.conversation();
-    return note.length > 0 ? note : say('handoff_no_note', this.shownAgentName());
+    return note.length > 0 ? note : say('handoff_no_note', conversation !== null ? agentName(conversation.agent) : '');
   }
 
   private delivery(item: ChatItem): Delivery | null {
@@ -933,9 +920,8 @@ struct ChatPage {
   Row(row: ChatRow) {
     if (row.kind === 'turn') {
       Row({ space: Space.sm }) {
-        AgentAvatar({ agent: this.conversation() !== null ? this.conversation()!.agent : '',
-          icon: this.conversation() !== null ? acpIcon(this.conversation()!.acpAgent, this.live().acpAgents) : '', side: 22 })
-        Text(this.shownAgentName())
+        AgentAvatar({ agent: this.conversation() !== null ? this.conversation()!.agent : '', side: 22 })
+        Text(this.conversation() !== null ? agentName(this.conversation()!.agent) : '')
           .fontSize(TypeSize.caption)
           .fontWeight(FontWeight.Medium)
           .fontColor(this.colors.textMuted)
@@ -1101,14 +1087,6 @@ struct ChatPage {
         .onDidScroll((_: number, state: ScrollState) => {
           if (state === ScrollState.Scroll && this.keyboard > 0) this.dismissKeyboard();
         })
-        if (this.live().notice !== null) {
-          Text(this.live().notice)
-            .fontSize(13)
-            .fontColor(this.colors.danger)
-            .padding({ left: Space.lg, right: Space.lg, top: Space.xs })
-            .width('100%')
-            .onClick(() => this.live().dismissNotice())
-        }
       }
     }
     .width('100%')
@@ -1137,41 +1115,15 @@ struct ChatPage {
     })
   }
 
-  // In the composer's place: why nothing can be written, a stop while a turn still runs, and the way on.
-  @Builder
-  RemovedAgent() {
-    Column({ space: Space.sm }) {
-      Text(say('acp_removed_chat', this.shownAgentName()))
-        .fontSize(Type.rowSub.size)
-        .lineHeight(Type.rowSub.line)
-        .fontColor(this.colors.textMuted)
-        .width('100%')
-      Row({ space: Space.sm }) {
-        if (this.turnRunning()) {
-          ActionButton({ label: say('stop'), onTap: () => {
-            confirmTap();
-            this.live().interrupt(this.conversationId);
-          } })
-        }
-        if (this.live().canHandOff()) {
-          ActionButton({ label: say('handoff'), onTap: () => this.handOff() })
-        }
-      }
-      .width('100%')
-      .justifyContent(FlexAlign.End)
-    }
-    .width('100%')
-    .padding(Space.md)
-    .borderRadius(Radius.group)
-    .backgroundColor(this.colors.surface)
-    .flexShrink(0)
-  }
-
   // What sits under the messages: the request waiting on the user, the chips, the queue and the
   // input. It floats over the list's bottom, the messages scrolling under it.
   @Builder
   Dock() {
     Flex({ direction: FlexDirection.Column, alignItems: ItemAlign.Center, space: { main: LengthMetrics.vp(Space.sm) } }) {
+      if (this.live().notice !== null) {
+        NoticeToast({ text: this.live().notice ?? '', onDismiss: () => this.live().dismissNotice() })
+          .flexShrink(0)
+      }
       // What it handed out comes first: the tasks back for review, the members and tasks waiting on
       // the user, and what they asked it.
       ForEach(this.reviews(), (review: TaskReview) => {
@@ -1236,8 +1188,6 @@ struct ChatPage {
             if (caller !== null) this.openCaller(caller);
           })
           .flexShrink(0)
-      } else if (this.operate() && this.removed()) {
-        this.RemovedAgent()
       } else if (this.operate()) {
         Column() {
           if (this.stage() !== null && this.stage()!.queue.length > 0) {
@@ -1249,7 +1199,9 @@ struct ChatPage {
             onSent: () => {
               this.scroller.scrollEdge(Edge.Bottom);
             },
-            onHandOff: () => this.handOff()
+            onHandOff: () => {
+              if (this.pathStack !== null) this.pathStack.pushPathByName('handoff', this.conversationId);
+            }
           })
         }
         .width('100%')

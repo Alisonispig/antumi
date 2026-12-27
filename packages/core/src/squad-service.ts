@@ -8,7 +8,6 @@ import type { TaskService, TaskStartOptions } from './task-service'
 import { withAsked, type InstructionMemory } from './message-additions'
 import type { PromptAddition } from './plugin-prompt-context'
 import { Rejection } from './rejection'
-import { refuseUserDefined } from './user-defined-agent'
 import { overlapping, resolveDelegationScope } from './delegation-scope'
 import { squadLeaderPrompt, squadMemberPrompt, squadPlanBrief, type SquadNeighbour } from './squad-prompt'
 import { committedHead, describeWorktreeOutcome, isGitCheckout, layOutDelegationWorktree, readWorktreeOutcome, worktreeCommitSummary } from './delegation-worktree'
@@ -149,7 +148,6 @@ export class SquadService {
   private async validateFields(fields: SquadFields): Promise<void> {
     const squad = this.resolve({ ...SquadFields.parse(fields), id: '', archivedAt: null, createdAt: 0, updatedAt: 0 })
     for (const member of squad.members) {
-      refuseUserDefined(member.agent)
       const mode = member.permissionMode
       if (!mode || member.id === squad.leaderId || member.capability !== 'develop' || squadMemberOwnMode({ profile: member.profile }) !== null) continue
       const offered = await this.chats.startModesFor(member.agent, providerOf(member), mode === 'auto' ? member.model : undefined)
@@ -483,7 +481,6 @@ export class SquadService {
   // even if it already dispatched the work again: which of the two to keep is its call. A saved
   // agent's member stays that agent on the new one, for this run; the saved agent is never changed.
   async handoffMember(conversationId: string, agent: AgentKind, choice: { model?: string | null; effort?: string | null; permissionMode?: ChatPermissionMode; modelProvider?: string | null } = {}, note = ''): Promise<SquadRun> {
-    refuseUserDefined(agent)
     const runId = this.chats.get(conversationId).squadRunId
     if (!runId) throw new Rejection('squad-managed')
     return this.serially(runId, async () => {

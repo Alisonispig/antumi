@@ -2,7 +2,6 @@ import { common } from '@kit.AbilityKit';
 import { Session } from '../session/session';
 import { Conversation } from '../model/conversation';
 import { opensToAnswer, quickAnswer, requestIsCommand, requestText, waitingContext } from '../model/conversation-rows';
-import { acpIcon, acpStamp } from '../model/acp-agents';
 import { AgentProfile, conversationProfile } from '../model/agents';
 import { DiscussionMember } from '../model/discussion';
 import { say } from '../model/words';
@@ -76,8 +75,7 @@ export struct NeedsYouBar {
   }
 
   private context(conversation: Conversation): string {
-    const context = waitingContext(conversation, conversation.parentId !== null ? this.live().conversations.get(conversation.parentId) : undefined,
-      this.live().acpAgents);
+    const context = waitingContext(conversation, conversation.parentId !== null ? this.live().conversations.get(conversation.parentId) : undefined);
     const member = this.memberOf(conversation);
     return member.length > 0 ? `${member} · ${context}` : context;
   }
@@ -140,7 +138,7 @@ export struct NeedsYouBar {
           .textOverflow({ overflow: TextOverflow.Ellipsis })
         Row({ space: 6 }) {
           FaceTile({ agent: conversation.agent, faceId: faceIdOf(this.profile(conversation)), mascot: mascotOf(this.profile(conversation)),
-            color: faceColorOf(this.profile(conversation)), icon: acpIcon(conversation.acpAgent, this.live().acpAgents) })
+            color: faceColorOf(this.profile(conversation)) })
           Text(this.context(conversation))
             .fontSize(Type.meta.size)
             .fontColor(this.colors.text3)
@@ -214,8 +212,7 @@ export struct NeedsYouBar {
       ForEach(this.waiting(), (conversation: Conversation) => {
         this.Card(conversation)
       }, (conversation: Conversation) => `${conversation.id}:${conversation.updatedAt}:${conversation.request !== null ? conversation.request.requestId : ''}:` +
-        `${this.busy}:${this.live().canOperate()}:${faceIdOf(this.profile(conversation))}:${this.titleOf(conversation)}:` +
-        `${acpStamp(conversation.acpAgent, this.live().acpAgents)}`)
+        `${this.busy}:${this.live().canOperate()}:${faceIdOf(this.profile(conversation))}:${this.titleOf(conversation)}`)
     }
   }
 

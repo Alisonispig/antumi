@@ -98,8 +98,10 @@ export class SquadCallService {
   private eligible(parent: Conversation): boolean {
     return canDelegate(parent, Boolean(parent.taskId && this.tasks.get(parent.taskId).squadId), parent.profile ? this.profiles.saved(parent.profile.id) : null)
   }
-  targets(id: string): SquadCallTarget[] {
-    const parent = this.chats.get(id)
+  // agent: the one about to take the conversation over, by default the one it has.
+  targets(id: string, agent?: AgentKind): SquadCallTarget[] {
+    const saved = this.chats.get(id)
+    const parent = agent ? { ...saved, agent } : saved
     if (!this.eligible(parent)) return []
     return this.targetsFor(parent, this.chats.allowsBypass(id))
   }

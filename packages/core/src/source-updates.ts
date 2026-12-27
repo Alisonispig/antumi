@@ -1,17 +1,10 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { agentDescriptor, CommentCheckpoint, MAX_TASK_IMAGES, SourceCommentPage, SourceDeliveryInfo, untrustedSource, type SourceDelivery, type SourceSnapshot, type SourceUpdateSummary, type SourceUpdates as UpdatePage, type SourceUpdateTarget, type TaskSource } from '@antumi/protocol'
-import type { ConversationService } from './conversation-service'
+import { CommentCheckpoint, MAX_TASK_IMAGES, SourceCommentPage, SourceDeliveryInfo, untrustedSource, type SourceDelivery, type SourceSnapshot, type SourceUpdateSummary, type SourceUpdates as UpdatePage, type SourceUpdateTarget, type TaskSource } from '@antumi/protocol'
 import type { SourceService } from './source-service'
 import { SourceUpdateStore, type SourceItem, type SourceTargetRecord, type StoredComment } from './source-update-store'
 import { Rejection } from './rejection'
 
 export type SourceUpdateOwner = { target: SourceUpdateTarget; source: TaskSource; snapshot: SourceSnapshot | null; active: boolean; generation?: string; conversationId: string | null; sendBlocker: string | null }
-// Why a conversation about an issue cannot be sent its new comments, if it cannot.
-export function issueSendBlocker(conversation: Pick<ReturnType<ConversationService['issueConversations']>[number], 'agent' | 'archivedAt' | 'preparing'>): string | null {
-  if (conversation.archivedAt != null) return '请先取消归档'
-  if (conversation.preparing) return '问题仍在准备中'
-  return agentDescriptor(conversation.agent).userDefined ? '自定义 ACP 智能体只接收你自己发的消息' : null
-}
 export type SourceDeliveryReceipt = { state: SourceDelivery['state']; error?: string | null }
 type Hooks = {
   owners(): SourceUpdateOwner[]

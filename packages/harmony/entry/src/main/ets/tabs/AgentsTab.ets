@@ -9,8 +9,7 @@ import { PALETTE_KEY, Radius, Space, Type, currentColors } from '../common/Theme
 import { PaletteColors } from '../model/palettes';
 import { ListGroup, RowDivider } from '../common/ListGroup';
 import { LinkBanner, TabTitle, TabRefresh } from '../common/TabPage';
-import { AgentMark, EmptyState, SectionLabel } from '../common/Ui';
-import { AgentChoice, agentChoices } from '../model/start';
+import { EmptyState, SectionLabel, agentMark, markTint, hasAgentMark } from '../common/Ui';
 import { RingedAvatar } from '../common/AgentFace';
 import { RoutineRow } from '../common/RoutineRow';
 import { tap } from '../platform/Haptics';
@@ -91,13 +90,6 @@ export struct AgentsTab {
   private listed(): AgentProfile[] {
     const agents = this.live().agents;
     return agents === null ? [] : listedAgents(agents);
-  }
-
-  // The ready agents, then the user's own, offered once it is known which are turned off.
-  private direct(): AgentChoice[] {
-    const session = this.live();
-    const disabled = session.disabledAgents;
-    return agentChoices(this.ready, disabled === null ? null : session.acpAgents, disabled ?? []);
   }
 
   private routines(): RoutineSummary[] {
@@ -233,9 +225,21 @@ export struct AgentsTab {
       .padding({ left: Space.md, right: Space.md })
       Scroll() {
         Row({ space: Space.sm }) {
-          ForEach(this.direct(), (choice: AgentChoice) => {
+          ForEach(this.ready, (agent: string) => {
             Column() {
-              AgentMark({ agent: choice.agent, icon: choice.icon, side: 24, letterSize: 18, ink: this.colors.text })
+              if (hasAgentMark(agent)) {
+                Image(agentMark(agent))
+                  .width(24)
+                  .height(24)
+                  .objectFit(ImageFit.Contain)
+                  .fillColor(markTint(agent, this.colors.text))
+                  .draggable(false)
+              } else {
+                Text(agent.slice(0, 1).toUpperCase())
+                  .fontSize(18)
+                  .fontWeight(FontWeight.Medium)
+                  .fontColor(this.colors.text)
+              }
             }
             .width(TILE)
             .height(TILE)
@@ -243,12 +247,12 @@ export struct AgentsTab {
             .justifyContent(FlexAlign.Center)
             .stateStyles({ pressed: { .backgroundColor(this.colors.raised) }, normal: { .backgroundColor(this.colors.surface) } })
             .accessibilityGroup(true)
-            .accessibilityText(`${say('new_conversation')} · ${choice.name}`)
+            .accessibilityText(`${say('new_conversation')} · ${agentName(agent)}`)
             .onClick(() => {
               tap();
-              this.pathStack.pushPathByName('new', choice.key);
+              this.pathStack.pushPathByName('new', agent);
             })
-          }, (choice: AgentChoice) => `${choice.key}:${choice.updatedAt}`)
+          }, (agent: string) => agent)
         }
         .padding({ left: Space.inset, right: Space.inset })
       }
@@ -304,7 +308,7 @@ export struct AgentsTab {
               this.RoutineRows()
             }
           }
-          if (this.live().status === 'online' && this.live().canOperate() && this.direct().length > 0) {
+          if (this.live().status === 'online' && this.live().canOperate() && this.ready.length > 0) {
             this.DirectAgents()
           }
         }
