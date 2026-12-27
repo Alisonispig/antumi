@@ -9589,7 +9589,7 @@
     "story.times": "{times}×",
     "story.grown": "Em {day}, um único dia usou {tokens}",
     "story.hoursTitle": "Por volta das {time}, sempre havia um agente ocupado",
-    "story.hours": "Foi assim em {days, plural, one {# dia} other {# dias}} dos {active, plural, other {#}} com agentes",
+    "story.hours": "Foi assim em {days, plural, one {# dia} other {# dias}} dos {active, plural, one {#} other {#}} com agentes",
     "story.nightsTitle": "{count, plural, one {# noite passou} other {# noites passaram}} da meia-noite",
     "story.nights": "Uma estrela para cada. A mais longa foi em {day}: às {time} ainda havia um acordado",
     "story.modelsTitle": "De {first} a {last}",

@@ -9589,7 +9589,7 @@
     "story.times": "{times}×",
     "story.grown": "By {day}, a single day took {tokens}",
     "story.hoursTitle": "Around {time}, an agent was always busy",
-    "story.hours": "So it was on {days, plural, one {# day} other {# days}} of the {active, plural, other {#}} with agents",
+    "story.hours": "So it was on {days, plural, one {# day} other {# days}} of the {active, plural, one {#} other {#}} with agents",
     "story.nightsTitle": "{count, plural, one {# night} other {# nights}} went on past midnight",
     "story.nights": "A star for each. The latest was {day}, with one still up at {time}",
     "story.modelsTitle": "From {first} to {last}",
