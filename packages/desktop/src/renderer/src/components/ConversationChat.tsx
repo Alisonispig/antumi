@@ -1261,7 +1261,7 @@ export function ConversationChat({ conversation, surface, onHandoff, variant = '
     const load = async (): Promise<ChatHistoryResult> => {
       const before = useChat.getState()[id]?.before
       if (!before) return 'done'
-      const older = await perform((connection) => connection.call('conversations.chatItems', { id, ...olderChatParams(before) }))
+      const older = await perform((connection) => connection.call('conversations.chatItems', olderChatParams(connection, id, before)))
       if (!useChat.getState()[id]) return 'done'
       if (!older || chatPageCursor(older) === before) {
         olderFailedAt.current = before
