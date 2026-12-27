@@ -117,7 +117,8 @@ button.squad-chart-seat:hover:not(:disabled), .squad-chart-add:hover:not(:disabl
 
 .squad-detail .agents-page-header .agents-page-mark { display: grid; width: 50px; height: 50px; margin: 3px 4px 0 0; }
 .squad-detail .agents-page-header:has(.squad-badge-picker) :is(h2, p) { overflow: visible; }
-.squad-detail .squad-team-symbol { width: 50px; height: 50px; border-radius: var(--radius-lg); }
+.squad-detail .squad-team-symbol:not(.squad-crest) { width: 50px; height: 50px; border-radius: var(--radius-lg); }
+.squad-detail .squad-badge-trigger .squad-crest { width: 50px; height: 50px; }
 .squad-detail .squad-team-symbol svg { width: 28px; height: 28px; }
 .squad-badge-picker { position: relative; }
 .squad-badge-trigger, .squad-badge-shuffle, .squad-badge-options button { display: grid; place-items: center; background: transparent; border: none; padding: 0; border-radius: var(--radius); cursor: pointer; }
@@ -137,3 +138,9 @@ button.squad-chart-seat:hover:not(:disabled), .squad-chart-add:hover:not(:disabl
 @supports not (position-anchor: --team-badge) {
   .squad-badge-panel { inset: 0; margin: auto; }
 }
+
+.squad-badge-panel .segmented { display: flex; }
+.squad-badge-panel .segmented button { flex: 1; }
+.squad-badge-options.squad-crest-options { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.squad-crest-options button { height: 44px; }
+.squad-crest-options .squad-crest { width: min(40px, 100%); height: 40px; }

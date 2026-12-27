@@ -2,6 +2,7 @@ import { createElement, type CSSProperties } from 'react'
 import { Rocket, ShieldCheck, Orbit, Zap, Mountain, Telescope, Gem, Blocks, Compass, Bot, Feather, FlaskConical, CodeXml, Cpu, Layers, Coffee, Sparkles, Globe, Fish, Waves, Anchor, Crown, Flame, Leaf, type IconNode } from 'lucide'
 import type { Squad, SquadBadge } from '@antumi/protocol'
 import { teamBadge } from '../squad-badge'
+import { crestUri } from '../squad-crest'
 import './team-badge.css'
 
 export const symbols = { Rocket, ShieldCheck, Orbit, Zap, Mountain, Telescope, Gem, Blocks, Compass, Bot, Feather, FlaskConical, CodeXml, Cpu, Layers, Coffee, Sparkles, Globe, Fish, Waves, Anchor, Crown, Flame, Leaf }
@@ -17,6 +18,8 @@ export function badgeStyle(color: SquadBadge['color']): CSSProperties & { '--tea
 }
 
 export function TeamBadge({ badge, small }: { badge: SquadBadge; small?: boolean }) {
+  if (badge.crest) return <img className="squad-team-symbol squad-crest" data-small={small || undefined} alt="" draggable={false}
+    src={crestUri(badge.crest, badge.color, small)} />
   return <span className="squad-team-symbol" data-small={small || undefined} style={badgeStyle(badge.color)} aria-hidden="true"><Glyph node={symbols[badge.icon]} /></span>
 }
 

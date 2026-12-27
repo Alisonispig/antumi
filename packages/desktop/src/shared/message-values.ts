@@ -566,6 +566,9 @@ export interface MessageValues {
   "AgentCoordinator.coordinatesHint": NoValues
   "AgentCoordinator.unattendedHint": NoValues
   "AgentCoordinator.confirm": { name: unknown }
+  "SquadBadge.matte": NoValues
+  "SquadBadge.plain": NoValues
+  "SquadBadge.crest": { crest: string }
   "SquadBadge.Rocket": NoValues
   "SquadBadge.ShieldCheck": NoValues
   "SquadBadge.Orbit": NoValues
