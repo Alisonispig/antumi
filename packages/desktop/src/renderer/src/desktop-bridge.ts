@@ -89,6 +89,8 @@ declare global {
       notify?(host: HostKey, notice: unknown): Promise<unknown>
       setBadge?(count: number): Promise<unknown>
       onNotificationClick?(listener: (click: unknown) => void): () => void
+      onConversationLinked?(listener: () => void): () => void
+      takeLinkedConversation?(): Promise<unknown>
       requestPopup?(wanted: boolean): Promise<unknown>
       requestPopupDefaultMode?(): Promise<unknown>
       requestPopupMode?(mode: 'requests' | 'always'): Promise<unknown>
@@ -477,6 +479,16 @@ export function onNotificationClick(listener: (host: HostKey, target: Notice['ta
       if (parsed.success) listener(parsed.data.host, parsed.data.target)
     }) ?? (() => {})
   )
+}
+
+// The conversations other apps link to: one that started the app or the window, and those that come later.
+export function onConversationLinked(listener: (id: string) => void): () => void {
+  const take = () => {
+    void window.antumi?.takeLinkedConversation?.().then((id) => { if (typeof id === 'string') listener(id) }).catch(() => {})
+  }
+  const stop = window.antumi?.onConversationLinked?.(take)
+  take()
+  return stop ?? (() => {})
 }
 
 // Whether main can put up the card of waiting requests (request-popup.ts): in Electron, and one

@@ -3885,6 +3885,8 @@ export interface MessageValues {
   "ChatMentionMenu.noMatches": NoValues
   "ChatMentionMenu.project": NoValues
   "ChatMentionMenu.navigateReferenceOpenFolderClose": { value1: unknown; value5: unknown; value2: unknown; value3: unknown; value4: unknown }
+  "ConversationReference.linkNotFound": NoValues
+  "ConversationReference.linkNotReached": { hosts: unknown }
   "ConversationReference.unavailable": NoValues
   "ChatMessageList.yourSentMessages": NoValues
   "ChatOptionsBar.defaultEffort": NoValues
@@ -4174,6 +4176,7 @@ export interface MessageValues {
   "ConversationActions.pin": NoValues
   "ConversationActions.rename": NoValues
   "ConversationActions.copyConversationId": NoValues
+  "ConversationActions.copyConversationLink": NoValues
   "ConversationActions.newWithSameConfiguration": NoValues
   "ConversationActions.handOff": NoValues
   "ConversationActions.summarizeToSkill": NoValues

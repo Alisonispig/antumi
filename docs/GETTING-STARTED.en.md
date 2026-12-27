@@ -641,6 +641,12 @@ To build on an earlier discussion, type `@` in the composer, select **Conversati
 
 The Conversations category requires **Read Antumi records** in [Settings → Run & permissions → Built-in tools](antumi:settings/antumi-tools). Enabling provides the reading tools from the agent's next start; disabling blocks reads immediately. Handoff changes the agent working on the current conversation; a conversation reference adds source material.
 
+### Return to a conversation from another app
+
+Right-click a conversation in the sidebar, choose **Copy conversation link**, and paste it into your notes, chat or task app. The link opens a web page, which opens Antumi on that conversation; allow it when the browser asks the first time. If nothing happens, choose **Open Antumi** on the page.
+
+The link keeps working after the conversation is renamed or archived. It holds only the conversation's id, not its title or content, and opens only on a computer that has the conversation. On Linux this needs the deb package; the AppImage does not support it.
+
 ### Scheduling: send when quota resets, or at a set time
 
 Scheduling holds a message to send later:

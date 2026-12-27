@@ -4153,6 +4153,8 @@
     "navigateReferenceOpenFolderClose": "{value1} Navegar {value5} Categoria {value2} Referência {value3} Abrir pasta {value4} Fechar"
   },
   "ConversationReference": {
+    "linkNotFound": "Não foi possível encontrar esta conversa: ela foi excluída ou não está neste computador.",
+    "linkNotReached": "Esta conversa não foi encontrada aqui. Ela pode estar em {hosts}, que não está conectado: abra o link de novo depois de conectar.",
     "unavailable": "A conversa referenciada foi excluída ou está indisponível"
   },
   "ChatMessageList": {
@@ -4482,6 +4484,7 @@
     "pin": "Alfinete",
     "rename": "Renomear",
     "copyConversationId": "Copiar ID da conversa",
+    "copyConversationLink": "Copiar link da conversa",
     "newWithSameConfiguration": "Nova conversa com as mesmas configurações",
     "handOff": "Transferir…",
     "summarizeToSkill": "Resumir em habilidade",

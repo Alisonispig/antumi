@@ -4153,6 +4153,8 @@
     "navigateReferenceOpenFolderClose": "{value1} 选择 {value5} 切换分类 {value2} 引用 {value3} 打开文件夹 {value4} 关闭"
   },
   "ConversationReference": {
+    "linkNotFound": "找不到这个会话：它已被删除，或不在这台电脑上。",
+    "linkNotReached": "没有找到这个会话。它可能在还没连上的 {hosts} 上，连上后再点一次链接。",
     "unavailable": "引用的会话已删除或不可用"
   },
   "ChatMessageList": {
@@ -4482,6 +4484,7 @@
     "pin": "置顶",
     "rename": "重命名",
     "copyConversationId": "复制会话 id",
+    "copyConversationLink": "复制会话链接",
     "newWithSameConfiguration": "沿用配置开新会话",
     "handOff": "移交…",
     "summarizeToSkill": "总结成技能",

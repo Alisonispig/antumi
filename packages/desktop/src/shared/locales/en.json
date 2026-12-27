@@ -4153,6 +4153,8 @@
     "navigateReferenceOpenFolderClose": "{value1} Navigate {value5} Category {value2} Reference {value3} Open folder {value4} Close"
   },
   "ConversationReference": {
+    "linkNotFound": "This conversation cannot be found: it was deleted, or is not on this computer.",
+    "linkNotReached": "This conversation cannot be found here. It may be on {hosts}, which is not connected: open the link again once it is.",
     "unavailable": "The referenced conversation was deleted or is unavailable"
   },
   "ChatMessageList": {
@@ -4482,6 +4484,7 @@
     "pin": "Pin",
     "rename": "Rename",
     "copyConversationId": "Copy conversation ID",
+    "copyConversationLink": "Copy conversation link",
     "newWithSameConfiguration": "New conversation with same settings",
     "handOff": "Hand off…",
     "summarizeToSkill": "Summarize into a skill",

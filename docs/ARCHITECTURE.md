@@ -220,6 +220,8 @@ CNB 检查来自确切 head SHA 的 `/-/git/commit-statuses/{sha}`，未知状�
 
 允许读取 Antumi 记录且 core 声明 `conversation-references` 时，@ 菜单另提供「会话」分类。按标题、项目、外部智能体或 id 查找最近的普通会话（含已归档及定时运行），排除当前会话和任务、群聊、团队、委派及小助手的内部会话，最多显示 50 项。输入框保留标题与准确 id，草稿恢复不丢引用；发送为 `[标题](antumi://conversation/<uuid>)`，标题转义后不能改变链接结构。用户消息与 Agent 回复都可点击该链接打开原会话，已删除的引用保留标题并禁用跳转。
 
+**从别的应用打开会话**：会话菜单的「复制会话链接」给出 `https://antumi.top/open/?lk_jump_to_browser=true#<会话 id>`（`conversationLink`）。不直接复制 `antumi://`，是因为飞书等应用只让 `http(s)` 链接可点；那个参数让飞书用系统浏览器打开。官网的 `/open/` 是静态页，id 在 `#` 后面不会发给服务器，页面把它换成 `antumi://conversation/<id>` 交给系统。浏览器没有用户操作时可能拒绝第二次自动唤起，所以页面上一定要有按钮。`antumi://` 的注册：macOS 和 deb 由 electron-builder 的 `protocols` 写入，Windows 由 `build/installer.nsh` 写入、卸载时删掉，AppImage 不注册。主进程（`conversation-links.ts`）只认完整的会话引用，其余一律忽略，因为任何网页都能触发；macOS 上由链接启动时，`open-url` 比 `ready` 还早，所以先留着，等主窗口来取（`antumi:take-linked-conversation`）。窗口（`linked-conversation.ts`）在各台主机里找，列表里没有的用 `conversations.get` 再问一次，最多等 20 秒；都说没有就提示已删除或不在这台电脑上，有没连上的主机就说出是哪台。启动时正好要装已下载的更新，这次的链接会丢，再点一次即可。
+
 聊天输入使用已有的 CodeMirror 编辑器，将文件、目录、项目、会话与智能体引用绘制为不可分割的行内标记；正文与标记共用排版，支持整块删除、撤销恢复和带引用的应用内复制粘贴。标记与已发送消息共用图标和样式，文件用折角文档图标；点击文件在文件面板中打开、目录或项目在文件管理器中显示，会话打开原聊天，智能体打开其配置。发给 Agent 的文本仍按描述符生成原生路径（Claude 的 `@path`）、会话链接和 `@智能体名`，显示信息通过可选的 `references` 字段单独传递，包含发送文本中的范围和引用目标。core 声明 `chat-references` 后才接收新客户端的显示信息；日志的出站与排队记录保留它，四类驱动重放后恢复相同的用户消息。首条消息重试、排队编辑、插话、分叉草稿、移交和预约也携带引用；旧 core 或没有显示信息的旧消息继续显示原有文本，会话链接仍可识别。
 
 

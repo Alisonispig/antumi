@@ -138,6 +138,13 @@ contextBridge.exposeInMainWorld('antumi', {
     ipcRenderer.on('antumi:notification-click', handler)
     return () => ipcRenderer.removeListener('antumi:notification-click', handler)
   },
+  // A conversation linked to from another app: told that there is one, the window takes it.
+  onConversationLinked: (listener: () => void): (() => void) => {
+    const handler = () => listener()
+    ipcRenderer.on('antumi:conversation-linked', handler)
+    return () => ipcRenderer.removeListener('antumi:conversation-linked', handler)
+  },
+  takeLinkedConversation: (): Promise<unknown> => ipcRenderer.invoke('antumi:take-linked-conversation'),
   // The card of waiting requests: the main window asks for it, the card lays itself out.
   requestPopup: (wanted: boolean): Promise<unknown> => ipcRenderer.invoke('antumi:request-popup', wanted),
   requestPopupDefaultMode: (): Promise<unknown> => ipcRenderer.invoke('antumi:request-popup-default-mode'),
