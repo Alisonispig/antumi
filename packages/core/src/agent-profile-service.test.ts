@@ -1645,6 +1645,7 @@ describe('reusable agent roles and delegated work', () => {
       expect(laid.dir.startsWith(path.join(root, 'worktrees'))).toBe(true)
       expect(git(laid.dir, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe(laid.branch)
       expect(chats.get(first.conversationId).projectPaths).toEqual([laid.dir])
+      expect(chats.get(first.conversationId).title).toBe('Rename the module')
       expect(store.call(second.id).worktree!.dir).not.toBe(laid.dir)
       expect(firstMessage(first.conversationId)).toContain(`分支 \`${laid.branch}\``)
       // Neither member edits the caller's checkout: the caller goes on, and nothing reads as writing.
@@ -1823,6 +1824,47 @@ describe('reusable agent roles and delegated work', () => {
       profiles.tick()
       await waitFor(() => store.call(call.id).state === 'failed')
       expect(store.call(call.id).error).toContain('未提交')
+    })
+  })
+  describe('naming a member\'s conversation', () => {
+    const work = '## Review `invoice` totals\n\nCheck the tax.'
+    const generate = vi.fn<(conversation: unknown, prompt: string) => Promise<string>>()
+    beforeEach(() => {
+      generate.mockReset().mockResolvedValue('Invoice totals: tax applied twice')
+      chats.setTitleNaming('latest'); chats.setTitleGenerator(generate)
+      chats.setHandedText((conversation, eventKey) => profiles.handedText(conversation, eventKey))
+    })
+
+    it('goes by its work from the start, and is named by that work, then by what it is asked for later', async () => {
+      const call = await profiles.dispatch(parentId, reviewer.id, work)
+      await waitFor(() => store.call(call.id).state === 'running')
+      expect(chats.get(call.conversationId)).toMatchObject({ title: 'Review invoice totals', titleLocked: false })
+      complete(chats.get(call.conversationId).sessionId!, 'The tax is applied twice')
+      await waitFor(() => chats.get(call.conversationId).title === 'Invoice totals: tax applied twice')
+      const first = generate.mock.calls.find(([, prompt]) => prompt.includes('The tax is applied twice'))?.[1]
+      expect(first).toContain(JSON.stringify({ role: 'user', text: work }))
+      expect(first).not.toContain('委派')
+      await waitFor(() => store.call(call.id).delivered)
+      complete(chats.get(parentId).sessionId!, 'noted')
+      await waitFor(() => chats.get(call.conversationId).sessionId === null)
+      await profiles.steer(parentId, call.id, 'Check the discounts too')
+      await waitFor(() => store.call(call.id).state === 'running')
+      complete(chats.get(call.conversationId).sessionId!, 'Discounts are fine')
+      await waitFor(() => generate.mock.calls.some(([, prompt]) => prompt.includes('Discounts are fine')))
+      expect(generate.mock.calls.find(([, prompt]) => prompt.includes('Discounts are fine'))?.[1]).toContain(JSON.stringify({ role: 'user', text: 'Check the discounts too' }))
+    })
+
+    it('keeps the name the user gave it, and the agent\'s where the work names nothing', async () => {
+      const call = await profiles.dispatch(parentId, reviewer.id, work)
+      await waitFor(() => store.call(call.id).state === 'running')
+      chats.rename(call.conversationId, 'Mine')
+      complete(chats.get(call.conversationId).sessionId!, 'Done')
+      await waitFor(() => store.call(call.id).delivered)
+      expect(chats.get(call.conversationId)).toMatchObject({ title: 'Mine', titleLocked: true })
+      const unnamed = await profiles.dispatch(parentId, reviewer.id, '```')
+      complete(chats.get(parentId).sessionId!, 'noted')
+      await waitFor(() => store.call(unnamed.id).state === 'running')
+      expect(chats.get(unnamed.conversationId).title).toBe('Reviewer')
     })
   })
   describe('asking a done member for more', () => {

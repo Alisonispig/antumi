@@ -1143,7 +1143,7 @@ export class SquadService {
             projects = [worktree.dir]
           }
           await this.chats.create(member.agent, projects, run.allowBypass,
-            { permissionMode: squadWorkMode(run, member, work.capability), model: member.model ?? undefined, effort: member.effort ?? undefined, modelProvider: providerOf(member), profile: member.profile, deferStart: true },
+            { permissionMode: squadWorkMode(run, member, work.capability), model: member.model ?? undefined, effort: member.effort ?? undefined, modelProvider: providerOf(member), profile: member.profile, deferStart: true, work: work.instruction },
             null, conversationId, null, { runId: id, readOnly: work.capability === 'readOnly', referencePaths: task.repos.flatMap((repo) => repo.reference ? [repo.path] : []) })
           if (prepared.worktree?.stage === 'setup') {
             this.setupMember(id, work.id, conversationId, prepared.worktree, setups)

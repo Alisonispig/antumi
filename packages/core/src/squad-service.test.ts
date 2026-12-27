@@ -922,6 +922,7 @@ describe('squad execution', () => {
       await releaseLeader()
       const developer = current().works.find((each) => each.id === work.id)!
       expect(chats.get(developer.conversationId!).chatOptions?.permissionMode).toBe('bypass')
+      expect(chats.get(developer.conversationId!)).toMatchObject({ title: 'Do this part and report validation', titleLocked: false })
     })
 
     it('keeps a developer\'s own mode over the one an older client names, which the others take', async () => {

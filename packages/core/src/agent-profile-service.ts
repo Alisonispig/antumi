@@ -1031,7 +1031,7 @@ export class AgentProfileService {
         const profile = call.profile
         await this.chats.create(profile.agent, current.projectPaths.length ? current.projectPaths : [current.workspacePath], call.permissionMode === agentBypassMode(profile.agent),
           { permissionMode: call.permissionMode, model: profile.model ?? undefined, effort: profile.effort ?? undefined, serviceTier: call.serviceTier,
-            modelProvider: profile.modelProvider ?? undefined, profile, parentId: id, callId: call.id, readOnly: call.readOnly, readOnlyByInstruction: call.readOnlyByInstruction,
+            modelProvider: profile.modelProvider ?? undefined, profile, parentId: id, callId: call.id, work: call.instruction, readOnly: call.readOnly, readOnlyByInstruction: call.readOnlyByInstruction,
             referencePaths: current.referencePaths, deferStart: true }, null, call.conversationId)
         const asked = this.recalled(call)
         await this.chats.continue(call.conversationId)
@@ -1067,7 +1067,7 @@ export class AgentProfileService {
       const profile = call.profile
       await this.chats.create(profile.agent, [layout.dir], call.permissionMode === agentBypassMode(profile.agent),
         { permissionMode: call.permissionMode, model: profile.model ?? undefined, effort: profile.effort ?? undefined, serviceTier: call.serviceTier,
-          modelProvider: profile.modelProvider ?? undefined, profile, parentId: current.id, callId: call.id, readOnly: call.readOnly, readOnlyByInstruction: call.readOnlyByInstruction,
+          modelProvider: profile.modelProvider ?? undefined, profile, parentId: current.id, callId: call.id, work: call.instruction, readOnly: call.readOnly, readOnlyByInstruction: call.readOnlyByInstruction,
           referencePaths: current.referencePaths, deferStart: true, unlisted: true }, null, call.conversationId)
     } catch (error) {
       await this.end(call.id, { state: 'failed', error: failure(error) })
@@ -1126,6 +1126,14 @@ export class AgentProfileService {
   private message(call: AgentCall, parent: Conversation): string {
     const answered = answerToSend(call)
     return answered ? callerAnswerMessage(answered.question) : this.prompt(call, parent)
+  }
+  // What a message this service sent a member asks for, without the instructions around it: what
+  // naming its conversation goes by. Null for what the user wrote there themselves.
+  handedText(conversation: Conversation, eventKey: string): string | null {
+    const id = conversation.agentCallId
+    if (!id || ![`agent-call:${id}`, `agent-reply:${id}`].some((ref) => eventKey.includes(ref))) return null
+    const call = this.store.call(id)
+    return latestFollowUp(call)?.text ?? call.instruction
   }
   // A member that edits is told what other agents left running in the same directories (a dev
   // server, a watcher): its edits may meet them, and they are not its to stop. One in a worktree
