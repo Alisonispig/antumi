@@ -3,17 +3,11 @@ import type { Milestones } from '@antumi/protocol'
 import { dayKey } from './day-key'
 import { useHosts } from './host-scope'
 import type { CoreState } from './host-store'
-import { letterYear, planLetter, yearLetterDue, type LetterDay } from './letters'
+import { planLetter, unreadYear, yearLetterDue, type LetterDay } from './letters'
 import { setPreference, usePreferences } from './preferences'
 import { postponeStarPrompt } from './star-prompt'
 
 export type DueLetter = { letter: LetterDay | { year: number }; use: Milestones; today: string }
-
-// The year whose letter is still to be opened, whatever day the next of the others is asked for.
-function unreadYear(today: string): number | null {
-  const year = letterYear(today)
-  return year !== null && usePreferences.getState().letters.yearRead < year ? year : null
-}
 
 export const letterRead = ({ letter }: DueLetter, { read, yearRead }: { read: number; yearRead: number }): boolean =>
   typeof letter === 'number' ? read >= letter : yearRead >= letter.year
@@ -27,13 +21,14 @@ export function useDueLetter(): DueLetter | null | undefined {
   const hosts = useHosts(milestonesRpc)
   const [due, setDue] = useState<DueLetter | null | undefined>(() => {
     const today = dayKey(new Date())
-    return usePreferences.getState().letters.askOn > today && unreadYear(today) === null ? null : undefined
+    const { letters } = usePreferences.getState()
+    return letters.askOn > today && unreadYear(letters, today) === null ? null : undefined
   })
   useEffect(() => {
     const today = dayKey(new Date())
     const rpcs = hosts.flatMap(({ value }) => value ? [value] : [])
-    const year = unreadYear(today)
-    if (usePreferences.getState().letters.askOn > today && year === null) return
+    const saved = usePreferences.getState().letters
+    if (saved.askOn > today && unreadYear(saved, today) === null) return
     if (rpcs.length === 0) {
       if (hosts.every(({ value }) => value === null)) setDue(null)
       return
@@ -45,8 +40,9 @@ export function useDueLetter(): DueLetter | null | undefined {
       if (!first) { setDue(null); return }
       const use = others.reduce((longest, next) => next.startedAt < longest.startedAt ? next : longest, first)
       const { letters } = usePreferences.getState()
-      const plan = planLetter(use, letters.read, today)
+      const plan = planLetter(use, letters, today)
       if (plan.askOn !== letters.askOn) setPreference('letters', { ...letters, askOn: plan.askOn })
+      const year = unreadYear(letters, today)
       const letter = plan.due ?? (year !== null && yearLetterDue(use, year) ? { year } : null)
       setDue(letter === null ? null : { letter, use, today })
     })
@@ -56,7 +52,7 @@ export function useDueLetter(): DueLetter | null | undefined {
 }
 
 export function markLetterRead(letter: DueLetter['letter']): void {
-  setPreference('letters', { ...usePreferences.getState().letters, ...(typeof letter === 'number' ? { read: letter } : { yearRead: letter.year }) })
+  setPreference('letters', { ...usePreferences.getState().letters, ...(typeof letter === 'number' ? { read: letter } : { yearRead: letter.year }), openedOn: dayKey(new Date()) })
   // Nor is a star asked for on the day a letter is opened.
   postponeStarPrompt()
 }

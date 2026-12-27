@@ -19,8 +19,8 @@ export function LetterDialog({ due, onClose, onReview }: { due: DueLetter; onClo
   const day = dayOfUse(use.startedAt, today)
   const year = typeof letter === 'number' ? null : letter.year
   const over = year !== null && today > `${year}-12-31`
-  // Counted from the first use on: the year's own only where it began in it.
-  const counted = year === null ? letter !== 7 : new Date(use.startedAt).getFullYear() === year
+  // Not in the year's letter: its review has the numbers.
+  const counted = year === null && letter !== 7
   const language = getLanguage()
   const date = new Date(`${today}T12:00:00`)
   const stampDay = t('Letters.stampDay', { day })
