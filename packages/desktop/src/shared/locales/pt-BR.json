@@ -5532,7 +5532,7 @@
   },
   "OverviewEntry": {
     "overview": "Visão geral{value1}",
-    "itemsNeedYourResponse": ", {count} {count, plural, one {item} other {itens}} preciso da sua resposta",
+    "itemsNeedYourResponse": ", {count} {count, plural, one {item precisa} other {itens precisam}} da sua resposta",
     "overview_1276": "Visão geral"
   },
   "OverviewView": {
@@ -5936,8 +5936,8 @@
   },
   "SidebarTasks": {
     "tasks": "Tarefas{value1}",
-    "needYourResponse": ", {waiting} preciso da sua resposta",
-    "tasksNeedYourResponse": "{waiting} {waiting, plural, one {tarefa} other {tarefas}} preciso da sua resposta"
+    "needYourResponse": ", {waiting} aguardando sua resposta",
+    "tasksNeedYourResponse": "{waiting} {waiting, plural, one {tarefa precisa} other {tarefas precisam}} da sua resposta"
   },
   "SmallModelStats": {
     "smallModelUsage": "Uso de modelo pequeno",
