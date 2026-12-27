@@ -3230,6 +3230,7 @@ body.side-panel-resizing * {
 .file-frontmatter-tags { display: flex; flex-wrap: wrap; gap: 4px; }
 .file-frontmatter-tag { padding: 0 8px; border-radius: var(--radius-xs); background: var(--fill-2); color: var(--text); }
 .file-notice { display: flex; align-items: center; flex-wrap: wrap; flex-shrink: 0; gap: 4px 12px; padding: 8px 12px; border-bottom: 1px solid var(--border); background: var(--fill); color: var(--warning-text); font-size: var(--chat-font-small, 12px); }
+.file-notice[data-tone='info'] { color: var(--text-muted); }
 .file-notice > span { flex: 1; min-width: 0; }
 .file-notice .link-button { margin: 0; }
 .file-fold-marker { display: inline-block; color: var(--text-3); transition: transform 120ms; }

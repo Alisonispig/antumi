@@ -43,6 +43,7 @@ const FileTabMessage = z.object({
   scrollLeft: z.number(),
   dirty: z.boolean(),
   preview: z.boolean(),
+  largePreview: z.boolean().optional(),
   viewer: FileViewerRef.optional(),
   viewerStates: z.record(z.string(), z.unknown()).optional()
 })

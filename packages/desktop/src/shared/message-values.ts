@@ -4816,6 +4816,13 @@ export interface MessageValues {
   "FileEditor.thisFileIsNotUtf8TextAnd": NoValues
   "FileEditor.thisFileExceeds2MibAndCannotBe": NoValues
   "FileEditor.cannotReadFileCheckAccessPermissions": NoValues
+  "FileEditor.tooLargeToShow": { size: unknown }
+  "FileEditor.largeFile": { size: unknown }
+  "FileEditor.largeMarkdown": { size: unknown }
+  "FileEditor.largeMarkdownStart": { size: unknown }
+  "FileEditor.longMarkdown": { size: unknown }
+  "FileEditor.longMarkdownStart": { size: unknown }
+  "FileEditor.previewStart": NoValues
   "FileEditor.readingFile": NoValues
   "FileEditor.fileLocation": NoValues
   "FileEditor.resizeFileTree": NoValues
