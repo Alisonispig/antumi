@@ -4147,6 +4147,7 @@
     "upToImagesPerMessage": "Up to {MAX_CHAT_IMAGES} {MAX_CHAT_IMAGES, plural, one {image} other {images}} per message",
     "addContent": "Add content",
     "addImages": "Add images",
+    "uploadFiles": "Upload files",
     "addFiles": "Add files",
     "youCanAlsoPasteOrDragThemInto": "You can also paste or drag them into the composer",
     "zoomIn": "Zoom in",
@@ -5270,6 +5271,9 @@
   "FileMenu": {
     "openInSidebar": "Open in sidebar",
     "openInBrowser": "Open in built-in browser",
+    "downloadFile": "Download file",
+    "downloadTooLarge": "Files over 100 MiB cannot be downloaded in the browser.",
+    "cannotDownloadFolder": "Folders cannot be downloaded, only files.",
     "copyAbsolutePath": "Copy absolute path",
     "copyProjectRelativePath": "Copy project-relative path",
     "showIn": "Show in {FILE_MANAGER}",

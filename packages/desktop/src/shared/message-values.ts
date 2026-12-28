@@ -3891,6 +3891,7 @@ export interface MessageValues {
   "ChatImages.upToImagesPerMessage": { MAX_CHAT_IMAGES: number | string }
   "ChatImages.addContent": NoValues
   "ChatImages.addImages": NoValues
+  "ChatImages.uploadFiles": NoValues
   "ChatImages.addFiles": NoValues
   "ChatImages.youCanAlsoPasteOrDragThemInto": NoValues
   "ChatImages.zoomIn": NoValues
@@ -4886,6 +4887,9 @@ export interface MessageValues {
   "FileMarkdown.frontmatter": NoValues
   "FileMenu.openInSidebar": NoValues
   "FileMenu.openInBrowser": NoValues
+  "FileMenu.downloadFile": NoValues
+  "FileMenu.downloadTooLarge": NoValues
+  "FileMenu.cannotDownloadFolder": NoValues
   "FileMenu.copyAbsolutePath": NoValues
   "FileMenu.copyProjectRelativePath": NoValues
   "FileMenu.showIn": { FILE_MANAGER: unknown }

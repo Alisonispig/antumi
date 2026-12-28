@@ -7577,6 +7577,10 @@ div.inspector-empty > p { margin: 0 0 8px; }
   cursor: pointer;
 }
 
+/* In a browser, saves the file the link before it names. */
+.tool-button.chat-file-download { display: inline-grid; width: 20px; height: 20px; margin-inline-start: 2px; border-radius: var(--radius-xs); vertical-align: middle; }
+.tool-button.chat-file-download svg { width: 14px; height: 14px; }
+
 /* Images a reply names: bigger than a message's attachments, as they are what the reply is showing.
    Whole and never enlarged, unlike an attachment's square crop: a strip, an icon or a texture is
    only legible as drawn. */
