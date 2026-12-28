@@ -86,6 +86,15 @@ export async function openProjectFolder(host: HostKey, path: string): Promise<vo
   if (error) showError(error)
 }
 
+// Which of a merged project's computers its ＋, folders and configuration are for: the first in reach,
+// or its lead when none is.
+export function activeProjectPlace(
+  places: readonly ProjectPlace[],
+  isOffline: (host: HostKey) => boolean
+): ProjectPlace | undefined {
+  return places.find((place) => !isOffline(place.host)) ?? places[0]
+}
+
 // The conversations of a project's rows whose replies nobody has read yet.
 export function projectUnseenIds(items: readonly ListItem[]): string[] {
   return items.flatMap((item) => {
