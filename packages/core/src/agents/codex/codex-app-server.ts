@@ -887,7 +887,8 @@ export class CodexAppServer implements ChatDriver {
   activity(): ChatTurnActivity {
     if (this.antumi.pending > 0) return 'awaiting'
     if (!this.turn) return [...this.pending.values()].some((pending) => pending.kind === 'plan') ? 'awaiting' : this.backgroundCommands() > 0 ? 'running' : 'idle'
-    return this.pending.size > 0 ? 'awaiting' : 'running'
+    // A plan left waiting is not what this turn waits on: it is answered once the turn is over.
+    return [...this.pending.values()].some((pending) => pending.kind !== 'plan') ? 'awaiting' : 'running'
   }
 
   betweenTurns(): boolean {

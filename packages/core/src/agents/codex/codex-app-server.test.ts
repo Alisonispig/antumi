@@ -792,6 +792,7 @@ describe('CodexAppServer commands', () => {
       // The plan is still unanswered while the ordinary turn runs, and after it ends.
       expect(driver.items.get('a:plan:p1')).toMatchObject({ resolution: null })
       expect(driver.waitingPlans()).toEqual([])
+      expect(driver.activity()).toBe('running')
       driver.apply({ dir: 'in', at: 3, frame: { method: 'turn/completed', params: { threadId: 'thread-1', turn: { id: 'turn-2', status: 'completed', error: null } } } })
       expect(driver.items.get('a:plan:p1')).toMatchObject({ resolution: null })
       expect(driver.waitingPlans()).toEqual(['plan:p1'])

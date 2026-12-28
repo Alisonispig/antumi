@@ -411,6 +411,20 @@ describe('ChatHost', () => {
     expect(recorded.activity()).toBeGreaterThan(told)
   })
 
+  it('names what the turn asks ahead of a plan waiting', async () => {
+    const { host } = await started(recordingSink().sink)
+    const plan = { ...canUseTool('req-1'), request: { ...canUseTool('req-1').request, tool_name: 'ExitPlanMode', input: { plan: '1. Write README.md' } } }
+    daemon.reply = (id) => {
+      daemon.emit(id, plan)
+      daemon.emit(id, { ...canUseTool('req-2'), request: { ...canUseTool('req-2').request, tool_use_id: 'toolu_2' } })
+    }
+    await host.send(STAGE.conversationId, 'list the files')
+    await flushMicrotasks()
+    expect(host.request(STAGE.conversationId)).toMatchObject({ requestId: 'req-2', open: 2 })
+    await host.respond(STAGE.conversationId, 'req-2', { decision: 'allow' })
+    expect(host.request(STAGE.conversationId)).toMatchObject({ requestId: 'req-1', open: 1 })
+  })
+
   it('tells what a running turn is on, and tells again when it moves on', async () => {
     const recorded = recordingSink()
     const { host, sessionId } = await started(recorded.sink)
