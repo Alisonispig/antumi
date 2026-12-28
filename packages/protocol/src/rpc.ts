@@ -629,12 +629,13 @@ export const rpcMethods = {
   // forget answers with the words of the entry it removed (text), which an older core leaves out.
   // readHistory: the history tools handed the conversation's agent what these conversations said
   // and what these tasks say of themselves; core counts it as outside content having reached the
-  // conversation where any of them holds text from outside.
+  // conversation where any of them holds text from outside. pullRequests: it was handed reviews or
+  // comments of a pull request, which always count.
   'agentMemories.scope': { params: z.object({ conversationId: z.string().uuid() }), result: ConversationMemory.nullable() },
   'agentMemories.remember': { params: z.object({ conversationId: z.string().uuid(), text: MemoryInput, scope: MemoryScope.optional(), replaces: MemoryId.optional() }), result: MemoryWrite },
   'agentMemories.forget': { params: z.object({ conversationId: z.string().uuid(), id: MemoryId }), result: Ok.extend({ text: z.string().optional() }) },
   'agentMemories.note': { params: z.object({ conversationId: z.string().uuid(), profileId: z.string().uuid(), text: MemoryInput, scope: MemoryScope.optional() }), result: MemoryWrite },
-  'agentMemories.readHistory': { params: z.object({ conversationId: z.string().uuid(), conversations: z.array(z.string().min(1).max(100)).max(200).optional(), tasks: z.array(z.string().min(1).max(100)).max(200).optional() }), result: Ok },
+  'agentMemories.readHistory': { params: z.object({ conversationId: z.string().uuid(), conversations: z.array(z.string().min(1).max(100)).max(200).optional(), tasks: z.array(z.string().min(1).max(100)).max(200).optional(), pullRequests: z.boolean().optional() }), result: Ok },
   // read: from the caller's own status tool, whose reading returns the finished results it sees.
   'agentCalls.list': { params: ConversationRef.extend({ read: z.boolean().optional() }), result: z.array(AgentCall) },
   // Profiles and ready agents a conversation can delegate to, with their quota (feature direct-agent-calls).
