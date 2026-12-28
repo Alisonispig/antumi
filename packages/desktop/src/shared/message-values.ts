@@ -8763,7 +8763,9 @@ export interface MessageValues {
   "AnnualReview.fewWords": NoValues
   "AnnualReview.hideWords": NoValues
   "AnnualReview.privacy": NoValues
-  "AnnualReview.loading": NoValues
+  "AnnualReview.loading": { year: unknown }
+  "AnnualReview.loadingDays": NoValues
+  "AnnualReview.loadingFirst": NoValues
   "AnnualReview.failed": NoValues
   "AnnualReview.nothing": NoValues
   "AnnualReview.card.days": NoValues
