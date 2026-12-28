@@ -44,7 +44,7 @@ protocols:
   - name: Antumi
     schemes: [antumi]
 # With no certificate the mac app would ship a broken signature and get no system notifications.
-afterPack: scripts/mac-adhoc-sign.mjs
+afterPack: scripts/mac-sign.mjs
 mac:
   category: public.app-category.developer-tools
   extendInfo:
