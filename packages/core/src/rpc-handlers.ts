@@ -44,7 +44,7 @@ import type { SourceUpdates } from './source-updates'
 import type { SourceService } from './source-service'
 import type { Connection, RpcHandlers } from './rpc-server'
 import { holdToChannelTools, ownsChannelTools, readsAgent, readsTask } from './rpc-server'
-import { fitMobileChatPage } from './mobile-chat-page'
+import { fitMobileCalls, fitMobileChatPage } from './mobile-chat-page'
 import { conversationOwnsProcess } from './agent-process-check'
 import type { TaskService } from './task-service'
 import type { UsageLimitResumes } from './usage-limit-resume'
@@ -890,10 +890,13 @@ export function createRpcHandlers(
     'agentMemories.forget': ({ conversationId, id }) => ({ ...OK, text: memoryService().forget(conversationId, id).text }),
     'agentMemories.note': ({ conversationId, profileId, ...input }) => memoryService().note(conversationId, profileId, input),
     'agentMemories.readHistory': ({ conversationId, ...read }) => { memoryService().readHistory(conversationId, read); return OK },
-    'agentCalls.list': ({ id, read }, connection) => {
+    'agentCalls.index': ({ id }) => profileService().callIndex(id),
+    'agentCalls.list': ({ id, read, ids }, connection) => {
       // Reading on a phone observes progress; only the caller's own status tool consumes delivery.
       if (connection.mobile && read) throw new Rejection('mobile-not-allowed', 'a phone cannot consume a delegation result')
-      return read ? profileService().read(id) : profileService().calls(id)
+      if (read) return profileService().read(id)
+      const calls = profileService().calls(id, ids)
+      return connection.mobile && !ids ? fitMobileCalls(calls) : calls
     },
     'agentCalls.targets': ({ id }) => profileService().targets(id),
     'conversations.mentionTargets': (options) => ({ agents: profileService().draftTargets(options.profileId), squads: teamCalls().draftTargets(options) }),

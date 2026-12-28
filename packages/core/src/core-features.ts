@@ -55,7 +55,7 @@ export function enabledCoreFeatures(gates: CoreFeatureGates): CoreFeature[] {
   requireAll(gates.milestones, ['milestones'])
   requireAll(gates.analytics, ['annual-review'])
   requireAll(gates.profiles, [
-    'agent-profiles', 'agent-delegation-fast', 'mobile-agent-calls', 'agent-groups',
+    'agent-profiles', 'agent-delegation-fast', 'mobile-agent-calls', 'agent-call-pages', 'agent-groups',
     'agent-profile-deletion', 'agent-profile-active-deletion', 'agent-permissions',
     'routine-profiles', 'agent-home', 'task-profiles', 'agent-work', 'source-profiles',
     'agent-call-questions', 'agent-work-tools', 'agent-coordinator', 'agent-mobile',
