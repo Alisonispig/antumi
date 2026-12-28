@@ -12,7 +12,7 @@ import type { PluginRateLimits } from './plugin-rate-limits'
 import { clip, reading, refusal, refusing } from './plugin-refusal'
 import { Rejection } from './rejection'
 import { pluginVisible, pluginVisibleConversation } from './plugin-targets'
-import { pluginSource, requireRecent } from './plugin-tasks'
+import { pluginSource, requireAllowed } from './plugin-tasks'
 
 type TurnItem = Extract<ChatItem, { kind: 'turn' }>
 type ToolItem = Extract<ChatItem, { kind: 'tool' }>
@@ -177,6 +177,8 @@ export type PluginConversationDeps = {
   profiles: { saved(id: string): AgentProfile | null; heldMode(profile: AgentProfile): Promise<ChatPermissionMode | null> }
   settings(): { defaultPermissionMode?: ChatPermissionMode | null; disabledAgents?: readonly AgentKind[] }
   recentProjects(): readonly string[]
+  // The folders the user picked in the plugin's settings.
+  pickedFolders(plugin: string): readonly string[]
   limits: Pick<PluginRateLimits, 'take'>
 }
 
@@ -245,7 +247,7 @@ export function pluginConversationMethods(deps: PluginConversationDeps): PluginH
       if (!kind) return refusal('invalid-params')
       if (deps.settings().disabledAgents?.includes(kind)) return refusal('agent-disabled', '这个智能体已被停用')
       return refusing(async () => {
-        requireRecent(projects, deps.recentProjects())
+        requireAllowed(projects, deps.recentProjects(), deps.pickedFolders(manifest.id))
         const held = profile ? await deps.profiles.heldMode(profile) : null
         const offered = await chats.startModesFor(kind, profile?.modelProvider ?? undefined, profile?.model ?? null)
         const permissionMode = pluginStartMode(kind, { held, profile, globalDefault: deps.settings().defaultPermissionMode, offered, readOnly })

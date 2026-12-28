@@ -625,6 +625,7 @@ worker-src blob:; connect-src 'none'; frame-src 'none'; base-uri 'none'; form-ac
 | `options` | `select` 必须有、其他类型不能有：`[{ "value", "label" }]`，1 到 100 项 |
 | `placeholder`、`hint`、`mono` | 占位文字（最多 200 字符）、说明（最多 1000 字符）、是否用等宽字体 |
 | `bindsCredential` | 可选，写 `true` 表示密钥是给这个值用的，通常标在服务器地址上：保存时它的值变了，这个插件的密钥全部清除，同一次保存里新填的除外，旧密钥就不会发到新地址。不能标在 `secret` 上 |
+| `folder` | 可选，写 `true` 表示这一项是文件夹，见[让用户选文件夹](#让用户选文件夹)。只能用在 `text` 上，不能有默认值 |
 | `translations` | 按语言给的 `label`、`hint`、`placeholder`，如 `{ "en": { … }, "pt-BR": { … } }`，见[翻译](#翻译) |
 
 一个插件最多 32 个设置项。文本最多 4096 字符，`textarea` 最多 32000 字符。
@@ -633,7 +634,7 @@ worker-src blob:; connect-src 'none'; frame-src 'none'; base-uri 'none'; form-ac
 
 值怎么到后台手里：每次调用都带着用户保存的值，加上你声明的默认值，boolean 没有默认值时是 `false`。处理函数从参数里读：
 
-- `settings`：非密钥字段的值，字符串或布尔。
+- `settings`：非密钥字段的值，字符串或布尔。选好的 `folder` 是文件夹的完整路径。
 - `secrets`：已设置的密钥，字段名到值；没设置的密钥不在里面。
 
 必填字段没填时，Antumi 在这个插件的行上标出「需要设置」，但不拦住调用：后台要自己检查，缺了就给用户一句明白话（见[抛出的错误](#抛出的错误)）。更新插件后，不再有对应字段、或不再符合新字段的旧值会被丢掉，其余保留；停用再启用不影响设置，卸载时设置和密钥一起删除。
@@ -650,6 +651,22 @@ worker-src blob:; connect-src 'none'; frame-src 'none'; base-uri 'none'; form-ac
 表单里，访问令牌的必填标记会随着服务器地址填没填出现和消失；地址和保存的不一样时，表单会要求重新填写令牌。它们只用在 `contributes.settings`，视图里的表单不接受。
 
 用了其中任何一个，`engines.antumi` 的每一段都要用 `>=` 写出最低版本，而且不低于 `0.23.4-beta.4`，否则拒绝安装。更早的 Antumi 不认识它们，会装上插件却丢掉这两项：地址改了，旧密钥照样交给后台；等 Antumi 升级后，安装记录又和 manifest 对不上。
+
+#### 让用户选文件夹
+
+需要插件接口 0.26.0。插件只能在用户打开过的项目里开会话、建任务。要在用户指定的另一个文件夹里工作（内容库、笔记库），就声明一个 `folder` 设置：
+
+```json
+{ "key": "library", "type": "text", "folder": true, "label": "内容库文件夹", "required": true }
+```
+
+表单里这一项多一个「选择文件夹…」按钮。用户选好并保存，就是同意这个插件在里面开会话、建任务，不用先在 Antumi 里打开它；插件的访问清单里有 `conversations:send` 或 `tasks:write` 时，这一项下面会说明这一点。
+
+- 只有这个文件夹本身，不含它的子文件夹；只对这个插件有效。
+- 把 `settings` 里的路径原样交给 `projects`，不要先解析符号链接。
+- 换了文件夹，原来那个随即不再允许，除非用户也在 Antumi 里打开过它。
+- 把已有的 `text` 设置改成 `folder` 时，用户原来填的值会清空，要重新选一次。
+- `engines.antumi` 的每一段都要从 `>=0.26.0` 或更高写起，否则拒绝安装。
 
 最小的例子，一个命令读一个设置和一个密钥：
 
@@ -758,14 +775,14 @@ if (host.has('conversations.archive')) await host.call('conversations.archive', 
 | `storage.get`、`storage.set`、`storage.delete`、`storage.keys` | 插件自己的键值存储 | 无 | 见[插件数据](#插件数据) |
 | `tasks.list` | 列出任务，可按状态筛 | `tasks:read` | `limit` 1 到 200（默认 50），`offset` 翻页，返回总数 |
 | `tasks.get` | 读一个任务 | `tasks:read` | |
-| `tasks.create` | 新建任务 | `tasks:write` | 标题最多 200 字符，说明最多 20,000；`projects` 只能是用户已经打开过的项目（最多 10 个）；可交给一个智能体或一个已保存的智能体（二选一），都不给则等用户挑 |
+| `tasks.create` | 新建任务 | `tasks:write` | 标题最多 200 字符，说明最多 20,000；`projects` 只能是用户已经打开过的项目，或在这个插件设置里[选的文件夹](#让用户选文件夹)（最多 10 个）；可交给一个智能体或一个已保存的智能体（二选一），都不给则等用户挑 |
 | `tasks.start` | 启动任务 | `tasks:write` | 和用户不选任何选项直接启动一样，用任务或它的已保存智能体已有的模式；返回任务的 `id` 和 `status`，有 `tasks:read` 时另带整个 `task` |
 | `tasks.complete` | 把评审中的任务验收为完成 | `tasks:write` | 只在用户也能这样做的时候；返回同 `tasks.start` |
 | `tasks.update` | 改一个还没开始的任务的标题、说明 | `tasks:edit` | `title`（最多 200 字符）和 `details`（最多 20,000）至少给一个，别的字段改不了；任务已经开始，或正在启动，以 `not-pending` 拒绝；返回同 `tasks.start` |
 | `conversations.list` | 列出会话 | `conversations:read` | 默认只列没有归档的、不属于任务的会话；`tasks` 加上任务里的，`archived: true` 只列已归档的；聊天平台的会话、小助手会话和委派、团队、群聊成员的会话不列，按 ID 读、设徽标、开视图、通知跳转也一律当作不存在（`not-found`） |
 | `conversations.get` | 读一个会话的标题和状态 | `conversations:read` | 不含对话内容 |
 | `conversations.items` | 分页读会话里说过的话 | `conversations:content` | 最新的在最后；`limit` 最多 100（默认 50），一页最多约 256 KiB；文字每条最多 16,000 字符并标 `truncated`；工具调用只给摘要和最多 1000 字符的节选；没有推理过程，图片只给张数 |
-| `conversations.create` | 新开一个会话 | `conversations:send` | 项目同样限于用户已打开过的；智能体和已保存的智能体二选一；不能指定模式、模型和账号，只能用 `readOnly: true` 让它只读，见[只读的会话](#只读的会话)；智能体没能启动（比如没登录）时会被拒绝，不留下会话 |
+| `conversations.create` | 新开一个会话 | `conversations:send` | 项目同样限于用户已打开过的，或在这个插件设置里[选的文件夹](#让用户选文件夹)；智能体和已保存的智能体二选一；不能指定模式、模型和账号，只能用 `readOnly: true` 让它只读，见[只读的会话](#只读的会话)；智能体没能启动（比如没登录）时会被拒绝，不留下会话 |
 | `conversations.send` | 向会话发一条消息 | `conversations:send` | 最多 16,000 字符；任务里的会话、已归档的、聊天平台的、自动分析的会话一律拒绝；返回这条消息的 `ref` |
 | `conversations.archive` | 归档一个会话 | `conversations:manage` | 有 `conversations:read` 时返回带 `conversation`，下面两个也一样；智能体还在工作（`chat-busy`）、任务里的会话（`task-conversation`）等用户自己也归档不了的一律拒绝，另见下文；没有取消归档和删除 |
 | `conversations.rename` | 给会话改名 | `conversations:manage` | 最多 200 字符；改过之后 Antumi 不再自动起名，和用户自己改名一样 |

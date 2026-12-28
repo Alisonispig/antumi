@@ -30,7 +30,7 @@ function setup(patch: Partial<Conversation> = {}, question: { reason: string; me
   const host = new PluginHost()
   host.register(pluginConversationMethods({
     chats, interrupt, archiveQuestion: asked, origins: { recordMessage: unused, forgetMessage: unused, messagePlugin: () => null },
-    profiles: { saved: () => null, heldMode: async () => null }, settings: () => ({}), recentProjects: () => [], limits: new PluginRateLimits()
+    profiles: { saved: () => null, heldMode: async () => null }, settings: () => ({}), recentProjects: () => [], pickedFolders: () => [], limits: new PluginRateLimits()
   }))
   const call = (method: string, params: object = {}, scopes = BOTH) => host.call({ manifest: manifest(scopes), signal: AbortSignal.timeout(5000) }, method, { id: ID, ...params })
   return { chats, interrupt, asked, call }

@@ -50,11 +50,11 @@ function setup(found?: Conversation, settings: ReturnType<PluginConversationDeps
   const origins = { recordMessage: vi.fn(() => { order.push('record') }), forgetMessage: vi.fn(), messagePlugin: vi.fn((_id: string, ref: string) => (ref === 'r1' ? 'acme.board' : null)) }
   const host = new PluginHost()
   host.register(pluginConversationMethods({
-    chats, origins, settings: () => settings, recentProjects: () => ['/code/app'], limits: new PluginRateLimits(),
+    chats, origins, settings: () => settings, recentProjects: () => ['/code/app'], pickedFolders: (id) => id === 'acme.notes' ? ['/notes'] : [], limits: new PluginRateLimits(),
     interrupt: async () => {}, archiveQuestion: async () => null,
     profiles: { saved: (id) => (id === profile.id ? profile : null), heldMode: async () => held }
   }))
-  const call = (method: string, params: unknown, scopes = ['conversations:read', 'conversations:content', 'conversations:send']) => host.call({ manifest: manifest(scopes), signal: AbortSignal.timeout(5000) }, method, params)
+  const call = (method: string, params: unknown, scopes = ['conversations:read', 'conversations:content', 'conversations:send'], id?: string) => host.call({ manifest: { ...manifest(scopes), ...(id ? { id } : {}) }, signal: AbortSignal.timeout(5000) }, method, params)
   return { chats, order, origins, call }
 }
 
@@ -267,6 +267,7 @@ describe('plugin conversations', () => {
 
   it.each([
     { params: { projects: ['/code/other'], agent: 'claude' }, reason: 'project-not-recent' },
+    { params: { projects: ['/notes'], agent: 'claude' }, reason: 'project-not-recent' },
     { params: { projects: [], agent: 'claude', profileId: profile.id }, reason: 'invalid-params' },
     { params: { projects: [] }, reason: 'invalid-params' },
     { params: { projects: [], profileId: '00000000-0000-4000-8000-0000000000bb' }, reason: 'profile-not-found' },
@@ -275,6 +276,14 @@ describe('plugin conversations', () => {
     const { chats, call } = setup(undefined, { disabledAgents: ['cursor'] })
     expect(await call('conversations.create', params)).toMatchObject({ result: { ok: false, reason } })
     expect(chats.create).not.toHaveBeenCalled()
+  })
+
+  it('opens one in a folder the user picked in that plugin\'s settings, and nowhere under it', async () => {
+    const { chats, call } = setup()
+    const create = (folder: string) => call('conversations.create', { projects: [folder], agent: 'claude' }, ['conversations:send'], 'acme.notes')
+    expect(await create('/notes')).toMatchObject({ result: { ok: true } })
+    expect(chats.create).toHaveBeenCalledWith('claude', ['/notes'], false, expect.anything(), null, expect.any(String))
+    for (const folder of ['/notes/private', '/', '/notes/../etc']) expect(await create(folder)).toMatchObject({ result: { ok: false, reason: 'project-not-recent' } })
   })
 
   it('takes back a conversation whose start failed, saying why it was refused', async () => {

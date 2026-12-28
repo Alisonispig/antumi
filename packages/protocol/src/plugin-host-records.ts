@@ -257,7 +257,8 @@ const WorkspaceTarget = z.union([z.object({ taskId: Id }), z.object({ conversati
 export const pluginDataMethods = {
   'tasks.list': { params: z.object({ status: z.array(PluginTaskStatus).max(5).optional(), ...Paging }), result: z.object({ tasks: z.array(PluginTask), total: z.number().int() }), scope: 'tasks:read' },
   'tasks.get': { params: z.object({ id: Id }), result: z.object({ task: PluginTask }), scope: 'tasks:read' },
-  // projects: folders the user already works in (its recent projects), the first one primary.
+  // projects: folders the user already works in (its recent projects) or picked in this plugin's settings
+  // (a setting that has folder), the first one primary.
   // Given to agent, or to the saved agent profileId, or to none for the user to pick.
   'tasks.create': {
     params: z.object({ title: z.string().trim().min(1).max(200), details: z.string().max(20_000).optional(), projects: Projects.optional(), agent: AgentKind.optional(), profileId: z.string().uuid().optional(), dependsOn: Ids.optional() }),

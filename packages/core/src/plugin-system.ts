@@ -241,7 +241,7 @@ export async function startPlugins(deps: PluginStartDeps): Promise<PluginSystem>
       // A plugin's start and accept are the user's own (rpc-handlers' tasks.start and tasks.move to done).
       const taskActs = taskUserActs({ tasks: core.tasks, automatic: core.automatic, squads: core.squads })
       host.register(pluginTaskMethods({
-        list: () => core.tasks.list(), find: (id) => core.tasks.find(id), profileName: (id) => profiles.saved(id)?.name ?? null, recentProjects: () => core.projects.recent(),
+        list: () => core.tasks.list(), find: (id) => core.tasks.find(id), profileName: (id) => profiles.saved(id)?.name ?? null, recentProjects: () => core.projects.recent(), pickedFolders: (id) => plugins.folders(id),
         profileAgent: (id) => profiles.saved(id)?.agent ?? null, disabledAgents: () => chatSettings.current().disabledAgents ?? [],
         create: (fields, plugin) => core.tasks.create(fields, undefined, undefined, plugin),
         start: (id) => taskActs.start(id, false),
@@ -251,7 +251,7 @@ export async function startPlugins(deps: PluginStartDeps): Promise<PluginSystem>
         limits
       }))
       host.register(pluginConversationMethods({
-        chats: core.conversations, origins, profiles, settings: () => chatSettings.current(), recentProjects: () => core.projects.recent(), limits,
+        chats: core.conversations, origins, profiles, settings: () => chatSettings.current(), recentProjects: () => core.projects.recent(), pickedFolders: (id) => plugins.folders(id), limits,
         // As rpc-handlers' conversations.interrupt.
         interrupt: async (id) => {
           core.automatic()?.cancelRepairReply(id)
