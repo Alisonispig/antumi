@@ -783,6 +783,26 @@ describe('CodexAppServer commands', () => {
     expect(driver.items.get('a:plan:p1')).toMatchObject({ resolution: null })
   })
 
+  it('leaves a waiting plan waiting through an ordinary message in another mode', () => {
+    for (const mode of ['ask', 'acceptEdits', 'bypass'] as const) {
+      const { driver } = planned({ ...OPTIONS, allowBypass: true })
+      driver.apply({ dir: 'option', at: 1, option: 'permissionMode', value: mode })
+      const { wire } = driver.send('第二点再展开说一下')
+      driver.apply({ dir: 'out', at: 2, frame: wire, ref: 'ref-2' })
+      // The plan is still unanswered while the ordinary turn runs, and after it ends.
+      expect(driver.items.get('a:plan:p1')).toMatchObject({ resolution: null })
+      expect(driver.waitingPlans()).toEqual([])
+      driver.apply({ dir: 'in', at: 3, frame: { method: 'turn/completed', params: { threadId: 'thread-1', turn: { id: 'turn-2', status: 'completed', error: null } } } })
+      expect(driver.items.get('a:plan:p1')).toMatchObject({ resolution: null })
+      expect(driver.waitingPlans()).toEqual(['plan:p1'])
+      expect(driver.activity()).toBe('awaiting')
+      // The card still carries the plan out afterwards, in the mode picked.
+      const [execute] = driver.respond('plan:p1', { decision: 'allow', mode })
+      driver.apply({ dir: 'out', at: 4, frame: execute, ref: 'ref-3' })
+      expect(driver.items.get('a:plan:p1')).toMatchObject({ resolution: mode === 'ask' ? 'allowed' : 'allowedForSession', mode })
+    }
+  })
+
   it('plans in Codex plan mode, and carries the plan out in the mode picked', () => {
     const { driver, turn } = planned()
     expect(turn).toMatchObject({

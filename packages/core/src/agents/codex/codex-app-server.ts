@@ -2124,9 +2124,10 @@ export class CodexAppServer implements ChatDriver {
     this.sawStreamDeltas = false
     this.state.set({ turnUsage: null })
     this.leftCommands.turnStarted()
+    const typed = inputText(frame.params)
     const params = TurnParams.safeParse(frame.params)
     // A command's turn runs in the thread's mode and leaves a waiting plan waiting.
-    if (params.success && frame.method === 'turn/start') this.turnMode(params.data, at)
+    if (params.success && frame.method === 'turn/start') this.turnMode(params.data, at, typed)
     if (isResume(frame)) {
       this.leftCommands.told()
       this.resumesInARow++
@@ -2134,7 +2135,6 @@ export class CodexAppServer implements ChatDriver {
       return
     }
     this.resumesInARow = 0
-    const typed = inputText(frame.params)
     const text = frame.method ? (requestText(frame.method, frame.params) ?? typed) : typed
     const id = ref ?? `turn-${this.turns}`
     this.items.put({ id: `u:${id}`, kind: 'user', text, images: [...images] }, at)
@@ -2167,10 +2167,11 @@ export class CodexAppServer implements ChatDriver {
     this.messages.push({ role: 'user', text: messageText(message.text, message.images), eventKey: `chat:${message.ref}:user`, complete: false })
   }
 
-  // A turn answers a waiting plan by the mode it runs in: plan mode keeps planning, any other
-  // carries the plan out, and the conversation goes on in that mode. Read off the frame, so a
+  // A turn answers a waiting plan only when it is the user's answer: plan mode keeps planning,
+  // and the card's run message carries the plan out. Any other turn runs in its own mode and
+  // leaves the plan waiting, so an ordinary message cannot approve it. Read off the frame, so a
   // stage rebuilt from its log comes out the same.
-  private turnMode(params: z.infer<typeof TurnParams>, at: number): void {
+  private turnMode(params: z.infer<typeof TurnParams>, at: number, text: string): void {
     if (params.collaborationMode) this.planning = this.threadPlanning = params.collaborationMode.mode === PLAN_MODE
     const plans = [...this.pending].filter(([, pending]) => pending.kind === 'plan').map(([requestId]) => requestId)
     if (plans.length === 0) return
@@ -2179,6 +2180,7 @@ export class CodexAppServer implements ChatDriver {
       this.chosen.permissionMode = mode
       this.showMode(mode)
     }
+    if (!this.planning && text !== PLAN_RUN.zh && text !== PLAN_RUN.en) return
     const resolution = this.planning ? 'denied' : mode === 'ask' ? 'allowed' : 'allowedForSession'
     const carriedOutIn = ChatPermissionMode.safeParse(mode)
     plans.forEach((requestId) => this.resolve(requestId, resolution, null, at, null, carriedOutIn.success ? carriedOutIn.data : null))
