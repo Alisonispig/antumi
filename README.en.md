@@ -95,26 +95,7 @@ ANTUMI_HOME=~/.antumi-demo pnpm dev
 
 ## Community and support
 
-[Report a bug or request a feature](https://github.com/flyhero/antumi/issues), or join the WeChat group. Thanks to the [LINUX DO](https://linux.do) and [V2EX](https://www.v2ex.com) communities.
-
-<table>
-  <tr>
-    <th>WeChat group</th>
-    <th>Personal WeChat · Mr.Wang</th>
-  </tr>
-  <tr>
-    <td align="center">
-      <img src="docs/assets/wechat-group.jpg" alt="Antumi WeChat group" width="200" />
-    </td>
-    <td align="center">
-      <img src="packages/desktop/src/renderer/src/assets/wechat-contact.jpg" alt="Mr.Wang’s personal WeChat QR code" width="260" />
-    </td>
-  </tr>
-  <tr>
-    <td align="center"><sub>Scan to join for tips, feedback, and updates.</sub></td>
-    <td align="center"><sub>Scan to add me on WeChat. Please mention why you’re reaching out.</sub></td>
-  </tr>
-</table>
+[Report a bug or request a feature](https://github.com/flyhero/antumi/issues), or join the WeChat group from the [community page](https://antumi.top/en/contributors/) on the website. Thanks to the [LINUX DO](https://linux.do) and [V2EX](https://www.v2ex.com) communities.
 
 ## Sponsor
 

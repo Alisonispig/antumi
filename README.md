@@ -101,26 +101,7 @@ ANTUMI_HOME=~/.antumi-demo pnpm dev
 
 ## 社区与支持
 
-欢迎[反馈问题或建议](https://github.com/flyhero/antumi/issues)，也可以加入微信交流群。
-
-<table>
-  <tr>
-    <th>微信交流群</th>
-    <th>个人微信 · Mr.Wang</th>
-  </tr>
-  <tr>
-    <td align="center">
-      <img src="docs/assets/wechat-group.jpg" alt="Antumi 微信交流群" width="200" />
-    </td>
-    <td align="center">
-      <img src="packages/desktop/src/renderer/src/assets/wechat-contact.jpg" alt="Mr.Wang 个人微信二维码" width="260" />
-    </td>
-  </tr>
-  <tr>
-    <td align="center"><sub>扫码加入，聊用法、提反馈。</sub></td>
-    <td align="center"><sub>扫码添加好友，请注明来意。</sub></td>
-  </tr>
-</table>
+欢迎[反馈问题或建议](https://github.com/flyhero/antumi/issues)。微信交流群的二维码放在官网的[社区页面](https://antumi.top/contributors/)。
 
 > 感谢 [LINUX DO](https://linux.do) 和 [V2EX](https://www.v2ex.com) 社区的支持。
 
