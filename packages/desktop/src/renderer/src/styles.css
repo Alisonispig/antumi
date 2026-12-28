@@ -4770,7 +4770,7 @@ div.inspector-empty > p { margin: 0 0 8px; }
 }
 
 .usage-card-global-heading > span:first-child { flex: 1; min-width: 0; }
-.usage-card-global-heading > .usage-card-global-source { flex: none; margin-left: 0; white-space: nowrap; }
+.usage-card-global-heading > .usage-card-global-source { flex: none; }
 
 .usage-card-global-quote {
   position: relative;
@@ -4799,7 +4799,7 @@ div.inspector-empty > p { margin: 0 0 8px; }
 }
 
 .usage-card-global-source {
-  margin-left: 6px;
+  white-space: nowrap;
   color: var(--accent);
   font-weight: 400;
 }

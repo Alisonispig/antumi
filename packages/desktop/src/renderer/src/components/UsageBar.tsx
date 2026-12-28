@@ -224,7 +224,7 @@ export function GlobalResetList({ resets, now }: { resets: GlobalResets; now: nu
       )}
       {resets.latest && text.latest && (
         <div className="usage-card-global-line" title={fullDate(resets.latest.at)}>
-          {text.latest}
+          {text.latest}{' '}
           {source(resets.latest.sourceUrl, t('UsageBar.latestSource'))}
           {!text.chance && attribution}
         </div>
