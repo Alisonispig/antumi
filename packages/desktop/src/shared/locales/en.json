@@ -636,7 +636,7 @@
     "createWithAgentHint": "You can also describe your team's goal and member roles in a conversation and ask Agent to create the team for you.",
     "leaderDuty": "The lead breaks down work, assigns members and summarizes verification, and may edit code itself; to keep it coordinating only, say so in the team instructions.",
     "readOnlyUnsupportedTag": "No read-only support",
-    "capabilityReadOnlyUnsupported": "{agent} supports development and testing only",
+    "capabilityReadOnlyUnsupported": "{agent} doesn’t support read-only mode",
     "developmentTesting": "Can edit",
     "readOnlyAnalysis": "Read only",
     "developers": "Can edit {developers}",
@@ -655,7 +655,7 @@
     "archiveSquad": "Archive team",
     "member": "Member {value1}",
     "teamMembers": "Team members",
-    "whoRunsAtOnce": "Read-only members can run at once. Members who edit also run at once when the lead gives each its own folders or branch; otherwise they take turns.",
+    "whoRunsAtOnce": "Read-only members can work in parallel. Members who can edit take turns unless the lead assigns them non-overlapping folders or separate worktrees.",
     "instructionsForTheLeader": "Instructions for the team lead",
     "noneTheLeaderAssignsWorkBasedOnThe": "None. The team lead assigns work based on the task and member responsibilities.",
     "runningTasksKeepTheirStartupConfigurationChangesHere": "Running tasks keep their startup configuration. Changes here apply the next time a task is assigned to this team.",
@@ -668,8 +668,8 @@
     "followsAgent": "Follows the agent ({mode})",
     "capability_1905": "Capability",
     "readOnlyAnalysisReview": "Read only",
-    "readAnalyzeAndReviewCodeWithoutEditingMultiple": "Looks, analyzes and reviews without changing anything; several can run at once",
-    "editCodeAndRunTestsSequentiallyWithOther": "Can change files and run commands, one at a time with other members who can edit",
+    "readAnalyzeAndReviewCodeWithoutEditingMultiple": "Can inspect files and review code without making changes",
+    "editCodeAndRunTestsSequentiallyWithOther": "Can edit files and run commands",
     "roleDescription": "Responsibilities{value1}",
     "responsibilitiesExpertiseAndDeliveryRequirements": "Responsibilities, expertise, and delivery requirements",
     "breakDownWorkCoordinateDevelopmentAndReviewSummarize": "Break down work, coordinate development and review, summarize verification, and submit results.",
@@ -2507,6 +2507,8 @@
     "islandWhenNeeded": "When needed",
     "automatic": "Automatic ({cheapestLabel})",
     "cheapestSmallModel": "Cheapest small model",
+    "pickQuickModel": "Choose a model",
+    "unavailablePickQuickModel": "{picked} (unavailable; choose a model)",
     "unavailableUsingAutomatic": "{picked} (unavailable; using automatic: {cheapestLabel})",
     "automatic_1569": "Automatic",
     "theConnectedCoreIsTooOldToTranslate": "The connected core is too old to translate. Update it to enable this feature.",
@@ -2729,7 +2731,7 @@
     "emptyHint": "No agents yet. Start from a template or a blank one.",
     "blank": "Start from scratch",
     "modelHint": "The model follows the template’s suggestion; check that it suits the work.",
-    "readOnlyUnsupported": "This external agent does not support read-only mode. Choose another external agent or switch to development and testing.",
+    "readOnlyUnsupported": "This external agent does not support read-only mode. Choose another external agent, or select “Can change files”.",
     "readOnlyByInstructionHint": "Read-only by its instructions, not by a locked mode.",
     "readOnlyHint": "Run only checks known not to make persistent changes. Commands, network access, and approvals depend on the external agent.",
     "developHint": "Delegated work runs in the calling conversation's permission mode, one edit at a time in the same directories.",
@@ -3762,6 +3764,7 @@
     "arguments": "Arguments"
   },
   "chatNotices": {
+    "mcpUnreachable": "Couldn’t connect to MCP server {server}. Its tools aren’t available in this chat. Test the connection in Settings → MCP to find out why.",
     "claudeSUsageLimitWasReachedResets": "Claude's usage limit was reached. Resets {value1}{time}",
     "resetDate": "{value1}/{value2} "
   },
@@ -5549,7 +5552,7 @@
   },
   "OverviewEntry": {
     "overview": "Overview{value1}",
-    "itemsNeedYourResponse": ", {count} {count, plural, one {item} other {items}} need your response",
+    "itemsNeedYourResponse": ", {count} {count, plural, one {item needs} other {items need}} your response",
     "overview_1276": "Overview"
   },
   "OverviewView": {
@@ -5953,8 +5956,8 @@
   },
   "SidebarTasks": {
     "tasks": "Tasks{value1}",
-    "needYourResponse": ", {waiting} need your response",
-    "tasksNeedYourResponse": "{waiting} {waiting, plural, one {task} other {tasks}} need your response"
+    "needYourResponse": ", {waiting} awaiting your response",
+    "tasksNeedYourResponse": "{waiting} {waiting, plural, one {task needs} other {tasks need}} your response"
   },
   "SmallModelStats": {
     "smallModelUsage": "Small-model usage",
@@ -6030,7 +6033,7 @@
     "planWithTheLeaderFirst": "Plan with the team lead first",
     "theLeaderReadsCodeAndDiscussesThePlan": "The team lead reads code and discusses the plan and assignments with you, then leads development after approval.",
     "leaderPlanUnsupported": "This team lead doesn’t support plan approval. Choose Start directly.",
-    "memberReadOnlyUnsupported": "Read-only member {name} uses {agent}, which does not support read-only mode. Change the agent or switch the member to development and testing in team settings.",
+    "memberReadOnlyUnsupported": "Read-only member {name} uses {agent}, which doesn’t support read-only mode. In team settings, choose an agent that does, or select “Can edit” to allow changes.",
     "editSquad": "Edit team",
     "memberMode": "{name}: {mode}",
     "startDirectly": "Start directly",
@@ -6887,10 +6890,13 @@
     "blockerTerminal": "Terminal: {title}",
     "blockerConversation": "Conversation: {title}",
     "blockerAgent": "{agent} process",
+    "blockerBackgroundProcess": "Background process: {command} (PID {pid})",
     "blockerUnknown": "An unrecognised process",
     "open": "Open",
     "closeTerminal": "Close",
     "sessionsInTheWay": "These Agents and terminals will be stopped before installing and unsaved work may be lost; tasks and chat history are kept.",
+    "backgroundProcessesInTheWay": "These background processes started from Antumi will be stopped before installing (leaving them running can cause repeated macOS folder-access prompts after updating).",
+    "sessionsAndBackgroundInTheWay": "These Agents, terminals, and background processes started from Antumi will be stopped before installing and unsaved work may be lost (leaving background processes running can cause repeated macOS folder-access prompts after updating); tasks and chat history are kept.",
     "errorAgentsRunning": "agents or terminals are still running"
   },
   "ModelProviderSettings": {
@@ -8152,6 +8158,7 @@
     "routeAgentNeedsSignIn": "Not signed in",
     "routeMatchedAuto": "Auto-matched: {target} · {model}",
     "routeMatchedAutoDefault": "Auto-matched: {target} (default model)",
+    "routeNeedsModel": "{target}: choose a model",
     "routeMatchedSelected": "Active model: {target} · {model}",
     "routeMatchedUnavailable": "No Agent or model provider available; using local lines.",
     "providerOption": "Provider: {name}",

@@ -2381,6 +2381,8 @@ export interface MessageValues {
   "SettingsPage.islandWhenNeeded": NoValues
   "SettingsPage.automatic": { cheapestLabel: unknown }
   "SettingsPage.cheapestSmallModel": NoValues
+  "SettingsPage.pickQuickModel": NoValues
+  "SettingsPage.unavailablePickQuickModel": { picked: unknown }
   "SettingsPage.unavailableUsingAutomatic": { picked: unknown; cheapestLabel: unknown }
   "SettingsPage.automatic_1569": NoValues
   "SettingsPage.theConnectedCoreIsTooOldToTranslate": NoValues
@@ -3562,6 +3564,7 @@ export interface MessageValues {
   "browserActivity.waitingForPage": NoValues
   "browserActivity.usingBrowser": NoValues
   "chatCommands.arguments": NoValues
+  "chatNotices.mcpUnreachable": { server: unknown }
   "chatNotices.claudeSUsageLimitWasReachedResets": { value1: unknown; time: unknown }
   "chatNotices.resetDate": { value1: unknown; value2: unknown }
   "chatState.listedToDos": { value1: unknown }
@@ -6295,10 +6298,13 @@ export interface MessageValues {
   "AppUpdate.blockerTerminal": { title: unknown }
   "AppUpdate.blockerConversation": { title: unknown }
   "AppUpdate.blockerAgent": { agent: unknown }
+  "AppUpdate.blockerBackgroundProcess": { command: unknown; pid: unknown }
   "AppUpdate.blockerUnknown": NoValues
   "AppUpdate.open": NoValues
   "AppUpdate.closeTerminal": NoValues
   "AppUpdate.sessionsInTheWay": NoValues
+  "AppUpdate.backgroundProcessesInTheWay": NoValues
+  "AppUpdate.sessionsAndBackgroundInTheWay": NoValues
   "AppUpdate.errorAgentsRunning": NoValues
   "ModelProviderSettings.plan": NoValues
   "ModelProviderSettings.custom": NoValues
@@ -7478,6 +7484,7 @@ export interface MessageValues {
   "Danmaku.routeAgentNeedsSignIn": NoValues
   "Danmaku.routeMatchedAuto": { target: unknown; model: unknown }
   "Danmaku.routeMatchedAutoDefault": { target: unknown }
+  "Danmaku.routeNeedsModel": { target: unknown }
   "Danmaku.routeMatchedSelected": { target: unknown; model: unknown }
   "Danmaku.routeMatchedUnavailable": NoValues
   "Danmaku.providerOption": { name: unknown }

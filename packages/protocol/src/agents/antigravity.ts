@@ -61,5 +61,8 @@ export const antigravity: AgentDescriptor = {
     missing: { status: '未下载', hint: 'Antumi 通过 Google 的 Antigravity ACP 服务运行 Antigravity，需要先下载它（110–340 MB）；不需要 agy 或 Antigravity 编辑器。' }
   },
   usageWhere: '在 Antigravity 会话里发送 /usage 查看',
-  resetTracker: 'antigravity'
+  resetTracker: 'antigravity',
+  // Its light models: gemini-helium, and gemini-<version>-flash before it; the agy CLI may add effort suffixes.
+  quickModels: [/-helium$/, /helium/, /-flash$/, /flash/],
+  quickNeedsModel: true
 }
