@@ -3023,6 +3023,9 @@ export interface MessageValues {
   "SupportSettings.getHelp": NoValues
   "SupportSettings.newIssue": NoValues
   "SupportSettings.browseIssues": NoValues
+  "SupportSettings.discord": NoValues
+  "SupportSettings.discordDescription": NoValues
+  "SupportSettings.joinDiscord": NoValues
   "SupportSettings.wechat": NoValues
   "SupportSettings.enlarge": NoValues
   "SupportSettings.support": NoValues
