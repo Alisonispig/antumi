@@ -1,6 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import {
-  DEFAULT_DISCUSSION_REQUIREMENTS,
   DiscussionPresetFields,
   DiscussionPresetName,
   MAX_DISCUSSION_MEMBERS,
@@ -24,7 +23,7 @@ import {
 import { dismissError, openDiscussionDraftPreset, useWindow } from '../window-store'
 import { timeAgo } from '../conversation-state'
 import { availableFormats, defaultRounds, DISCUSSION_FORMATS } from '../discussion-formats'
-import { debateStances } from '../discussion-requirements'
+import { debateStances, defaultRequirements, useRequirementsInLanguage } from '../discussion-requirements'
 import {
   defaultMemberName,
   deleteDiscussionPreset,
@@ -134,7 +133,7 @@ export function PresetEditor({
           format: baseline.format ?? 'roundtable',
           maxRounds: baseline.maxRounds ?? defaultRounds(baseline.format ?? 'roundtable'),
           anonymous: baseline.anonymous ?? false,
-          requirements: baseline.requirements ?? DEFAULT_DISCUSSION_REQUIREMENTS
+          requirements: baseline.requirements ?? defaultRequirements()
         },
         () => crypto.randomUUID()
       )
@@ -154,7 +153,8 @@ export function PresetEditor({
   const [format, setFormat] = useState<DiscussionFormat>(baseline?.format ?? 'roundtable')
   const [maxRounds, setMaxRounds] = useState(baseline?.maxRounds ?? defaultRounds(baseline?.format ?? 'roundtable'))
   const [anonymous, setAnonymous] = useState(baseline?.anonymous ?? false)
-  const [requirements, setRequirements] = useState(baseline?.requirements ?? DEFAULT_DISCUSSION_REQUIREMENTS)
+  const [writtenRequirements, setRequirements] = useState(baseline?.requirements ?? defaultRequirements())
+  const requirements = useRequirementsInLanguage(writtenRequirements)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [serverError, setServerError] = useState(false)

@@ -5202,7 +5202,12 @@
     "custom": "自定义",
     "choosingAPresetReplacesTheContentBelowYou": "选择预设会替换下方内容，仍可继续编辑",
     "sharedRequirementsForLengthStyleReasoningOrOutput": "填写篇幅、表达方式、论证或输出格式等共同要求",
-    "appliesToEveryMemberEveryRoundAndThe": "应用于所有成员、每轮发言和主持人总结。清空后不加额外要求；选择预设会替换当前内容。"
+    "appliesToEveryMemberEveryRoundAndThe": "应用于所有成员、每轮发言和主持人总结。清空后不加额外要求；选择预设会替换当前内容。",
+    "defaultRequirements": "- 观点要具体，给出理由；不确定的地方直接说不确定。\n- 每次发言尽量控制在 600 字以内，除非主题确实需要更多。",
+    "compareRequirements": "- 列出主要可选方案，比较各自的收益、成本、风险和适用条件。\n- 区分已知事实与假设；不确定的地方明确说明。\n- 最后给出推荐方案、理由，以及需要进一步验证的问题。",
+    "deepRequirements": "- 根据问题需要充分展开，不限制篇幅。\n- 给出论据与证据；引用项目代码时注明文件和行号。\n- 主动检查反例、边界条件与替代解释，明确不确定性。\n- 总结关键结论、分歧和仍需验证的问题。",
+    "debateRequirements": "- 坚持被分配的立场，不因对方的论点改变立场。\n- 每次回应对方最新的论点并给出证据；引用项目代码时注明文件和行号。\n- 每次发言尽量控制在 600 字以内。",
+    "relayRequirements": "- 从第 2 轮起，在别人已有内容的基础上补充，不重复已经说过的点。\n- 直接写出补充的内容和别人遗漏的地方，少做评价。\n- 每次发言尽量控制在 600 字以内。"
   },
   "DraftBranchPicker": {
     "branchTheNewWorktreeFromHere": "新 worktree 从这个分支拉出",

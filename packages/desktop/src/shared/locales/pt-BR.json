@@ -4971,7 +4971,7 @@
     "relay": "Relé",
     "relayDescription": "A partir da segunda rodada, cada um acrescenta o que os outros escreveram",
     "conciseDiscussion": "Discussão concisa",
-    "beSpecificExplainReasoningAndAimForUnder": "Seja específico, explique o raciocínio e tente usar menos de 600 caracteres por resposta",
+    "beSpecificExplainReasoningAndAimForUnder": "Seja específico, explique o raciocínio e tente usar menos de 400 palavras por resposta",
     "compareApproaches": "Compare abordagens",
     "compareBenefitsCostsRisksAndApplicability": "Compare benefícios, custos, riscos e aplicabilidade",
     "inDepthAnalysis": "Análise aprofundada",
@@ -5202,7 +5202,12 @@
     "custom": "Personalizado",
     "choosingAPresetReplacesTheContentBelowYou": "A escolha de uma predefinição substitui o conteúdo abaixo; você ainda pode editá-lo",
     "sharedRequirementsForLengthStyleReasoningOrOutput": "Requisitos compartilhados de comprimento, estilo, raciocínio ou formato de saída",
-    "appliesToEveryMemberEveryRoundAndThe": "Aplica-se a todos os membros, a todas as rodadas e ao resumo do presidente. Desmarque para não adicionar requisitos extras. A escolha de uma predefinição substitui o conteúdo atual."
+    "appliesToEveryMemberEveryRoundAndThe": "Aplica-se a todos os membros, a todas as rodadas e ao resumo do presidente. Desmarque para não adicionar requisitos extras. A escolha de uma predefinição substitui o conteúdo atual.",
+    "defaultRequirements": "- Seja específico e apresente razões; diga claramente quando algo for incerto.\n- Limite cada resposta a cerca de 400 palavras, a menos que o tema realmente exija mais.",
+    "compareRequirements": "- Liste as principais opções e compare os benefícios, custos, riscos e condições de aplicação de cada uma.\n- Separe fatos conhecidos de hipóteses; indique claramente onde há incerteza.\n- Termine com uma opção recomendada, os motivos e as questões que ainda precisam de verificação adicional.",
+    "deepRequirements": "- Desenvolva a resposta tanto quanto a questão exigir, sem limitar o tamanho.\n- Apresente argumentos e evidências; ao citar código do projeto, informe o arquivo e as linhas.\n- Verifique ativamente contraexemplos, casos-limite e explicações alternativas, e deixe as incertezas claras.\n- Resuma as principais conclusões, divergências e questões que ainda precisam de verificação.",
+    "debateRequirements": "- Mantenha a posição que lhe foi atribuída do início ao fim; não a mude por causa dos argumentos do outro lado.\n- Responda sempre ao argumento mais recente do outro lado e apresente evidências; ao citar código do projeto, informe o arquivo e as linhas.\n- Limite cada resposta a cerca de 400 palavras.",
+    "relayRequirements": "- A partir da 2ª rodada, complemente o que os outros já disseram, sem repetir pontos já mencionados.\n- Diga diretamente o que está acrescentando e o que os outros deixaram de fora; evite avaliações.\n- Limite cada resposta a cerca de 400 palavras."
   },
   "DraftBranchPicker": {
     "branchTheNewWorktreeFromHere": "Ramifique o novo worktree daqui",

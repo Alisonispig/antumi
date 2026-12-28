@@ -4971,7 +4971,7 @@
     "relay": "Relay",
     "relayDescription": "From round 2 each adds to what the others wrote",
     "conciseDiscussion": "Concise discussion",
-    "beSpecificExplainReasoningAndAimForUnder": "Be specific, explain reasoning, and aim for under 600 characters per response",
+    "beSpecificExplainReasoningAndAimForUnder": "Be specific, explain reasoning, and aim for under 400 words per response",
     "compareApproaches": "Compare approaches",
     "compareBenefitsCostsRisksAndApplicability": "Compare benefits, costs, risks, and applicability",
     "inDepthAnalysis": "In-depth analysis",
@@ -5202,7 +5202,12 @@
     "custom": "Custom",
     "choosingAPresetReplacesTheContentBelowYou": "Choosing a preset replaces the content below; you can still edit it",
     "sharedRequirementsForLengthStyleReasoningOrOutput": "Shared requirements for length, style, reasoning, or output format",
-    "appliesToEveryMemberEveryRoundAndThe": "Applies to every member, every round, and the chair's summary. Clear to add no extra requirements. Choosing a preset replaces the current content."
+    "appliesToEveryMemberEveryRoundAndThe": "Applies to every member, every round, and the chair's summary. Clear to add no extra requirements. Choosing a preset replaces the current content.",
+    "defaultRequirements": "- Be specific and give reasons; say plainly when you are unsure.\n- Keep each response to about 400 words unless the topic really needs more.",
+    "compareRequirements": "- List the main options and compare each one's benefits, costs, risks, and applicable conditions.\n- Separate known facts from assumptions; state clearly where something is uncertain.\n- End with a recommended option, the reasons for it, and questions that still need further verification.",
+    "deepRequirements": "- Develop the answer as fully as the question needs; do not limit its length.\n- Give arguments and evidence; when citing project code, name the file and line numbers.\n- Actively check counterexamples, edge cases, and alternative explanations, and state uncertainties clearly.\n- Summarize the key conclusions, disagreements, and questions that still need verification.",
+    "debateRequirements": "- Keep the position you were assigned throughout; do not change it because of the other side's arguments.\n- Respond to the other side's latest argument each time and give evidence; when citing project code, name the file and line numbers.\n- Keep each response within about 400 words.",
+    "relayRequirements": "- From round 2 on, build on what the others have already said without repeating points already made.\n- State directly what you are adding and what the others missed; avoid evaluation.\n- Keep each response within about 400 words."
   },
   "DraftBranchPicker": {
     "branchTheNewWorktreeFromHere": "Branch the new worktree from here",
