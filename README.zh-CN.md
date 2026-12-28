@@ -100,7 +100,7 @@ ANTUMI_HOME=~/.antumi-demo pnpm dev
 
 ## 社区与支持
 
-欢迎[反馈问题或建议](https://github.com/flyhero/antumi/issues)。微信交流群的二维码放在官网的[社区页面](https://antumi.top/contributors/)。
+欢迎[反馈问题或建议](https://github.com/flyhero/antumi/issues)。微信交流群的二维码放在官网的[社区页面](https://antumi.top/contributors/)，英文交流可以加入 [Discord](https://discord.gg/jch2nrv48n)。
 
 > 感谢 [LINUX DO](https://linux.do) 和 [V2EX](https://www.v2ex.com) 社区的支持。
 

@@ -100,7 +100,7 @@ ANTUMI_HOME=~/.antumi-demo pnpm dev
 
 ## Community and support
 
-[Report a bug or request a feature](https://github.com/flyhero/antumi/issues), or join the WeChat group from the [community page](https://antumi.top/en/contributors/) on the website.
+Join the [Discord server](https://discord.gg/jch2nrv48n) to ask questions and share your setup, or [open an issue](https://github.com/flyhero/antumi/issues) to report a bug or request a feature. There is also a WeChat group on the [community page](https://antumi.top/en/contributors/).
 
 ## Sponsor
 
