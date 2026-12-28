@@ -5978,8 +5978,7 @@
   },
   "SidebarTasks": {
     "tasks": "Tasks{value1}",
-    "needYourResponse": ", {waiting} awaiting your response",
-    "tasksNeedYourResponse": "{waiting} {waiting, plural, one {task needs} other {tasks need}} your response"
+    "needYourResponse": ", {waiting} awaiting your response"
   },
   "SmallModelStats": {
     "smallModelUsage": "Small-model usage",

@@ -5511,7 +5511,6 @@ export interface MessageValues {
   "SidebarSearch.clear": NoValues
   "SidebarTasks.tasks": { value1: unknown }
   "SidebarTasks.needYourResponse": { waiting: unknown }
-  "SidebarTasks.tasksNeedYourResponse": { waiting: number | string }
   "SmallModelStats.smallModelUsage": NoValues
   "SmallModelStats.estimatedAtApiListPrices": NoValues
   "SmallModelStats.savingsAreCalculatedPerRequestAndFlooredAt": { value1: unknown }

@@ -5978,8 +5978,7 @@
   },
   "SidebarTasks": {
     "tasks": "Tarefas{value1}",
-    "needYourResponse": ", {waiting} aguardando sua resposta",
-    "tasksNeedYourResponse": "{waiting} {waiting, plural, one {tarefa precisa} other {tarefas precisam}} da sua resposta"
+    "needYourResponse": ", {waiting} aguardando sua resposta"
   },
   "SmallModelStats": {
     "smallModelUsage": "Uso de modelo pequeno",
