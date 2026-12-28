@@ -384,7 +384,12 @@ export class AgentProfileService {
     if (this.closed) return []
     const parent = this.caller(id, agent)
     if (!this.canDelegate(parent)) return []
-    return this.availableTo(parent.profile)
+    return this.availableTo(this.callerProfile(parent))
+  }
+  // The caller's agent as it is saved now, whom it may call being the user's to change under a
+  // conversation already open; the one the conversation started with once that agent is deleted.
+  callerProfile(parent: Pick<Conversation, 'profile'>): AgentProfile | null {
+    return parent.profile ? this.store.find(parent.profile.id) ?? parent.profile : null
   }
   private availableTo(caller: AgentProfile | null | undefined): AgentProfile[] {
     const disabled = this.sources.disabled()
