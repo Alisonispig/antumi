@@ -1,5 +1,6 @@
 import { SupportActions } from './ContactAuthor'
 import { localized, t, tr, translation } from '../i18n'
+import { mcpProbeErrorText } from '../mcp-probe-text'
 import { useEffect, useId, useState, type FormEvent } from 'react'
 import { AGENT_KINDS, agentDescriptor, isPluginToolsServer, McpServerName, type AgentKind, type McpImportCandidate, type McpProbe, type McpServer, type McpServerInput } from '@antumi/protocol'
 import { beginMcpSignIn, mcpSignInState, signOutMcpServer, useCore, usePerform, useHostKey } from '../core-store'
@@ -218,9 +219,10 @@ function ProbeResult({ probe }: { probe: McpProbe | 'running' | 'unavailable' })
   if (probe === 'unavailable') return <p className="settings-status warning" role="status">{t('McpSettingsSection.probeUnavailable')}</p>
   if (probe === 'running') return <p className="settings-status" role="status">{t('McpSettingsSection.connectingFirstUseOfNpxUvxMayRequire')}</p>
   if (!probe.ok) {
+    const error = mcpProbeErrorText(probe)
     return (
       <div className="mcp-probe" data-ok="false">
-        <p className="settings-status" role="status">{tr('McpSettingsSection.connectionFailed', { value1: probe.error })}<SupportActions error={probe.error ?? t('McpSettingsSection.connectionFailed', { value1: '' })} /></p>
+        <p className="settings-status" role="status">{tr('McpSettingsSection.connectionFailed', { value1: error })}<SupportActions error={error || t('McpSettingsSection.connectionFailed', { value1: '' })} /></p>
         {probe.signInRequired && <p className="settings-note warning">{t('McpSettingsSection.signInRequired')}</p>}
         {probe.stderr && <pre className="mcp-probe-output">{probe.stderr}</pre>}
       </div>

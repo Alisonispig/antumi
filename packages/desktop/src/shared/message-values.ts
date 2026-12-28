@@ -2269,6 +2269,15 @@ export interface MessageValues {
   "McpSettingsSection.saveAndTest": NoValues
   "McpSettingsSection.connectingFirstUseOfNpxUvxMayRequire": NoValues
   "McpSettingsSection.connectionFailed": { value1: unknown }
+  "McpSettingsSection.probeUnreachable": { url: unknown; detail: unknown }
+  "McpSettingsSection.probeStageFailed": { stage: string }
+  "McpSettingsSection.probeClosedDuring": { stage: string }
+  "McpSettingsSection.probeClosed": NoValues
+  "McpSettingsSection.probeLaunchFailed": { command: unknown; detail: unknown }
+  "McpSettingsSection.probeExited": { code: unknown }
+  "McpSettingsSection.probeExitedSignal": NoValues
+  "McpSettingsSection.probeTimedOut": { seconds: number }
+  "McpSettingsSection.probeNoPluginTools": NoValues
   "McpSettingsSection.connectedTools": { value1: number | string; value2: unknown }
   "McpSettingsSection.sharedWith": { value1: unknown }
   "McpSettingsSection.notSharedWithAnyAgent": NoValues

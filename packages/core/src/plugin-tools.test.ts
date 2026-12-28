@@ -176,7 +176,7 @@ describe('tools plugins give agents, through a real plugin process', { timeout: 
     await install('acme.old', { features: ['command'] })
     await expect(tools.call(chat, 'acme_old-find_issue', {}, silent())).resolves.toMatchObject({ isError: true })
     expect(names()).toEqual([])
-    expect(tools.probe('acme_old')).toMatchObject({ ok: false, error: expect.stringContaining('更新') })
+    expect(tools.probe('acme_old')).toMatchObject({ ok: false, error: expect.stringContaining('更新'), failure: { stage: null, cause: { kind: 'noPluginTools' } } })
   })
 
   it('runs two calls of a plugin at once, the rest waiting, and drops one whose caller went away', async () => {
