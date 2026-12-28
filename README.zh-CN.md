@@ -112,7 +112,7 @@ ANTUMI_HOME=~/.antumi-demo pnpm dev
 ## 贡献者
 
 <a href="https://github.com/flyhero/antumi/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=flyhero/antumi" width="600" alt="Antumi 的贡献者" />
+  <img src="https://contrib.rocks/image?repo=flyhero/antumi" width="100%" alt="Antumi 的贡献者" />
 </a>
 
 ## Star 趋势
