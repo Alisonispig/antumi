@@ -2,7 +2,7 @@
 
 # Antumi（安图米）
 
-**Agent 干活，你拍板。**
+**多线开工，一处验收。**
 
 Antumi 是开源的多智能体工作台，让 Claude Code、Codex 等 [24 种 Agent](#支持的-agent) 分头写代码。<br>
 沿用你已有的账号，在电脑或手机上验收。

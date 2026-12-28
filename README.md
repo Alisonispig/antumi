@@ -2,11 +2,10 @@
 
 # Antumi
 
-**Agents build. You decide.**
+**Build in parallel. Review in one place.**
 
 Antumi is an open-source workspace that runs Claude Code, Codex and [22 more coding agents](#supported-agents) side by side.<br>
-Bring your existing accounts, and review their work from your desk or your phone.<br>
-Each Git task gets its own branch and worktree. Overview collects questions, approvals and work ready for review.
+Bring your existing accounts, and review their work from your desk or your phone.
 
 [![Stable release](https://img.shields.io/github/v/release/flyhero/antumi?label=stable&color=1677ff)](https://github.com/flyhero/antumi/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/flyhero/antumi/total?label=downloads&color=1677ff)](https://github.com/flyhero/antumi/releases)
