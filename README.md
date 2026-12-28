@@ -109,24 +109,7 @@ ANTUMI_HOME=~/.antumi-demo pnpm dev
 
 感谢每一位为 Antumi 提供开发经费、分担证书费用或提供中转服务的朋友。
 
-<table>
-  <tr>
-    <th>微信赞赏</th>
-    <th>支付宝</th>
-  </tr>
-  <tr>
-    <td align="center">
-      <img src="packages/desktop/src/renderer/src/assets/sponsor-wechat.jpg" alt="Antumi 微信赞赏码" width="200" />
-    </td>
-    <td align="center">
-      <img src="packages/desktop/src/renderer/src/assets/sponsor-alipay.jpg" alt="Antumi 支付宝收款码" width="200" />
-    </td>
-  </tr>
-</table>
-
-赞助时留言写上昵称或 GitHub 账号，之后会在赞助墙上致谢。
-
-[赞助 Antumi](https://antumi.top/sponsor/) · [查看赞助墙](https://antumi.top/sponsor/#supporters)
+微信和支付宝的赞赏码放在官网的[赞助页面](https://antumi.top/sponsor/)。付款时备注昵称或 GitHub 账号，之后会在[赞助墙](https://antumi.top/sponsor/#supporters)上致谢。
 
 ## 贡献者
 
