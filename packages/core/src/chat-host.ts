@@ -139,6 +139,8 @@ type Live = ChatStage & {
   doing: string
   // Whether it ran only on background work, its turn over, as last told to the sink.
   betweenTurns: boolean
+  // Whether a waiting plan can be answered right now, as last told to the sink.
+  planActionable: boolean | undefined
   provider: string | null
   started: { resolve(): void; reject(error: Error): void } | null
   // When anything last went either way, or the user last changed something.
@@ -187,6 +189,11 @@ function betweenTurns(driver: ChatDriver): boolean {
 // Whether a turn is under way or waits on the user: not idle, and not just background work.
 function inTurn(driver: ChatDriver): boolean {
   return driver.activity() !== 'idle' && !betweenTurns(driver)
+}
+
+function planActionable(driver: ChatDriver): boolean | undefined {
+  if (driver.planAside?.()) return false
+  return driver.waitingPlans?.().length ? true : undefined
 }
 
 function openRequests(driver: ChatDriver): OpenRequest[] {
@@ -332,6 +339,7 @@ export class ChatHost {
       requests: '',
       doing: '',
       betweenTurns: false,
+      planActionable: undefined,
       provider: null,
       started: null,
       lastActive: lastActive ?? this.now(),
@@ -531,6 +539,13 @@ export class ChatHost {
     return this.liveOf(conversationId)?.driver.suggestion?.() ?? null
   }
 
+  // Whether a plan that outlasted its turn (Codex, Pi, omp) can be answered right now; undefined
+  // with none open.
+  planActionable(conversationId: string): boolean | undefined {
+    const live = this.liveOf(conversationId)
+    return live ? planActionable(live.driver) : undefined
+  }
+
   // The oldest request the turn waits on, and how many it does; with none, the oldest question
   // the agent asked in passing.
   request(conversationId: string): ConversationRequest | null {
@@ -538,12 +553,13 @@ export class ChatHost {
     if (!live) return null
     const blocking = live.driver.activity() === 'awaiting' ? openRequests(live.driver).filter((item) => !(item.kind === 'question' && item.async)) : []
     const open = blocking.length ? blocking : asksOf(live.driver)
-    // A plan left waiting from before takes no answer until the turn that asks the rest is over.
-    const first = open.find((item) => !isPlanApproval(item)) ?? open[0]
+    // A waiting plan from an earlier turn cannot be answered while another turn is still open.
+    const actionable = live.driver.planAside?.() ? open.filter((item) => !isPlanApproval(item)) : open
+    const first = actionable.find((item) => !isPlanApproval(item)) ?? actionable[0]
     if (!first) return null
     return first.kind === 'approval'
-      ? { requestId: first.requestId, kind: 'approval', tool: first.tool, title: first.title, decisions: first.decisions, open: open.length }
-      : { requestId: first.requestId, kind: 'question', tool: null, title: first.questions[0]?.question ?? '', decisions: [], open: open.length, ...(first.async ? { async: true } : {}) }
+      ? { requestId: first.requestId, kind: 'approval', tool: first.tool, title: first.title, decisions: first.decisions, open: actionable.length }
+      : { requestId: first.requestId, kind: 'question', tool: null, title: first.questions[0]?.question ?? '', decisions: [], open: actionable.length, ...(first.async ? { async: true } : {}) }
   }
 
   // For every running stage of the agent at once: the setting is the agent's, not one conversation's.
@@ -1493,8 +1509,9 @@ export class ChatHost {
     const requests = [...(activity === 'awaiting' ? openRequests(live.driver).map((item) => item.requestId) : []), ...asksOf(live.driver).map((item) => item.requestId)].join(' ')
     const doing = activity === 'running' ? JSON.stringify(doingOf(live.driver)) : ''
     const between = betweenTurns(live.driver)
+    const actionable = planActionable(live.driver)
     const steering = this.steerState(live)
-    if (silentSince !== live.silentSince || stuckSince !== live.stuckSince || activity !== live.activity || suggestion !== live.suggestion || requests !== live.requests || doing !== live.doing || between !== live.betweenTurns || steering !== live.steering || turnStartChanged || previousTurn !== live.lastTurn) {
+    if (silentSince !== live.silentSince || stuckSince !== live.stuckSince || activity !== live.activity || suggestion !== live.suggestion || requests !== live.requests || doing !== live.doing || between !== live.betweenTurns || actionable !== live.planActionable || steering !== live.steering || turnStartChanged || previousTurn !== live.lastTurn) {
       live.steering = steering
       live.silentSince = silentSince
       live.stuckSince = stuckSince
@@ -1503,6 +1520,7 @@ export class ChatHost {
       live.requests = requests
       live.doing = doing
       live.betweenTurns = between
+      live.planActionable = actionable
       this.sink.activity(live.conversationId)
     }
     for (const turn of failedTurns) this.sink.turnFailed?.(live, turn)
