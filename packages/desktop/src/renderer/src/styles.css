@@ -4242,6 +4242,9 @@ div.inspector-empty > p { margin: 0 0 8px; }
 .feedback-community-dialog .modal-body { gap: 12px; padding: 22px; }
 .feedback-community-description { margin: 0; color: var(--text-muted); font-size: 14px; line-height: 1.5; }
 .feedback-community-qr { display: block; width: min(100%, 330px); max-height: calc(100dvh - 180px); margin: 0 auto; border-radius: var(--radius-sm); object-fit: contain; }
+.feedback-community-qr[data-second] { width: min(100%, 200px); }
+.feedback-community-discord { display: grid; justify-items: start; gap: 12px; padding-bottom: 16px; margin-bottom: 4px; border-bottom: 1px solid var(--border); }
+.feedback-community-discord .button svg { width: 16px; height: 16px; }
 
 .statusbar :is(.statusbar-settings, .statusbar-stats, .statusbar-help) {
   width: 24px;
