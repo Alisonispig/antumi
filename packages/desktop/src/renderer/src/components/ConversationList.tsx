@@ -7,7 +7,7 @@ import { markConversationRead, openBeside, perform, selectConversation, selectTa
 import { useWindow } from '../window-store'
 import { arrangeItems, compareItems, discussionItem, GROUP_LIMIT, itemArchived, itemConversation, itemOrigin, itemSourceKey, itemTitle, shownFamilies, shownRows, sortItems, type ItemGroup, type ListItem } from '../conversation-list-items'
 import { foldedChildren, originSource, type OriginTarget } from '../conversation-list-lineage'
-import { arrangePart, listFeatures, listPreferences, listRows, listState, mergeGroups, type HostGroup, type ListPart } from '../conversation-list-hosts'
+import { arrangePart, listFeatures, listPreferences, listRows, listState, mergedProjectOrder, mergeGroups, type HostGroup, type ListPart } from '../conversation-list-hosts'
 import { foldGroup, useGroupFolds } from '../conversation-group-folds'
 import { attentionSummaryMode } from '../attention-summaries'
 import { hostForNew } from '../front-host'
@@ -24,7 +24,7 @@ import { DiscussionContextMenu } from './DiscussionActions'
 import { canSplit } from '../conversation-split'
 import { askConfirm } from '../confirm-dialog'
 import { endConversationDrag, startConversationDrag } from '../conversation-drag'
-import { moveSidebarItem, type OrderPlace, moveSidebarRowToProject, PINNED_PROJECT_ORDER_SCOPE, PROJECT_ORDER_SCOPE, sidebarChildScope, sidebarGroupOrderKey, sidebarGroupRowScope, sidebarKeyboardMove, unsavedGroups, useSidebarOrderDrag, useSidebarProjectDrag, type ProjectDragSource, type ProjectPlacement } from '../sidebar-order'
+import { moveSidebarItem, type OrderPlace, moveSidebarRowToProject, PINNED_PROJECT_ORDER_SCOPE, PROJECT_ORDER_SCOPE, sidebarChildScope, sidebarGroupOrderKey, sidebarGroupRowScope, sidebarKeyboardMove, unsavedGroups, useSidebarOrderDrag, useSidebarProjectDrag, type ProjectDragSource, type ProjectOrderScope, type ProjectPlacement } from '../sidebar-order'
 import { hasPrimaryModifier } from '../shortcut-keys'
 import { setHostPreference, useHostPreferences, type HostPreferences } from '../host-preferences'
 import { CONVERSATION_DENSITIES, CONVERSATION_GROUPS, CONVERSATION_KINDS, CONVERSATION_SORTS, setPreference, usePreferences, type Preferences } from '../preferences'
@@ -526,14 +526,10 @@ export function ConversationList() {
     refocus.current = null
   }, [preferences])
 
-  // A project listed under its lead on another computer has no place of its own here to step over.
-  const isProjectOrderScope = (scope: string) => scope === PROJECT_ORDER_SCOPE || scope === PINNED_PROJECT_ORDER_SCOPE
-  const orderOf = (host: HostKey, scope: string) => {
-    const order = partOf(host)?.scopes.get(scope)
-    return isProjectOrderScope(scope) && groupBy === 'project'
-      ? order?.filter((key) => groups.some((group) => group.host === host && group.key === key))
-      : order
-  }
+  const isProjectOrderScope = (scope: string): scope is ProjectOrderScope => scope === PROJECT_ORDER_SCOPE || scope === PINNED_PROJECT_ORDER_SCOPE
+  const orderOf = (host: HostKey, scope: string) => groupBy === 'project' && isProjectOrderScope(scope)
+    ? mergedProjectOrder(groups, host, scope)
+    : partOf(host)?.scopes.get(scope)
   const moveRow = (host: HostKey, scope: string, id: string, target: string, edge: 'before' | 'after') => {
     const order = orderOf(host, scope)
     if (!order) return
