@@ -45,6 +45,7 @@
     "scope": "Scope",
     "scopeFull": "Full window",
     "scopeFrame": "Frame only",
+    "scopeChat": "Chat only",
     "opacity": "Wallpaper visibility",
     "blur": "Background blur",
     "surfaceOpacity": "Surface opacity",

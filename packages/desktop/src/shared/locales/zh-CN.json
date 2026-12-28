@@ -45,6 +45,7 @@
     "scope": "作用范围",
     "scopeFull": "全窗通透",
     "scopeFrame": "仅外框",
+    "scopeChat": "仅聊天",
     "opacity": "壁纸可见度",
     "blur": "背景模糊度",
     "surfaceOpacity": "界面底色浓度",

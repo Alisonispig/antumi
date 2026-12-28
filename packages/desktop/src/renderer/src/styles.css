@@ -290,14 +290,14 @@
    (a radial wash over a conic sweep, as Slack draws it), and the sidebar and status bar sit on it
    while the panes float above. Light gradients keep dark ink on the frame; dark gradients take
    light ink. See backdrops.ts. */
-[data-backdrop='sea-glass'] { --backdrop-primary: light-dark(#a9edef, #053c48); --backdrop-highlight: light-dark(#df9ff4, #200221); --backdrop-ink-light: light; }
-[data-backdrop='funky-fresh'] { --backdrop-primary: light-dark(#c5b8ff, #272665); --backdrop-highlight: light-dark(#5bbb7b, #001204); --backdrop-ink-light: light; }
-:is([data-backdrop='sea-glass'], [data-backdrop='funky-fresh']) {
+:is([data-backdrop='sea-glass'], [data-chat-backdrop='sea-glass']) { --backdrop-primary: light-dark(#a9edef, #053c48); --backdrop-highlight: light-dark(#df9ff4, #200221); --backdrop-ink-light: light; }
+:is([data-backdrop='funky-fresh'], [data-chat-backdrop='funky-fresh']) { --backdrop-primary: light-dark(#c5b8ff, #272665); --backdrop-highlight: light-dark(#5bbb7b, #001204); --backdrop-ink-light: light; }
+:is([data-backdrop='sea-glass'], [data-backdrop='funky-fresh'], [data-chat-backdrop='sea-glass'], [data-chat-backdrop='funky-fresh']) {
   --backdrop:
     radial-gradient(circle at 50% 50%, var(--backdrop-primary) 20%, transparent 80%),
     conic-gradient(from 45deg at 50% 50%, var(--backdrop-highlight) 0%, var(--backdrop-primary) 25%, var(--backdrop-highlight) 50%, var(--backdrop-primary) 75%, var(--backdrop-highlight) 100%);
 }
-[data-backdrop='aurora'] {
+:is([data-backdrop='aurora'], [data-chat-backdrop='aurora']) {
   --backdrop-spot-1: light-dark(rgb(56 189 248 / 46%), rgb(56 189 248 / 68%));
   --backdrop-spot-2: light-dark(rgb(168 85 247 / 42%), rgb(168 85 247 / 68%));
   --backdrop-spot-3: light-dark(rgb(52 211 153 / 38%), rgb(16 185 129 / 52%));
@@ -307,7 +307,7 @@
   --backdrop-ink-light: light;
   --backdrop: radial-gradient(ellipse at 18% 20%, var(--backdrop-spot-1) 0%, transparent 50%), radial-gradient(ellipse at 82% 28%, var(--backdrop-spot-2) 0%, transparent 52%), radial-gradient(ellipse at 50% 88%, var(--backdrop-spot-3) 0%, transparent 55%), linear-gradient(135deg, var(--backdrop-base-1) 0%, var(--backdrop-base-2) 50%, var(--backdrop-base-3) 100%);
 }
-[data-backdrop='sunset'] {
+:is([data-backdrop='sunset'], [data-chat-backdrop='sunset']) {
   --backdrop-spot-1: light-dark(rgb(251 146 60 / 50%), rgb(251 146 60 / 70%));
   --backdrop-spot-2: light-dark(rgb(244 114 182 / 44%), rgb(236 72 153 / 58%));
   --backdrop-base-1: light-dark(#fff1e6, #1b1124);
@@ -316,7 +316,7 @@
   --backdrop-ink-light: light;
   --backdrop: radial-gradient(circle at 75% 22%, var(--backdrop-spot-1) 0%, transparent 46%), radial-gradient(ellipse at 25% 78%, var(--backdrop-spot-2) 0%, transparent 52%), linear-gradient(145deg, var(--backdrop-base-1) 0%, var(--backdrop-base-2) 48%, var(--backdrop-base-3) 100%);
 }
-[data-backdrop='nebula'] {
+:is([data-backdrop='nebula'], [data-chat-backdrop='nebula']) {
   --backdrop-spot-1: light-dark(rgb(99 102 241 / 42%), rgb(99 102 241 / 68%));
   --backdrop-spot-2: light-dark(rgb(14 165 233 / 40%), rgb(14 165 233 / 55%));
   --backdrop-base-1: light-dark(#e0e7ff, #090d16);
@@ -325,7 +325,7 @@
   --backdrop-ink-light: light;
   --backdrop: radial-gradient(circle at 25% 30%, var(--backdrop-spot-1) 0%, transparent 48%), radial-gradient(circle at 78% 72%, var(--backdrop-spot-2) 0%, transparent 48%), linear-gradient(160deg, var(--backdrop-base-1) 0%, var(--backdrop-base-2) 60%, var(--backdrop-base-3) 100%);
 }
-[data-backdrop='forest'] {
+:is([data-backdrop='forest'], [data-chat-backdrop='forest']) {
   --backdrop-spot-1: light-dark(rgb(52 211 153 / 44%), rgb(52 211 153 / 52%));
   --backdrop-spot-2: light-dark(rgb(6 182 212 / 38%), rgb(6 182 212 / 48%));
   --backdrop-base-1: light-dark(#d1fae5, #071917);
@@ -334,7 +334,7 @@
   --backdrop-ink-light: light;
   --backdrop: radial-gradient(ellipse at 20% 25%, var(--backdrop-spot-1) 0%, transparent 50%), radial-gradient(ellipse at 80% 80%, var(--backdrop-spot-2) 0%, transparent 50%), linear-gradient(140deg, var(--backdrop-base-1) 0%, var(--backdrop-base-2) 50%, var(--backdrop-base-3) 100%);
 }
-[data-backdrop='custom'] { --backdrop-ink-light: light; --backdrop: var(--backdrop-custom-image, none); }
+:is([data-backdrop='custom'], [data-chat-backdrop='custom']) { --backdrop-ink-light: light; --backdrop: var(--backdrop-custom-image, none); }
 /* The window's own surfaces, kept for what pops up from the frame (menus, tooltips) so they stay
    solid and in the window's scheme while the frame around them is see-through. */
 :root[data-backdrop][data-backdrop-scope='frame']:not([data-window='request-popup']) {
@@ -13642,6 +13642,33 @@ summary.plugin-run:focus-visible { outline: 2px solid var(--focus); outline-offs
   .provider-quota-alert { animation: none; }
 }
 
+/* A background behind the whole chat page: its regions let it through, and what is boxed (the input,
+   approvals, notices) stays on the page's own surface. */
+.chat-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: clip;
+  pointer-events: none;
+  opacity: 0.38;
+}
+.terminal-view:has(> .chat-backdrop) { position: relative; isolation: isolate; }
+.terminal-view:has(> .chat-backdrop) :is(.detail-header, .terminal-body, .chat-view) { background: transparent; }
+/* Secondary text is stronger over the image, and as it was on the boxes. */
+body, .appearance-preview-window {
+  --chat-plain-muted: var(--text-muted);
+  --chat-plain-tertiary: var(--text-3);
+}
+.terminal-view:has(> .chat-backdrop), .appearance-preview-chat:has(> .chat-backdrop) {
+  --text-muted: color-mix(in srgb, var(--chat-plain-muted) 65%, var(--text));
+  --text-3: var(--text-muted);
+}
+.chat-backdrop ~ .terminal-body :is(.chat-input-card, .chat-intervention, .chat-request, .chat-pane-reply, .inspector-panel, .chat-entry:has(> .chat-notice, > .chat-request-line, > .chat-usage-limit)) {
+  --text-muted: var(--chat-plain-muted);
+  --text-3: var(--chat-plain-tertiary);
+}
+.chat-backdrop ~ .terminal-body :is(.chat-pane-reply, .chat-entry:has(> .chat-notice, > .chat-request-line, > .chat-usage-limit)) { background: var(--surface); }
+
 /* One wallpaper stage per window; region shells never repaint the wallpaper. */
 :root[data-backdrop]:not([data-window='request-popup'], [data-window='desktop-pet']) .app {
   position: relative;
@@ -13650,10 +13677,14 @@ summary.plugin-run:focus-visible { outline: 2px solid var(--focus); outline-offs
   background: var(--palette-bg);
 }
 :root[data-backdrop]:not([data-window='request-popup'], [data-window='desktop-pet']) .app::before {
+  z-index: -2;
+  transition: opacity 0.2s ease, filter 0.2s ease, transform 0.2s ease;
+}
+.chat-backdrop::before,
+:root[data-backdrop]:not([data-window='request-popup'], [data-window='desktop-pet']) .app::before {
   content: '';
   position: absolute;
   inset: 0;
-  z-index: -2;
   pointer-events: none;
   background-image: var(--backdrop);
   background-size: var(--backdrop-fit, cover);
@@ -13662,7 +13693,6 @@ summary.plugin-run:focus-visible { outline: 2px solid var(--focus); outline-offs
   opacity: var(--backdrop-opacity, 0.65);
   filter: blur(var(--backdrop-blur, 0px));
   transform: scale(var(--backdrop-scale, 1));
-  transition: opacity 0.2s ease, filter 0.2s ease, transform 0.2s ease;
 }
 :root[data-backdrop]:not([data-window='request-popup'], [data-window='desktop-pet']) .app::after {
   content: '';

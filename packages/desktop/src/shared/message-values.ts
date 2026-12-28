@@ -52,6 +52,7 @@ export interface MessageValues {
   "Backdrop.scope": NoValues
   "Backdrop.scopeFull": NoValues
   "Backdrop.scopeFrame": NoValues
+  "Backdrop.scopeChat": NoValues
   "Backdrop.opacity": NoValues
   "Backdrop.blur": NoValues
   "Backdrop.surfaceOpacity": NoValues

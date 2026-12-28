@@ -45,6 +45,7 @@
     "scope": "Escopo",
     "scopeFull": "Janela completa",
     "scopeFrame": "Somente quadro",
+    "scopeChat": "Somente chat",
     "opacity": "Visibilidade do papel de parede",
     "blur": "Desfoque de fundo",
     "surfaceOpacity": "Opacidade da superfície",
