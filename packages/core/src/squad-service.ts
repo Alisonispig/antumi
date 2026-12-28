@@ -15,7 +15,7 @@ import type { AgentCallWorktree } from '@antumi/protocol'
 import type { TrustedSetup } from './project-config'
 import type { DelegationWorkspaces, GitLock } from './agent-profile-service'
 import { worktreeRoots } from './worktree-roots'
-import { squadChangedFiles } from './squad-changed-files'
+import { squadChangedFiles, squadOutOfScope } from './squad-changed-files'
 import { SquadStore } from './squad-store'
 import { deliveredResult } from './delivered-result'
 
@@ -1097,7 +1097,7 @@ export class SquadService {
         const halted = userStopped.length ? `（用户停止了成员的后台命令，它不会再跑完：${userStopped.join('；')}）` : null
         const text = [stopped, halted, result].filter(Boolean).join('\n\n') || null
         if (ended.state === 'completed' && result) {
-          this.announce(this.store.patchWork(id, work.id, { state: 'completed', ...await this.memberResult(work, text), error: null }))
+          this.announce(this.store.patchWork(id, work.id, { state: 'completed', ...await this.memberResult(run, work, text), error: null }))
         } else {
           // An interrupt can also be the last turn recorded when the process disappears.
           const cancelled = ended.state === 'interrupted' && (conversation.sessionId !== null || conversation.lastExit?.code === null)
@@ -1253,17 +1253,21 @@ export class SquadService {
     return run.works.filter((each) => each.id !== work.id && each.workspace !== 'worktree' && each.capability === 'develop' && squadWorkActive(each))
       .map((each) => ({ name: run.squad.members.find((member) => member.id === each.memberId)?.name ?? each.memberId, scope: each.scope ?? null }))
   }
-  private async memberResult(work: SquadWork, result: string | null): Promise<Partial<SquadWork>> {
-    if (!work.worktree) return { result }
+  private async memberResult(run: SquadRun, work: SquadWork, result: string | null): Promise<Partial<SquadWork>> {
+    const outside = await squadOutOfScope(work, this.tasks.get(run.taskId), this.chats)
+    const flagged = outside.files.length
+      ? `（成员的编辑记录里有 scope 外的文件：${outside.files.map((file) => JSON.stringify(file)).join('、')}${outside.truncated ? ' 等' : ''}）`
+      : null
+    if (!work.worktree) return { result: [flagged, result].filter(Boolean).join('\n\n') || null }
     const tree = work.worktree
     const outcome = await readWorktreeOutcome(tree.dir, tree.base)
     const report = describeWorktreeOutcome(tree.branch, outcome)
     const commits = await worktreeCommitSummary(tree.dir, tree.base, outcome)
-    return { worktree: { ...tree, outcome }, result: [report, commits, result].filter(Boolean).join('\n\n') }
+    return { worktree: { ...tree, outcome }, result: [flagged, report, commits, result].filter(Boolean).join('\n\n') }
   }
 
   private async failureResult(run: SquadRun, work: SquadWork, result: string | null): Promise<Partial<SquadWork>> {
-    const report = await this.memberResult(work, result)
+    const report = await this.memberResult(run, work, result)
     if (work.capability !== 'develop' || !work.conversationId || (work.workspace === 'worktree' && !work.worktree)) return report
     const { note, ...files } = await squadChangedFiles(work, this.tasks.get(run.taskId), this.chats)
     return { ...report, ...files, result: [note, report.result].filter(Boolean).join('\n\n') }

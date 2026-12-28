@@ -1498,6 +1498,41 @@ describe('squad execution', () => {
     await waitFor(() => current().works[0]!.delivered)
     expect(current().works[0]!.changedFiles).toEqual([path.join('api', 'new.ts')])
     expect(current().works[0]!.result).toContain('非 Git 项目')
+    expect(current().works[0]!.result).toContain('scope 外')
+    expect(current().works[0]!.result).toContain(path.join('ui', 'other.ts'))
+  })
+
+  it('marks out-of-scope edits in a completed scoped member result', async () => {
+    await start()
+    await squads.dispatch(leaderId(), id(2), 'Build the API', 'develop', undefined, ['api'])
+    await releaseLeader()
+    const session = workSession(current().works[0]!)
+    const content = [
+      { type: 'tool_use', id: 'write', name: 'Write', input: { file_path: 'api/new.ts', content: 'hello' } },
+      { type: 'tool_use', id: 'other', name: 'Write', input: { file_path: 'ui/other.ts', content: 'other' } }
+    ]
+    daemon.emit(session, { type: 'assistant', uuid: 'edits', message: { id: 'm-edits', content }, parent_tool_use_id: null })
+    daemon.emit(session, { type: 'user', message: { role: 'user', content: content.map((tool) => ({ type: 'tool_result', tool_use_id: tool.id, content: 'ok' })) }, parent_tool_use_id: null })
+    complete(session, 'done')
+    await waitFor(() => current().works[0]?.delivered === true)
+    const work = current().works[0]!
+    expect(work.state).toBe('completed')
+    expect(work.result).toContain('scope 外')
+    expect(work.result).toContain(path.join('ui', 'other.ts'))
+  })
+
+  it('still ends a scoped work whose conversation is gone', async () => {
+    await start()
+    await squads.dispatch(leaderId(), id(2), 'Build the API', 'develop', undefined, ['api'])
+    await releaseLeader()
+    const member = current().works[0]!.conversationId!
+    const get = chats.get.bind(chats)
+    const page = chats.chatPage.bind(chats)
+    vi.spyOn(chats, 'get').mockImplementation((id) => { if (id === member) throw new Rejection('conversation-not-found'); return get(id) })
+    vi.spyOn(chats, 'chatPage').mockImplementation((id, ...rest) => { if (id === member) throw new Rejection('conversation-not-found'); return page(id, ...rest) })
+    squads.tick()
+    await waitFor(() => current().works[0]!.state === 'failed')
+    vi.restoreAllMocks()
   })
 
   it('runs developers on directories that do not overlap at once, telling each who else is editing where', async () => {
