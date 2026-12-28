@@ -7,6 +7,30 @@ vi.mock(import('node:child_process'), async (original) => ({ ...await original()
 
 afterEach(() => vi.useRealTimers())
 
+it('finishes buffered stdout and stderr before reporting exit even if both were paused', async () => {
+  vi.useFakeTimers()
+  const child = Object.assign(new ChildProcess(), {
+    stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough(),
+    exitCode: 0, signalCode: null, unref: vi.fn()
+  })
+  vi.mocked(spawn).mockImplementationOnce(() => child)
+  const seen: string[] = []
+  startPipe({ command: process.execPath, args: [], cwd: process.cwd(), env: {} }, {
+    output(data, source) { seen.push(data); source?.pause() },
+    errorOutput(data, source) { seen.push(data); source?.pause() },
+    exit(code) { seen.push(`exit ${code}`) }
+  })
+  child.stdout.write('out')
+  child.stderr.write('err')
+  child.stdout.write('last out')
+  child.stderr.write('last err')
+  expect(seen).toEqual(['out', 'err'])
+  child.emit('exit', 0, null)
+  await vi.advanceTimersByTimeAsync(500)
+  expect(seen.slice(2, 4).sort()).toEqual(['last err', 'last out'])
+  expect(seen.at(-1)).toBe('exit 0')
+})
+
 it('keeps draining after a stop request races exit, up to the deadline', () => {
   vi.useFakeTimers()
   const child = Object.assign(new ChildProcess(), {
