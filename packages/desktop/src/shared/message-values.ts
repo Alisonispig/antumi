@@ -3012,6 +3012,13 @@ export interface MessageValues {
   "SupportSettings.community": NoValues
   "SupportSettings.communityDescription": NoValues
   "SupportSettings.wechatQr": NoValues
+  "SupportSettings.getHelp": NoValues
+  "SupportSettings.newIssue": NoValues
+  "SupportSettings.browseIssues": NoValues
+  "SupportSettings.wechat": NoValues
+  "SupportSettings.enlarge": NoValues
+  "SupportSettings.support": NoValues
+  "SupportSettings.shareFriends": NoValues
   "ProjectStar.title": NoValues
   "ProjectStar.thanks": NoValues
   "ProjectStar.checking": NoValues
@@ -3022,7 +3029,9 @@ export interface MessageValues {
   "ProjectStar.permissionDenied": NoValues
   "ProjectStar.accountChanged": NoValues
   "ProjectStar.failed": NoValues
-  "StarPrompt.account": { account: unknown }
+  "ProjectStar.inApp": NoValues
+  "ProjectStar.retry": NoValues
+  "ProjectStar.notConnected": NoValues
   "StarPrompt.ask": NoValues
   "StarPrompt.dismiss": NoValues
   "StarPrompt.failed": NoValues

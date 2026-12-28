@@ -130,3 +130,24 @@ it('links the phone page to notifications only when the push URL editor is avail
   expect(phone()).not.toContain('https://ntfy.sh/demo')
   expect(renderToStaticMarkup(createElement(PushRow, props))).toContain('https://ntfy.sh/demo')
 })
+
+describe('Support and feedback', () => {
+  beforeEach(() => useWindow.setState({ settingsSection: 'support' }))
+
+  it('keeps the issue report, issue list available without offering the Star link on an unsupported backend', () => {
+    const main = render().split('<main')[1] ?? ''
+    expect(main).toContain('https://github.com/flyhero/antumi/issues/new')
+    expect(main).toContain('environment=')
+    expect(main).toContain('href="https://github.com/flyhero/antumi/issues"')
+    expect(main).not.toMatch(/<a class="support-option support-star"[^>]*href="https:\/\/github.com\/flyhero\/antumi"/)
+    expect(main).toContain('作者微信二维码')
+    expect(main).toContain('预览并复制分享文案')
+    expect(main).toContain('赞助 Antumi')
+    expect(main).not.toContain('<dialog')
+  })
+
+  it('waits for the GitHub status before enabling the star action', () => {
+    testCore.setState({ rpc: { ...rpc, features: ['project-star'] } })
+    expect(render()).toMatch(/<button[^>]*class="support-option support-star" disabled=""/)
+  })
+})

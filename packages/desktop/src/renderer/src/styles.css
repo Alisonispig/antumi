@@ -6129,38 +6129,6 @@ div.inspector-empty > p { margin: 0 0 8px; }
   font: 12px var(--mono);
 }
 
-.settings-row-control:has(.settings-project-link) {
-  min-width: 0;
-  flex-shrink: 1;
-  text-align: right;
-}
-
-.settings-project-link {
-  color: var(--accent);
-  overflow-wrap: anywhere;
-}
-
-.settings-project-link:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-}
-
-.project-star-actions { display: inline-flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
-.settings-row:has(.project-star-actions) { flex-wrap: wrap; }
-.settings-row:has(.project-star-actions) .settings-row-text { flex: 1 1 32ch; }
-.settings-row-control:has(.project-star-actions) { margin-left: auto; }
-.project-star-actions a { text-decoration: none; }
-.project-star-actions svg { width: 16px; height: 16px; }
-.project-star-thanks { display: inline-flex; align-items: center; gap: 8px; color: var(--accent); }
-.project-star-thanks svg { fill: currentColor; }
-.support-feedback-link { text-decoration: none; }
-.settings-row:has(.support-share-button) { flex-wrap: wrap; }
-.settings-row:has(.support-share-button) .settings-row-text { flex: 1 1 32ch; }
-.settings-row-control:has(.support-share-button) { margin-left: auto; }
-.support-share-status { display: block; }
-.support-share-status:not(:empty) { margin-top: 8px; }
-.support-share-status[data-error] { color: var(--danger); }
-.support-wechat-qr { display: block; height: auto; border-radius: var(--radius-sm); }
 .sponsor-dialog { width: min(480px, calc(100vw - 32px)); }
 .sponsor-dialog .modal-body { gap: 12px; padding: 22px; }
 .sponsor-description { margin: 0; color: var(--text-muted); font-size: 14px; line-height: 1.5; text-wrap: balance; }

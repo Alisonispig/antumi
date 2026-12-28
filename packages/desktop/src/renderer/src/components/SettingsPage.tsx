@@ -103,7 +103,7 @@ import { ThisComputerMark } from './HostMark'
 import { ConfigurationHostMark, ConfigurationHostPicker } from './HostPicker'
 import { ChosenComputersRows, HostAway, useEditorOpen, useHostAway } from './HostAway'
 import { OnThisComputer, ThisComputersRows } from './ThisComputersRows'
-import { SupportSettings } from './SupportSettings'
+import { SupportHeader, SupportSettings } from './SupportSettings'
 import { ProjectConfigDialog, projectConfigSummary } from './ProjectConfigDialog'
 import { useOccludesBrowser } from '../browser-occlusion'
 import { UpdateSettings } from './UpdateNotice'
@@ -1091,8 +1091,9 @@ const SECTIONS: readonly Section[] = localized(() => ([
     group: t('ChatFontPicker.other'),
     title: t('SupportSettings.title'),
     description: t('SupportSettings.description'),
-    keywords: [t('ProjectStar.title'), t('SupportSettings.share'), t('SupportSettings.copyShare'), t('SettingsPage.projectWebsite'), t('SupportSettings.feedback'), t('SupportSettings.community'), 'star', 'GitHub', 'share', 'feedback', 'support', 'community', 'issues'],
+    keywords: [t('SupportSettings.wechat'), t('SupportSettings.sponsor'), t('SupportSettings.openSponsor'), t('ContactAuthor.title'), t('ProjectStar.title'), t('SupportSettings.share'), t('SupportSettings.copyShare'), t('SettingsPage.projectWebsite'), t('SupportSettings.feedback'), t('SupportSettings.community'), 'star', 'GitHub', 'share', 'feedback', 'support', 'community', 'issues'],
     Icon: MegaphoneIcon,
+    grouped: true,
     Body: SupportSettings
   },
   {
@@ -1705,6 +1706,7 @@ export function SettingsPage() {
                   )}
                 </div>
                 <p>{danmakuSelected ? t('Danmaku.description') : active?.id === 'backend-location' ? placesDescription(places) : descriptionAt(panel, at) ?? descriptionAt(active, at)}</p>
+                {active.id === 'support' && <SupportHeader />}
               </header>
               {!actionOpen && active.tabs && active.tabs.length > 1 && selectedId && (
                 <div className="settings-panel-tabs">
