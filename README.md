@@ -111,7 +111,7 @@ The WeChat and Alipay codes are on the website's [sponsor page](https://antumi.t
 ## Contributors
 
 <a href="https://github.com/flyhero/antumi/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=flyhero/antumi" width="100%" alt="Antumi contributors" />
+  <img src="https://contrib.rocks/image?repo=flyhero/antumi&amp;columns=17" width="100%" alt="Antumi contributors" />
 </a>
 
 ## Star history
