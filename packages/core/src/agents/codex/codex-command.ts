@@ -6,6 +6,7 @@ import { codexProviderLaunch } from './codex-provider'
 import { codexThreadEnv } from './codex-threads'
 import { LEFT_COMMANDS_NOTE } from './codex-left-commands'
 import { lockedCodexCommand } from './codex-lockdown'
+import { NO_CODEX_SUBAGENT_FEATURES } from './codex-subagents'
 
 // The ChatGPT app's own browser, which its unified-computer-use plugin gives every Codex as the
 // cua_repl MCP server: beside Antumi's browser tools Codex reached for it first, and its policy,
@@ -18,11 +19,6 @@ const HIDDEN_CODEX_BROWSERS: readonly string[] = ['-c', 'mcp_servers.cua_repl={c
 // it, whatever the user's config.toml turned on. The locked command already has the feature off,
 // in a home of its own.
 const NO_CODEX_MEMORIES: readonly string[] = ['-c', 'features.memories=false', '-c', 'memories.generate_memories=false', '-c', 'memories.use_memories=false']
-
-// Codex's own subagents off (AgentLaunch.nativeSubagents): a squad's leader handles work through
-// Antumi's team tools, not through collab agents that no member can see or answer for. The
-// locked command already has both features off.
-const NO_CODEX_SUBAGENTS: readonly string[] = ['-c', 'features.multi_agent=false', '-c', 'features.multi_agent_v2=false']
 
 // Codex loads a project's .codex/config.toml, and starts the MCP servers it names, where the user
 // trusts the folder or, for a worktree, its repository. An entry for the folder itself comes first
@@ -64,7 +60,7 @@ export function codexCommand(launch: AgentLaunch): AgentCommand {
     ...userMcp.flatMap((server) => ['-c', `mcp_servers.${server.name}=${codexServer(server)}`]),
     ...(note ? ['-c', `developer_instructions=${JSON.stringify(note)}`] : []),
     ...(launch.nativeMemory === 'off' ? NO_CODEX_MEMORIES : []),
-    ...(launch.nativeSubagents === 'off' ? NO_CODEX_SUBAGENTS : []),
+    ...(launch.nativeSubagents === 'off' ? NO_CODEX_SUBAGENT_FEATURES : []),
     ...(context?.window ? ['-c', `model_context_window=${context.window}`] : []),
     ...(context?.compactLimit ? ['-c', `model_auto_compact_token_limit=${context.compactLimit}`] : []),
     ...(onProvider?.args ?? [])
