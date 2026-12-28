@@ -2086,6 +2086,11 @@ export interface MessageValues {
   "antumiTools.taskStatus": NoValues
   "antumiTools.taskMessage": NoValues
   "antumiTools.taskCancel": NoValues
+  "antumiTools.teamList": NoValues
+  "antumiTools.teamDispatch": NoValues
+  "antumiTools.teamStatus": NoValues
+  "antumiTools.teamMessage": NoValues
+  "antumiTools.teamCancel": NoValues
   "antumiTools.workList": NoValues
   "antumiTools.squadRoster": NoValues
   "antumiTools.squadDispatch": NoValues
