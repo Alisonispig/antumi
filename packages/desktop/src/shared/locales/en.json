@@ -4541,7 +4541,12 @@
     "teamWorking": "Team working",
     "teamQueued": "Queued",
     "teamIdle": "Team idle",
-    "renameProject": "Rename project",
+    "pinProject": "Pin project",
+    "unpinProject": "Unpin project",
+    "pinnedProject": "Pinned project",
+    "editProject": "Edit project",
+    "openInFileManager": "Open in {FILE_MANAGER}",
+    "markAllRead": "Mark all as read",
     "projectName": "Project name",
     "moveToProject": "Move",
     "moveToProjectConfirm": "Move “{value1}” to {value2}? The agent goes on in the new project from a handoff of this chat and cannot pick up its earlier session.",
@@ -5770,6 +5775,13 @@
     "checkRunBeforeSubmittingATaskForReview": "check · Run before submitting a task for review {value1}",
     "onFailureKeepRunningAndSendOutputTo": "· On failure, keep running and send output to Agent to fix",
     "commandsRunInYourLoginShellAtThe": "Runs in your login shell at the worktree root, with $ANTUMI_ROOT_PATH and $ANTUMI_WORKTREE_PATH. Saved in the project; commit it to Git."
+  },
+  "ProjectEditDialog": {
+    "title": "Edit project",
+    "sourceFolders": "Source folders",
+    "addFolder": "Add folder",
+    "mainFolder": "Main folder",
+    "addedFoldersHint": "New conversations started with this project’s + open with the added folders too."
   },
   "ProjectPicker": {
     "noProject": "No project",
