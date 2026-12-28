@@ -37,6 +37,7 @@ function fakeChats(found: Conversation = conversation()) {
     discardFailed: vi.fn(async (_id: string) => {}),
     rename: vi.fn(() => found),
     setArchived: vi.fn(async () => found),
+    setOption: vi.fn(async () => {}),
     startModesFor: vi.fn(async () => ['ask' as const, 'acceptEdits' as const, 'bypass' as const]),
     runScheduled: vi.fn(),
     markUnattended: vi.fn(),
@@ -68,13 +69,13 @@ describe('plugin conversations', () => {
     const mapped = pluginConversation(full)
     expect(mapped).toEqual({
       id: ID, title: 'Chat', agent: 'claude', profileName: 'Reviewer', projects: ['/code/app'], taskId: 't1', routineId: null,
-      state: 'waiting', lastTurn: 'failed', archived: false, pinned: true, source: null, plugin: 'acme.board', readOnly: false, createdAt: 1, updatedAt: 2
+      state: 'waiting', lastTurn: 'failed', archived: false, pinned: true, source: null, plugin: 'acme.board', readOnly: false, model: 'opus', createdAt: 1, updatedAt: 2
     })
     expect(Object.keys(mapped).sort()).toEqual(Object.keys(PluginConversation.shape).sort())
     // One that only reads says so, a team's leader (read-only by its brief alone, in a task) does not.
     expect(pluginConversation(conversation({ workspaceReadOnly: true, readOnlyByInstruction: true })).readOnly).toBe(true)
     expect(pluginConversation(conversation({ workspaceReadOnly: true, readOnlyByInstruction: true, taskId: 't1' })).readOnly).toBe(false)
-    expect(JSON.stringify(mapped)).not.toMatch(/bypass|opus|work@|my-key|secret instructions|rm -rf|say yes/)
+    expect(JSON.stringify(mapped)).not.toMatch(/bypass|work@|my-key|secret instructions|rm -rf|say yes/)
     // A folder Antumi made is no project, and no path of the machine's is given for it.
     expect(pluginConversation(conversation({ managedWorkspace: true, workspacePath: '/home/me/.antumi/sessions/x/workspace', projectPaths: [] })).projects).toEqual([])
   })
@@ -239,13 +240,29 @@ describe('plugin conversations', () => {
 
   it('opens a conversation as the user set new ones to start, recording the plugin', async () => {
     const { chats, call } = setup(undefined, { defaultPermissionMode: 'ask' })
-    expect(await call('conversations.create', { projects: ['/code/app'], agent: 'claude', title: 'Review', permissionMode: 'bypass', model: 'opus' })).toMatchObject({ result: { ok: true, conversation: { id: ID } } })
+    expect(await call('conversations.create', { projects: ['/code/app'], agent: 'claude', title: 'Review', permissionMode: 'bypass', account: 'other' })).toMatchObject({ result: { ok: true, conversation: { id: ID } } })
     expect(chats.create).toHaveBeenCalledWith('claude', ['/code/app'], false, { permissionMode: 'ask', model: undefined, effort: undefined, modelProvider: undefined, title: 'Review', plugin: 'acme.board' }, null, expect.any(String))
     // A saved agent runs as the user keeps it: its model, provider and the mode it is held to.
     const kept = setup(undefined, { defaultPermissionMode: 'ask' }, 'bypass')
     await kept.call('conversations.create', { projects: [], profileId: profile.id })
     expect(kept.chats.create).toHaveBeenCalledWith('codex', [], true, expect.objectContaining({ permissionMode: 'bypass', model: 'gpt-x', modelProvider: 'my-key', profile, plugin: 'acme.board' }), null, expect.any(String))
     expect(kept.chats.runScheduled).not.toHaveBeenCalled()
+  })
+
+  it('opens a conversation on the model the plugin gives, over the saved agent\'s', async () => {
+    const { chats, call } = setup()
+    await call('conversations.create', { projects: [], agent: 'claude', model: 'haiku' })
+    expect(chats.startModesFor).toHaveBeenCalledWith('claude', undefined, 'haiku')
+    expect(chats.create).toHaveBeenCalledWith('claude', [], false, expect.objectContaining({ model: 'haiku' }), null, expect.any(String))
+    // On the saved agent's provider still; its effort goes only with the model it was set for.
+    const effort = profile.effort
+    profile.effort = 'high'
+    try {
+      await call('conversations.create', { projects: [], profileId: profile.id, model: 'gpt-y' })
+      expect(chats.create.mock.lastCall![3]).toMatchObject({ model: 'gpt-y', effort: undefined, modelProvider: 'my-key', profile })
+      await call('conversations.create', { projects: [], profileId: profile.id, model: 'gpt-x' })
+      expect(chats.create.mock.lastCall![3]).toMatchObject({ model: 'gpt-x', effort: 'high' })
+    } finally { profile.effort = effort }
   })
 
   it('opens a conversation that only reads where the plugin asks, by its brief and never fenced', async () => {

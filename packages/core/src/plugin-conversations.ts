@@ -44,6 +44,7 @@ export function pluginConversation(conversation: Conversation): PluginConversati
     source: conversation.source ? pluginSource(conversation.source) : null,
     ...(conversation.plugin ? { plugin: conversation.plugin } : {}),
     readOnly: workspaceReadOnlyFor(conversation),
+    model: conversation.chatOptions?.model ?? null,
     createdAt: conversation.createdAt,
     updatedAt: conversation.updatedAt
   }
@@ -169,7 +170,7 @@ export async function archiveQuestion(deps: ArchiveQuestionDeps, id: string): Pr
 
 export type PluginConversationDeps = {
   // The service itself: send and create go through the same calls the user's do.
-  chats: Pick<ConversationService, 'list' | 'get' | 'chatPage' | 'attend' | 'continue' | 'send' | 'create' | 'discardFailed' | 'startModesFor' | 'rename' | 'setArchived'>
+  chats: Pick<ConversationService, 'list' | 'get' | 'chatPage' | 'attend' | 'continue' | 'send' | 'create' | 'discardFailed' | 'startModesFor' | 'rename' | 'setArchived' | 'setOption'>
   // The user's own stop: the running turn, with what it handed out.
   interrupt(id: string): Promise<void>
   archiveQuestion(id: string): Promise<{ reason: string; message: string } | null>
@@ -238,7 +239,7 @@ export function pluginConversationMethods(deps: PluginConversationDeps): PluginH
         }
       })
     },
-    'conversations.create': async ({ projects, agent, profileId, title, readOnly = false }, { manifest }) => {
+    'conversations.create': async ({ projects, agent, profileId, title, model: picked, readOnly = false }, { manifest }) => {
       deps.limits.take(manifest.id, 'conversation')
       if (Boolean(agent) === Boolean(profileId)) return refusal('invalid-params', '给出一个智能体或一个已保存的智能体')
       const profile = profileId ? deps.profiles.saved(profileId) : null
@@ -249,12 +250,14 @@ export function pluginConversationMethods(deps: PluginConversationDeps): PluginH
       return refusing(async () => {
         requireAllowed(projects, deps.recentProjects(), deps.pickedFolders(manifest.id))
         const held = profile ? await deps.profiles.heldMode(profile) : null
-        const offered = await chats.startModesFor(kind, profile?.modelProvider ?? undefined, profile?.model ?? null)
+        const model = picked ?? profile?.model ?? null
+        const offered = await chats.startModesFor(kind, profile?.modelProvider ?? undefined, model)
         const permissionMode = pluginStartMode(kind, { held, profile, globalDefault: deps.settings().defaultPermissionMode, offered, readOnly })
         // Allowing everything only where that is already the user's word: their default or the agent's.
         const id = randomUUID()
         const created = await chats.create(kind, projects, permissionMode === 'bypass', {
-          permissionMode, model: profile?.model ?? undefined, effort: profile?.effort ?? undefined, modelProvider: profile?.modelProvider ?? undefined,
+          // The effort goes with the model it was set for, which another may not take.
+          permissionMode, model: model ?? undefined, effort: model === (profile?.model ?? null) ? profile?.effort ?? undefined : undefined, modelProvider: profile?.modelProvider ?? undefined,
           ...(profile ? { profile } : {}), ...(title ? { title } : {}), plugin: manifest.id,
           // By its brief, not fenced: the user may switch it as any other, and every agent can be told.
           ...(readOnly ? { readOnly: true, readOnlyByInstruction: true } : {})
@@ -265,6 +268,17 @@ export function pluginConversationMethods(deps: PluginConversationDeps): PluginH
           throw error
         })
         return { ok: true as const, conversation: pluginConversation(created) }
+      })
+    },
+    'conversations.setModel': async ({ id, model }, { manifest }) => {
+      deps.limits.take(manifest.id, 'conversationEdit')
+      return manage(id, manifest, async (conversation) => {
+        // What the user's own conversations run on, and cost, stays theirs to say.
+        if (conversation.plugin !== manifest.id) return refusal('conversation-unavailable', '插件只能给自己开的会话换模型')
+        const blocker = pluginSendBlocker(conversation)
+        if (blocker) return refusal(blocker, SEND_BLOCKED[blocker])
+        await chats.setOption(id, 'model', model)
+        return chats.get(id)
       })
     },
     'conversations.send': async ({ id, text }, { manifest }) => {
