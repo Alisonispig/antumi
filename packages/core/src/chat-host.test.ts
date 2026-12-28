@@ -89,6 +89,23 @@ describe('ChatHost', () => {
     return { host, sessionId, stage, events }
   }
 
+  it('reads what went by while the daemon was out of reach, though newer output arrives first', async () => {
+    const { sink, items } = recordingSink()
+    const { host, sessionId } = await started(sink)
+    const deliver = daemon.deliver
+    const said = (text: string) => ({ type: 'assistant', uuid: text, message: { id: text, content: [{ type: 'text', text }] }, parent_tool_use_id: null })
+    daemon.deliver = () => {}
+    daemon.emit(sessionId, said('missed'))
+    daemon.deliver = deliver
+    // Reconnected: the running agent goes on before core has asked for what it missed.
+    daemon.emit(sessionId, said('next'))
+    await flushMicrotasks()
+    await host.open(STAGE, sessionId, 0, false)
+    const texts = [...new Set(items.flatMap((item) => (item.kind === 'assistant' ? [item.text] : [])))]
+    expect(texts).toEqual(['missed', 'next'])
+    expect(items.filter((item) => item.kind === 'notice')).toEqual([])
+  })
+
   it('shows what an ended stage left asking as no longer waiting', () => {
     // An agent killed while core was down leaves no exit behind to close what it asked.
     ChatLog.of(root, STAGE.conversationId, STAGE.stageId).append([{ dir: 'in', at: 1, frame: canUseTool('req-1') }])
@@ -1338,6 +1355,8 @@ describe('ChatHost', () => {
     daemon.answerInit = false
     await host.open(STAGE, sessionId, 0, false)
     host.handleData(sessionId, 500, `"text":"cut"}}\n${JSON.stringify({ type: 'system', subtype: 'init', session_id: 's-1' })}\n`)
+    // The daemon is asked first, and does not hold it either.
+    await flushMicrotasks()
     const [notice] = host.items(STAGE).filter((item) => item.kind === 'notice')
     expect(notice).toMatchObject({ level: 'warning' })
   })

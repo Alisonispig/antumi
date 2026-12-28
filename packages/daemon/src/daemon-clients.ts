@@ -7,7 +7,8 @@ const UNPAUSABLE_LIMIT = 8 * 1024 * 1024
 const STALL_MS = 30_000
 
 export type OutputSource = { pause(): void; resume(): void }
-type Client = { held: Set<OutputSource>; deadline?: NodeJS.Timeout }
+// unpausable: how much output nothing could pause was queued since the socket last drained.
+type Client = { held: Set<OutputSource>; unpausable: number; deadline?: NodeJS.Timeout }
 
 export class DaemonClients {
   private readonly clients = new Map<Writable, Client>()
@@ -18,11 +19,12 @@ export class DaemonClients {
   }
 
   add(socket: Writable): void {
-    const client: Client = { held: new Set() }
+    const client: Client = { held: new Set(), unpausable: 0 }
     this.clients.set(socket, client)
     const release = () => {
       clearTimeout(client.deadline)
       client.deadline = undefined
+      client.unpausable = 0
       for (const source of client.held) {
         client.held.delete(source)
         if (!this.held(source)) source.resume()
@@ -41,12 +43,16 @@ export class DaemonClients {
     if (!this.clients.size) return
     const line = `${JSON.stringify(event)}\n`
     for (const [socket, client] of this.clients) {
-      if (socket.destroyed || socket.write(line) || socket.writableLength < HIGH_WATER) continue
+      if (socket.destroyed || socket.write(line)) continue
       if (!source) {
         // Allow a pipe's exit drain to finish, but cap output from inherited pipes and PTYs without pause.
-        if (event.event !== 'exit' && socket.writableLength >= UNPAUSABLE_LIMIT) socket.destroy()
+        // Only that output counts: a replay core asked for is as large as the limit by itself, and
+        // dropping the connection over it would have core ask for it again.
+        client.unpausable += line.length
+        if (event.event !== 'exit' && client.unpausable >= UNPAUSABLE_LIMIT && socket.writableLength >= UNPAUSABLE_LIMIT) socket.destroy()
         continue
       }
+      if (socket.writableLength < HIGH_WATER) continue
       // A reader that never comes back must not strand a running agent.
       client.deadline ??= setTimeout(() => socket.destroy(), STALL_MS).unref()
       if (!this.held(source)) source.pause()

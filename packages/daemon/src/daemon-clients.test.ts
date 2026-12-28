@@ -75,6 +75,16 @@ it('allows the exit tail but disconnects a backed-up reader if output cannot pau
   clients.destroy()
 })
 
+it('does not count a replay core asked for against output that cannot pause', () => {
+  const clients = new DaemonClients()
+  const socket = reader(clients)
+  socket.write('x'.repeat(9 * 1024 * 1024))
+  clients.publish({ event: 'stderr', sessionId: 's', data: 'last error' })
+  expect(socket.destroyed).toBe(false)
+  for (let i = 0; i < 128; i++) clients.publish({ ...data, offset: i * data.data.length })
+  expect(socket.destroyed).toBe(true)
+})
+
 it('only disconnects a reader that never drains, not a recovered reader', async () => {
   vi.useFakeTimers()
   const clients = new DaemonClients()
