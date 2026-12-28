@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { generate, parse, walk } from 'css-tree'
 import { describe, expect, it } from 'vitest'
 import { MAX_TASK_REPOS } from '@antumi/protocol'
 import { appendSourceFolder, folderListChanged } from './ProjectEditDialog'
@@ -19,5 +21,34 @@ describe('appendSourceFolder', () => {
     expect(folderListChanged(['/code/web'], ['/code/web'])).toBe(false)
     expect(folderListChanged(['/code/web'], ['/code/web', '/code/api'])).toBe(true)
     expect(folderListChanged(['/code/web', '/code/api'], ['/code/api', '/code/web'])).toBe(true)
+  })
+})
+
+describe('ProjectEditDialog styles', () => {
+  it('bounds dialog height to the viewport and keeps the footer reachable', () => {
+    const ast = parse(readFileSync(new URL('../styles.css', import.meta.url), 'utf8'))
+    const rulesFor = (selector: string): Record<string, string> => {
+      const declarations: Record<string, string> = {}
+      walk(ast, {
+        visit: 'Rule',
+        enter(node) {
+          const selectors = generate(node.prelude).split(',').map((each) => each.trim())
+          if (!selectors.includes(selector)) return
+          walk(node.block, {
+            visit: 'Declaration',
+            enter(decl) { declarations[decl.property] = generate(decl.value).trim() }
+          })
+        }
+      })
+      return declarations
+    }
+
+    expect(rulesFor('.project-edit-dialog .modal-body')).toMatchObject({
+      'max-height': 'calc(100dvh - 34px)',
+      'overflow-y': 'auto'
+    })
+    expect(rulesFor('.project-edit-section')).toMatchObject({ 'min-height': '120px' })
+    expect(rulesFor('.project-edit-folders')).toMatchObject({ overflow: 'hidden auto' })
+    expect(rulesFor('.project-edit-dialog .modal-body>:not(.project-edit-section)')).toMatchObject({ 'flex-shrink': '0' })
   })
 })
