@@ -1,7 +1,5 @@
 <div align="center">
 
-<img src="packages/desktop/build/icon-win.png" alt="" width="76" />
-
 # Antumi
 
 **Run Claude Code and Codex in parallel. Review their work from your desk or your phone.**
@@ -16,10 +14,10 @@ Each Git task gets its own branch and worktree. Overview collects questions, app
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/desktop-dark-en.webp" />
-  <img src="docs/assets/readme/desktop-en.webp" width="100%" alt="Antumi split view with Claude Code testing an email validation fix and Codex waiting for approval to upgrade React" />
+  <img src="docs/assets/readme/desktop-en.webp" width="100%" alt="Antumi split view: one conversation delegates review, tests and a wider check to three agents, the other hands order export to a feature team" />
 </picture>
 
-<sub>Claude Code runs tests while Codex waits for approval to upgrade React. All screenshots use sample data.</sub>
+<sub>Left: review, tests and a wider check go to three agents. Right: a team builds a feature in parallel. All screenshots use sample data.</sub>
 
 </div>
 

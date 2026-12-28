@@ -1,7 +1,5 @@
 <div align="center">
 
-<img src="packages/desktop/build/icon-win.png" alt="" width="76" />
-
 # Antumi（安图米）
 
 **让 Claude Code、Codex 分头写代码，在电脑或手机上验收。**
@@ -22,10 +20,10 @@ Antumi 是开源的多智能体工作台，支持 [24 种 Agent](#支持的-agen
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/desktop-dark-zh.webp" />
-  <img src="docs/assets/readme/desktop-zh.webp" width="100%" alt="Antumi 桌面分屏，左侧 Claude Code 修复邮箱校验并跑测试，右侧 Codex 等待批准升级 React 的命令" />
+  <img src="docs/assets/readme/desktop-zh.webp" width="100%" alt="Antumi 桌面分屏，左侧会话把审查、测试和排查委派给三个智能体，右侧会话把订单导出交给功能开发团队" />
 </picture>
 
-<sub>桌面分屏 · Claude Code 正在跑测试，Codex 等你批准升级 React。本文截图均使用示例数据。</sub>
+<sub>桌面分屏 · 左边把审查、测试和排查分给三个智能体，右边把功能交给团队并行开发。本文截图均使用示例数据。</sub>
 
 </div>
 
