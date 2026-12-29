@@ -42,7 +42,7 @@ const primaries = (html: string) => html.match(/button primary/g)?.length ?? 0
 beforeEach(() => {
   testCore.setState({
     ...testCore.getInitialState(), connection: 'connected', environment: environment(check('codex', true)), sources: [],
-    rpc: { ...createRpcClient(() => {}), features: ['discussions'], close() {}, closed: new Promise(() => {}) }
+    rpc: { ...createRpcClient(() => {}), features: ['discussions', 'direct-agent-calls'], close() {}, closed: new Promise(() => {}) }
   }, true)
   useWindow.setState(useWindow.getInitialState(), true)
   usePreferences.setState({ ...DEFAULT_PREFERENCES, setup: SetupProgress.parse({ status: 'active' }) }, true)
@@ -94,6 +94,11 @@ describe('the agents screen', () => {
     expect(render()).toContain('先准备好一个 Agent')
     updateSetup({ agent: 'opencode', confirmed: agentSetupIdentity('opencode', unknown) })
     expect(render()).not.toContain('先准备好一个 Agent')
+    // Counted as ready from then on, or there is no way back from among the agents.
+    expect(render()).toContain('已就绪：OpenCode')
+    expect(render()).toContain('要再准备好一个 Agent')
+    testCore.setState({ environment: environment(check('opencode', null), check('codex', true)) })
+    expect(render()).not.toContain('要再准备好一个 Agent')
   })
 })
 

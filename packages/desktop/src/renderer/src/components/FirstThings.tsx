@@ -11,8 +11,9 @@ import { hostKeys } from '../hosts'
 import { t } from '../i18n'
 import { useInstalledAgents } from '../installed-agents'
 import { agentLabel } from '../labels'
-import { setPreference } from '../preferences'
+import { setPreference, usePreferences } from '../preferences'
 import { useProviderProbes } from '../provider-probes'
+import { usableAgents } from '../setup-progress'
 import { useLikelyProject } from '../use-first-things'
 import { openNewTask, switchDraftMode } from '../window-store'
 import { ClipboardCheckDuotoneIcon, CompassDuotoneIcon, DialogDuotoneIcon, PenDuotoneIcon } from './icons'
@@ -36,7 +37,8 @@ function Cards({ things, project, onProject, page, onStart, onNeedAgent, compact
   const providers = useCore((state) => state.modelProviders)
   const disabled = useHostPreferences((state) => state.disabledAgents)
   const probes = useProviderProbes((state) => state.probes)
-  const pair = reviewPair(installed, usual, { environment, disabled, providers, probes })
+  const progress = usePreferences((state) => state.setup)
+  const pair = reviewPair(installed, usual, usableAgents(progress, { environment, disabled, providers, probes }))
   // Each is about a project: with none picked, that is asked first.
   const start = async (thing: FirstThing) => {
     if (thing === 'review' && !pair) return onNeedAgent ? onNeedAgent() : openHostSettings(host, 'agents')

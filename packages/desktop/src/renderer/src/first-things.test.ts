@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { Conversation, type Environment, type EnvironmentTool } from '@antumi/protocol'
+import { Conversation } from '@antumi/protocol'
 
 vi.hoisted(() => {
   const matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} })
@@ -13,8 +13,6 @@ import { FIRST_THINGS, latestProject, reviewPair, thingsLeft, withFirstThing } f
 const chat = (patch: object = {}) => Conversation.parse({ id: '00000001-0000-4000-8000-000000000000', title: 'Chat', titleLocked: false, agent: 'claude', workspacePath: '/w', projectPaths: [], managedWorkspace: false, sessionId: 's', createdAt: 0, updatedAt: 0, ...patch })
 const LANGUAGES = ['en', 'zh-CN'] as const
 const nothing = { tasks: {}, conversations: {}, discussions: {} }
-const env = (...signedIn: [EnvironmentTool, boolean][]): Environment => ({ checks: signedIn.map(([tool, yes]) => ({ tool, status: 'ok', signedIn: yes, version: '1.0.0', path: `/bin/${tool}` })), checkedAt: 0, searchPath: [] })
-const with_ = (environment: Environment) => ({ environment, disabled: [], providers: [] })
 
 describe('things to start with', () => {
   it('drops each once its way of handing work over has been used', () => {
@@ -38,11 +36,10 @@ describe('things to start with', () => {
   })
 
   it('has the usual agent ask and another ready one review', () => {
-    const both = with_(env(['claude', true], ['codex', true]))
-    expect(reviewPair(['claude', 'codex'], 'codex', both)).toEqual({ caller: 'codex', reviewer: 'claude' })
-    expect(reviewPair(['claude', 'codex'], null, both)).toEqual({ caller: 'claude', reviewer: 'codex' })
-    expect(reviewPair(['claude', 'codex'], 'codex', with_(env(['claude', true], ['codex', false])))).toBeNull()
-    expect(reviewPair(['claude'], 'claude', with_(env(['claude', true])))).toBeNull()
+    expect(reviewPair(['claude', 'codex'], 'codex', ['claude', 'codex'])).toEqual({ caller: 'codex', reviewer: 'claude' })
+    expect(reviewPair(['claude', 'codex'], null, ['claude', 'codex'])).toEqual({ caller: 'claude', reviewer: 'codex' })
+    expect(reviewPair(['claude', 'codex'], 'codex', ['claude'])).toBeNull()
+    expect(reviewPair(['claude'], 'claude', ['claude', 'codex'])).toBeNull()
   })
 
   it('replaces only the words another card left, never what the user wrote', () => {

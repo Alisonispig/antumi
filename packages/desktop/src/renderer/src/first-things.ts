@@ -1,4 +1,4 @@
-import { AGENT_KINDS, agentDescriptor, agentReadiness, conversationProject, isHelper, type AgentKind, type Conversation, type Environment, type ModelProvider, type ProviderReadiness } from '@antumi/protocol'
+import { AGENT_KINDS, agentDescriptor, conversationProject, isHelper, type AgentKind, type Conversation } from '@antumi/protocol'
 import { appendComposerInsertion } from './composer-insertions'
 import { t } from './i18n'
 import { agentLabel } from './labels'
@@ -39,12 +39,10 @@ export function latestProject(conversations: Work['conversations']): string | nu
 
 export type ReviewPair = { caller: AgentKind; reviewer: AgentKind }
 
-// Who asks and who reviews: two agents that can work now, of which the first can delegate. The one
-// the user usually starts asks, where it can. Null with fewer than two.
-export function reviewPair(installed: readonly AgentKind[], usual: AgentKind | null, situation: {
-  environment: Environment | null; disabled: readonly AgentKind[]; providers: readonly ModelProvider[]; probes?: ProviderReadiness
-}): ReviewPair | null {
-  const ready = installed.filter((kind) => agentReadiness(kind, situation.environment, situation.disabled, situation.providers, situation.probes).state === 'ready')
+// Who asks and who reviews: two agents that can work now (usableAgents), of which the first can
+// delegate. The one the user usually starts asks, where it can. Null with fewer than two.
+export function reviewPair(installed: readonly AgentKind[], usual: AgentKind | null, usable: readonly AgentKind[]): ReviewPair | null {
+  const ready = installed.filter((kind) => usable.includes(kind))
   const callers = ready.filter((kind) => agentDescriptor(kind).capabilities.antumiMcp !== false)
   const caller = usual && callers.includes(usual) ? usual : callers[0]
   const reviewer = ready.find((kind) => kind !== caller)

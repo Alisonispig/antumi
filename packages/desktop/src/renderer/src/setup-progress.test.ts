@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { agentSetupIdentity, type EnvironmentCheck, type EnvironmentTool } from '@antumi/protocol'
-import { initialSetupStatus, preferredSetupAgent, SetupProgress, setupStep, type SetupSituation } from './setup-progress'
+import { initialSetupStatus, preferredSetupAgent, SetupProgress, setupStep, usableAgents, type SetupSituation } from './setup-progress'
 
 const check = (tool: EnvironmentTool, signedIn: boolean | null, status: EnvironmentCheck['status'] = 'ok'): EnvironmentCheck => ({ tool, status, signedIn, version: '1.0.0', path: `/bin/${tool}` })
 const situation = (...checks: EnvironmentCheck[]): SetupSituation => ({ environment: { checks, checkedAt: 0, searchPath: [] }, disabled: [], providers: [], bring: 'none' })
@@ -20,11 +20,11 @@ describe('first-run setup', () => {
     expect(setupStep(active, { ...situation(), environment: null })).toBe('waiting')
   })
 
-  it('prefers ready then installed agents without changing an explicit choice', () => {
+  it('prefers ready then installed agents, and is not held up by one that is not', () => {
     const s = situation(check('claude', false), check('codex', true))
     expect(preferredSetupAgent(s)).toBe('codex')
     expect(setupStep(active, s)).toBe('done')
-    expect(setupStep({ ...active, agent: 'claude' }, s)).toBe('agent')
+    expect(setupStep({ ...active, agent: 'claude' }, s)).toBe('done')
     expect(preferredSetupAgent(situation(check('claude', null, 'missing'), check('opencode', null)))).toBe('opencode')
   })
 
@@ -37,6 +37,7 @@ describe('first-run setup', () => {
     expect(setupStep(active, s)).toBe('agent')
     const confirmed = { ...active, agent: 'opencode' as const, confirmed: agentSetupIdentity('opencode', s.environment) }
     expect(setupStep(confirmed, s)).toBe('done')
+    expect([usableAgents(active, s), usableAgents(confirmed, s)]).toEqual([[], ['opencode']])
     expect(s.environment?.checks[0]?.signedIn).toBeNull()
     expect(setupStep(confirmed, situation(check('opencode', false)))).toBe('agent')
     expect(setupStep(confirmed, situation(check('opencode', null, 'unknown')))).toBe('agent')

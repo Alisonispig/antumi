@@ -31,15 +31,19 @@ export function preferredSetupAgent({ environment, disabled, providers, probes }
 
 export type SetupStep = 'waiting' | 'agent' | 'bring' | 'done'
 
+// Those a start can be made with: ready as far as can be told, or said to work by the user where it
+// cannot be.
+export function usableAgents(progress: SetupProgress, { environment, disabled, providers, probes }: Omit<SetupSituation, 'bring'>): AgentKind[] {
+  return AGENT_KINDS.filter((agent) => {
+    const { state } = agentReadiness(agent, environment, disabled, providers, probes)
+    return state === 'ready' || (state === 'unknown-auth' || state === 'authorize-on-use') && progress.confirmed !== null && progress.confirmed === agentSetupIdentity(agent, environment)
+  })
+}
+
 // Going on with work already under way comes before anything new: right after an agent can run it.
 export function setupStep(progress: SetupProgress, situation: SetupSituation): SetupStep {
   if (!situation.environment) return 'waiting'
-  const agent = progress.agent ?? preferredSetupAgent(situation)
-  if (!agent) return 'agent'
-  const readiness = agentReadiness(agent, situation.environment, situation.disabled, situation.providers, situation.probes)
-  const confirmed = (readiness.state === 'unknown-auth' || readiness.state === 'authorize-on-use')
-    && progress.confirmed !== null && progress.confirmed === agentSetupIdentity(agent, situation.environment)
-  if (readiness.state !== 'ready' && !confirmed) return 'agent'
+  if (usableAgents(progress, situation).length === 0) return 'agent'
   if (progress.sessionChoice === 'pending' && situation.bring !== 'none') return 'bring'
   return 'done'
 }

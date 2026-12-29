@@ -12,7 +12,7 @@ import { usePreferences } from '../preferences'
 import { useProviderProbes } from '../provider-probes'
 import { useReducedMotion } from '../reduced-motion'
 import { updateSetup } from '../setup-controller'
-import { setupStep } from '../setup-progress'
+import { setupStep, usableAgents } from '../setup-progress'
 import { useFirstThings } from '../use-first-things'
 import { openOverview } from '../window-store'
 import { BringOverButton, BringOverList, BringOverOutcome, bringOutcomeTitle } from './BringOver'
@@ -47,13 +47,11 @@ export function WelcomePage() {
   // Back among the agents by choice, though one is ready.
   const [adding, setAdding] = useState(false)
 
-  const step = connected ? setupStep(progress, {
-    environment, disabled, providers, probes,
-    bring: bringable === null ? 'finding' : bringable.length > 0 ? 'offered' : 'none'
-  }) : 'waiting'
+  const situation = { environment, disabled, providers, probes, bring: bringable === null ? 'finding' as const : bringable.length > 0 ? 'offered' as const : 'none' as const }
+  const step = connected ? setupStep(progress, situation) : 'waiting'
   const screen: Screen = step === 'waiting' || step === 'agent' || adding ? 'agent' : step === 'bring' ? 'bring' : 'start'
   const screens: Screen[] = ['agent', ...(outcome || progress.sessionChoice !== 'pending' || bringable === null || bringable.length > 0 ? ['bring' as const] : []), 'start']
-  const ready = AGENT_KINDS.filter((kind) => agentReadiness(kind, environment, disabled, providers, probes).state === 'ready')
+  const ready = usableAgents(progress, situation)
   const enter = () => {
     if (outcome) closeBringOutcome(host)
     updateSetup({ status: 'complete' })
@@ -80,7 +78,7 @@ export function WelcomePage() {
         <div className="welcome-body" key={screen}>
           <div className="welcome-pet" aria-hidden="true">{skin.render({ pose: screen === 'start' ? 'waving' : 'idle', walking: false, lookX: 0, lookY: 0, reduced })}</div>
           {step === 'waiting' ? <Waiting>{connected ? t('Welcome.looking', at) : t('Welcome.connecting')}</Waiting>
-            : screen === 'agent' ? <Agents onNext={ready.length > 0 ? () => setAdding(false) : null} />
+            : screen === 'agent' ? <Agents usable={ready} onNext={() => setAdding(false)} />
             : screen === 'bring' ? bringable === null ? <Waiting>{t('BringOver.finding', at)}</Waiting> : <>
               <Heading title={t('Welcome.bringTitle')} hint={t('BringOver.found', at)} />
               <div className="welcome-card"><BringOverList sources={bringable} /></div>
@@ -132,7 +130,7 @@ const stateText = localized((): Record<Exclude<AgentReadiness['state'], 'unsuppo
 
 type Shell = { agent: AgentKind; id: string; installing: boolean }
 
-function Agents({ onNext }: { onNext: (() => void) | null }) {
+function Agents({ usable, onNext }: { usable: readonly AgentKind[]; onNext: () => void }) {
   const host = useHostKey()
   const at = useHostPlace()
   const environment = useCore((state) => state.environment)
@@ -187,20 +185,20 @@ function Agents({ onNext }: { onNext: (() => void) | null }) {
     const readiness = agentReadiness(kind, environment, disabled, providers, probes)
     return readiness.state === 'unsupported' ? [] : [{ kind, readiness, missing: readiness.state === 'missing' || readiness.state === 'cli-missing' }]
   })
-  const order = ({ kind, readiness, missing }: (typeof rows)[number]) => readiness.state === 'ready' ? 0 : !missing ? 1 : COMMON.includes(kind) ? 2 : 3
+  const order = ({ kind, missing }: (typeof rows)[number]) => usable.includes(kind) ? 0 : !missing ? 1 : COMMON.includes(kind) ? 2 : 3
   rows.sort((a, b) => order(a) - order(b))
   const near = rows.filter((row) => order(row) < 3).slice(0, SHOWN)
 
   const action = (kind: AgentKind, readiness: AgentReadiness) => {
+    if (usable.includes(kind)) return <span className="welcome-agent-ready"><CheckIcon />{stateText.ready}</span>
     const { signInCommand } = agentDescriptor(kind).environment
     const howTo = <button type="button" className="button" aria-expanded={help === kind} onClick={() => setHelp(help === kind ? null : kind)}>{t('Welcome.howTo')}</button>
     switch (readiness.state) {
-      case 'ready': return <span className="welcome-agent-ready"><CheckIcon />{stateText.ready}</span>
       case 'missing': case 'cli-missing':
         return environment?.cliInstallations?.some((each) => each.agent === kind) ? <button type="button" className="button" onClick={() => void install(kind)}>{t('Welcome.install')}</button> : howTo
       case 'needs-account': case 'unknown-auth': case 'authorize-on-use': return <>
         {readiness.state === 'authorize-on-use' ? null : signInCommand ? <button type="button" className="button" onClick={() => void signIn(kind, signInCommand)}>{t('Welcome.signIn')}</button> : howTo}
-        {readiness.state !== 'needs-account' && <button type="button" className="button" onClick={() => { updateSetup({ agent: kind, confirmed: agentSetupIdentity(kind, environment) }); onNext?.() }}>{t(readiness.state === 'unknown-auth' ? 'Welcome.signedIn' : 'SetupGuide.deferAuth')}</button>}
+        {readiness.state !== 'needs-account' && <button type="button" className="button" onClick={() => { updateSetup({ agent: kind, confirmed: agentSetupIdentity(kind, environment) }); onNext() }}>{t(readiness.state === 'unknown-auth' ? 'Welcome.signedIn' : 'SetupGuide.deferAuth')}</button>}
       </>
       case 'needs-provider': case 'provider-failed': return <button type="button" className="button" onClick={() => openHostSettings(host, 'model-providers')}>{t('Welcome.provider')}</button>
       case 'disabled': return <button type="button" className="button" onClick={() => setHostPreference(host, 'disabledAgents', disabled.filter((each) => each !== kind))}>{t('SetupGuide.enable')}</button>
@@ -210,7 +208,7 @@ function Agents({ onNext }: { onNext: (() => void) | null }) {
 
   return (
     <>
-      <Heading title={t(onNext ? 'Welcome.anotherTitle' : 'Welcome.agentTitle')} hint={onNext ? t('Welcome.anotherHint') : t('Welcome.agentHint', at)} />
+      <Heading title={t(usable.length > 0 ? 'Welcome.anotherTitle' : 'Welcome.agentTitle')} hint={usable.length > 0 ? t('Welcome.anotherHint') : t('Welcome.agentHint', at)} />
       <ul className="welcome-card welcome-agents">
         {(all ? rows : near).map(({ kind, readiness, missing }) => {
           const { install: how, signIn: signInHow } = agentDescriptor(kind, getLocale()).environment
@@ -218,7 +216,7 @@ function Agents({ onNext }: { onNext: (() => void) | null }) {
             <li key={kind} data-missing={missing || undefined}>
               <div className="welcome-agent">
                 <AgentIcon agent={kind} />
-                <span className="welcome-agent-name"><b>{agentLabel(kind)}</b>{readiness.state !== 'unsupported' && readiness.state !== 'ready' && <span>{stateText[readiness.state]}</span>}</span>
+                <span className="welcome-agent-name"><b>{agentLabel(kind)}</b>{readiness.state !== 'unsupported' && !usable.includes(kind) && <span>{stateText[readiness.state]}</span>}</span>
                 <span className="welcome-agent-do">{action(kind, readiness)}</span>
               </div>
               {help === kind && <p className="welcome-agent-help">{missing ? how : signInHow}</p>}
@@ -235,7 +233,7 @@ function Agents({ onNext }: { onNext: (() => void) | null }) {
           <button type="button" className="button ghost" disabled={checking} onClick={() => void recheck()}>{t(checking ? 'Welcome.checking' : 'Welcome.recheck')}</button>
         </li>
       </ul>
-      {onNext && <div className="welcome-actions"><button type="button" className="button primary" onClick={onNext}>{t('Welcome.next')}</button></div>}
+      {usable.length > 0 && <div className="welcome-actions"><button type="button" className="button primary" onClick={onNext}>{t('Welcome.next')}</button></div>}
     </>
   )
 }
