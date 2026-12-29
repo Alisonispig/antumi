@@ -4834,7 +4834,6 @@ export interface MessageValues {
   "DraftModeSwitch.group": NoValues
   "DraftModeSwitch.groupHint": NoValues
   "DraftModeSwitch.issueBlocks": NoValues
-  "DraftModeSwitch.profileBlocks": NoValues
   "DiscussionAttachments.add": NoValues
   "DiscussionAttachments.invalidText": NoValues
   "DiscussionAttachments.limit": { count: unknown }

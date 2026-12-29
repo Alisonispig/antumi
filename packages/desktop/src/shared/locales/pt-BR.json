@@ -5196,8 +5196,7 @@
     "single": "Um agente",
     "group": "Bate-papo em grupo",
     "groupHint": "Vários agentes discutem isso, somente leitura",
-    "issueBlocks": "Uma issue é analisada por um agente; remova-a acima para mudar",
-    "profileBlocks": "Os membros do chat em grupo não podem usar um perfil de agente; remova-o acima para mudar"
+    "issueBlocks": "Uma issue é analisada por um agente; remova-a acima para mudar"
   },
   "DiscussionAttachments": {
     "add": "Adicione imagens ou arquivos de texto",

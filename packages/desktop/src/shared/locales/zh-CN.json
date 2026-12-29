@@ -5196,8 +5196,7 @@
     "single": "单人会话",
     "group": "群聊讨论",
     "groupHint": "几个 Agent 一起讨论，成员只读",
-    "issueBlocks": "分析事项由一个 Agent 进行，先去掉上面的事项再切换",
-    "profileBlocks": "群聊成员不能用智能体，先去掉上面的智能体再切换"
+    "issueBlocks": "分析事项由一个 Agent 进行，先去掉上面的事项再切换"
   },
   "DiscussionAttachments": {
     "add": "添加图片或文本文件",

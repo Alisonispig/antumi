@@ -5196,8 +5196,7 @@
     "single": "One agent",
     "group": "Group chat",
     "groupHint": "Several agents discuss it, read-only",
-    "issueBlocks": "An issue is analyzed by one agent; remove it above to switch",
-    "profileBlocks": "Group chat members can't use an agent profile; remove it above to switch"
+    "issueBlocks": "An issue is analyzed by one agent; remove it above to switch"
   },
   "DiscussionAttachments": {
     "add": "Add images or text files",
