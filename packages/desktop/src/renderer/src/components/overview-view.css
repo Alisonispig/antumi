@@ -49,7 +49,7 @@
 .overview-badge { flex-shrink: 0; max-width: 40%; margin-left: -4px; padding: 0 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: var(--radius-xs); background: var(--fill-2); color: var(--text-muted); font-size: 12px; line-height: 18px; }
 .overview-badge[data-reason='awaiting'], .overview-badge[data-reason='reply'] { background: color-mix(in srgb, var(--warning) 14%, transparent); color: var(--warning-text); }
 .overview-badge[data-reason='crashed'] { background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); }
-.overview-where { display: flex; flex: 1 0 168px; justify-content: flex-end; min-width: 0; overflow: hidden; color: var(--text-3); font-size: 12px; white-space: nowrap; }
+.overview-where { display: flex; flex: 1 6 168px; justify-content: flex-end; min-width: 0; overflow: hidden; color: var(--text-3); font-size: 12px; white-space: nowrap; }
 .overview-where > span { flex-shrink: 0; }
 .overview-where > :is(.overview-where-name, .overview-project) { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .overview-where > span + span::before { content: '·'; margin: 0 6px; color: var(--border-2); }

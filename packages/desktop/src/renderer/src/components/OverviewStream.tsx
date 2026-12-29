@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { HostKey } from '../../../shared/backend-location'
 import type { RowAnswer } from '../answered-rows'
+import { useChat } from '../chat-state'
 import { useWatchedChatOf } from '../chat-watch'
 import { useCore, useHostKey } from '../core-store'
 import { HostScope } from '../host-scope'
@@ -77,6 +78,10 @@ function Row({ row, section, answer }: { row: HostRow; section: StreamSection; a
   // Kept once read, so a row scrolled away does not change its height behind the user.
   const said = useRef('')
   said.current = lastSaid(items) || said.current
+  // Its line is kept for a chat not read yet; one read with nothing said gives the line up for good.
+  const loaded = useChat((s) => Boolean(chat && s[chat]))
+  const read = useRef(false)
+  if (loaded) read.current = true
   const open = useOpenRow(row)
   const current = useWindow((s) => chat !== null && s.overviewChat?.id === chat)
   const name = useRowName(row)
@@ -94,7 +99,7 @@ function Row({ row, section, answer }: { row: HostRow; section: StreamSection; a
           <time className="overview-time" dateTime={new Date(row.at).toISOString()} title={chatDayAndTime(row.at)}>{agoText(row.at)}</time>
           <ChevronRightIcon />
         </span>
-        {conversation && <span className="overview-excerpt">{said.current}</span>}
+        {conversation && (said.current || !read.current) && <span className="overview-excerpt">{said.current}</span>}
       </button>
       <div className="overview-act" onPointerDown={() => setEngaged(true)} onInput={() => setEngaged(true)}>
         {row.kind === 'squad' && row.detail && <p className="overview-asked">{row.detail}</p>}
