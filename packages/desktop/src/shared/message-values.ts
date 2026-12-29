@@ -10,7 +10,7 @@ export type MessageTag = typeof tag
 export type NoValues = Record<string, never>
 
 // Rich text only tr() can show.
-export type TaggedKey = "RoutineEditor.precheckHint" | "RoutineEditor.runsUnattendedInModeNothingRunsWhileThe" | "SchedulePicker.runsUnattendedInMode" | "ChatFind.failedToLoadEarlierMessages" | "OverviewStream.keys" | "RoutinesView.scheduledPermissions" | "RoutinesView.nothingRunsWhileTheComputerSleepsOnlyThe" | "SchedulesPanel.runASpecifiedTaskOrConversationOnceStarts" | "SchedulesPanel.keepComputerAwakeIsOffSchedulesWillNot" | "SourceInboxView.syncFailed_1794" | "SourceInboxView.importedAsTaskChooseItsProjectsNext" | "SquadLaunchDialog.recommended" | "TaskDetail.cancelledReopen" | "TaskDetail.cancelledBecauseReopen"
+export type TaggedKey = "RoutineEditor.precheckHint" | "RoutineEditor.runsUnattendedInModeNothingRunsWhileThe" | "SchedulePicker.runsUnattendedInMode" | "ChatFind.failedToLoadEarlierMessages" | "RoutinesView.scheduledPermissions" | "RoutinesView.nothingRunsWhileTheComputerSleepsOnlyThe" | "SchedulesPanel.runASpecifiedTaskOrConversationOnceStarts" | "SchedulesPanel.keepComputerAwakeIsOffSchedulesWillNot" | "SourceInboxView.syncFailed_1794" | "SourceInboxView.importedAsTaskChooseItsProjectsNext" | "SquadLaunchDialog.recommended" | "TaskDetail.cancelledReopen" | "TaskDetail.cancelledBecauseReopen"
 
 export interface MessageValues {
   "ModelRoutePicker.label": NoValues
@@ -5229,8 +5229,6 @@ export interface MessageValues {
   "OverviewView.upNext": NoValues
   "OverviewView.unread": NoValues
   "OverviewView.starting": NoValues
-  "OverviewView.next": { value1: unknown }
-  "OverviewView.waitingForConditions": { value1: unknown }
   "OverviewView.hideArchivedItems": { count: number | string }
   "OverviewView.includeArchivedItems": { count: number | string }
   "OverviewView.today": NoValues
@@ -5279,13 +5277,11 @@ export interface MessageValues {
   "OverviewStream.running": { count: unknown }
   "OverviewStream.newReply": NoValues
   "OverviewStream.newReplies": NoValues
-  "OverviewStream.aside": NoValues
   "OverviewStream.nothingRunning": NoValues
   "OverviewStream.nothingWaiting": NoValues
   "OverviewStream.nothingNew": NoValues
   "OverviewStream.nothingNext": NoValues
   "OverviewStream.nothingWaitingHint": NoValues
-  "OverviewStream.keys": { kbd: MessageTag }
   "OverviewStream.allowed": NoValues
   "OverviewStream.denied": NoValues
   "OverviewStream.answered": NoValues

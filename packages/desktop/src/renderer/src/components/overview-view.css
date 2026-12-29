@@ -1,10 +1,17 @@
 /* The overview: what waits on the user as one stream to work through, and beside it, for the corner of
    the eye, what goes on without them. */
-.overview-page .worktrees-heading p { color: var(--text-3); font-variant-numeric: tabular-nums; }
+.overview-page .worktrees-heading p { margin: 0; color: var(--text-3); font-variant-numeric: tabular-nums; }
+/* The title and the day's counts share a line. */
+.overview-page .worktrees-heading { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; }
+.overview-page .worktrees-heading h2 { margin: 0; }
+.overview-page .worktrees-header { margin-bottom: 12px; }
+/* In a window of its own the title bar names the page, and each lane's head counts what is in it. */
+.overview-window .overview-page { padding-top: 12px; }
+.overview-window .overview-page > .worktrees-header { display: none; }
 /* Lanes side by side, each with its own colour at its head: what waits, what came back, and what goes on
    without the user. The last two share a column until there is room for four. */
 .overview-page { --page-wide: 1560px; }
-.overview-lanes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 8px; margin-top: 16px; }
+.overview-lanes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 8px; }
 .overview-side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .overview-lanes .overview-group { --lane: var(--text-3); min-width: 0; margin-top: 0; container: lane / inline-size; }
 .overview-group[data-lane='mine'] { --lane: var(--warning); }
@@ -18,33 +25,32 @@
 .overview-group[data-lane='later'] > * + * { margin-top: 8px; }
 .overview-lanes .overview-timeline { margin-bottom: 0; }
 .overview-lanes .overview-day:last-of-type { margin-bottom: 0; }
-/* A title has two lines in a lane, and what waits on no time needs no column for one. */
-.overview-lanes .overview-row-title { align-items: flex-start; }
-.overview-lanes .overview-row-title h4 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; overflow-wrap: anywhere; line-height: 1.4; }
-.overview-lanes .overview-kind { margin-top: 3px; }
+/* What waits on no time needs no column for one. */
 .overview-lanes .overview-timeline:has(time:empty)::before { display: none; }
 .overview-lanes .overview-timeline-item:has(> time:empty) { grid-template-columns: 8px minmax(0, 1fr); }
 .overview-lanes .overview-timeline-item > time:empty { display: none; }
-.overview-top[data-quiet] > :is(.overview-start, .overview-start-none) { max-width: 620px; margin-inline: auto; }
 /* Each column scrolls by itself under its head, so a long one does not carry the others off the page. */
 .overview-page:has(> .overview-lanes) { display: flex; flex-direction: column; padding-bottom: 12px; }
 .overview-page:has(> .overview-lanes) > * { flex-shrink: 0; }
 /* In line with the cards, which leave room for their lane's scrollbar. */
-.overview-page:has(> .overview-lanes) > :is(.worktrees-header, .overview-top, .overview-keys, .attention-notice) { padding-inline: 2px 12px; }
+.overview-page:has(> .overview-lanes) > :is(.worktrees-header, .overview-dock, .attention-notice) { padding-inline: 2px 12px; }
 .overview-page > .overview-lanes { flex: 1 0 320px; min-height: 0; grid-template-rows: minmax(0, 1fr); }
 .overview-lanes > .overview-group, .overview-side { min-height: 0; padding: 0 2px 4px; overflow-y: auto; scrollbar-gutter: stable; }
 @container worktrees (min-width: 1200px) {
   .overview-lanes { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .overview-side { display: contents; }
-  .overview-side > .overview-group { min-height: 0; padding: 0 2px 4px; overflow-y: auto; scrollbar-gutter: stable; }
+  .overview-side > .overview-group { min-height: 0; padding: 0 2px var(--dock-room); overflow-y: auto; scrollbar-gutter: stable; scroll-padding-bottom: var(--dock-room); }
 }
 @container worktrees (max-width: 779px) {
   .overview-page > .overview-lanes { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr) fit-content(45%); flex-basis: 480px; }
   .overview-lanes > [data-lane='mine'] { grid-row: 1 / 3; }
+  .overview-page .overview-lanes > [data-lane='unread'] { padding-bottom: 4px; }
 }
 @container worktrees (max-width: 519px) {
   .overview-page > .overview-lanes { display: flex; flex: none; flex-direction: column; }
-  .overview-lanes > .overview-group, .overview-side { overflow: visible; }
+  .overview-page .overview-lanes > .overview-group, .overview-page .overview-side { padding-bottom: 4px; overflow: visible; }
+  .overview-dock { height: auto; }
+  .overview-dock > * { position: static; }
 }
 /* In a lane every item is a card of its own, and the whole card answers the pointer as one thing. */
 .overview-lanes :is(.overview-slots, .overview-runs) { display: flex; flex-direction: column; gap: 8px; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
@@ -60,22 +66,35 @@
 .overview-lanes .overview-done { cursor: default; }
 /* The lane's head already says these are new replies. */
 .overview-lanes .overview-badge[data-reason='unread'] { display: none; }
-.overview-page:has(> .overview-lanes) > .overview-keys { margin-top: 8px; }
 
 /* A new conversation, from its first line. */
-.overview-start { display: flex; align-items: center; gap: 8px; padding: 6px; border: 1px solid var(--border-2); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow); }
+/* A new conversation floats at the foot of the page, over the lanes, and grows upward as it is written.
+   The dock takes no height of its own; each column leaves room at its end to scroll clear of it. */
+.overview-page { --dock-room: 84px; display: flex; flex-direction: column; }
+.overview-dock { position: sticky; z-index: 5; bottom: 0; flex-shrink: 0; height: 0; margin-top: auto; }
+.overview-dock > * { position: absolute; right: 0; bottom: 0; left: 0; }
+.overview-lanes > .overview-group, .overview-side { scroll-padding-bottom: var(--dock-room); }
+.overview-page .overview-lanes > .overview-group, .overview-page .overview-side { padding-bottom: var(--dock-room); }
+/* As wide as a message is comfortable to write in, not as the lanes under it. One line until it is being
+   written in; the agent and send stay where they are as it opens, so a press on either still lands. */
+:is(.overview-start, .overview-start-none) { box-sizing: border-box; width: min(100%, 640px); margin-inline: auto; }
+.overview-start { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-areas: 'agent text host send'; align-items: center; column-gap: 8px; margin-block: 8px; padding: 10px; border: 1px solid light-dark(var(--border-2), color-mix(in srgb, var(--text) 24%, var(--surface))); border-radius: 18px; background: var(--surface); box-shadow: var(--shadow-float); }
 .overview-start:focus-within { border-color: var(--accent); }
-.overview-start > .chat-picker[data-size] { flex-shrink: 0; max-width: 40%; border: 0; background: var(--fill); color: var(--text); font-weight: 500; }
-.overview-start > .chat-picker[data-size]:hover:not(:disabled) { background: var(--fill-2); }
+.overview-start textarea { grid-area: text; display: block; width: 100%; box-sizing: border-box; field-sizing: content; height: 32px; overflow: hidden; padding: 3px 6px; border: 0; outline: none; resize: none; background: transparent; color: var(--text); font: inherit; font-size: 15px; line-height: 1.7; overflow-wrap: anywhere; transition: min-height 0.16s ease; }
+.overview-start textarea::placeholder { color: var(--text-3); }
+/* Open: being written in, holding a draft, or with its agent menu out. */
+.overview-start:is(:focus-within, [data-filled], :has([aria-expanded='true'])) { grid-template-areas: 'text text text text' 'agent . host send'; row-gap: 8px; }
+.overview-start:is(:focus-within, [data-filled], :has([aria-expanded='true'])) textarea { height: auto; min-height: clamp(48px, 9vh, 88px); max-height: min(260px, 32vh); overflow-y: auto; }
+.overview-start > .chat-picker[data-size] { grid-area: agent; max-width: 220px; border: 0; background: transparent; color: var(--text); font-weight: 500; }
+.overview-start > .chat-picker[data-size]:hover:not(:disabled) { background: var(--fill); }
 .overview-start .agent-avatar { width: 20px; height: 20px; }
-.overview-start input { flex: 1; min-width: 0; height: 32px; padding: 0 4px; border: 0; outline: none; background: transparent; color: var(--text); font: inherit; font-size: 14px; }
-.overview-start input::placeholder { color: var(--text-3); }
-.overview-start > button[type='submit'] { display: grid; flex-shrink: 0; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--radius); background: var(--accent); color: var(--accent-text); cursor: pointer; }
+.overview-start-host { grid-area: host; }
+.overview-start-host:empty { display: none; }
+.overview-start > button[type='submit'] { grid-area: send; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: var(--accent); color: var(--accent-text); cursor: pointer; }
 .overview-start > button[type='submit']:disabled { background: var(--fill-2); color: var(--text-3); cursor: default; }
 .overview-start > button[type='submit']:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .overview-start > button[type='submit'] svg { width: 16px; height: 16px; }
-.overview-start[data-large] { padding: 10px; }
-.overview-start[data-large] input { height: 40px; font-size: 16px; }
+@media (prefers-reduced-motion: reduce) { .overview-start textarea { transition: none; } }
 .overview-start-none { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 8px 8px 16px; border: 1px dashed var(--border-2); border-radius: var(--radius-lg); }
 .overview-start-none p { margin: 0; color: var(--text-muted); font-size: 14px; }
 
@@ -169,8 +188,6 @@
 .overview-quiet p { margin: 0; font-size: 14px; }
 .overview-quiet-mark { display: grid; place-items: center; width: 36px; height: 36px; margin-bottom: 8px; border-radius: 50%; background: color-mix(in srgb, var(--status-done) 14%, transparent); color: var(--status-done); }
 .overview-quiet-mark svg { width: 16px; height: 16px; }
-.overview-keys { margin: 16px 0 0; color: var(--text-3); font-size: 12px; }
-.overview-keys kbd { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 4px; border: 1px solid var(--border-2); border-radius: var(--radius-xs); background: var(--surface); color: var(--text-muted); font-family: var(--mono); font-size: 11px; }
 
 .overview-panel { min-width: 0; padding: 12px; border: 1px solid var(--border-2); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow); }
 .overview-panel > header { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
@@ -327,11 +344,12 @@
 /* A lane is narrow: a row stacks, title beside who, then why and where, then what to do. */
 @container lane (max-width: 520px) {
   .overview-open { padding: 12px 12px 6px; }
-  .overview-open-line { display: grid; grid-template-columns: 28px auto minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; }
+  .overview-open-line { display: grid; grid-template-columns: 28px auto minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; }
   .overview-open-line > svg { display: none; }
-  .overview-open-line > .overview-who { grid-area: 1 / 1; }
-  .overview-title { grid-area: 1 / 2 / 2 / 4; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; overflow-wrap: anywhere; line-height: 1.4; }
-  .overview-open .overview-time { grid-area: 1 / 4; min-width: 0; align-self: start; line-height: 20px; }
+  /* The mark stands against both lines, not the title alone; the date sits on the title's. */
+  .overview-open-line > .overview-who { grid-area: 1 / 1 / 3 / 2; }
+  .overview-title { grid-area: 1 / 2 / 2 / 4; align-self: baseline; line-height: 20px; }
+  .overview-open .overview-time { grid-area: 1 / 4; min-width: 0; align-self: baseline; line-height: 20px; }
   .overview-badge { grid-area: 2 / 2; max-width: none; margin-left: 0; }
   .overview-where { grid-area: 2 / 3 / 3 / 5; justify-content: flex-start; }
   .overview-item[data-section='unread'] .overview-where { grid-column-start: 2; }

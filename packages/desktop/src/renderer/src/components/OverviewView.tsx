@@ -150,7 +150,6 @@ export function OverviewView() {
           <p className="muted">{empty ? t('OverviewView.noWorkInProgress') : t('OverviewStream.nothingWaitingHint')}</p>
         </div>
       </>}
-      <div className="overview-top" data-quiet={quiet || undefined}><NewScope key="start"><OverviewQuickStart large={quiet} /></NewScope></div>
       {/* Lanes, from what the user acts on to what goes on without them. */}
       {!bare && <div className="overview-lanes">
         <OverviewGroup lane="mine" title={t('OverviewView.waitingOnMe')} count={counts.mine} rows={mine} section="mine" answerOf={answerOf} empty={t('OverviewStream.nothingWaiting')} />
@@ -169,7 +168,8 @@ export function OverviewView() {
         </div>
       </div>}
       {bare && <OverviewTodos now={now} />}
-      {!quiet && <p className="overview-keys">{tr('OverviewStream.keys', { kbd: (key) => <kbd>{key}</kbd> })}</p>}
+      {/* One place in the tree whatever the page holds, so what is being typed stays. */}
+      <div className="overview-dock"><NewScope key="start"><OverviewQuickStart /></NewScope></div>
       <OverviewChatDialog mine={data.mine} />
     </section>
   )

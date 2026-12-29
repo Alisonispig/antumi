@@ -96,7 +96,7 @@ describe('a start', () => {
     useHostPreferences.of(HERE).setState({ pinnedAgentIds: [uuid(1)] })
     const page = container()
     const root = createRoot(page.element)
-    act(() => root.render(createElement(HostScope, { host: HERE }, createElement(OverviewQuickStart, { large: false }))))
+    act(() => root.render(createElement(HostScope, { host: HERE }, createElement(OverviewQuickStart))))
     const input = () => {
       const found = elements(page.node, (each) => each.getAttribute('aria-label') === 'First message of a new conversation')[0]
       if (!found) throw new Error('no input')
@@ -105,7 +105,7 @@ describe('a start', () => {
     const form = elements(page.node, (each) => each.getAttribute('class') === 'overview-start')[0]
     if (!form) throw new Error('no form')
     const submit = () => act(async () => { handler(form, 'onSubmit')({ preventDefault() {} }); await new Promise((done) => setTimeout(done, 0)) })
-    expect(input().getAttribute('placeholder')).toBe('Message Reviewer, Enter to start a new conversation')
+    expect(input().getAttribute('placeholder')).toBe('Message Reviewer to start a new conversation')
     act(() => handler(input(), 'onChange')({ target: { value: 'Hello' } }))
     await submit()
     expect(useWindow.getState()).toMatchObject({ overviewChat: null, error: expect.stringContaining('no room') })
