@@ -22,6 +22,8 @@ export type ChatSurface = {
   showFileChange(path: string, edit: ChatEdit): void
   // Whether a file lies in the projects `changes` covers; git shows nothing of one outside them.
   inProject(path: string): boolean
+  // The project a file is in, null outside them; absent where each is a git worktree, as a task's are.
+  projectOf?(path: string): string | null
   // The browser panel, on this conversation's tab.
   showBrowser(): void
   // Whose uncommitted changes the chip counts, and what the chip says of them; null for none.
@@ -76,6 +78,9 @@ export function conversationSurface(conversation: Conversation, handoff: ((agent
       if (found) showInspectorFile('conversation', conversation.id, found.project, found.file, edit)
     },
     inProject: (path) => insideProjects(path, conversation.workspacePath, conversation.projectPaths),
+    projectOf: (path) => insideProjects(path, conversation.workspacePath, conversation.projectPaths)
+      ? locateInspectorFile(path, conversation.workspacePath, conversation.projectPaths.map((folder) => ({ project: folder, folder })))?.project ?? null
+      : null,
     showBrowser: () => showBrowserPanel(conversation.id),
     changes: conversation.projectPaths.length > 0 ? { kind: 'conversation', id: conversation.id } : null,
     changesHint: t('chatSurface.uncommittedProjectChangesMayIncludeYourOwnClick'),

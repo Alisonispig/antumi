@@ -1655,6 +1655,7 @@ export interface MessageValues {
   "ConversationChat.modifiedFiles": { value1: number | string }
   "ConversationChat.review": NoValues
   "ConversationChat.viewAllProjectChangesInInspector": NoValues
+  "ConversationChat.noGitClickToViewThisTurnSEdits": { value1: unknown }
   "ConversationChat.outsideProjectClickToPreview": { value1: unknown }
   "ConversationChat.outsideProjectClickToViewThisTurnS": { value1: unknown }
   "ConversationChat.outsideProject": NoValues
@@ -5129,6 +5130,7 @@ export interface MessageValues {
   "Inspector.previousFile": NoValues
   "Inspector.nextFile": NoValues
   "Inspector.loadingDiff": NoValues
+  "Inspector.noGitRepository": NoValues
   "Inspector.thisFileIsNoLongerChangedItMay": NoValues
   "Inspector.failedToReadDiff": NoValues
   "Inspector.viewThisTurnSEdits": NoValues
