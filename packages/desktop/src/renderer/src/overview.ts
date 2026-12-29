@@ -1,5 +1,5 @@
 import { localized, t } from './i18n'
-import { isHelper } from '@antumi/protocol'
+import { failedUnseen, isHelper } from '@antumi/protocol'
 import type { AgentKind, Conversation, Routine, ScheduledRun, SquadRun, Task } from '@antumi/protocol'
 import type { HostKey } from '../../shared/backend-location'
 import type { OfHost } from './host-scope'
@@ -229,7 +229,7 @@ export function overview(input: OverviewInput): Overview {
   }
   for (const run of schedules) {
     // Automatic quota resumes are represented by their wait, not a user-created failure.
-    if (run.status !== 'failed' || run.target.kind === 'routine' || run.target.kind === 'resume' || run.routineId) continue
+    if (!failedUnseen(run) || run.target.kind === 'resume' || run.routineId) continue
     const row = scheduleRow(run)
     row.failed = true
     row.waits = 1

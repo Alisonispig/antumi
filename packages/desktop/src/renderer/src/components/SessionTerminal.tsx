@@ -100,8 +100,9 @@ export function SessionTerminal({ sessionId, hidden = false, selectionAction }: 
   return (
     <div className="terminal-frame" ref={frame} hidden={hidden} data-interrupted={away || undefined}
       onContextMenu={(event) => {
-        // A browser has its own menu, which pastes; the desktop has none.
-        if (!window.antumi || !slot.current || !(event.target instanceof Node) || !slot.current.contains(event.target)) return
+        // A browser has its own menu, which pastes; the desktop has none. Over plain http a page may
+        // not read the clipboard, so only the browser's can.
+        if (!window.antumi || window.isSecureContext === false || !slot.current || !(event.target instanceof Node) || !slot.current.contains(event.target)) return
         event.preventDefault()
         setPicked(null)
         setMenu({ at: { x: event.clientX, y: event.clientY, origin: slot.current }, selection: acquiredRef.current?.term.getSelection() ?? '' })

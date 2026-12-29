@@ -379,6 +379,21 @@ describe('overview page', () => {
     expect(useWindow.getState()).toMatchObject({ routinesOpen: true, routinesTab: 'routines' })
   })
 
+  it('dismisses a failed appointment and a failed routine where they are listed', () => {
+    const { sent, rpc } = connect()
+    const failed = { schedules: [run({ status: 'failed' })], routines: [routine({ unread: 1, lastRun: run({ status: 'failed' }) })] }
+    testCore.setState(failed)
+    // An older core cannot dismiss an appointment, and is not asked to.
+    expect(render()).not.toContain('忽略：预约工作')
+    testCore.setState({ rpc: { ...rpc, features: ['schedule-dismiss'] } })
+    render()
+    click('忽略：预约工作')
+    expect(sent.at(-1)).toMatchObject({ method: 'schedules.dismiss', params: { id: id(2) } })
+    render()
+    click('忽略：定时巡检')
+    expect(sent.at(-1)).toMatchObject({ method: 'routines.markAllSeen', params: { routineId: id(3) } })
+  })
+
   it('opens a running task on its page while its chat is not known yet', () => {
     testCore.setState({ tasks: { task: task() } })
     render()

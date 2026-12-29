@@ -1859,6 +1859,7 @@ export function createRpcHandlers(
     'schedules.cancel': ({ id }) => schedules.cancel(id),
     'schedules.runNow': ({ id }) => schedules.runNow(id),
     'schedules.clear': () => { schedules.clear(); return OK },
+    'schedules.dismiss': ({ id }) => { schedules.dismiss(id); return OK },
     'mobile.routines': () => routines.list().map(routineSummary),
     'routines.list': () => routines.list(),
     'routines.previewCron': ({ expression }) => routines.previewCron(expression),
