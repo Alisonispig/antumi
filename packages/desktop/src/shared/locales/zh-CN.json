@@ -3405,7 +3405,7 @@
     "availableToInstall": "可安装",
     "foundOnThisComputerButCannotRunIn": "在{place, select, there { {host} 上} other {这台电脑上}}找到了，但还不能在 Antumi 里运行；命令能响应版本，不代表已登录或支持聊天。",
     "antumiSearchesTheseDirectoriesForCommands": "Antumi 在这些目录里找命令（{value1} 个）",
-    "pathUsedByCoreAndAgentsPlusCommon": "启动 Agent 用的 PATH。CLI 装在别处时，把目录加进 PATH 后重启 Antumi。",
+    "pathUsedByCoreAndAgentsPlusCommon": "启动 Agent 用的 PATH。CLI 装在别处时，把目录加进终端的 PATH，再点「重新检测」。Windows 上要重启电脑。",
     "startupTimeout": "启动超时",
     "startupTimeoutHint": "留空用默认值，{place, select, there {在 {host} 上} other {本机}}启动慢时调大。",
     "startupTimeoutDefault": "默认",

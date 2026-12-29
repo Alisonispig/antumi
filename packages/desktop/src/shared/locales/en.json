@@ -3405,7 +3405,7 @@
     "availableToInstall": "Available to install",
     "foundOnThisComputerButCannotRunIn": "Found {place, select, there {on {host}} other {on this computer}} but cannot run in Antumi yet. A version response does not confirm sign-in or chat support.",
     "antumiSearchesTheseDirectoriesForCommands": "Antumi searches these directories for commands ({value1})",
-    "pathUsedByCoreAndAgentsPlusCommon": "The PATH used to start Agents. Add your CLI’s folder to PATH and restart Antumi.",
+    "pathUsedByCoreAndAgentsPlusCommon": "The PATH used to start Agents. If your CLI is elsewhere, add its folder to PATH in your shell, then scan again. On Windows, restart the computer.",
     "startupTimeout": "Startup timeout",
     "startupTimeoutHint": "Empty uses the default; raise it if startup {place, select, there {on {host}} other {on this computer}} is slow.",
     "startupTimeoutDefault": "Default",

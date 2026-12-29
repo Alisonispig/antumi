@@ -173,7 +173,7 @@ Open [**Settings → External agents**](antumi:settings/agents). Each agent is a
 | Installed; native provider setup is not yet confirmed | Installed, with sign-in done through a provider or API key | Follow the prompt to sign in on a terminal, or configure one under Settings → Model providers |
 | Available to install | Not found on this computer | Click **Install in terminal**, or copy the install command and run it yourself, then click **Scan again** |
 
-An agent can use its own account or a compatible model provider; the setup check shows what yours needs. If an agent is not detected, first confirm its command runs directly in a terminal; if its path changed after an update, upgrade Antumi and scan again. ZCode's desktop app is detected when installed in the default place; Antigravity is downloaded from this page. The page also lists agent CLIs Antumi knows but has not connected yet.
+An agent can use its own account or a compatible model provider; the setup check shows what yours needs. If an agent is not detected, first confirm its command runs directly in a terminal. After installing it or changing PATH, click **Scan again**: on macOS and Linux this reads your terminal's PATH again, including what nvm adds in `~/.zshrc`, with no restart. On Windows, restart the computer after changing PATH. ZCode's desktop app is detected when installed in the default place; Antigravity is downloaded from this page. The page also lists agent CLIs Antumi knows but has not connected yet.
 
 ### Without Git
 
@@ -848,7 +848,7 @@ All shortcuts can be viewed and changed in [Settings → Keyboard shortcuts](ant
 
 **No system notifications?** Do not run Antumi from inside the dmg. Choose Allow the first time one is sent; if you missed it, open System Settings → Notifications → Antumi, turn on Allow Notifications and choose Banners or Alerts.
 
-**An agent shows “Sign in to an account” or is not detected in Settings?** First run the sign-in command it shows in a terminal, then click **Scan again**. If it is not detected, confirm the command runs directly in a terminal; if the path changed after an update, upgrade Antumi to the latest version and scan again.
+**An agent shows “Sign in to an account” or is not detected in Settings?** First run the sign-in command it shows in a terminal, then click **Scan again**. If it is not detected, confirm the command runs directly in a terminal. After installing it or changing PATH, click **Scan again**: on macOS and Linux this reads your terminal's PATH again, including what nvm adds in `~/.zshrc`, with no restart. On Windows, restart the computer after changing PATH.
 
 **My projects and agents are all in WSL.** See “Projects and agents live in WSL (Windows)”.
 
