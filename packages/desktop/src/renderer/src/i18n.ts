@@ -119,6 +119,12 @@ function plain(value: unknown): string | number {
   return typeof value === 'number' ? value : String(value ?? '')
 }
 
+// Whether a text is what a key says in any loaded language: one filled in from the catalog and kept
+// is recognised after the language changes.
+export function isMessageText(key: TextKey, text: string): boolean {
+  return messages.texts(key).includes(text)
+}
+
 // Inline elements stay React nodes, so translation never parses content as HTML. A tag in the text
 // (<link>…</link>) goes to the function of that name, which wraps its formatted children.
 export function tr<K extends MessageKey>(key: K, ...[values]: RichArgs<K>): ReactNode {

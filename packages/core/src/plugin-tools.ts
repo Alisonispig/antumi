@@ -1,4 +1,5 @@
-import { agentDescriptor, isPluginToolsServer, pluginToolName, type AgentKind, type McpProbe, type McpServer, type PluginTool, type PluginToolArgs, type PluginToolSpec } from '@antumi/protocol'
+import { agentDescriptor, isPluginToolsServer, pluginToolName, type AgentKind, type McpProbe, type McpProbeCause, type McpServer, type PluginTool, type PluginToolArgs, type PluginToolSpec } from '@antumi/protocol'
+import { legacyCause } from './mcp-probe'
 import type { McpServerStore } from './mcp-servers'
 import type { PluginService } from './plugin-service'
 
@@ -79,6 +80,8 @@ export class PluginTools {
     const server = this.servers.list().find((each) => each.name === name && isPluginToolsServer(each))
     if (!server?.pluginId) return null
     const tools = this.plugins.toolsOf(server.pluginId).map((tool) => ({ name: tool.name, description: tool.description }))
-    return { ok: tools.length > 0, tools, error: tools.length > 0 ? null : '插件现在没有提供工具，请查看插件是否正常或需要更新', stderr: null, at: Date.now() }
+    if (tools.length > 0) return { ok: true, tools, error: null, stderr: null, at: Date.now() }
+    const cause: McpProbeCause = { kind: 'noPluginTools' }
+    return { ok: false, tools, error: legacyCause(cause), failure: { stage: null, cause }, stderr: null, at: Date.now() }
   }
 }

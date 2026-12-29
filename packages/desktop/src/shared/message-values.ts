@@ -1630,6 +1630,12 @@ export interface MessageValues {
   "ConversationChat.expandFullText": NoValues
   "ConversationChat.firstMessageNotSent": { value1: unknown }
   "ConversationChat.contextCompacted": NoValues
+  "ConversationChat.contextCompactedRange": { before: unknown; after: unknown }
+  "ConversationChat.contextCompactedBefore": { before: unknown }
+  "ConversationChat.contextCompactedAfter": { after: unknown }
+  "ConversationChat.contextCompactedRangeEstimated": { before: unknown; after: unknown }
+  "ConversationChat.contextCompactedBeforeEstimated": { before: unknown }
+  "ConversationChat.contextCompactedAfterEstimated": { after: unknown }
   "ConversationChat.nothingToSay": NoValues
   "ConversationChat.stopping": NoValues
   "ConversationChat.stopAndRetry": NoValues
@@ -2263,6 +2269,15 @@ export interface MessageValues {
   "McpSettingsSection.saveAndTest": NoValues
   "McpSettingsSection.connectingFirstUseOfNpxUvxMayRequire": NoValues
   "McpSettingsSection.connectionFailed": { value1: unknown }
+  "McpSettingsSection.probeUnreachable": { url: unknown; detail: unknown }
+  "McpSettingsSection.probeStageFailed": { stage: string }
+  "McpSettingsSection.probeClosedDuring": { stage: string }
+  "McpSettingsSection.probeClosed": NoValues
+  "McpSettingsSection.probeLaunchFailed": { command: unknown; detail: unknown }
+  "McpSettingsSection.probeExited": { code: unknown }
+  "McpSettingsSection.probeExitedSignal": NoValues
+  "McpSettingsSection.probeTimedOut": { seconds: number }
+  "McpSettingsSection.probeNoPluginTools": NoValues
   "McpSettingsSection.connectedTools": { value1: number | string; value2: unknown }
   "McpSettingsSection.sharedWith": { value1: unknown }
   "McpSettingsSection.notSharedWithAnyAgent": NoValues
@@ -3885,6 +3900,7 @@ export interface MessageValues {
   "ChatImages.upToImagesPerMessage": { MAX_CHAT_IMAGES: number | string }
   "ChatImages.addContent": NoValues
   "ChatImages.addImages": NoValues
+  "ChatImages.uploadFiles": NoValues
   "ChatImages.addFiles": NoValues
   "ChatImages.youCanAlsoPasteOrDragThemInto": NoValues
   "ChatImages.zoomIn": NoValues
@@ -4824,6 +4840,11 @@ export interface MessageValues {
   "DiscussionRequirements.choosingAPresetReplacesTheContentBelowYou": NoValues
   "DiscussionRequirements.sharedRequirementsForLengthStyleReasoningOrOutput": NoValues
   "DiscussionRequirements.appliesToEveryMemberEveryRoundAndThe": NoValues
+  "DiscussionRequirements.defaultRequirements": NoValues
+  "DiscussionRequirements.compareRequirements": NoValues
+  "DiscussionRequirements.deepRequirements": NoValues
+  "DiscussionRequirements.debateRequirements": NoValues
+  "DiscussionRequirements.relayRequirements": NoValues
   "DraftBranchPicker.branchTheNewWorktreeFromHere": NoValues
   "DraftBranchPicker.workOnThisBranchChoosingAnotherSwitchesThe": NoValues
   "DraftBranchPicker.from": NoValues
@@ -4880,6 +4901,9 @@ export interface MessageValues {
   "FileMarkdown.frontmatter": NoValues
   "FileMenu.openInSidebar": NoValues
   "FileMenu.openInBrowser": NoValues
+  "FileMenu.downloadFile": NoValues
+  "FileMenu.downloadTooLarge": NoValues
+  "FileMenu.cannotDownloadFolder": NoValues
   "FileMenu.copyAbsolutePath": NoValues
   "FileMenu.copyProjectRelativePath": NoValues
   "FileMenu.showIn": { FILE_MANAGER: unknown }
@@ -5337,6 +5361,7 @@ export interface MessageValues {
   "ProjectConfigDialog.filledReviewTheCommandsBeforeSaving": { value2: unknown }
   "ProjectConfigDialog.filledBasedOnReviewTheCommandsBeforeSaving": { sources: unknown; value2: unknown }
   "ProjectConfigDialog.projectConfiguration": NoValues
+  "ProjectConfigDialog.needsGitRepository": NoValues
   "ProjectConfigDialog.inspectingProject": NoValues
   "ProjectConfigDialog.suggestFromProject": NoValues
   "ProjectConfigDialog.cannotReadExistingFileSavingOverwritesItWith": { value1: unknown }
@@ -5511,7 +5536,6 @@ export interface MessageValues {
   "SidebarSearch.clear": NoValues
   "SidebarTasks.tasks": { value1: unknown }
   "SidebarTasks.needYourResponse": { waiting: unknown }
-  "SidebarTasks.tasksNeedYourResponse": { waiting: number | string }
   "SmallModelStats.smallModelUsage": NoValues
   "SmallModelStats.estimatedAtApiListPrices": NoValues
   "SmallModelStats.savingsAreCalculatedPerRequestAndFlooredAt": { value1: unknown }
@@ -5618,6 +5642,8 @@ export interface MessageValues {
   "SquadWorkPanel.pastRuns": NoValues
   "SquadWorkPanel.teamPaused": NoValues
   "SquadWorkPanel.retryingLeader": NoValues
+  "SquadWorkPanel.handingIn": NoValues
+  "SquadWorkPanel.checkBlocked": NoValues
   "SquadWorkPanel.wakeTimeout": NoValues
   "SquadWorkPanel.resumeSquad": NoValues
   "SquadWorkPanel.stopSquad": NoValues

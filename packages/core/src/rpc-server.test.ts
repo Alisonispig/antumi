@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { WebSocket } from 'ws'
 import { z } from 'zod'
-import { PROTOCOL_VERSION, RPC_ERROR, connectRpc, coreUrl, isRpcMethod, rpcSchemas } from '@antumi/protocol'
+import { PROTOCOL_VERSION, RPC_ERROR, RPC_MAX_FRAME_BYTES, connectRpc, coreUrl, isRpcMethod, rpcSchemas } from '@antumi/protocol'
+import { MAX_FRAME_BYTES } from '@antumi/protocol/mobile'
 import { until } from './fake-connection'
 import { Rejection } from './rejection'
 import { startRpcServer, type Connection, type RpcHandlers, type RpcServer } from './rpc-server'
@@ -14,7 +15,7 @@ function stubHandlers(implemented: Partial<RpcHandlers>): RpcHandlers {
   ) as RpcHandlers
 }
 
-describe('startRpcServer close listeners', () => {
+describe('startRpcServer connections', () => {
   let server: RpcServer
   let url: string
   let onHello: ((connection: Connection) => void) | null
@@ -38,6 +39,63 @@ describe('startRpcServer close listeners', () => {
   afterEach(async () => {
     vi.restoreAllMocks()
     await server.close()
+  })
+
+  it('disconnects a client with a long queue only once it has stopped reading', async () => {
+    const client = await connectRpc(url)
+    const peer = await until(() => [...server.connections][0])
+    const received: string[] = []
+    client.on('conversations.chatDelta', ({ append }) => received.push(append))
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    // Keep the queue depth independent of the platform's TCP buffer size.
+    const queued = vi.spyOn(WebSocket.prototype, 'bufferedAmount', 'get').mockReturnValue(2 * RPC_MAX_FRAME_BYTES + 1)
+    const now = vi.spyOn(Date, 'now')
+    try {
+      const delta = { conversationId: 'c', itemId: 'i', append: 'one' }
+      peer.notify('conversations.chatDelta', delta)
+      await client.call('conversations.list', {})
+      expect(received).toEqual(['one'])
+
+      now.mockReturnValue(performance.timeOrigin + performance.now() + 61_000)
+      queued.mockReturnValue(2 * RPC_MAX_FRAME_BYTES)
+      peer.notify('conversations.chatDelta', delta)
+      await client.call('conversations.list', {})
+      expect(received).toEqual(['one', 'one'])
+
+      now.mockReturnValue(performance.timeOrigin + performance.now() + 130_000)
+      queued.mockReturnValue(2 * RPC_MAX_FRAME_BYTES + 1)
+      peer.notify('conversations.chatDelta', delta)
+      await client.closed
+      expect(received).toEqual(['one', 'one'])
+      expect(logged).toHaveBeenCalledOnce()
+    } finally {
+      now.mockRestore()
+      queued.mockRestore()
+      logged.mockRestore()
+      client.close()
+    }
+
+    const next = await connectRpc(url)
+    try {
+      expect(await next.call('conversations.list', {})).toEqual([])
+    } finally {
+      next.close()
+    }
+  })
+
+  it('delivers a burst past the queue limit to a client that is reading', async () => {
+    const client = await connectRpc(url)
+    const peer = await until(() => [...server.connections][0])
+    let received = 0
+    client.on('conversations.chatDelta', ({ append }) => { received += append.length })
+    const append = 'x'.repeat(RPC_MAX_FRAME_BYTES / 2)
+    try {
+      for (let sent = 0; sent < 6; sent++) peer.notify('conversations.chatDelta', { conversationId: 'c', itemId: 'i', append })
+      await client.call('conversations.list', {})
+      expect(received).toBe(6 * append.length)
+    } finally {
+      client.close()
+    }
   })
 
   it('runs remaining close listeners and stays up when one throws', async () => {
@@ -186,6 +244,68 @@ describe('startRpcServer schema errors', () => {
       client.close()
       await server.close()
       logged.mockRestore()
+    }
+  })
+})
+
+describe('startRpcServer authentication and role boundaries', () => {
+  it('rejects connections with missing, mismatched, or wrong-length tokens', async () => {
+    const server = await startRpcServer({
+      port: 0,
+      token: 'secret-token-123',
+      handlers: stubHandlers({
+        'system.hello': () => ({ protocolVersion: PROTOCOL_VERSION, serverVersion: 'test', features: [] })
+      })
+    })
+    try {
+      for (const badUrl of [
+        `ws://127.0.0.1:${server.port}/`,
+        `ws://127.0.0.1:${server.port}/?token=`,
+        `ws://127.0.0.1:${server.port}/?token=short`,
+        `ws://127.0.0.1:${server.port}/?token=secret-token-999`
+      ]) {
+        await expect(new Promise<void>((resolve, reject) => {
+          const ws = new WebSocket(badUrl)
+          ws.once('open', () => { ws.close(); resolve() })
+          ws.once('error', reject)
+        })).rejects.toThrow()
+      }
+    } finally {
+      await server.close()
+    }
+  })
+
+  it('enforces mobile/web revocation, web client-rebinding refusal, and mobile response size cap', async () => {
+    let conn: Connection | null = null
+    const server = await startRpcServer({
+      port: 0,
+      token: 'test-token',
+      handlers: stubHandlers({
+        'system.hello': (_params, connection) => {
+          conn = connection
+          return { protocolVersion: PROTOCOL_VERSION, serverVersion: 'test', features: [] }
+        },
+        'tasks.list': () => Array.from({ length: 1 }, () => ({}) as never),
+        'projects.recent': () => ['x'.repeat(MAX_FRAME_BYTES + 1024)]
+      })
+    })
+    const client = await connectRpc(coreUrl({ port: server.port, token: 'test-token' }))
+    try {
+      expect(conn).not.toBeNull()
+      conn!.mobile = { deviceId: 'dev-1', access: 'operate' }
+      await expect(client.call('projects.recent', {})).rejects.toMatchObject({ reason: 'mobile-response-too-large' })
+      conn!.mobile.revoked = true
+      await expect(client.call('tasks.list', {})).rejects.toMatchObject({ reason: 'mobile-revoked' })
+
+      conn!.mobile = undefined
+      conn!.web = { deviceId: 'web-1' }
+      await expect(client.call('system.hello', { protocolVersion: PROTOCOL_VERSION, client: { kind: 'web', deviceId: 'web-2' } }))
+        .rejects.toMatchObject({ reason: 'web-not-allowed' })
+      conn!.web.revoked = true
+      await expect(client.call('tasks.list', {})).rejects.toMatchObject({ reason: 'web-revoked' })
+    } finally {
+      client.close()
+      await server.close()
     }
   })
 })

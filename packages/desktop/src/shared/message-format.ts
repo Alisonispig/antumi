@@ -38,6 +38,11 @@ export class MessageFormatter {
     return undefined
   }
 
+  // What a key says in each language loaded so far.
+  texts(key: string): string[] {
+    return [...this.catalogs.keys()].flatMap((language) => this.own(language, key) ?? [])
+  }
+
   parts<T>(language: string, key: string, values?: Record<string, PrimitiveType | T | FormatXMLElementFn<T>>): Array<string | T> {
     for (const each of fallbackChain(language)) {
       const text = this.own(each, key)

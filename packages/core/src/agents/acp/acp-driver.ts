@@ -231,6 +231,7 @@ export class AcpDriver implements ChatDriver {
   private readonly placements = new Map<string, AcpPlacement>()
   private lastReply: string | null = null
   private session: string | null = null
+  private rejectedSession: string | null = null
   private exited = false
   private startError: string | null = null
   private startPermanent = false
@@ -486,6 +487,7 @@ export class AcpDriver implements ChatDriver {
 
   activity(): ChatTurnActivity { return this.pending.size || this.antumi.pending || (!this.turn && this.plans.size) ? 'awaiting' : this.turn || this.changing() ? 'running' : 'idle' }
   waitingPlans(): string[] { return this.turn ? [] : [...this.plans.keys()] }
+  planAside(): boolean { return this.turn !== null && this.plans.size > 0 }
   providerSessionId(): string | null { return this.session }
   canSteer(): boolean { return Boolean(this.steerBy && this.session && this.turn && !this.stopping && !(this.steerBy.mode === 'takeover' && this.pending.size > 0)) }
 
@@ -893,6 +895,13 @@ export class AcpDriver implements ChatDriver {
           return
         }
         this.clearDeferredInitial()
+        // A pre-fix log whose session opened without models may still hold recorded prompts.
+        if (this.rejectedSession) {
+          this.session = this.rejectedSession
+          this.rejectedSession = null
+          this.startError = null
+          this.setup = true
+        }
         // A reply plan's answer goes with the plan note on it, which the chat leaves out.
         const note = this.dialect.replyPlan ? `${this.dialect.replyPlan.note}\n\n` : null
         const text = note && sentText.startsWith(note) ? sentText.slice(note.length) : sentText
@@ -1169,10 +1178,11 @@ export class AcpDriver implements ChatDriver {
       const opened = Opened.safeParse(frame.result ?? {})
       if (!opened.success) { this.startError = `${this.name} 返回了无效的会话信息`; return }
       // A loaded session goes on under its id; a new or forked one is named in the answer.
-      this.session = opened.data.sessionId ?? (RESTORING.has(request.method) ? this.options.resume : null)
+      const sessionId = opened.data.sessionId ?? (RESTORING.has(request.method) ? this.options.resume : null)
       if (request.method === 'session/new') this.sessionCost = 0
-      if (!this.session) { this.startError = `${this.name} 没有返回会话 ID`; return }
+      if (!sessionId) { this.startError = `${this.name} 没有返回会话 ID`; return }
       if (this.catalogOnly) {
+        this.session = sessionId
         const modelConfig = opened.data.configOptions?.find((entry) => entry.category === 'model')
         this.probeModels = modelConfig ? [...new Set(this.offered(valuesOf(modelConfig)).map((entry) => entry.value))].filter((value) => value !== modelConfig.currentValue) : []
         this.catalog(opened.data)
@@ -1185,6 +1195,12 @@ export class AcpDriver implements ChatDriver {
       if (this.dialect.modeCommand) this.held = commandStartMode(this.dialect, this.options)
       this.fullAccessSelected = this.options.preferred?.permissionMode === 'fullAccess' && this.canUseFullAccess()
       this.catalog(opened.data, false, at)
+      if (this.dialect.requireSessionModels && !this.hasSessionModels()) {
+        this.rejectedSession = sessionId
+        this.failStart(`${this.name} 没有返回可用模型，可能是网络或登录暂时异常，请稍后重试`)
+        return
+      }
+      this.session = sessionId
       this.setup = true
       const preferred = { ...this.options.preferred, ...(this.options.planOnly ? { permissionMode: 'plan' } : this.options.readOnly ? { permissionMode: this.readOnlyPermissionMode() } : {}) }
       if (!preferred.permissionMode && this.current('permissionMode') === this.dialect.modes.fullAccess && this.dialect.modes.fullAccess) preferred.permissionMode = 'ask'
@@ -1240,6 +1256,11 @@ export class AcpDriver implements ChatDriver {
       if (probing) this.nextProbe()
       if (String(frame.id).startsWith(this.id('initial-'))) this.nextInitial(at)
     }
+  }
+
+  private hasSessionModels(): boolean {
+    const model = this.config.find((entry) => entry.category === 'model')
+    return model !== undefined && valuesOf(model).length > 0
   }
 
   private nextProbe(): void {

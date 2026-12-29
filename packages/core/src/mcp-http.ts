@@ -1,6 +1,9 @@
 // The client side of MCP's streamable HTTP transport: each JSON-RPC message is POSTed to the
 // server's one address, and what comes back, a JSON body or an event stream, is the server's
 // messages. The session the server names at initialize goes on every later request.
+import type { McpProbeCause } from '@antumi/protocol'
+
+export type McpHttpFailure = Extract<McpProbeCause, { kind: 'unreachable' | 'http' }>
 
 const SESSION_HEADER = 'mcp-session-id'
 const VERSION_HEADER = 'mcp-protocol-version'
@@ -31,8 +34,9 @@ export class McpHttpSession {
 
   // Sends one message, handing each message the server answers with to `received`; resolves once
   // the server has said all it will for it. A request the server fails is answered with an error
-  // here, so whoever sent it is not left waiting.
-  async send(message: Message, received: (message: Message) => void, signal?: AbortSignal): Promise<void> {
+  // here, so whoever sent it is not left waiting. onFailure is an observation hook for a probe;
+  // without it the thrown errors are the transport's own, unchanged.
+  async send(message: Message, received: (message: Message) => void, signal?: AbortSignal, onFailure?: (failure: McpHttpFailure) => void): Promise<void> {
     let response: Response
     const post = () => this.fetchImpl(this.url, {
       method: 'POST',
@@ -49,6 +53,7 @@ export class McpHttpSession {
       }
     } catch (error) {
       if (isRequest(message)) received(failure(message, `连不上 ${this.url}：${reason(error)}`))
+      onFailure?.(unreachableFailure(this.url, error))
       throw error
     }
     const session = response.headers.get(SESSION_HEADER)
@@ -58,6 +63,7 @@ export class McpHttpSession {
       const text = (await response.text().catch(() => '')).slice(0, 500)
       const error = new Error(`HTTP ${response.status}${text ? `：${text}` : ''}`)
       if (isRequest(message)) received(failure(message, error.message))
+      onFailure?.({ kind: 'http', status: response.status, detail: text || null })
       throw error
     }
     const take = (reply: Message) => {
@@ -106,8 +112,20 @@ function failure(request: Message, text: string): Message {
 }
 
 function reason(error: unknown): string {
-  const cause = error instanceof Error && error.cause instanceof Error ? `（${error.cause.message}）` : ''
-  return `${error instanceof Error ? error.message : String(error)}${cause}`
+  const { message, cause } = reasonParts(error)
+  return `${message}${cause === null ? '' : `（${cause}）`}`
+}
+
+function reasonParts(error: unknown): { message: string; cause: string | null } {
+  return {
+    message: error instanceof Error ? error.message : String(error),
+    cause: error instanceof Error && error.cause instanceof Error ? error.cause.message : null
+  }
+}
+
+function unreachableFailure(url: string, error: unknown): Extract<McpProbeCause, { kind: 'unreachable' }> {
+  const { message, cause } = reasonParts(error)
+  return { kind: 'unreachable', url, message, cause }
 }
 
 function parseMessage(text: string): Message | null {

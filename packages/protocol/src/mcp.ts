@@ -61,16 +61,47 @@ export const McpServerInput = z.object({
 })
 export type McpServerInput = z.infer<typeof McpServerInput>
 
+// Which request failed while probing a server. Older results have no structured failure, only the
+// error text.
+export const MCP_PROBE_STAGES = ['initialize', 'listTools'] as const
+export const McpProbeStage = z.enum(MCP_PROBE_STAGES)
+export type McpProbeStage = z.infer<typeof McpProbeStage>
+
+// Why a probe failed, split into what Antumi says in the interface language and the verbatim
+// diagnostics (an address, an HTTP status and body, a server's own error, the process exit).
+export const McpProbeCause = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('unreachable'), url: z.string(), message: z.string(), cause: z.string().nullable() }),
+  z.object({ kind: z.literal('http'), status: z.number().int(), detail: z.string().nullable() }),
+  z.object({ kind: z.literal('rpc'), message: z.string() }),
+  z.object({ kind: z.literal('closed') }),
+  z.object({ kind: z.literal('launch'), command: z.string(), detail: z.string() }),
+  z.object({ kind: z.literal('exited'), code: z.number().int().nullable() }),
+  z.object({ kind: z.literal('timeout'), seconds: z.number() }),
+  z.object({ kind: z.literal('noPluginTools') })
+])
+export type McpProbeCause = z.infer<typeof McpProbeCause>
+
+// stage is the request whose failure wraps the cause; null when the cause stands alone.
+export const McpProbeFailure = z.object({
+  stage: McpProbeStage.nullable(),
+  cause: McpProbeCause
+})
+export type McpProbeFailure = z.infer<typeof McpProbeFailure>
+
 // What connecting to a server found: its tools, or why it could not be reached, and what the
 // command printed on stderr either way. signInRequired: a remote server refused the request for want
-// of a sign-in (mcpServers.signIn).
+// of a sign-in (mcpServers.signIn). failure is absent on successful probes and on answers from older
+// cores; error remains the diagnostic text for clients that do not read failure.
 export const McpProbe = z.object({
   ok: z.boolean(),
   tools: z.array(z.object({ name: z.string(), description: z.string() })),
   error: z.string().nullable(),
   stderr: z.string().nullable(),
   at: z.number(),
-  signInRequired: z.boolean().optional()
+  signInRequired: z.boolean().optional(),
+  // A future core's failure variant is an enhancement: drop only that optional detail and keep
+  // the result, legacy error text included, readable.
+  failure: McpProbeFailure.optional().catch(undefined)
 })
 export type McpProbe = z.infer<typeof McpProbe>
 

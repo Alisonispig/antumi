@@ -1,5 +1,19 @@
-import { localized, t } from './i18n'
-import { DEFAULT_DISCUSSION_REQUIREMENTS } from '@antumi/protocol'
+import { isMessageText, localized, t, useLocale } from './i18n'
+
+const BUILT_IN = [
+  'DiscussionRequirements.defaultRequirements', 'DiscussionRequirements.compareRequirements', 'DiscussionRequirements.deepRequirements',
+  'DiscussionRequirements.debateRequirements', 'DiscussionRequirements.relayRequirements'
+] as const
+
+export const defaultRequirements = (): string => t('DiscussionRequirements.defaultRequirements')
+
+// Built-in requirements, saved or filled in under any language, in the interface's. Told by their
+// exact text: one changed character makes them the user's own, which stay as written.
+export function useRequirementsInLanguage(text: string): string {
+  useLocale((s) => s.language)
+  const key = BUILT_IN.find((each) => isMessageText(each, text))
+  return key ? t(key) : text
+}
 
 // Sent to the agents as they are, so in Chinese whatever the interface.
 const PRO = '正方：支持题目中的主张，全程坚持这一立场，回应反方的质疑。'
@@ -18,26 +32,9 @@ export function debateStances(count: number): { roles: string[]; chair: number }
 // of answering asked for: they promise nothing the rounds do not do. `stances`: the preset also
 // sets the members' stances and the chair.
 export const DISCUSSION_REQUIREMENT_PRESETS: readonly { id: string; label: string; description: string; text: string; roundtable?: true; stances?: true }[] = localized(() => ([
-  { id: 'concise', label: t('discussionRequirements.conciseDiscussion'), description: t('discussionRequirements.beSpecificExplainReasoningAndAimForUnder'), text: DEFAULT_DISCUSSION_REQUIREMENTS },
-  { id: 'compare', label: t('discussionRequirements.compareApproaches'), description: t('discussionRequirements.compareBenefitsCostsRisksAndApplicability'), text: [
-    '- 列出主要可选方案，比较各自的收益、成本、风险和适用条件。',
-    '- 区分已知事实与假设；不确定的地方明确说明。',
-    '- 最后给出推荐方案、理由，以及需要进一步验证的问题。'
-  ].join('\n') },
-  { id: 'deep', label: t('discussionRequirements.inDepthAnalysis'), description: t('discussionRequirements.developArgumentsFullyWithEvidenceCounterexamplesAndUncertainty'), text: [
-    '- 根据问题需要充分展开，不限制篇幅。',
-    '- 给出论据与证据；引用项目代码时注明文件和行号。',
-    '- 主动检查反例、边界条件与替代解释，明确不确定性。',
-    '- 总结关键结论、分歧和仍需验证的问题。'
-  ].join('\n') },
-  { id: 'debate', label: t('discussionRequirements.debate'), description: t('discussionRequirements.debateDescription'), roundtable: true, stances: true, text: [
-    '- 坚持被分配的立场，不因对方的论点改变立场。',
-    '- 每次回应对方最新的论点并给出证据；引用项目代码时注明文件和行号。',
-    '- 每次发言尽量控制在 600 字以内。'
-  ].join('\n') },
-  { id: 'relay', label: t('discussionRequirements.relay'), description: t('discussionRequirements.relayDescription'), roundtable: true, text: [
-    '- 从第 2 轮起，在别人已有内容的基础上补充，不重复已经说过的点。',
-    '- 直接写出补充的内容和别人遗漏的地方，少做评价。',
-    '- 每次发言尽量控制在 600 字以内。'
-  ].join('\n') }
+  { id: 'concise', label: t('discussionRequirements.conciseDiscussion'), description: t('discussionRequirements.beSpecificExplainReasoningAndAimForUnder'), text: defaultRequirements() },
+  { id: 'compare', label: t('discussionRequirements.compareApproaches'), description: t('discussionRequirements.compareBenefitsCostsRisksAndApplicability'), text: t('DiscussionRequirements.compareRequirements') },
+  { id: 'deep', label: t('discussionRequirements.inDepthAnalysis'), description: t('discussionRequirements.developArgumentsFullyWithEvidenceCounterexamplesAndUncertainty'), text: t('DiscussionRequirements.deepRequirements') },
+  { id: 'debate', label: t('discussionRequirements.debate'), description: t('discussionRequirements.debateDescription'), roundtable: true, stances: true, text: t('DiscussionRequirements.debateRequirements') },
+  { id: 'relay', label: t('discussionRequirements.relay'), description: t('discussionRequirements.relayDescription'), roundtable: true, text: t('DiscussionRequirements.relayRequirements') }
 ]))

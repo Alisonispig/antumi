@@ -2,7 +2,7 @@ import { ChatBackdrop } from './ChatBackdrop'
 import { useDiscussionAttachments } from './DiscussionAttachments'
 import { getLanguage, t, tr } from '../i18n'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { DEFAULT_DISCUSSION_REQUIREMENTS, MAX_DISCUSSION_MEMBERS, MAX_DISCUSSION_TEXT, MIN_DISCUSSION_MEMBERS, type AgentKind, type Discussion, type DiscussionFormat, type DiscussionPreset } from '@antumi/protocol'
+import { MAX_DISCUSSION_MEMBERS, MAX_DISCUSSION_TEXT, MIN_DISCUSSION_MEMBERS, type AgentKind, type Discussion, type DiscussionFormat, type DiscussionPreset } from '@antumi/protocol'
 import { useCore, useDiscussionFormatsSupported, useDiscussionFreeSupported, useDiscussionMemberModesSupported, useDiscussionModelProvidersSupported, useDiscussionPresetsSupported, useDiscussionProfilesSupported, useDiscussionRequirementsSupported, useHostKey } from '../core-store'
 import { type DraftCarry, closeConversationDraft, openDiscussionPresets, selectDiscussion, showError, useWindow } from '../window-store'
 import { rememberConfigurationHost } from '../front-host'
@@ -29,7 +29,7 @@ import { DraftModeSwitch } from './DraftModeSwitch'
 import { availableFormats, chosenFormat, defaultRounds, DISCUSSION_FORMATS, FORMAT_REASON, REASON_OF, recommendFormat, type FormatChoice } from '../discussion-formats'
 import { flowSteps, memberRole } from '../discussion-flow'
 import { useFormatSuggestion } from '../discussion-format-suggestion'
-import { debateStances } from '../discussion-requirements'
+import { debateStances, defaultRequirements, useRequirementsInLanguage } from '../discussion-requirements'
 import { hostKeys, perHost } from '../hosts'
 import type { HostKey } from '../../../shared/backend-location'
 import { membersThere, moveProjects } from '../host-change'
@@ -78,7 +78,7 @@ function settingsFrom(from: Discussion): DiscussionDraftSettings {
     chair: Math.max(0, from.members.findIndex((member) => member.id === from.chairId)),
     rounds: from.maxRounds,
     anonymous: from.anonymous,
-    requirements: from.requirements ?? DEFAULT_DISCUSSION_REQUIREMENTS
+    requirements: from.requirements ?? defaultRequirements()
   }
 }
 
@@ -147,7 +147,7 @@ export function DiscussionDraft({ from, preset = null }: { from: Discussion | nu
   // Going on from what a group chat produced, the format asked for comes along.
   const [settings] = useState<DiscussionDraftSettings>(() => {
     const base = carry?.movedGroup ? carry.movedGroup.settings : from ? settingsFrom(from) : preset ? discussionPresetDraftSettings(preset) : keptOf(host).settings ?? {
-      choice: 'auto', members: membersFor(installed, providersSupported ? carry : carry && { ...carry, modelProvider: null }), chair: 0, rounds: null, anonymous: false, requirements: DEFAULT_DISCUSSION_REQUIREMENTS
+      choice: 'auto', members: membersFor(installed, providersSupported ? carry : carry && { ...carry, modelProvider: null }), chair: 0, rounds: null, anonymous: false, requirements: defaultRequirements()
     }
     return carry?.format ? { ...base, choice: carry.format, rounds: null } : base
   })
@@ -161,7 +161,8 @@ export function DiscussionDraft({ from, preset = null }: { from: Discussion | nu
   const [chair, setChair] = useState(settings.chair)
   const [roundsPicked, setRoundsPicked] = useState(settings.rounds)
   const [anonymous, setAnonymous] = useState(settings.anonymous)
-  const [requirements, setRequirements] = useState(settings.requirements)
+  const [writtenRequirements, setRequirements] = useState(settings.requirements)
+  const requirements = useRequirementsInLanguage(writtenRequirements)
   // The member whose editor is open, and whether the requirements are.
   const [editing, setEditing] = useState<string | null>(null)
   const [requirementsOpen, setRequirementsOpen] = useState(false)
@@ -478,7 +479,7 @@ export function DiscussionDraft({ from, preset = null }: { from: Discussion | nu
                   <span className="menu-anchor">
                     <button type="button" className="chat-picker" aria-haspopup="dialog" aria-expanded={requirementsOpen} disabled={busy} onClick={() => setRequirementsOpen(!requirementsOpen)}>
                       <SlidersIcon />
-                      <span className="chat-picker-value">{requirements.trim() === DEFAULT_DISCUSSION_REQUIREMENTS
+                      <span className="chat-picker-value">{requirements.trim() === defaultRequirements()
                         ? t('DiscussionDraft.requirementsLabel')
                         : t('DiscussionDraft.requirementsPill', { state: requirements.trim() ? t('DiscussionDraft.requirementsCustom') : t('DiscussionDraft.requirementsNone') })}</span>
                     </button>

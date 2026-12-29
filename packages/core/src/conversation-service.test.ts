@@ -183,6 +183,21 @@ describe('ConversationService', () => {
     service = serve()
   })
 
+  it.each([1, 3, 25])('reads delegation status once per chat page across %i stages', (count) => {
+    const chat = store.create('antigravity', root, [root])
+    for (let i = 0; i < count; i++) store.endStage(store.startStage(chat.id, chat.agent, null, 0).id, 0)
+    const reader = new ConversationService(store, daemon, path.join(root, 'sessions'), () => {}, projects,
+      attachmentsAt(root), () => ({ command: 'node', args: ['mcp.mjs'] }))
+    services.push(reader)
+    const summary = vi.fn(() => undefined)
+    reader.setDelegationStatus(summary)
+    for (const limit of [100, 300]) {
+      summary.mockClear()
+      reader.chatPage(chat.id, undefined, limit)
+      expect(summary).toHaveBeenCalledTimes(1)
+    }
+  })
+
   afterEach(() => {
     vi.restoreAllMocks()
     vi.unstubAllEnvs()
@@ -752,6 +767,8 @@ describe('ConversationService', () => {
         for (const access of ['view', 'operate'] as const) {
           const phone: Connection = { ...connection, mobile: { deviceId: 'phone', access } }
           expect(await handlers['agentCalls.list']({ id: parent.id }, phone)).toMatchObject([{ id: call.id, delivered: false }])
+          expect(await handlers['agentCalls.index']({ id: parent.id }, phone)).toMatchObject([{ id: call.id, state: 'completed' }])
+          expect(await handlers['agentCalls.list']({ id: parent.id, ids: [call.id] }, phone)).toEqual([call])
           expect(() => handlers['agentCalls.list']({ id: parent.id, read: true }, phone)).toThrow(expect.objectContaining({ reason: 'mobile-not-allowed' }))
           expect(records.call(call.id).delivered).toBe(false)
         }
@@ -1638,7 +1655,7 @@ describe('ConversationService', () => {
         const id = Reflect.get(frame, 'id')
         if (id === 'antigravity-init') daemon.emit(write.sessionId, { id, result: { protocolVersion: 1, agentCapabilities: { sessionCapabilities: { resume: {} } }, authMethods: [{ id: 'oauth-personal' }] } })
         if (id === 'antigravity-auth') daemon.emit(write.sessionId, { id, result: {} })
-        if (id === 'antigravity-session') daemon.emit(write.sessionId, { id, result: { sessionId: 'provider-thread', modes: { currentModeId: 'default', availableModes: [{ id: 'default', name: 'Default' }, { id: 'auto_edit', name: 'Edit' }] } } })
+        if (id === 'antigravity-session') daemon.emit(write.sessionId, { id, result: { sessionId: 'provider-thread', modes: { currentModeId: 'default', availableModes: [{ id: 'default', name: 'Default' }, { id: 'auto_edit', name: 'Edit' }] }, configOptions: [{ id: 'model', name: 'Model', category: 'model', currentValue: 'gemini-4-neon', options: [{ value: 'gemini-4-neon', name: 'Gemini Neon' }] }] } })
         if (Reflect.get(frame, 'method') === 'session/set_mode') daemon.emit(write.sessionId, { id, result: {} })
         return result
       })
@@ -1788,6 +1805,60 @@ describe('ConversationService', () => {
     })
   })
 
+  describe('across a reconnect to the daemon', () => {
+    const said = (text: string) => ({ type: 'assistant', uuid: text, message: { id: text, content: [{ type: 'text', text }] }, parent_tool_use_id: null })
+    const replies = (id: string) => service.stageChatItems(id, service.stages(id).at(-1)!.id).flatMap((item) => (item.kind === 'assistant' ? [item.text] : []))
+    // Printed while core was away from the daemon.
+    const unseen = (sessionId: string, text: string) => {
+      const deliver = daemon.deliver
+      daemon.deliver = () => {}
+      daemon.emit(sessionId, said(text))
+      daemon.deliver = deliver
+    }
+
+    it('keeps the last reply of an agent that exits before anything is caught up', async () => {
+      const chat = await service.create('claude', [])
+      unseen(chat.sessionId!, 'final reply')
+      service.reconnected()
+      daemon.exit(chat.sessionId!, 3)
+      await settle()
+      expect(replies(chat.id)).toEqual(['final reply'])
+      expect(service.get(chat.id).sessionId).toBeNull()
+      expect(service.stages(chat.id).at(-1)).toMatchObject({ exitCode: 3 })
+    })
+
+    it('goes on with a chat no recovery has reached yet', async () => {
+      const chat = await service.create('claude', [])
+      service.reconnected()
+      await service.send(chat.id, 'hello')
+      await settle()
+      expect(replies(chat.id)).toEqual(['echo: hello'])
+      await service.stop(chat.id)
+      expect(service.get(chat.id).sessionId).toBeNull()
+    })
+
+    it('finishes a start under way', async () => {
+      daemon.answerInit = false
+      const starting = service.create('claude', [])
+      await vi.waitFor(() => expect(daemon.writes).toHaveLength(1))
+      const sessionId = daemon.writes[0]!.sessionId
+      service.reconnected()
+      await service.reconcile((await daemon.request('list', {})).sessions)
+      daemon.emit(sessionId, { type: 'control_response', response: { subtype: 'success', request_id: 'antumi-init', response: { models: daemon.models } } })
+      await expect(starting).resolves.toMatchObject({ sessionId })
+    })
+
+    it('ends a chat whose daemon restarted', async () => {
+      const chat = await service.create('claude', [])
+      daemon.sessions.clear()
+      service.reconnected()
+      await service.reconcile([], Date.now() + 1)
+      expect(service.get(chat.id).sessionId).toBeNull()
+      expect(service.stages(chat.id).at(-1)?.endedAt).not.toBeNull()
+      await expect(service.send(chat.id, 'again')).rejects.toMatchObject({ reason: 'chat-not-running' })
+    })
+  })
+
   it('does not treat a bare retry write as a receipt after the daemon loses its response', async () => {
     const chat = await service.create('claude', [])
     daemon.reply = () => {}
@@ -1831,6 +1902,7 @@ describe('ConversationService', () => {
       if (id === 'antigravity-auth') daemon.emit(write.sessionId, { id, result: {} })
       if (id === 'antigravity-session') daemon.emit(write.sessionId, {
         id, result: { sessionId: 'provider-thread', configOptions: [
+          { id: 'model', name: 'Model', category: 'model', currentValue: 'gemini-4-neon', options: [{ value: 'gemini-4-neon', name: 'Gemini Neon' }] },
           { id: 'mode', name: 'Mode', category: 'mode', currentValue: 'default', options: [{ value: 'default', name: 'Default' }] }
         ] }
       })
@@ -4350,6 +4422,7 @@ describe('ConversationService', () => {
       await answer('antigravity-init', { protocolVersion: 1, agentCapabilities: { sessionCapabilities: { resume: {} } }, authMethods: [{ id: 'oauth-personal' }] })
       await answer('antigravity-auth', {})
       await answer('antigravity-session', { sessionId: 'live-agy', configOptions: [
+        { id: 'model', name: 'Model', category: 'model', currentValue: 'gemini-4-neon', options: [{ value: 'gemini-4-neon', name: 'Gemini Neon' }] },
         { id: 'mode', name: 'Session Mode', category: 'mode', currentValue: 'plan', options: [{ value: 'default', name: 'Default' }, { value: 'plan', name: 'Plan' }] }
       ] })
       return starting
@@ -4425,6 +4498,7 @@ describe('ConversationService', () => {
       await answer('antigravity-init', { protocolVersion: 1, agentCapabilities: { sessionCapabilities: { resume: {} } }, authMethods: [{ id: 'oauth-personal' }] })
       await answer('antigravity-auth', {})
       await answer('antigravity-session', { sessionId: 'live-agy', configOptions: [
+        { id: 'model', name: 'Model', category: 'model', currentValue: 'gemini-4-neon', options: [{ value: 'gemini-4-neon', name: 'Gemini Neon' }] },
         { id: 'mode', name: 'Mode', category: 'mode', currentValue: 'default', options: [{ value: 'default', name: 'Default' }] }
       ] })
       const created = await creating
@@ -4688,11 +4762,71 @@ describe('ConversationService', () => {
       await vi.waitFor(() => expect(daemon.written('pipe-3')).toContainEqual(expect.objectContaining({ id: 'antigravity-session', method: 'session/new' })))
       daemon.emit('pipe-3', {
         id: 'antigravity-session',
-        result: { sessionId: 'agy-cold-ok', configOptions: [{ id: 'mode', name: 'Mode', category: 'mode', currentValue: 'default', options: [{ value: 'default', name: 'Default' }] }] }
+        result: {
+          sessionId: 'agy-cold-ok',
+          configOptions: [
+            { id: 'model', name: 'Model', category: 'model', currentValue: 'gemini-4-neon', options: [{ value: 'gemini-4-neon', name: 'Gemini Neon' }] },
+            { id: 'mode', name: 'Mode', category: 'mode', currentValue: 'default', options: [{ value: 'default', name: 'Default' }] }
+          ]
+        }
       })
       const created = await creating
       expect(created).toMatchObject({ sessionId: 'pipe-3', starting: false })
       expect(daemon.spawns).toHaveLength(3)
+    } finally {
+      vi.useRealTimers()
+      backend.mockRestore()
+      prepare.mockRestore()
+    }
+  })
+
+  it('retries agy-cli start when session/new omits model options and succeeds once models arrive', async () => {
+    if (!antigravity.launch) throw new Error('missing Antigravity launch')
+    const prepare = vi.spyOn(antigravity.launch, 'prepare').mockResolvedValue({})
+    const backend = vi.spyOn(antigravity, 'resolveBackend').mockResolvedValue('agy-cli')
+    daemon.answerInit = false
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      const creating = service.create('antigravity', [], false, { permissionMode: 'ask' })
+      // Attempt 1 opens without model/thought_level options (e.g. transient auth outage) -> backoff 500ms.
+      await vi.waitFor(() => expect(daemon.spawns).toHaveLength(1))
+      await vi.waitFor(() => expect(daemon.written('pipe-1')).toContainEqual(expect.objectContaining({ id: 'antigravity-init', method: 'initialize' })))
+      daemon.emit('pipe-1', { id: 'antigravity-init', result: { protocolVersion: 1, authMethods: [{ id: 'oauth-personal' }] } })
+      await vi.waitFor(() => expect(daemon.written('pipe-1')).toContainEqual(expect.objectContaining({ id: 'antigravity-auth', method: 'authenticate' })))
+      daemon.emit('pipe-1', { id: 'antigravity-auth', result: {} })
+      await vi.waitFor(() => expect(daemon.written('pipe-1')).toContainEqual(expect.objectContaining({ id: 'antigravity-session', method: 'session/new' })))
+      daemon.emit('pipe-1', {
+        id: 'antigravity-session',
+        result: { sessionId: 'agy-empty-models', configOptions: [{ id: 'mode', name: 'Mode', category: 'mode', currentValue: 'default', options: [{ value: 'default', name: 'Default' }] }] }
+      })
+      await vi.advanceTimersByTimeAsync(500)
+
+      // Attempt 2 returns models and thought_level -> succeeds cleanly on a new session.
+      await vi.waitFor(() => expect(daemon.spawns).toHaveLength(2))
+      await vi.waitFor(() => expect(daemon.written('pipe-2')).toContainEqual(expect.objectContaining({ id: 'antigravity-init', method: 'initialize' })))
+      daemon.emit('pipe-2', { id: 'antigravity-init', result: { protocolVersion: 1, authMethods: [{ id: 'oauth-personal' }] } })
+      await vi.waitFor(() => expect(daemon.written('pipe-2')).toContainEqual(expect.objectContaining({ id: 'antigravity-auth', method: 'authenticate' })))
+      daemon.emit('pipe-2', { id: 'antigravity-auth', result: {} })
+      await vi.waitFor(() => expect(daemon.written('pipe-2')).toContainEqual(expect.objectContaining({ id: 'antigravity-session', method: 'session/new' })))
+      daemon.emit('pipe-2', {
+        id: 'antigravity-session',
+        result: {
+          sessionId: 'agy-full-models',
+          configOptions: [
+            { id: 'model', name: 'Model', category: 'model', currentValue: 'gemini-4-neon', options: [{ value: 'gemini-4-neon', name: 'Gemini Neon' }] },
+            { id: 'thought_level', name: 'Thinking Level', category: 'thought_level', currentValue: 'high', options: [{ value: 'low', name: 'Low' }, { value: 'high', name: 'High' }] },
+            { id: 'mode', name: 'Mode', category: 'mode', currentValue: 'default', options: [{ value: 'default', name: 'Default' }] }
+          ]
+        }
+      })
+      const created = await creating
+      expect(created).toMatchObject({ sessionId: 'pipe-2', starting: false })
+      expect(daemon.spawns).toHaveLength(2)
+      const stage = service.stages(created.id).at(-1)!
+      expect(stage.providerSessionId).toBe('agy-full-models')
+      const state = service.stageChatItems(created.id, stage.id).findLast((item) => item.kind === 'state')
+      expect(state).toMatchObject({ model: 'gemini-4-neon', effort: 'high' })
+      expect(state?.kind === 'state' ? state.models.map((each) => [each.id, each.efforts]) : []).toEqual([['gemini-4-neon', ['low', 'high']]])
     } finally {
       vi.useRealTimers()
       backend.mockRestore()
