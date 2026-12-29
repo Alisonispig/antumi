@@ -131,6 +131,8 @@ export const Preferences = z.object({
   guideSeen: z.boolean().catch(false),
   // The first-launch check, gone through once a computer: a host connected later does not bring it back.
   setup: SetupProgress,
+  // The user put the things to start with away.
+  firstThingsHidden: z.boolean().catch(false),
   // On, the menu shrinks to icons and the conversation list stands beside it, a column of its own.
   sidebarMenuCollapsed: z.boolean().catch(false),
   // The one-time note that the menu can collapse is over: answered, or the menu already used.

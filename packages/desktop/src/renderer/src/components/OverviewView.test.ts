@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { Conversation, Task, createRpcClient, type Routine, type RpcConnection, type ScheduledRun } from '@antumi/protocol'
 import { useWindow } from '../window-store'
+import { usePreferences } from '../preferences'
 import { useQuotes } from '../chat-quotes'
 import { takeComposerInsertions } from '../composer-insertions'
 import { receiveTodos, useAllTodos } from '../conversation-todos'
@@ -81,6 +82,8 @@ function connect() {
 beforeEach(() => {
   testCore.setState(testCore.getInitialState(), true)
   useWindow.setState(useWindow.getInitialState(), true)
+  // State here is kept by the order it is read in, which cards coming and going would shift.
+  usePreferences.setState({ firstThingsHidden: true })
   captured.values.clear()
   captured.cursor = 0
   vi.spyOn(Date, 'now').mockReturnValue(now)
@@ -124,6 +127,19 @@ describe('overview page', () => {
     expect(render()).toContain('聊天摘要加载失败')
     expect(render()).toContain('重试')
     expect(render()).not.toContain('暂时没有进行中的工作')
+  })
+
+  it('has things to start with in place of the empty message, and beside work for whoever has yet to have a conversation', () => {
+    usePreferences.setState({ firstThingsHidden: false })
+    connect()
+    expect(render()).toContain('从一件事开始')
+    expect(render()).not.toContain('暂时没有进行中的工作')
+    captured.values.clear()
+    testCore.setState({ tasks: { task: task() } })
+    expect(render()).toContain('从一件事开始')
+    captured.values.clear()
+    testCore.setState({ conversations: { [id(1)]: chat() } })
+    expect(render()).not.toContain('从一件事开始')
   })
 
   it('shows limited-core and disconnection notices without hiding known items', () => {

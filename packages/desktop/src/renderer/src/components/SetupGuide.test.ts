@@ -1,7 +1,7 @@
 import { createElement } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
-import { agentSetupIdentity, ModelProvider, type Environment, type ExternalSession } from '@antumi/protocol'
+import { agentSetupIdentity, createRpcClient, ModelProvider, type Environment, type ExternalSession } from '@antumi/protocol'
 import { openGuide, openOverview, setSettingsOpen, useWindow } from '../window-store'
 import { useExternalSessions } from '../external-sessions'
 import { setLocale } from '../i18n'
@@ -77,7 +77,7 @@ describe('SetupGuide', () => {
     environment.checks = environment.checks.map((check) => ({ ...check, authSource: 'native-provider' }))
     testCore.setState({ environment })
     const html = render()
-    expect(html).toContain('要接入任务来源吗？')
+    expect(html).toContain('准备好了')
     expect(html).not.toContain('codex login')
     expect(html).not.toContain('需要登录账号')
   })
@@ -99,14 +99,14 @@ describe('SetupGuide', () => {
     expect(render()).not.toContain('已在外部智能体中配置')
   })
 
-  it('keeps a confirmed native setup visibly unverified and goes directly to the source question', () => {
+  it('keeps a confirmed native setup visibly unverified and is then done', () => {
     const environment = env(null)
     testCore.setState({ environment })
     updateSetup({ confirmed: agentSetupIdentity('codex', environment) })
     const html = render()
     expect(html).toContain('原生配置由你确认')
     expect(html).toContain('尚未进行连接验证')
-    expect(html).toContain('暂时不用')
+    expect(html).toContain('开始使用')
   })
 
   it('persists pause, resume, and completion without generating a conversation', () => {
@@ -116,7 +116,6 @@ describe('SetupGuide', () => {
     expect(usePreferences.getState().setup.agent).toBe('codex')
     expect(render()).toContain('检查使用环境')
     testCore.setState({ environment: env(true) })
-    updateSetup({ sourceChoice: 'skip' })
     expect(render()).toContain('开始使用')
     updateSetup({ status: 'complete' })
     testCore.setState({ environment: env(false) })
@@ -137,12 +136,12 @@ describe('SetupGuide', () => {
     expect(html).toContain('Codex 的历史')
     expect(html).toContain('1 个常用项目、3 个最近的会话')
     expect(html.match(/button primary/g)).toHaveLength(1)
-    expect(html).not.toContain('暂时不用')
+    expect(html).not.toContain('开始使用')
     declineBringOver(TEST_HOST, [{ id: 'orca', name: 'Orca', agents: [], projects: null }])
-    expect(render()).toContain('暂时不用')
+    expect(render()).toContain('开始使用')
   })
 
-  it('tells what came in, then asks about task sources in one line beside the conversation gone on with', () => {
+  it('tells what came in, then steps back to one line beside the conversation gone on with', () => {
     testCore.setState({ environment: env(true) })
     updateSetup({ sessionChoice: 'resumed' })
     useBringOver.of(TEST_HOST).setState({ outcome: { projects: 2, sessions: 1, recent: [{ ...session, status: 'imported', conversationId: 'c1' }], setups: [{ name: 'Orca', count: 2 }], unread: [], missed: 0 } })
@@ -150,18 +149,27 @@ describe('SetupGuide', () => {
     expect(html).toContain('带过来了：2 个项目、1 个会话')
     expect(html).toContain('接着聊')
     expect(html).toContain('Orca 里还有 2 个 setup 命令没带')
-    expect(html).not.toContain('要接入任务来源')
     useBringOver.of(TEST_HOST).setState({ outcome: null })
-    expect(render()).toContain('接入后，分给你的事项')
+    expect(render()).toContain('想先认认地方')
     useWindow.setState({ overviewOpen: false, section: 'conversations', selectedConversationId: 'c1' })
-    expect(render()).toContain('还有一步：要接入任务来源吗？')
-    expect(render()).not.toContain('接入后，分给你的事项')
+    expect(render()).toContain('准备好了')
+    expect(render()).not.toContain('想先认认地方')
     expect(render()).not.toContain('button primary')
+  })
+
+  it('ends in one thing to do for whoever has yet to have a conversation here', () => {
+    testCore.setState({ environment: env(true), rpc: { ...createRpcClient(() => {}), features: ['discussions'], close() {}, closed: new Promise(() => {}) } })
+    const html = render()
+    expect(html).toContain('准备好了，从一件事开始吧。')
+    expect(html).toContain('去挑一件')
+    expect(html).toContain('看一遍功能导览')
+    expect(html.match(/button primary/g)).toHaveLength(1)
+    usePreferences.setState({ firstThingsHidden: true })
+    expect(render()).toContain('开始使用')
   })
 
   it('offers the feature tour at the end instead of starting it', () => {
     testCore.setState({ environment: env(true) })
-    updateSetup({ sourceChoice: 'skip' })
     expect(render()).toContain('看一遍功能导览')
     expect(useFeatureTour.getState().step).toBeNull()
   })
@@ -175,7 +183,7 @@ describe('SetupGuide', () => {
   })
 
   it('hides while reading the guide and restores the same progress on leaving it', () => {
-    updateSetup({ agent: 'codex', sourceChoice: 'configure' })
+    updateSetup({ agent: 'codex' })
     const progress = usePreferences.getState().setup
     openGuide()
     expect(render()).toBe('')
@@ -208,7 +216,6 @@ describe('SetupGuide', () => {
     expect(render()).toContain('尚未执行连接测试')
     useProviderProbes.of(TEST_HOST).setState({ probes: { example: { revision: 2, result: { ok: false, checks: [], at: 0 } } } })
     expect(render()).toContain('连接测试未通过')
-    updateSetup({ sourceChoice: 'skip' })
     expect(render()).not.toContain('开始使用')
     useProviderProbes.of(TEST_HOST).setState({ probes: { example: { revision: 1, result: { ok: true, checks: [], at: 0 } } } })
     expect(render()).not.toContain('连接测试已通过')

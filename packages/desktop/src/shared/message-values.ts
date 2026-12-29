@@ -3114,21 +3114,35 @@ export interface MessageValues {
   "SetupGuide.providerPassed": NoValues
   "SetupGuide.providerFailed": NoValues
   "SetupGuide.providerTesting": NoValues
-  "SetupGuide.sourceQuestion": NoValues
-  "SetupGuide.configureSources": NoValues
-  "SetupGuide.skipSources": NoValues
-  "SetupGuide.installSources": NoValues
-  "SetupGuide.sourceConfiguration": NoValues
-  "SetupGuide.selectSource": NoValues
-  "SetupGuide.sourceConfigured": { names: unknown }
-  "SetupGuide.sourceProblem": { reason: unknown }
   "SetupGuide.finish": NoValues
   "SetupGuide.noSupportedAgent": NoValues
-  "SetupGuide.sourceLast": NoValues
-  "SetupGuide.sourceHint": NoValues
-  "SetupGuide.connectSources": NoValues
   "SetupGuide.takeTour": NoValues
   "SetupGuide.tourHint": NoValues
+  "SetupGuide.doneStart": NoValues
+  "SetupGuide.startHint": NoValues
+  "SetupGuide.pickOne": NoValues
+  "FirstThings.title": NoValues
+  "FirstThings.hide": NoValues
+  "FirstThings.note": NoValues
+  "FirstThings.understandTitle": NoValues
+  "FirstThings.understandBody": NoValues
+  "FirstThings.understandWay": NoValues
+  "FirstThings.understandText": NoValues
+  "FirstThings.changeTitle": NoValues
+  "FirstThings.changeBody": NoValues
+  "FirstThings.changeWay": NoValues
+  "FirstThings.changeTask": NoValues
+  "FirstThings.changeDetails": NoValues
+  "FirstThings.reviewTitle": { reviewer: unknown }
+  "FirstThings.reviewTitleAnother": NoValues
+  "FirstThings.reviewBody": NoValues
+  "FirstThings.reviewMissing": NoValues
+  "FirstThings.reviewWay": NoValues
+  "FirstThings.reviewText": { reviewer: unknown }
+  "FirstThings.discussTitle": NoValues
+  "FirstThings.discussBody": NoValues
+  "FirstThings.discussWay": NoValues
+  "FirstThings.discussText": NoValues
   "BringOver.title": NoValues
   "BringOver.finding": { place: string; host: unknown }
   "BringOver.found": { place: string; host: unknown }

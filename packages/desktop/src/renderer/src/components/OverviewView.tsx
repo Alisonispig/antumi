@@ -40,6 +40,8 @@ import { HostScope, useHostKeys, useHosts } from '../host-scope'
 import { openHostSettings, useFrontHost } from '../front-host'
 import { useMerged } from '../merged-hosts'
 import { EachHost, FrontScope, ItemScope } from './HostScopes'
+import { FirstThingsPanel } from './FirstThings'
+import { useFirstThings } from '../use-first-things'
 import { useInterruptedHosts } from '../host-links'
 import { useHostMarks } from '../host-marks'
 import { HostMark, Mark, RowHostMark } from './HostMark'
@@ -419,6 +421,14 @@ const reachedAndRead = (s: CoreState): boolean => s.connection === 'connected' &
 const neverAnswered = (s: CoreState): boolean => s.connection !== 'connected' && s.attentionSummaryMode === null
 
 // How current what a host has here is; nothing while it is.
+// Things to start with: for a newcomer whatever else is here, later only where nothing is.
+function StartHere({ empty, reached }: { empty: boolean; reached: boolean }) {
+  const { things, newcomer } = useFirstThings()
+  if (!reached || !(empty || newcomer)) return null
+  if (things.length > 0) return <FirstThingsPanel things={things} />
+  return empty ? <p className="attention-empty muted">{t('OverviewView.noWorkInProgress')}</p> : null
+}
+
 function HostReading({ empty }: { empty: boolean }) {
   const host = useHostKey()
   const connected = useCore((s) => s.connection === 'connected')
@@ -801,8 +811,8 @@ export function OverviewView() {
       </div>
       {empty && reached && <>
         <FrontScope><BringOverPanel /></FrontScope>
-        <p className="attention-empty muted">{t('OverviewView.noWorkInProgress')}</p>
       </>}
+      <FrontScope><StartHere empty={empty} reached={reached} /></FrontScope>
       </>}
     </section>
   )

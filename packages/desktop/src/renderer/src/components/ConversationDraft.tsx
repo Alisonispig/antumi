@@ -12,6 +12,9 @@ import { DraftRulesControl, type DraftCodingRulesSelection } from './DraftRulesC
 import { keepHeldPastes, lostPastes, useComposerFiles } from '../composer-files'
 import { OtherProjectsHint } from './OtherProjectsHint'
 import { ConversationTip } from './ConversationTip'
+import { FirstThingsOnDraft } from './FirstThings'
+import { withFirstThing } from '../first-things'
+import { useFirstThings } from '../use-first-things'
 import { defaultAgent } from '../default-agent'
 import { useInstalledAgents } from '../installed-agents'
 import { agentLabel, agentShortLabel } from '../labels'
@@ -523,6 +526,8 @@ export function ConversationDraft() {
     ...(providerId && discussionProvidersSupported ? { modelProvider: providerId } : {}),
     model: provider && !discussionProvidersSupported ? null : selectedModel
   })
+  const { things: firstThings, newcomer } = useFirstThings()
+  const startsHere = newcomer && firstThings.length > 0 && !issue && !profile && !helpDraft && !from
   const groupBlocked = issue ? t('DraftModeSwitch.issueBlocks') : null
 
   const chosen = {
@@ -824,7 +829,14 @@ export function ConversationDraft() {
                 </p>
               )}
               <OtherProjectsHint agent={agent} projectCount={projectPaths.length} />
-              {!issue && !profile && <ConversationTip agent={agent} agents={installed.length} images={imagesSupported} />}
+              {startsHere ? <FirstThingsOnDraft
+                things={firstThings} project={projectPaths[0] ?? null}
+                onProject={(path) => { touch('projects'); setProjectPaths([path]) }}
+                page={{
+                  write: (words, kind) => { if (kind && kind !== agent) pickAgent(kind); setValue(withFirstThing(value, words)) },
+                  discuss: (words, project) => switchDraftMode('group', { ...toGroup(), text: withFirstThing(value, words).text, projects: project && projectPaths.length === 0 ? [project] : projectPaths })
+                }}
+              /> : !issue && !profile && <ConversationTip agent={agent} agents={installed.length} images={imagesSupported} />}
             </div>
           </div>
           <div className="chat-dock">

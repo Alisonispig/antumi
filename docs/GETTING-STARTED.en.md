@@ -161,7 +161,7 @@ To update, click “N updates available” at the bottom left of the status bar;
 
 ### Agent installation and sign-in
 
-Antumi ships no model; it drives the agent CLIs you already have. Before the first launch, install at least one in a terminal and sign in. On first launch, the desktop pet checks whether each agent is installed and usable, offers to bring over your earlier work (projects from Orca and T3 Code, recent sessions from the terminal), then asks whether to connect task sources. To check again, open **Help → Check your setup** at the bottom left.
+Antumi ships no model; it drives the agent CLIs you already have. Before the first launch, install at least one in a terminal and sign in. On first launch, the desktop pet checks whether each agent is installed and usable, offers to bring over your earlier work (projects from Orca and T3 Code, recent sessions from the terminal), then has you start with one thing: understand a project, change something small, have another agent review changes, or let a few agents discuss. A click only fills it in; you send it. The same cards are on an empty overview and the new conversation page, each until you have done it. Task sources are connected in **Settings → Task sources**. To check again, open **Help → Check your setup** at the bottom left.
 
 Open [**Settings → External agents**](antumi:settings/agents). Each agent is a row with its name and a status label, and a switch on the right that hides agents you do not want in Antumi. What the labels mean:
 
