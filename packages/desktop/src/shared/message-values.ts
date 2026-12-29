@@ -5476,6 +5476,10 @@ export interface MessageValues {
   "SelectionComment.addQuote": NoValues
   "SelectionComment.addQuoteEnter": NoValues
   "SelectionComment.selectedText": NoValues
+  "SessionTerminal.copy": NoValues
+  "SessionTerminal.menu": NoValues
+  "SessionTerminal.paste": NoValues
+  "SessionTerminal.pasteFailed": NoValues
   "SessionTerminal.2mProcessExitedCode0m": { value1: unknown }
   "SessionTerminal.2mSessionEnded0m": NoValues
   "SessionTerminal.cannotConnectToSession": { value1: unknown }

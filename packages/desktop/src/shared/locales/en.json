@@ -5927,6 +5927,10 @@
     "selectedText": "Selected text"
   },
   "SessionTerminal": {
+    "copy": "Copy",
+    "menu": "Terminal",
+    "paste": "Paste",
+    "pasteFailed": "Could not paste. Try again.",
     "2mProcessExitedCode0m": "\r\n\u001b[2m[Process exited, code {value1}]\u001b[0m\r\n",
     "2mSessionEnded0m": "\r\n\u001b[2m[Session ended]\u001b[0m\r\n",
     "cannotConnectToSession": "\r\n[Cannot connect to session: {value1}]\r\n"

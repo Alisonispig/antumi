@@ -5927,6 +5927,10 @@
     "selectedText": "所选文字"
   },
   "SessionTerminal": {
+    "copy": "复制",
+    "menu": "终端",
+    "paste": "粘贴",
+    "pasteFailed": "粘贴失败，请重试。",
     "2mProcessExitedCode0m": "\r\n\u001b[2m[进程已退出，code {value1}]\u001b[0m\r\n",
     "2mSessionEnded0m": "\r\n\u001b[2m[会话已结束]\u001b[0m\r\n",
     "cannotConnectToSession": "\r\n[无法连接会话：{value1}]\r\n"

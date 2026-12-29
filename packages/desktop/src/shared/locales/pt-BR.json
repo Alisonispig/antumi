@@ -5927,6 +5927,10 @@
     "selectedText": "Texto selecionado"
   },
   "SessionTerminal": {
+    "copy": "Copiar",
+    "menu": "Terminal",
+    "paste": "Colar",
+    "pasteFailed": "Não foi possível colar. Tente novamente.",
     "2mProcessExitedCode0m": "\r\n\u001b[2m[Processo encerrado, código {value1}]\u001b[0m\r\n",
     "2mSessionEnded0m": "\r\n\u001b[2m[Sessão encerrada]\u001b[0m\r\n",
     "cannotConnectToSession": "\r\n[Não é possível conectar à sessão: {value1}]\r\n"
