@@ -228,11 +228,11 @@ export function migratePreferencesRecord(saved: unknown): unknown {
   // Up to 0.21.7 the sidebar was one column, put away whole. Its list keeps the room the icons
   // leave it, and a sidebar put away stays out of the way, down to the icons.
   if (typeof saved === 'object' && saved !== null && !('sidebarMenuCollapsed' in saved)) {
-    const width = 'sidebarWidth' in saved && typeof saved.sidebarWidth === 'number' ? saved.sidebarWidth : DEFAULT_SIDEBAR_WIDTH
+    const width = 'sidebarWidth' in saved && typeof saved.sidebarWidth === 'number' ? saved.sidebarWidth - COLLAPSED_NAVIGATION_WIDTH : DEFAULT_CONVERSATION_LIST_WIDTH
     saved = {
       ...saved,
       sidebarMenuCollapsed: 'sidebarHidden' in saved && saved.sidebarHidden === true,
-      conversationListWidth: Math.round(Math.max(MIN_SIDEBAR_WIDTH, Math.min(MAX_SIDEBAR_WIDTH, width - COLLAPSED_NAVIGATION_WIDTH)))
+      conversationListWidth: Math.round(Math.max(MIN_SIDEBAR_WIDTH, Math.min(MAX_SIDEBAR_WIDTH, width)))
     }
   }
   if (typeof saved === 'object' && saved !== null && 'backdrop' in saved && !('backdropMode' in saved)) {
@@ -309,9 +309,23 @@ function takePlanRunMode(): Partial<Preferences> {
   return taken
 }
 
+// The sidebar started at 320px before, and up to 0.21.5 any change saved every default with it.
+// Once, a width still at 320 takes the new default; the mark keeps one set to it afterwards.
+function narrowSidebar(): Partial<Preferences> {
+  const saved = storedRecord()
+  if ('sidebarWidthDefault' in saved) return {}
+  const narrowed = 'sidebarWidth' in saved && saved.sidebarWidth === 320 ? { sidebarWidth: DEFAULT_SIDEBAR_WIDTH } : {}
+  try {
+    localStorage.setItem(PREFERENCES_KEY, JSON.stringify({ ...saved, ...narrowed, sidebarWidthDefault: DEFAULT_SIDEBAR_WIDTH }))
+  } catch {
+    // Storage full or blocked: done again next time.
+  }
+  return narrowed
+}
+
 export const usePreferences = create<Preferences>()(() => {
   const taken = takePlanRunMode()
-  return { ...load(), ...taken }
+  return { ...load(), ...taken, ...narrowSidebar() }
 })
 
 let syncingFromStorage = false
