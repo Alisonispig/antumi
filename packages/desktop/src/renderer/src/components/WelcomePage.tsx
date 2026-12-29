@@ -10,7 +10,6 @@ import { getLocale, localized, t } from '../i18n'
 import { agentLabel } from '../labels'
 import { usePreferences } from '../preferences'
 import { useProviderProbes } from '../provider-probes'
-import { useReducedMotion } from '../reduced-motion'
 import { updateSetup } from '../setup-controller'
 import { setupStep, usableAgents } from '../setup-progress'
 import { useFirstThings } from '../use-first-things'
@@ -18,7 +17,6 @@ import { openOverview } from '../window-store'
 import { BringOverButton, BringOverList, BringOverOutcome, bringOutcomeTitle } from './BringOver'
 import { FirstThingsPanel } from './FirstThings'
 import { AgentIcon, CheckIcon, ChevronDownIcon } from './icons'
-import { usePetSkin } from './PetSprite'
 import { SessionTerminal } from './SessionTerminal'
 import { Spinner } from './Spinner'
 import { WelcomeScenery } from './WelcomeScenery'
@@ -33,9 +31,6 @@ export function WelcomePage() {
   const host = useHostKey()
   const at = useHostPlace()
   const progress = usePreferences((state) => state.setup)
-  const petStyle = usePreferences((state) => state.petStyle)
-  const skin = usePetSkin(petStyle, 80)
-  const reduced = useReducedMotion()
   const connected = useCore((state) => state.connection === 'connected')
   const environment = useCore((state) => state.environment)
   const providers = useCore((state) => state.modelProviders)
@@ -76,7 +71,6 @@ export function WelcomePage() {
       </header>
       <div className="welcome-scroll">
         <div className="welcome-body" key={screen}>
-          <div className="welcome-pet" aria-hidden="true">{skin.render({ pose: screen === 'start' ? 'waving' : 'idle', walking: false, lookX: 0, lookY: 0, reduced })}</div>
           {step === 'waiting' ? <Waiting>{connected ? t('Welcome.looking', at) : t('Welcome.connecting')}</Waiting>
             : screen === 'agent' ? <Agents usable={ready} onNext={() => setAdding(false)} />
             : screen === 'bring' ? bringable === null ? <Waiting>{t('BringOver.finding', at)}</Waiting> : <>

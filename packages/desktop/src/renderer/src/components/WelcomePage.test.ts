@@ -29,7 +29,6 @@ vi.mock('zustand', async (importOriginal) => {
     return Object.assign((selector: (state: T) => unknown) => selector(store.getState()), store)
   } }
 })
-vi.mock('./PetSprite', () => ({ usePetSkin: () => ({ render: () => null }) }))
 vi.mock('./SessionTerminal', () => ({ SessionTerminal: () => null }))
 
 const check = (tool: EnvironmentTool, signedIn: boolean | null, status: EnvironmentCheck['status'] = 'ok'): EnvironmentCheck => ({ tool, status, signedIn, version: '1.0.0', path: `/bin/${tool}` })

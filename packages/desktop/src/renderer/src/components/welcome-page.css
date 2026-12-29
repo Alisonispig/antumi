@@ -57,11 +57,11 @@
 .welcome-steps > li[aria-current] > .welcome-step-mark { background: var(--accent); color: var(--accent-text); }
 .welcome-steps > li[data-done] > .welcome-step-mark { color: var(--status-done); }
 /* What goes on under the foot fades out rather than being cut. */
-.welcome-scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable both-edges; mask-image: linear-gradient(black calc(100% - 24px), transparent); }
-/* Set from the top, a share of a tall window's room above it: centred, the heading would jump from
-   screen to screen with the length of what follows it. */
-.welcome-body { display: grid; gap: 24px; width: min(720px, calc(100% - 48px)); margin: 0 auto; padding: clamp(4px, calc(26vh - 170px), 200px) 0 32px; }
-.welcome-pet { justify-self: center; width: 80px; height: 80px; margin-bottom: -12px; }
+.welcome-scroll { display: flex; flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable both-edges; mask-image: linear-gradient(black calc(100% - 24px), transparent); }
+/* In the middle of the window, a little above it to the eye; from the top once it is taller. */
+.welcome-body { display: grid; gap: 24px; width: min(720px, calc(100% - 48px)); margin: auto; padding: 8px 0 32px; }
+/* With no foot, the room it would take, so the middle is the same. */
+.welcome-scroll:last-child > .welcome-body { padding-bottom: 80px; }
 .welcome-heading { display: grid; gap: 8px; margin-bottom: 4px; text-align: center; }
 .welcome-heading h1 { margin: 0; font-size: 28px; font-weight: 600; line-height: 1.25; text-wrap: balance; }
 .welcome-heading p { margin: 0; color: var(--text-muted); line-height: 1.5; text-wrap: balance; }
@@ -113,4 +113,4 @@
   .welcome-scenery > svg:first-child { mask-image: linear-gradient(to right, rgb(0 0 0 / 22%), rgb(0 0 0 / 18%) 30%, rgb(0 0 0 / 18%) 70%, rgb(0 0 0 / 22%)), linear-gradient(black 78%, transparent); }
 }
 @media (max-width: 720px) { .welcome-steps > li:not([aria-current]) { font-size: 0; gap: 0; } .welcome-steps > li + li::before { width: 12px; } .welcome-steps > li:not([aria-current]) + li:not([aria-current])::before, .welcome-steps > li[aria-current] + li::before { margin-right: 12px; } }
-@media (max-height: 720px) { .welcome-body { gap: 16px; } .welcome-pet { width: 56px; height: 56px; margin-bottom: -8px; } .welcome-heading h1 { font-size: 24px; } }
+@media (max-height: 720px) { .welcome-body { gap: 16px; } .welcome-heading h1 { font-size: 24px; } }
