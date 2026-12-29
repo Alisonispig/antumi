@@ -85,7 +85,7 @@ function connect() {
 }
 beforeEach(() => {
   testCore.setState(testCore.getInitialState(), true)
-  useWindow.setState({ ...useWindow.getInitialState(), overviewFolds: { next: true, todos: true } }, true)
+  useWindow.setState({ ...useWindow.getInitialState(), overviewFolds: { todos: true } }, true)
   captured.values.clear()
   captured.cursor = 0
   vi.spyOn(Date, 'now').mockReturnValue(now)
@@ -195,34 +195,35 @@ describe('overview page', () => {
     const markup = render()
     expect(markup).toContain('1 件等你 · 1 个在跑</p>')
     expect(markup).toContain('Claude Code 工作中')
-    expect(markup).toContain('下一个 13:00')
     expect(markup).toContain('data-next=""')
   })
 
-  it('folds what comes up and the to-dos to their counts, and draws them once unfolded', () => {
+  it('shows what comes up in its lane, and folds the to-dos to their count until asked', () => {
     const { rpc } = connect()
-    useWindow.setState({ overviewFolds: { next: false, todos: false } })
+    useWindow.setState({ overviewFolds: { todos: false } })
     testCore.setState({ rpc: { ...rpc, features: ['todo-overview'] }, schedules: [run()], conversations: { [id(1)]: chat() } })
     receiveTodos(id(1), [{ id: 'g', title: 't', note: null, createdAt: now, updatedAt: now, items: [{ id: 'a', text: '通知运营', owner: 'user', done: false, createdAt: now, doneAt: null }] }])
     const folded = render()
     expect(folded).toContain('aria-label="接下来"')
     expect(folded).toContain('aria-label="待办"')
-    expect(folded).toContain('下一个 13:00')
-    expect(folded).not.toContain('预约工作')
+    expect(folded).toContain('预约工作')
     expect(folded).not.toContain('通知运营')
     const fold = node('details', (props) => props['aria-label'] === '待办').onToggle
     if (typeof fold !== 'function') throw new Error('missing toggle handler')
     const details = { open: true }
     fold({ target: details, currentTarget: details })
-    expect(useWindow.getState().overviewFolds).toEqual({ next: false, todos: true })
+    expect(useWindow.getState().overviewFolds).toEqual({ todos: true })
     expect(render()).toContain('通知运营')
     receiveTodos(id(1), [])
   })
 
-  it('takes a reply in the row, or the way to the chat where the core cannot keep one', () => {
+  it('takes a reply in the row once asked, or the way to the chat where the core cannot keep one', () => {
     const { rpc } = connect()
     testCore.setState({ rpc: { ...rpc, features: ['deferred-conversation-start'] }, tasks: { task: task({ awaitingInput: true, conversationId: id(1), repos: [{ path: '/w/app', worktreePath: null, branch: null }] }) }, conversations: { [id(1)]: chat({ taskId: 'task' }) } })
-    expect(render()).toContain('placeholder="回复 Codex，回车发送"')
+    // The box is not there until the row's own button asks for it.
+    expect(render()).not.toContain('placeholder="回复 Codex，回车发送"')
+    click('回复：运行任务')
+    expect(useWindow.getState().overviewChat).toBeNull()
     testCore.setState({ rpc })
     captured.values.clear()
     expect(render()).not.toContain('placeholder=')

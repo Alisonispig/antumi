@@ -15,7 +15,7 @@ import type { TodoLocateTarget } from './todo-chat-locate'
 import { isPluginPanel, openUtilityPanel, pluginPanelKind, visibleUtilityPanelOrder, type PluginPanelKind, type UtilityPanelKind, type UtilityPanelsOpen } from './utility-panel-order'
 
 export type OverviewPane = 'now' | 'stats'
-export type OverviewFolds = { next: boolean; todos: boolean }
+export type OverviewFolds = { todos: boolean }
 export type RoutinesTab = 'routines' | 'schedules'
 
 // What the right-hand pane shows for the selected task.
@@ -250,7 +250,7 @@ export const useWindow = create<WindowState>()(() => ({
   overviewScroll: 0,
   overviewChat: null,
   overviewWindowChat: null,
-  overviewFolds: { next: false, todos: false },
+  overviewFolds: { todos: false },
   search: null,
   usageCardAgent: null,
   saveDiscussionPresetTarget: null,

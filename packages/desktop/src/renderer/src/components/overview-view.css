@@ -1,9 +1,42 @@
 /* The overview: what waits on the user as one stream to work through, and beside it, for the corner of
    the eye, what goes on without them. */
 .overview-page .worktrees-heading p { color: var(--text-3); font-variant-numeric: tabular-nums; }
-.overview-columns { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; align-items: start; }
-.overview-stream { min-width: 0; }
-.overview-side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+/* Lanes side by side, each with its own colour at its head: what waits, what came back, what runs, what is to come. */
+.overview-page { --page-wide: 1560px; }
+.overview-lanes { display: grid; grid-template-columns: repeat(auto-fit, minmax(264px, 1fr)); gap: 16px; align-items: start; margin-top: 20px; }
+.overview-lanes > .overview-group { --lane: var(--text-3); min-width: 0; margin-top: 0; container: lane / inline-size; }
+.overview-group[data-lane='mine'] { --lane: var(--warning); }
+.overview-group[data-lane='unread'] { --lane: var(--accent); }
+.overview-group[data-lane='running'] { --lane: var(--status-running); }
+.overview-lanes > .overview-group > h3 { align-items: center; padding: 6px 10px; border-radius: var(--radius); background: color-mix(in srgb, var(--lane) 12%, transparent); }
+.overview-lanes > .overview-group > h3::before { content: ''; flex-shrink: 0; width: 8px; height: 8px; border-radius: 50%; background: var(--lane); }
+.overview-lanes > .overview-group > h3 > .overview-count { margin-left: auto; color: var(--text-muted); }
+.overview-lane-empty { margin: 0; padding: 20px 12px; border: 1px dashed var(--border-2); border-radius: var(--radius-lg); color: var(--text-3); font-size: 12px; text-align: center; }
+.overview-lanes .overview-runs { margin: 0; border: 1px solid var(--border-2); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow); }
+.overview-lanes .overview-runs > li:first-child > .overview-run { border-top: 0; border-radius: calc(var(--radius-lg) - 1px) calc(var(--radius-lg) - 1px) 0 0; }
+.overview-lanes .overview-runs > li:only-child > .overview-run { border-radius: calc(var(--radius-lg) - 1px); }
+.overview-group[data-lane='later'] > * + * { margin-top: 12px; }
+.overview-lanes .overview-timeline { margin-bottom: 0; }
+.overview-lanes .overview-day:last-of-type { margin-bottom: 0; }
+.overview-top[data-quiet] > :is(.overview-start, .overview-start-none) { max-width: 620px; margin-inline: auto; }
+/* Each lane scrolls by itself under its head, so a long one does not carry the others off the page. */
+.overview-page:has(> .overview-lanes) { display: flex; flex-direction: column; }
+.overview-page:has(> .overview-lanes) > * { flex-shrink: 0; }
+.overview-page > .overview-lanes { flex: 1 0 320px; min-height: 0; grid-auto-rows: minmax(280px, 1fr); align-items: stretch; }
+.overview-lanes > .overview-group { max-height: 100%; padding: 0 6px 4px 2px; overflow-y: auto; scrollbar-width: thin; }
+.overview-lanes > .overview-group > h3 { position: sticky; z-index: 2; top: 0; margin-bottom: 10px; background: color-mix(in srgb, var(--lane) 12%, var(--bg)); }
+/* In a lane every item is a card of its own, and the whole card answers the pointer as one thing. */
+.overview-lanes :is(.overview-slots, .overview-runs) { display: flex; flex-direction: column; gap: 8px; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.overview-lanes :is(.overview-slot, .overview-runs > li) { border: 1px solid var(--border-2); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow); cursor: pointer; }
+.overview-lanes .overview-slot { transition: grid-template-rows 200ms ease, opacity 200ms ease, border-color 120ms; }
+.overview-lanes .overview-runs > li { transition: border-color 120ms; }
+.overview-lanes .overview-slot + .overview-slot { border-top: 1px solid var(--border-2); }
+.overview-lanes :is(.overview-slot, .overview-runs > li):is(:hover, :focus-within, :has([data-current])) { border-color: color-mix(in srgb, var(--lane) 60%, var(--border-2)); }
+.overview-lanes .overview-slot[data-phase='leaving'] { border-width: 0; box-shadow: none; }
+.overview-lanes :is(.overview-open, .overview-run):hover, .overview-lanes .overview-item[data-current] { background: transparent; }
+.overview-lanes :is(.overview-open, .overview-run) { border-radius: calc(var(--radius-lg) - 1px); }
+.overview-lanes .overview-run { border-top: 0; }
+.overview-lanes .overview-done { cursor: default; }
 
 /* A new conversation, from its first line. */
 .overview-start { display: flex; align-items: center; gap: 8px; padding: 6px; border: 1px solid var(--border-2); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow); }
@@ -21,7 +54,6 @@
 .overview-start[data-large] input { height: 40px; font-size: 16px; }
 .overview-start-none { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 8px 8px 16px; border: 1px dashed var(--border-2); border-radius: var(--radius-lg); }
 .overview-start-none p { margin: 0; color: var(--text-muted); font-size: 14px; }
-.overview-stream[data-quiet] > :is(.overview-start, .overview-start-none) { max-width: 620px; margin-inline: auto; }
 
 .overview-group { margin-top: 24px; }
 .overview-group > h3 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 8px; font-size: 14px; font-weight: 600; }
@@ -252,14 +284,32 @@
 .overview-chat-next svg { width: 14px; height: 14px; }
 
 /* Narrow, one column: what waits, then what goes on. */
-@container worktrees (max-width: 900px) {
-  .overview-columns { grid-template-columns: minmax(0, 1fr); }
-}
 @container worktrees (max-width: 640px) {
   .overview-excerpt { margin-left: 0; }
   .overview-act { padding-left: 16px; }
   .overview-where { display: none; }
   .overview-open .overview-time { margin-left: auto; }
+}
+/* A lane is narrow: a row stacks, title beside who, then why and where, then what to do. */
+@container lane (max-width: 520px) {
+  .overview-open { padding: 12px 12px 6px; }
+  .overview-open-line { display: grid; grid-template-columns: 28px auto minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; }
+  .overview-open-line > svg { display: none; }
+  .overview-open-line > .overview-who { grid-area: 1 / 1; }
+  .overview-title { grid-area: 1 / 2 / 2 / 4; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; overflow-wrap: anywhere; line-height: 1.4; }
+  .overview-open .overview-time { grid-area: 1 / 4; min-width: 0; align-self: start; line-height: 20px; }
+  .overview-badge { grid-area: 2 / 2; max-width: none; margin-left: 0; }
+  .overview-where { grid-area: 2 / 3 / 3 / 5; justify-content: flex-start; }
+  /* The mark beside the title already says who. */
+  .overview-where-name:not(:only-child) { display: none; }
+  .overview-where > .overview-where-name:first-child + span::before { content: none; }
+  .overview-excerpt { margin-left: 0; }
+  .overview-act { gap: 6px; padding: 2px 12px 12px; }
+  .overview-act:empty { padding-bottom: 6px; }
+  .overview-act-line { flex-wrap: wrap; }
+  .overview-act-text:not(:empty) { flex: 1 1 150px; }
+  .overview-actions { margin-left: auto; }
+  .overview-command { flex: 1 1 auto; }
 }
 @media (prefers-reduced-motion: reduce) {
   .overview-slot, .overview-fold > summary > svg { transition: none; }

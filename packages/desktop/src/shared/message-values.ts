@@ -5261,6 +5261,8 @@ export interface MessageValues {
   "OverviewStream.aside": NoValues
   "OverviewStream.nothingRunning": NoValues
   "OverviewStream.nothingWaiting": NoValues
+  "OverviewStream.nothingNew": NoValues
+  "OverviewStream.nothingNext": NoValues
   "OverviewStream.nothingWaitingHint": NoValues
   "OverviewStream.keys": { kbd: MessageTag }
   "OverviewStream.allowed": NoValues

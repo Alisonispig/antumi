@@ -95,7 +95,7 @@ function Question({ item, conversation, items, answer }: { item: ActionableItem;
 
 // One line back to the agent. It is kept and sent as the chat's own input sends, so one that fails is
 // in the chat with its way to go again.
-function ReplyInput({ conversation, placeholder, name, answer, onSent, autoFocus }: { conversation: Conversation; placeholder: string; name: string; answer: RowAnswer; onSent?: () => void; autoFocus?: boolean }) {
+function ReplyInput({ conversation, placeholder, name, answer, onSent, onCancel, autoFocus }: { conversation: Conversation; placeholder: string; name: string; answer: RowAnswer; onSent?: () => void; onCancel?: () => void; autoFocus?: boolean }) {
   const { id } = conversation
   const surface = useOverviewSurface(conversation)
   const [text, setText] = useState('')
@@ -119,6 +119,11 @@ function ReplyInput({ conversation, placeholder, name, answer, onSent, autoFocus
   // The Enter that takes a word from an input method is not the one that sends.
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'Enter' && (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229)) event.preventDefault()
+    // Escape puts an empty box away; one with words in it is left alone.
+    if (event.key === 'Escape' && onCancel && !text) {
+      event.stopPropagation()
+      onCancel()
+    }
   }
   return (
     <form className="overview-reply" onSubmit={(event) => { event.preventDefault(); void send() }}>
@@ -148,12 +153,17 @@ function Undelivered({ id }: { id: string }) {
 
 function Reply({ item, conversation, name, answer }: { item: ActionableItem; conversation: Conversation | undefined; name: string; answer: RowAnswer }) {
   const open = useOpenChat(item.conversationId, item)
-  if (!useTakesReply(conversation) || !conversation) {
+  const takes = useTakesReply(conversation)
+  // The box comes when it is asked for: one open on every row says the same thing down the page.
+  const [replying, setReplying] = useState(false)
+  if (!takes || !conversation) {
     return <ActionLine actions={<button type="button" className="button" aria-label={t('OverviewStream.replyTo', { title: item.title })} onClick={() => open?.()}>{t('OverviewStream.reply')}</button>} />
   }
   return <>
     <Undelivered id={conversation.id} />
-    <ReplyInput conversation={conversation} placeholder={t('OverviewStream.replyPlaceholder', { name })} name={t('OverviewStream.replyTo', { title: item.title })} answer={answer} />
+    {replying
+      ? <ReplyInput conversation={conversation} placeholder={t('OverviewStream.replyPlaceholder', { name })} name={t('OverviewStream.replyTo', { title: item.title })} answer={answer} onCancel={() => setReplying(false)} autoFocus />
+      : <ActionLine actions={<button type="button" className="button" aria-label={t('OverviewStream.replyTo', { title: item.title })} onClick={() => setReplying(true)}>{t('OverviewStream.reply')}</button>} />}
   </>
 }
 
@@ -215,7 +225,7 @@ export function UnreadActions({ row, conversation, answer, onSeen }: { row: Host
   return <>
     {conversation && <Undelivered id={conversation.id} />}
     {replying && conversation && takes
-      ? <ReplyInput conversation={conversation} placeholder={t('OverviewStream.followUpPlaceholder')} name={t('OverviewStream.replyTo', { title: row.title })} answer={answer} onSent={onSeen} autoFocus />
+      ? <ReplyInput conversation={conversation} placeholder={t('OverviewStream.followUpPlaceholder')} name={t('OverviewStream.replyTo', { title: row.title })} answer={answer} onSent={onSeen} onCancel={() => setReplying(false)} autoFocus />
       : <ActionLine actions={<>
           {conversation && takes && <button type="button" className="button ghost" aria-label={t('OverviewStream.followUpOn', { title: row.title })} onClick={() => setReplying(true)}>{t('OverviewStream.followUp')}</button>}
           <button type="button" className="button" aria-label={t('OverviewView.markAsRead_1291', { value1: row.title })} onClick={seen}>{t('OverviewStream.read')}</button>

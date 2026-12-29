@@ -5685,6 +5685,8 @@
     "aside": "不需要我处理的事",
     "nothingRunning": "现在没有在跑的会话。",
     "nothingWaiting": "没有等你的事了",
+    "nothingNew": "没有新回复",
+    "nothingNext": "接下来没有安排",
     "nothingWaitingHint": "开始一件新事，或者看看还在跑的会话。",
     "keys": "<kbd>J</kbd> <kbd>K</kbd> 上下移动 · <kbd>Enter</kbd> 打开会话 · <kbd>Esc</kbd> 关闭",
     "allowed": "已允许",

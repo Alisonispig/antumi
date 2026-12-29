@@ -8,12 +8,11 @@ import { useHostPlace } from '../host-place'
 import type { CoreState } from '../host-store'
 import { t, tr } from '../i18n'
 import { agoText, chatDayAndTime, dayWithWeekday } from '../labels'
-import type { HostRow, Overview } from '../overview'
+import type { HostRow } from '../overview'
 import { leaveOverview } from '../overview-leave'
 import { rowChat, streamRows } from '../overview-stream'
 import { inOverviewWindow } from '../overview-window-kind'
 import { usePreferences } from '../preferences'
-import { scheduleTime } from '../schedules'
 import { setOverviewScroll, showError, useWindow } from '../window-store'
 import { BringOverButton, BringOverList, BringOverOutcome, bringOutcomeTitle } from './BringOver'
 import { SupportActions } from './ContactAuthor'
@@ -21,7 +20,7 @@ import { HostMark, RowHostMark } from './HostMark'
 import { EachHost, FrontScope, NewScope } from './HostScopes'
 import { CheckIcon, PopOutIcon } from './icons'
 import { OverviewChatDialog } from './OverviewChatDialog'
-import { FoldedPanel, Panel } from './OverviewPanel'
+import { Panel } from './OverviewPanel'
 import { OverviewQuickStart } from './OverviewQuickStart'
 import { OverviewGroup, useOpenRow, useRowKeys } from './OverviewStream'
 import { OverviewTimeline } from './OverviewTimeline'
@@ -107,22 +106,6 @@ function RunningRow({ row }: { row: HostRow }) {
   )
 }
 
-function Running({ rows }: { rows: readonly HostRow[] }) {
-  return (
-    <Panel title={t('ChatTodos.inProgress')} count={rows.length}>
-      {rows.length === 0 ? <p className="overview-side-empty">{t('OverviewStream.nothingRunning')}</p>
-        : <ul className="overview-runs">{rows.map((row) => <HostScope key={`${row.host} ${row.key}`} host={row.host}><RunningRow row={row} /></HostScope>)}</ul>}
-    </Panel>
-  )
-}
-
-// What comes up next in a word, for the fold: the next thing due, else how much waits for something.
-function nextHint(next: Overview['next'], now: number): string | undefined {
-  const due = next.byTime[0] ?? next.later[0]
-  return due ? t('OverviewView.next', { value1: scheduleTime(due.at, now) })
-    : next.byCondition.length > 0 ? t('OverviewView.waitingForConditions', { value1: next.byCondition.length }) : undefined
-}
-
 export function OverviewView() {
   const data = useOverview()
   const read = useHosts(reachedAndRead)
@@ -140,6 +123,8 @@ export function OverviewView() {
   const unread = streamRows(data.unread, answered, 'unread')
   const quiet = mine.length === 0 && unread.length === 0
   const empty = Object.values(counts).every((count) => count === 0)
+  // Nothing to lay out in lanes: not even a row still saying what was just done.
+  const bare = empty && quiet
   const summary = [
     dayWithWeekday(new Date(now)),
     counts.mine > 0 && t('OverviewStream.waiting', { count: counts.mine }),
@@ -157,28 +142,32 @@ export function OverviewView() {
           onClick={() => void openOverviewWindow().then((opened) => { if (!opened) showError(t('PanelWindow.openFailed')) })}><PopOutIcon /></button>}
       </header>
       <EachHost><HostReading empty={empty} /></EachHost>
-      {/* What the user acts on, and beside it what goes on without them. */}
-      <div className="overview-columns">
-        <div className="overview-stream" data-quiet={quiet || undefined}>
-          {quiet && reached && <>
-            {empty && <FrontScope><BringOverPanel /></FrontScope>}
-            <div className="overview-quiet">
-              <span className="overview-quiet-mark" aria-hidden="true"><CheckIcon /></span>
-              <h3>{t('OverviewStream.nothingWaiting')}</h3>
-              <p className="muted">{empty ? t('OverviewView.noWorkInProgress') : t('OverviewStream.nothingWaitingHint')}</p>
-            </div>
-          </>}
-          <NewScope key="start"><OverviewQuickStart large={quiet} /></NewScope>
-          <OverviewGroup title={t('OverviewView.waitingOnMe')} count={counts.mine} rows={mine} section="mine" answerOf={answerOf} />
-          <OverviewGroup title={t('OverviewStream.newReplies')} count={counts.unread} rows={unread} section="unread" answerOf={answerOf} />
-          {!quiet && <p className="overview-keys">{tr('OverviewStream.keys', { kbd: (key) => <kbd>{key}</kbd> })}</p>}
+      {quiet && reached && <>
+        {empty && <FrontScope><BringOverPanel /></FrontScope>}
+        <div className="overview-quiet">
+          <span className="overview-quiet-mark" aria-hidden="true"><CheckIcon /></span>
+          <h3>{t('OverviewStream.nothingWaiting')}</h3>
+          <p className="muted">{empty ? t('OverviewView.noWorkInProgress') : t('OverviewStream.nothingWaitingHint')}</p>
         </div>
-        <aside className="overview-side" aria-label={t('OverviewStream.aside')}>
-          {!empty && <Running rows={data.running} />}
-          {counts.next > 0 && <FoldedPanel fold="next" title={t('OverviewView.upNext')} count={counts.next} hint={nextHint(data.next, now)}><OverviewTimeline next={data.next} now={now} /></FoldedPanel>}
+      </>}
+      <div className="overview-top" data-quiet={quiet || undefined}><NewScope key="start"><OverviewQuickStart large={quiet} /></NewScope></div>
+      {/* Lanes, from what the user acts on to what goes on without them. */}
+      {!bare && <div className="overview-lanes">
+        <OverviewGroup lane="mine" title={t('OverviewView.waitingOnMe')} count={counts.mine} rows={mine} section="mine" answerOf={answerOf} empty={t('OverviewStream.nothingWaiting')} />
+        <OverviewGroup lane="unread" title={t('OverviewStream.newReplies')} count={counts.unread} rows={unread} section="unread" answerOf={answerOf} empty={t('OverviewStream.nothingNew')} />
+        <section className="overview-group" data-lane="running" aria-label={t('ChatTodos.inProgress')}>
+          <h3>{t('ChatTodos.inProgress')}{counts.running > 0 && <span className="overview-count">{counts.running}</span>}</h3>
+          {data.running.length === 0 ? <p className="overview-lane-empty">{t('OverviewStream.nothingRunning')}</p>
+            : <ul className="overview-runs">{data.running.map((row) => <HostScope key={`${row.host} ${row.key}`} host={row.host}><RunningRow row={row} /></HostScope>)}</ul>}
+        </section>
+        <section className="overview-group" data-lane="later" aria-label={t('OverviewView.upNext')}>
+          <h3>{t('OverviewView.upNext')}{counts.next > 0 && <span className="overview-count">{counts.next}</span>}</h3>
+          {counts.next > 0 ? <div className="overview-panel"><OverviewTimeline next={data.next} now={now} /></div> : <p className="overview-lane-empty">{t('OverviewStream.nothingNext')}</p>}
           <OverviewTodos now={now} />
-        </aside>
-      </div>
+        </section>
+      </div>}
+      {bare && <OverviewTodos now={now} />}
+      {!quiet && <p className="overview-keys">{tr('OverviewStream.keys', { kbd: (key) => <kbd>{key}</kbd> })}</p>}
       <OverviewChatDialog mine={data.mine} />
     </section>
   )

@@ -5685,6 +5685,8 @@
     "aside": "Needs nothing from me",
     "nothingRunning": "Nothing is running right now.",
     "nothingWaiting": "Nothing is waiting on you",
+    "nothingNew": "No new replies",
+    "nothingNext": "Nothing coming up",
     "nothingWaitingHint": "Start something new, or look in on what is running.",
     "keys": "<kbd>J</kbd> <kbd>K</kbd> to move · <kbd>Enter</kbd> to open · <kbd>Esc</kbd> to close",
     "allowed": "Allowed",

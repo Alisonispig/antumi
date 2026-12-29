@@ -5685,6 +5685,8 @@
     "aside": "Não precisa de mim",
     "nothingRunning": "Nada em execução no momento.",
     "nothingWaiting": "Nada está esperando você",
+    "nothingNew": "Nenhuma resposta nova",
+    "nothingNext": "Nada agendado",
     "nothingWaitingHint": "Comece algo novo ou acompanhe o que está em execução.",
     "keys": "<kbd>J</kbd> <kbd>K</kbd> para mover · <kbd>Enter</kbd> para abrir · <kbd>Esc</kbd> para fechar",
     "allowed": "Permitido",

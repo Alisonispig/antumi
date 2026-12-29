@@ -101,7 +101,8 @@ function Row({ row, section, answer }: { row: HostRow; section: StreamSection; a
         </span>
         {conversation && (said.current || !read.current) && <span className="overview-excerpt">{said.current}</span>}
       </button>
-      <div className="overview-act" onPointerDown={() => setEngaged(true)} onInput={() => setEngaged(true)}>
+      <div className="overview-act" onPointerDown={() => setEngaged(true)} onInput={() => setEngaged(true)}
+        onClick={(event) => { if (!(event.target instanceof Element && event.target.closest('button, input, textarea, select, a, summary, label'))) open() }}>
         {row.kind === 'squad' && row.detail && <p className="overview-asked">{row.detail}</p>}
         {offer === 'read' ? <UnreadActions row={row} conversation={conversation} answer={answer} onSeen={() => markSeen(host, row)} />
           : offer === 'page' ? <FailedRunActions row={row} kind={KIND_LABEL[row.kind]} />
@@ -156,14 +157,14 @@ function Entry({ entry: { row, answered }, section, answerOf }: { entry: StreamR
   )
 }
 
-export function OverviewGroup({ title, count, rows, section, answerOf }: { title: string; count: number; rows: readonly StreamRow[]; section: StreamSection; answerOf: (row: HostRow, section: StreamSection) => RowAnswer }) {
-  if (rows.length === 0) return null
+// A lane of the page: what it holds, or a word that it holds nothing.
+export function OverviewGroup({ title, count, rows, section, answerOf, lane, empty }: { title: string; count: number; rows: readonly StreamRow[]; section: StreamSection; answerOf: (row: HostRow, section: StreamSection) => RowAnswer; lane: string; empty: string }) {
   return (
-    <section className="overview-group" aria-label={title}>
+    <section className="overview-group" data-lane={lane} aria-label={title}>
       <h3>{title}{count > 0 && <span className="overview-count">{count}</span>}</h3>
-      <ul className="overview-slots">
+      {rows.length === 0 ? <p className="overview-lane-empty">{empty}</p> : <ul className="overview-slots">
         {rows.map((entry) => <HostScope key={rowId(entry.row)} host={entry.row.host}><Entry entry={entry} section={section} answerOf={answerOf} /></HostScope>)}
-      </ul>
+      </ul>}
     </section>
   )
 }

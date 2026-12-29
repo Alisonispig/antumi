@@ -210,12 +210,12 @@ describe('inspector file navigation', () => {
 
 describe('overview navigation', () => {
   it('opens on every launch and remembers what is unfolded and the scroll while visiting a conversation', () => {
-    expect(useWindow.getState()).toMatchObject({ overviewOpen: true, overviewFolds: { next: false, todos: false } })
+    expect(useWindow.getState()).toMatchObject({ overviewOpen: true, overviewFolds: { todos: false } })
     setOverviewFold('todos', true)
     setOverviewScroll(240)
     selectConversation('chat')
     openOverview()
-    expect(useWindow.getState()).toMatchObject({ overviewOpen: true, overviewFolds: { next: false, todos: true }, overviewScroll: 240 })
+    expect(useWindow.getState()).toMatchObject({ overviewOpen: true, overviewFolds: { todos: true }, overviewScroll: 240 })
   })
 
   it('shows a conversation over the page, and lets go of it however the page is left', () => {
