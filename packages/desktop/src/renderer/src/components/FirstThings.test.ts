@@ -21,6 +21,7 @@ import { DEFAULT_PREFERENCES, usePreferences } from '../preferences'
 import { insideTestHost, renderToStaticMarkup, seedConversation, testCore } from '../test-host'
 import { useFirstThings } from '../use-first-things'
 import { FirstThingsPanel } from './FirstThings'
+import { ProjectPicker } from './ProjectPicker'
 
 const env = (codex: boolean): Environment => ({ checks: [
   { tool: 'claude', status: 'ok', signedIn: true, version: '1.0.0', path: '/bin/claude' },
@@ -42,6 +43,15 @@ describe('FirstThings', () => {
     expect(html.match(/class="first-thing"/g)).toHaveLength(4)
     for (const way of ['会话', '任务', '委派', '群聊']) expect(html).toContain(`>${way}<`)
     expect(html).toContain('让 Codex 审最近的改动')
+    // Which project comes last, on the page a card opens.
+    expect(html).not.toContain('添加项目')
+  })
+
+  it('has the picker say a project is the one thing left, until there is one', () => {
+    const picker = (paths: string[], wanted?: { asked: number }) => renderToStaticMarkup(createElement(ProjectPicker, { projects: paths.map((path) => ({ path, worktreePath: null })), onChange() {}, compact: true, wanted }))
+    expect(picker([], { asked: 0 })).toContain('先选一个项目')
+    expect(picker([], { asked: 0 })).toContain('添加项目')
+    expect(picker([])).not.toContain('先选一个项目')
   })
 
   it('says what is missing when no second agent is ready', () => {

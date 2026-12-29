@@ -2518,6 +2518,19 @@ button.task-tag:hover {
   border-color: var(--text-muted);
 }
 
+/* The one thing left before sending. */
+.chip-add-button[data-wanted],
+.new-task-properties .chip-add-button[data-wanted],
+.discussion-draft-view .chip-add-button[data-wanted] {
+  border: 1px solid var(--accent);
+  color: var(--accent);
+}
+
+.project-wanted {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
 .menu-anchor {
   position: relative;
 }

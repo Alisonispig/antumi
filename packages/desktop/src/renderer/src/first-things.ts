@@ -51,6 +51,10 @@ export function reviewPair(installed: readonly AgentKind[], usual: AgentKind | n
 
 const starterTexts = () => [t('FirstThings.understandText'), t('FirstThings.discussText'), ...AGENT_KINDS.map((kind) => t('FirstThings.reviewText', { reviewer: agentLabel(kind) }))]
 
+// Whether what is about to be sent is a card's, about a project: it says "this project" and names none.
+export const aboutAProject = (text: string): boolean =>
+  [...starterTexts(), t('FirstThings.changeTask'), t('FirstThings.changeDetails')].some((words) => text.includes(words))
+
 // The input with a card's words in it. Another card's words left as they were give way; anything
 // the user wrote stays, with these after it.
 export function withFirstThing(current: MentionedText, text: string): MentionedText {

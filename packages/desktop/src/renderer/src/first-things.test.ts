@@ -8,7 +8,7 @@ vi.hoisted(() => {
 })
 import { mentionQuery } from './chat-mentions'
 import { setLocale, t } from './i18n'
-import { FIRST_THINGS, latestProject, reviewPair, thingsLeft, withFirstThing } from './first-things'
+import { aboutAProject, FIRST_THINGS, latestProject, reviewPair, thingsLeft, withFirstThing } from './first-things'
 
 const chat = (patch: object = {}) => Conversation.parse({ id: '00000001-0000-4000-8000-000000000000', title: 'Chat', titleLocked: false, agent: 'claude', workspacePath: '/w', projectPaths: [], managedWorkspace: false, sessionId: 's', createdAt: 0, updatedAt: 0, ...patch })
 const LANGUAGES = ['en', 'zh-CN'] as const
@@ -50,6 +50,12 @@ describe('things to start with', () => {
     expect(withFirstThing(first, review).text).toBe(review)
     expect(withFirstThing({ text: review, mentions: [] }, understand).text).toBe(understand)
     expect(withFirstThing({ text: 'mine', mentions: [] }, review).text).toBe(`mine\n\n${review}`)
+  })
+
+  it('knows words of a card that say "this project", also with some of the user\'s around them', () => {
+    for (const words of ['understandText', 'discussText', 'changeTask', 'changeDetails'] as const) expect(aboutAProject(`Hi. ${t(`FirstThings.${words}`)}`)).toBe(true)
+    expect(aboutAProject(t('FirstThings.reviewText', { reviewer: 'Codex' }))).toBe(true)
+    expect(aboutAProject('Write a haiku')).toBe(false)
   })
 
   it('names the reviewer without leaving the @ menu open at the end of the words', () => {

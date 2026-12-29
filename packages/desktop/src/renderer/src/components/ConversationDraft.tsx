@@ -13,7 +13,7 @@ import { keepHeldPastes, lostPastes, useComposerFiles } from '../composer-files'
 import { OtherProjectsHint } from './OtherProjectsHint'
 import { ConversationTip } from './ConversationTip'
 import { FirstThingsOnDraft } from './FirstThings'
-import { withFirstThing } from '../first-things'
+import { aboutAProject, withFirstThing } from '../first-things'
 import { useFirstThings } from '../use-first-things'
 import { defaultAgent } from '../default-agent'
 import { useInstalledAgents } from '../installed-agents'
@@ -33,6 +33,7 @@ import { useChatMentionMenu } from './ChatMentionMenu'
 import { MentionField, useMentionedText } from './ChatMentionField'
 import { useVoiceInput } from '../voice/use-voice-input'
 import { VoiceErrorNotice, VoiceInputButton, VoicePreviewBar } from './VoiceInputButton'
+import { useProjectWanted } from '../project-wanted'
 import { usePromptEnhance } from '../prompt-enhance'
 import { PromptEnhanceButton, PromptEnhanceNotice } from './PromptEnhanceButton'
 import { usePluginDraft } from '../plugin-draft'
@@ -421,6 +422,7 @@ export function ConversationDraft() {
     model: provider && !discussionProvidersSupported ? null : selectedModel
   })
   const { things: firstThings, newcomer } = useFirstThings()
+  const { wanted: projectWanted, ask: askForProject } = useProjectWanted(projectPaths.length === 0 && !issue && aboutAProject(text))
   const startsHere = newcomer && firstThings.length > 0 && !issue && !profile && !helpDraft && !from
   const groupBlocked = issue ? t('DraftModeSwitch.issueBlocks') : null
 
@@ -491,7 +493,7 @@ export function ConversationDraft() {
       setText(expanded)
       return
     }
-    if (!canSend) return
+    if (!canSend || askForProject()) return
     // Attached for an agent that takes more than the one picked since.
     if (imagesSupported && attached.images.length > imageLimit) {
       useWindow.setState({ error: t('ChatImages.upToImagesPerMessage', { MAX_CHAT_IMAGES: imageLimit }) })
@@ -725,10 +727,16 @@ export function ConversationDraft() {
               <OtherProjectsHint agent={agent} projectCount={projectPaths.length} />
               {startsHere ? <FirstThingsOnDraft
                 things={firstThings} project={projectPaths[0] ?? null}
-                onProject={(path) => { touch('projects'); setProjectPaths([path]) }}
-                page={{
-                  write: (words, kind) => { if (kind && kind !== agent) pickAgent(kind); setValue(withFirstThing(value, words)) },
-                  discuss: (words, project) => switchDraftMode('group', { ...toGroup(), text: withFirstThing(value, words).text, projects: project && projectPaths.length === 0 ? [project] : projectPaths })
+                page={(project) => {
+                  const projects = projectPaths.length === 0 && project ? [project] : projectPaths
+                  return {
+                    write: (words, kind) => {
+                      if (kind && kind !== agent) pickAgent(kind)
+                      if (projects !== projectPaths) { touch('projects'); setProjectPaths(projects) }
+                      setValue(withFirstThing(value, words))
+                    },
+                    discuss: (words) => switchDraftMode('group', { ...toGroup(), text: withFirstThing(value, words).text, projects })
+                  }
                 }}
               /> : !issue && !profile && <ConversationTip agent={agent} agents={installed.length} images={imagesSupported} />}
             </div>
@@ -736,7 +744,7 @@ export function ConversationDraft() {
           <div className="chat-dock">
             <div className="chat-dock-header chat-draft-projects">
               <HostPicker value={host} onChange={(next) => { if (next) void setHost(next) }} label={t('BackendLocation.title')} upOnly placement="above" disabled={busy || Boolean(issue)} title={issue ? t('HostChoice.fixedByIssue', { host: hostName(host) }) : undefined} />
-              <ProjectPicker projects={projectPaths.map((path) => ({ path, worktreePath: null }))} onChange={(paths) => { touch('projects'); setProjectPaths(paths) }} locked={busy} />
+              <ProjectPicker projects={projectPaths.map((path) => ({ path, worktreePath: null }))} onChange={(paths) => { touch('projects'); setProjectPaths(paths) }} locked={busy} wanted={projectWanted} />
               {moved?.projects && told.projects && <ProjectsHint was={moved.projects} all={projectPaths.length === 0} />}
               {branches.options?.git && (
                 <DraftBranchPicker

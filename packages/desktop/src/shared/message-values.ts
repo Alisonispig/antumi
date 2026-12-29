@@ -3151,7 +3151,6 @@ export interface MessageValues {
   "Welcome.decline": NoValues
   "Welcome.startTitle": NoValues
   "Welcome.startHint": NoValues
-  "Welcome.project": NoValues
   "Welcome.orResume": NoValues
   "Welcome.ready": { agents: unknown }
   "Welcome.addAnother": NoValues
@@ -5472,6 +5471,7 @@ export interface MessageValues {
   "ProjectEditDialog.addFolder": NoValues
   "ProjectEditDialog.mainFolder": NoValues
   "ProjectEditDialog.addedFoldersHint": NoValues
+  "ProjectPicker.wanted": NoValues
   "ProjectPicker.noProject": NoValues
   "ProjectPicker.absoluteProjectPathEGIdeaprojectsApp": NoValues
   "ProjectPicker.projectPath": NoValues

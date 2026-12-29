@@ -3316,7 +3316,6 @@
     "decline": "Start fresh",
     "startTitle": "Start with one thing",
     "startHint": "A click only fills it in; you check it and send it.",
-    "project": "Which project",
     "orResume": "Or go on where you left off",
     "ready": "Ready: {agents}",
     "addAnother": "Get another ready",
@@ -5913,6 +5912,7 @@
     "addedFoldersHint": "New conversations started with this project’s + open with the added folders too."
   },
   "ProjectPicker": {
+    "wanted": "Choose a project first",
     "noProject": "No project",
     "absoluteProjectPathEGIdeaprojectsApp": "Absolute project path, e.g. ~/IdeaProjects/app",
     "projectPath": "Project path",

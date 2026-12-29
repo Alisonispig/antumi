@@ -3316,7 +3316,6 @@
     "decline": "Começar do zero",
     "startTitle": "Comece com uma coisa",
     "startHint": "Um clique só preenche o texto; você confere e envia.",
-    "project": "Em qual projeto",
     "orResume": "Ou continue de onde parou",
     "ready": "Pronto: {agents}",
     "addAnother": "Preparar outro",
@@ -5913,6 +5912,7 @@
     "addedFoldersHint": "As novas conversas iniciadas pelo + deste projeto também abrem com as pastas adicionadas."
   },
   "ProjectPicker": {
+    "wanted": "Escolha um projeto primeiro",
     "noProject": "Nenhum projeto",
     "absoluteProjectPathEGIdeaprojectsApp": "Caminho absoluto do projeto, por ex. ~/IdeaProjects/app",
     "projectPath": "Caminho do projeto",

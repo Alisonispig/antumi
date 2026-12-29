@@ -3316,7 +3316,6 @@
     "decline": "不带，从头开始",
     "startTitle": "从一件事开始",
     "startHint": "点了只填好内容，由你看过再发送。",
-    "project": "在哪个项目里做",
     "orResume": "或者接着上次的",
     "ready": "已就绪：{agents}",
     "addAnother": "再准备一个",
@@ -5913,6 +5912,7 @@
     "addedFoldersHint": "点此项目的 ＋ 新建会话时，会一起带上附加的文件夹。"
   },
   "ProjectPicker": {
+    "wanted": "先选一个项目",
     "noProject": "无项目",
     "absoluteProjectPathEGIdeaprojectsApp": "项目的绝对路径，如 ~/IdeaProjects/app",
     "projectPath": "项目路径",
