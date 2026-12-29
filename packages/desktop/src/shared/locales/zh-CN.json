@@ -5818,6 +5818,8 @@
     "refusedAllOff": "所有插件都已停用，请先在「设置 → 插件」里关掉「停用所有插件」"
   },
   "PortsPanel": {
+    "stopAll": "全部停止",
+    "confirmAll": "停止当前范围内所有可停止的进程（{count} 个）？",
     "listening": "监听中",
     "openPage": "{value1}打开页面",
     "terminal": "{value1}终端",

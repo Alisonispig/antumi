@@ -5387,6 +5387,8 @@ export interface MessageValues {
   "PluginSettings.allTurnedOff": NoValues
   "PluginSettings.allTurnedOn": NoValues
   "PluginSettings.refusedAllOff": NoValues
+  "PortsPanel.stopAll": NoValues
+  "PortsPanel.confirmAll": { count: unknown }
   "PortsPanel.listening": NoValues
   "PortsPanel.openPage": { value1: unknown }
   "PortsPanel.terminal": { value1: unknown }

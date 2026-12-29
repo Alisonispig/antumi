@@ -5818,6 +5818,8 @@
     "refusedAllOff": "All plugins are turned off. Turn “Turn all plugins off” off in Settings → Plugins first."
   },
   "PortsPanel": {
+    "stopAll": "Stop all",
+    "confirmAll": "Stop all eligible processes in this view ({count})?",
     "listening": "Listening",
     "openPage": "{value1}Open page",
     "terminal": "{value1}Terminal",

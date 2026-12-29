@@ -5818,6 +5818,8 @@
     "refusedAllOff": "Todos os plug-ins estão desativados. Primeiro desligue “Desativar todos os plug-ins” em Configurações → Plug-ins."
   },
   "PortsPanel": {
+    "stopAll": "Parar todos",
+    "confirmAll": "Parar todos os processos permitidos nesta lista ({count})?",
     "listening": "Audição",
     "openPage": "{value1}Abrir página",
     "terminal": "{value1}Terminal",
