@@ -1,30 +1,51 @@
 /* The overview: what waits on the user as one stream to work through, and beside it, for the corner of
    the eye, what goes on without them. */
 .overview-page .worktrees-heading p { color: var(--text-3); font-variant-numeric: tabular-nums; }
-/* Lanes side by side, each with its own colour at its head: what waits, what came back, what runs, what is to come. */
+/* Lanes side by side, each with its own colour at its head: what waits, what came back, and what goes on
+   without the user. The last two share a column until there is room for four. */
 .overview-page { --page-wide: 1560px; }
-.overview-lanes { display: grid; grid-template-columns: repeat(auto-fit, minmax(264px, 1fr)); gap: 16px; align-items: start; margin-top: 20px; }
-.overview-lanes > .overview-group { --lane: var(--text-3); min-width: 0; margin-top: 0; container: lane / inline-size; }
+.overview-lanes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 8px; margin-top: 16px; }
+.overview-side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.overview-lanes .overview-group { --lane: var(--text-3); min-width: 0; margin-top: 0; container: lane / inline-size; }
 .overview-group[data-lane='mine'] { --lane: var(--warning); }
 .overview-group[data-lane='unread'] { --lane: var(--accent); }
 .overview-group[data-lane='running'] { --lane: var(--status-running); }
-.overview-lanes > .overview-group > h3 { align-items: center; padding: 6px 10px; border-radius: var(--radius); background: color-mix(in srgb, var(--lane) 12%, transparent); }
-.overview-lanes > .overview-group > h3::before { content: ''; flex-shrink: 0; width: 8px; height: 8px; border-radius: 50%; background: var(--lane); }
-.overview-lanes > .overview-group > h3 > .overview-count { margin-left: auto; color: var(--text-muted); }
+.overview-lanes .overview-group > h3 { position: sticky; z-index: 2; top: 0; align-items: center; margin-bottom: 8px; padding: 6px 10px; border-radius: var(--radius); background: color-mix(in srgb, var(--lane) 12%, var(--bg)); }
+.overview-lanes .overview-group > h3::before { content: ''; flex-shrink: 0; width: 8px; height: 8px; border-radius: 50%; background: var(--lane); }
+.overview-lanes .overview-group > h3 > .overview-count { margin-left: auto; color: var(--text-muted); }
 .overview-lane-empty { margin: 0; padding: 20px 12px; border: 1px dashed var(--border-2); border-radius: var(--radius-lg); color: var(--text-3); font-size: 12px; text-align: center; }
-.overview-lanes .overview-runs { margin: 0; border: 1px solid var(--border-2); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow); }
-.overview-lanes .overview-runs > li:first-child > .overview-run { border-top: 0; border-radius: calc(var(--radius-lg) - 1px) calc(var(--radius-lg) - 1px) 0 0; }
-.overview-lanes .overview-runs > li:only-child > .overview-run { border-radius: calc(var(--radius-lg) - 1px); }
-.overview-group[data-lane='later'] > * + * { margin-top: 12px; }
+.overview-lanes .overview-runs { margin: 0; }
+.overview-group[data-lane='later'] > * + * { margin-top: 8px; }
 .overview-lanes .overview-timeline { margin-bottom: 0; }
 .overview-lanes .overview-day:last-of-type { margin-bottom: 0; }
+/* A title has two lines in a lane, and what waits on no time needs no column for one. */
+.overview-lanes .overview-row-title { align-items: flex-start; }
+.overview-lanes .overview-row-title h4 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; overflow-wrap: anywhere; line-height: 1.4; }
+.overview-lanes .overview-kind { margin-top: 3px; }
+.overview-lanes .overview-timeline:has(time:empty)::before { display: none; }
+.overview-lanes .overview-timeline-item:has(> time:empty) { grid-template-columns: 8px minmax(0, 1fr); }
+.overview-lanes .overview-timeline-item > time:empty { display: none; }
 .overview-top[data-quiet] > :is(.overview-start, .overview-start-none) { max-width: 620px; margin-inline: auto; }
-/* Each lane scrolls by itself under its head, so a long one does not carry the others off the page. */
-.overview-page:has(> .overview-lanes) { display: flex; flex-direction: column; }
+/* Each column scrolls by itself under its head, so a long one does not carry the others off the page. */
+.overview-page:has(> .overview-lanes) { display: flex; flex-direction: column; padding-bottom: 12px; }
 .overview-page:has(> .overview-lanes) > * { flex-shrink: 0; }
-.overview-page > .overview-lanes { flex: 1 0 320px; min-height: 0; grid-auto-rows: minmax(280px, 1fr); align-items: stretch; }
-.overview-lanes > .overview-group { max-height: 100%; padding: 0 6px 4px 2px; overflow-y: auto; scrollbar-width: thin; }
-.overview-lanes > .overview-group > h3 { position: sticky; z-index: 2; top: 0; margin-bottom: 10px; background: color-mix(in srgb, var(--lane) 12%, var(--bg)); }
+/* In line with the cards, which leave room for their lane's scrollbar. */
+.overview-page:has(> .overview-lanes) > :is(.worktrees-header, .overview-top, .overview-keys, .attention-notice) { padding-inline: 2px 12px; }
+.overview-page > .overview-lanes { flex: 1 0 320px; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+.overview-lanes > .overview-group, .overview-side { min-height: 0; padding: 0 2px 4px; overflow-y: auto; scrollbar-gutter: stable; }
+@container worktrees (min-width: 1200px) {
+  .overview-lanes { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .overview-side { display: contents; }
+  .overview-side > .overview-group { min-height: 0; padding: 0 2px 4px; overflow-y: auto; scrollbar-gutter: stable; }
+}
+@container worktrees (max-width: 779px) {
+  .overview-page > .overview-lanes { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr) fit-content(45%); flex-basis: 480px; }
+  .overview-lanes > [data-lane='mine'] { grid-row: 1 / 3; }
+}
+@container worktrees (max-width: 519px) {
+  .overview-page > .overview-lanes { display: flex; flex: none; flex-direction: column; }
+  .overview-lanes > .overview-group, .overview-side { overflow: visible; }
+}
 /* In a lane every item is a card of its own, and the whole card answers the pointer as one thing. */
 .overview-lanes :is(.overview-slots, .overview-runs) { display: flex; flex-direction: column; gap: 8px; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
 .overview-lanes :is(.overview-slot, .overview-runs > li) { border: 1px solid var(--border-2); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow); cursor: pointer; }
@@ -37,6 +58,9 @@
 .overview-lanes :is(.overview-open, .overview-run) { border-radius: calc(var(--radius-lg) - 1px); }
 .overview-lanes .overview-run { border-top: 0; }
 .overview-lanes .overview-done { cursor: default; }
+/* The lane's head already says these are new replies. */
+.overview-lanes .overview-badge[data-reason='unread'] { display: none; }
+.overview-page:has(> .overview-lanes) > .overview-keys { margin-top: 8px; }
 
 /* A new conversation, from its first line. */
 .overview-start { display: flex; align-items: center; gap: 8px; padding: 6px; border: 1px solid var(--border-2); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow); }
@@ -125,6 +149,10 @@
 .overview-reply button svg { width: 16px; height: 16px; }
 .chat-view.overview-question { flex: none; background: transparent; }
 .overview-question .chat-intervention { max-height: none; }
+/* In a lane the row is the card: what it asks sits under a rule, not in a box of its own. */
+.overview-lanes .overview-question .chat-intervention { border-width: 1px 0 0; border-radius: 0; background: transparent; }
+.overview-lanes .overview-question .chat-request { padding-inline: 0; padding-bottom: 0; }
+.overview-lanes .overview-question .chat-ask-option { padding: 6px 8px; }
 /* What is done less often waits for the pointer, or the keyboard, to come to its row. */
 .overview-secondary { display: flex; gap: 4px; opacity: 0; transition: opacity 0.12s; }
 .overview-timeline-item:hover .overview-secondary, .overview-timeline-item:focus-within .overview-secondary,
@@ -230,12 +258,16 @@
 .overview-todo-line-sourced .overview-actions { top: 2px; }
 .overview-todo-more { margin: 4px 0 0 34px; font-size: 12px; }
 .overview-todos + .overview-disclosure { margin-top: 8px; }
-/* The side column is narrow: an item takes the lines it needs, and the group's name what is left. */
+/* The side column is narrow: an item takes the lines it needs, and its group's name the one under them. */
 .overview-side .overview-todo-lines { padding-left: 0; }
 .overview-side .overview-todo-more { margin-left: 0; }
+.overview-side .overview-todo-line { align-items: flex-start; padding-block: 4px; }
+.overview-side .overview-todo-line > input { margin-top: 4px; }
+.overview-side .overview-todo-line:not(.overview-todo-line-sourced) { flex-wrap: wrap; row-gap: 0; }
 .overview-side .overview-todo-text { overflow-wrap: anywhere; white-space: normal; }
-.overview-side .overview-todo-group { flex-shrink: 1; max-width: 40%; overflow: hidden; text-overflow: ellipsis; }
-.overview-side .overview-todo-source-row .overview-todo-group { max-width: 100%; }
+.overview-side .overview-todo-line > .overview-todo-text { flex: 1 1 70%; }
+.overview-side .overview-todo-line > .overview-todo-group { flex: 1 0 100%; box-sizing: border-box; margin-left: 0; padding-left: 21px; overflow: hidden; text-overflow: ellipsis; }
+.overview-side .overview-todo-source-row .overview-todo-group { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 
 .overview-day { display: block; margin: 0 0 4px; padding: 0; font-size: 12px; font-weight: 500; color: var(--text-muted); }
 .overview-disclosure { margin-bottom: 12px; border: 0; background: transparent; font-family: var(--font); cursor: pointer; }
@@ -300,6 +332,7 @@
   .overview-open .overview-time { grid-area: 1 / 4; min-width: 0; align-self: start; line-height: 20px; }
   .overview-badge { grid-area: 2 / 2; max-width: none; margin-left: 0; }
   .overview-where { grid-area: 2 / 3 / 3 / 5; justify-content: flex-start; }
+  .overview-item[data-section='unread'] .overview-where { grid-column-start: 2; }
   /* The mark beside the title already says who. */
   .overview-where-name:not(:only-child) { display: none; }
   .overview-where > .overview-where-name:first-child + span::before { content: none; }
@@ -309,7 +342,9 @@
   .overview-act-line { flex-wrap: wrap; }
   .overview-act-text:not(:empty) { flex: 1 1 150px; }
   .overview-actions { margin-left: auto; }
-  .overview-command { flex: 1 1 auto; }
+  .overview-act-text:has(> .overview-command) { flex-basis: 100%; }
+  /* Whole, scrolling when long: what is allowed is read first. */
+  .overview-command { flex: 1 1 auto; max-height: 96px; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
 }
 @media (prefers-reduced-motion: reduce) {
   .overview-slot, .overview-fold > summary > svg { transition: none; }

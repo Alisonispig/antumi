@@ -155,16 +155,18 @@ export function OverviewView() {
       {!bare && <div className="overview-lanes">
         <OverviewGroup lane="mine" title={t('OverviewView.waitingOnMe')} count={counts.mine} rows={mine} section="mine" answerOf={answerOf} empty={t('OverviewStream.nothingWaiting')} />
         <OverviewGroup lane="unread" title={t('OverviewStream.newReplies')} count={counts.unread} rows={unread} section="unread" answerOf={answerOf} empty={t('OverviewStream.nothingNew')} />
-        <section className="overview-group" data-lane="running" aria-label={t('ChatTodos.inProgress')}>
-          <h3>{t('ChatTodos.inProgress')}{counts.running > 0 && <span className="overview-count">{counts.running}</span>}</h3>
-          {data.running.length === 0 ? <p className="overview-lane-empty">{t('OverviewStream.nothingRunning')}</p>
-            : <ul className="overview-runs">{data.running.map((row) => <HostScope key={`${row.host} ${row.key}`} host={row.host}><RunningRow row={row} /></HostScope>)}</ul>}
-        </section>
-        <section className="overview-group" data-lane="later" aria-label={t('OverviewView.upNext')}>
-          <h3>{t('OverviewView.upNext')}{counts.next > 0 && <span className="overview-count">{counts.next}</span>}</h3>
-          {counts.next > 0 ? <div className="overview-panel"><OverviewTimeline next={data.next} now={now} /></div> : <p className="overview-lane-empty">{t('OverviewStream.nothingNext')}</p>}
-          <OverviewTodos now={now} />
-        </section>
+        <div className="overview-side">
+          <section className="overview-group" data-lane="running" aria-label={t('ChatTodos.inProgress')}>
+            <h3>{t('ChatTodos.inProgress')}{counts.running > 0 && <span className="overview-count">{counts.running}</span>}</h3>
+            {data.running.length === 0 ? <p className="overview-lane-empty">{t('OverviewStream.nothingRunning')}</p>
+              : <ul className="overview-runs">{data.running.map((row) => <HostScope key={`${row.host} ${row.key}`} host={row.host}><RunningRow row={row} /></HostScope>)}</ul>}
+          </section>
+          <section className="overview-group" data-lane="later" aria-label={t('OverviewView.upNext')}>
+            <h3>{t('OverviewView.upNext')}{counts.next > 0 && <span className="overview-count">{counts.next}</span>}</h3>
+            {counts.next > 0 ? <div className="overview-panel"><OverviewTimeline next={data.next} now={now} /></div> : <p className="overview-lane-empty">{t('OverviewStream.nothingNext')}</p>}
+            <OverviewTodos now={now} />
+          </section>
+        </div>
       </div>}
       {bare && <OverviewTodos now={now} />}
       {!quiet && <p className="overview-keys">{tr('OverviewStream.keys', { kbd: (key) => <kbd>{key}</kbd> })}</p>}

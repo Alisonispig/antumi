@@ -11318,7 +11318,7 @@ summary.agent-group-head:focus-visible { outline: 2px solid var(--focus); outlin
 .dashboard-stats [data-graph='5'] { --graph: var(--graph-5); }
 .dashboard-stats [data-graph='6'] { --graph: var(--graph-6); }
 /* Over the stats: what they count, the range and refresh. */
-.dashboard-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 16px; }
+.dashboard-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; margin-bottom: 16px; }
 .dashboard-toolbar > p { flex: 1; min-width: 0; margin: 0; font-size: 12px; line-height: 1.6; color: var(--text-3); }
 .dashboard-refresh { display: grid; }
 .dashboard-refresh[data-loading] svg { animation: spin 1s linear infinite; }
@@ -11469,9 +11469,11 @@ summary.agent-group-head:focus-visible { outline: 2px solid var(--focus); outlin
 .dashboard-share-track span { display: block; height: 100%; border-radius: inherit; background: var(--graph, var(--text-muted)); }
 
 /* The usage tables: a row's name narrows the page to it. */
-.usage-table-pick { display: inline-flex; align-items: center; gap: 8px; max-width: 280px; padding: 0; overflow: hidden; border: 0; background: none; color: inherit; font: inherit; font-weight: 500; text-align: left; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+/* The name takes what the figures leave, and is cut there rather than widen the page. */
+.usage-table tbody th:first-child { width: 100%; max-width: 0; }
+.usage-table-pick { display: inline-block; vertical-align: middle; max-width: 100%; padding: 0; overflow: hidden; border: 0; background: none; color: inherit; font: inherit; font-weight: 500; text-align: left; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
 .usage-table-pick:hover { color: var(--accent); }
-.usage-table-pick svg { flex-shrink: 0; width: 14px; height: 14px; }
+.usage-table-pick svg { width: 14px; height: 14px; margin-right: 8px; vertical-align: -2px; }
 .usage-table-more { display: block; margin: 8px auto 0; padding: 4px 8px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--text-muted); font: inherit; font-size: 12px; cursor: pointer; }
 .usage-table-more:hover { background: var(--fill); color: var(--text); }
 .usage-table-details { margin-top: 12px; font-size: 12px; }
