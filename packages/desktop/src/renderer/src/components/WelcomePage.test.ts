@@ -14,6 +14,7 @@ import { chat } from '../test-two-hosts'
 import { openConversationDraft } from '../core-store'
 import { openGuide, setSettingsOpen, useWindow } from '../window-store'
 import { WelcomePage } from './WelcomePage'
+import { WaitingScreen, type Patience, type WaitingFor } from './WelcomeWaiting'
 
 vi.hoisted(() => {
   const matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} })
@@ -50,6 +51,28 @@ beforeEach(() => {
   setHostPreference(TEST_HOST, 'broughtOver', [])
   setHostPreference(TEST_HOST, 'disabledAgents', [])
   setLocale('zh-CN')
+})
+
+describe('a wait', () => {
+  const wait = (what: WaitingFor, patience: Patience) => renderToStaticMarkup(createElement(WaitingScreen, { what, patience, onSkip: () => {} }))
+
+  it('says why it goes on, and offers the way around it once it is long', () => {
+    expect(wait('agents', 'usual')).toContain('正在看这台电脑上有哪些 Agent')
+    expect(wait('agents', 'slow')).toContain('有的 Agent 回应比较慢')
+    expect(wait('connection', 'slow')).toContain('还在启动')
+    expect(wait('work', 'slow')).toContain('还在找')
+    for (const what of ['connection', 'agents', 'work'] as const) {
+      expect(wait(what, 'slow')).not.toContain('直接进入')
+      expect(wait(what, 'long')).toContain('直接进入')
+    }
+  })
+
+  it('shows marks only while agents are looked for, and never says one was found', () => {
+    expect(wait('agents', 'long')).toContain('data-agent="claude"')
+    expect(wait('agents', 'long')).not.toContain('已就绪')
+    expect(wait('connection', 'long')).not.toContain('data-agent')
+    expect(wait('work', 'long')).not.toContain('data-agent')
+  })
 })
 
 describe('the agents screen', () => {

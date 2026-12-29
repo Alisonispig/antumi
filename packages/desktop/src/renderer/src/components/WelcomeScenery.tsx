@@ -46,8 +46,8 @@ export function WelcomeScenery() {
       </svg>
       {/* Not stretched with the hills: a bird or a star keeps its shape in any window. */}
       <svg viewBox={`0 0 ${WIDTH} ${FOOT}`} preserveAspectRatio="xMidYMin slice">
-        <g className="welcome-birds">{BIRDS.map((transform) => <path key={transform} d={WING} transform={transform} />)}</g>
-        <g className="welcome-stars">{STARS.map(([x, y, r]) => <circle key={x} cx={x} cy={y} r={r} />)}</g>
+        <g className="welcome-birds">{BIRDS.map((transform, index) => <g key={transform} transform={transform}><path d={WING} style={{ animationDelay: `-${index * 0.37}s` }} /></g>)}</g>
+        <g className="welcome-stars">{STARS.map(([x, y, r], index) => <circle key={x} cx={x} cy={y} r={r} style={{ animationDelay: `-${index * 0.7}s` }} />)}</g>
       </svg>
     </div>
   )

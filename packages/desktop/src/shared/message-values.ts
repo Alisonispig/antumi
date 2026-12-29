@@ -3132,6 +3132,9 @@ export interface MessageValues {
   "Welcome.stepStart": NoValues
   "Welcome.connecting": NoValues
   "Welcome.looking": { place: string }
+  "Welcome.connectingSlow": NoValues
+  "Welcome.lookingSlow": NoValues
+  "Welcome.findingSlow": NoValues
   "Welcome.agentTitle": NoValues
   "Welcome.agentHint": { place: string }
   "Welcome.signIn": NoValues

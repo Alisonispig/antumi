@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { AGENT_KINDS, agentDescriptor, agentReadiness, agentSetupIdentity, type AgentKind, type AgentReadiness } from '@antumi/protocol'
 import { closeBringOutcome, declineBringOver, useBringOver, useBringSources } from '../bring-over-controller'
 import { closeTerminal, perform, refreshEnvironment, useCore, useHostKey } from '../core-store'
@@ -10,6 +10,7 @@ import { getLocale, localized, t } from '../i18n'
 import { agentLabel } from '../labels'
 import { usePreferences } from '../preferences'
 import { useProviderProbes } from '../provider-probes'
+import { useReducedMotion } from '../reduced-motion'
 import { updateSetup } from '../setup-controller'
 import { setupStep, usableAgents } from '../setup-progress'
 import { useFirstThings } from '../use-first-things'
@@ -18,8 +19,8 @@ import { BringOverButton, BringOverList, BringOverOutcome, bringOutcomeTitle } f
 import { FirstThingsPanel } from './FirstThings'
 import { AgentIcon, CheckIcon, ChevronDownIcon } from './icons'
 import { SessionTerminal } from './SessionTerminal'
-import { Spinner } from './Spinner'
 import { WelcomeScenery } from './WelcomeScenery'
+import { WelcomeWaiting, type MarkPlaces, type WaitingFor } from './WelcomeWaiting'
 import { terminalReady, typeIntoTerminal } from './terminal-surface'
 import './welcome-page.css'
 
@@ -30,6 +31,7 @@ type Screen = 'agent' | 'bring' | 'start'
 export function WelcomePage() {
   const host = useHostKey()
   const at = useHostPlace()
+  const places = useRef<MarkPlaces>(new Map())
   const progress = usePreferences((state) => state.setup)
   const connected = useCore((state) => state.connection === 'connected')
   const environment = useCore((state) => state.environment)
@@ -47,11 +49,13 @@ export function WelcomePage() {
   const screen: Screen = step === 'waiting' || step === 'agent' || adding ? 'agent' : step === 'bring' ? 'bring' : 'start'
   const screens: Screen[] = ['agent', ...(outcome || progress.sessionChoice !== 'pending' || bringable === null || bringable.length > 0 ? ['bring' as const] : []), 'start']
   const ready = usableAgents(progress, situation)
+  const waiting: WaitingFor | null = !connected ? 'connection' : step === 'waiting' ? 'agents' : screen === 'bring' && bringable === null ? 'work' : null
   const enter = () => {
     if (outcome) closeBringOutcome(host)
     updateSetup({ status: 'complete' })
     openOverview()
   }
+  const leave = () => screen === 'start' ? enter() : updateSetup({ status: 'paused' })
   // What was brought over stays so while the user is back among the agents.
   const done = (each: Screen) => each !== screen && (each === 'bring' ? progress.sessionChoice !== 'pending' : each === 'agent')
   const label: Record<Screen, string> = { agent: t('Welcome.stepAgent'), bring: t('Welcome.stepBring'), start: t('Welcome.stepStart') }
@@ -67,13 +71,13 @@ export function WelcomePage() {
             </li>
           ))}
         </ol>
-        <button type="button" className="button ghost" title={t('Welcome.skipHint')} onClick={() => screen === 'start' ? enter() : updateSetup({ status: 'paused' })}>{t('Welcome.skip')}</button>
+        <button type="button" className="button ghost" title={t('Welcome.skipHint')} onClick={leave}>{t('Welcome.skip')}</button>
       </header>
       <div className="welcome-scroll">
-        <div className="welcome-body" key={screen}>
-          {step === 'waiting' ? <Waiting>{connected ? t('Welcome.looking', at) : t('Welcome.connecting')}</Waiting>
+        <div className="welcome-body" key={waiting ? `waiting-${screen}` : screen}>
+          {waiting ? <WelcomeWaiting key={waiting} what={waiting} places={places} onSkip={leave} />
             : screen === 'agent' ? <Agents usable={ready} onNext={() => setAdding(false)} />
-            : screen === 'bring' ? bringable === null ? <Waiting>{t('BringOver.finding', at)}</Waiting> : <>
+            : screen === 'bring' && bringable ? <>
               <Heading title={t('Welcome.bringTitle')} hint={t('BringOver.found', at)} />
               <div className="welcome-card"><BringOverList sources={bringable} /></div>
               <div className="welcome-actions">
@@ -96,7 +100,7 @@ export function WelcomePage() {
       </div>
       {screen !== 'agent' && (
         <footer className="welcome-foot">
-          {ready.length > 0 && <ReadyAgents agents={ready} />}
+          {ready.length > 0 && <ReadyAgents agents={ready} places={places} />}
           <button type="button" className="button ghost" onClick={() => setAdding(true)}>{t('Welcome.addAnother')}</button>
           {screen === 'start' && <button type="button" className="button ghost" onClick={() => { enter(); startFeatureTour(host) }}>{t('Welcome.tour')}</button>}
         </footer>
@@ -104,8 +108,6 @@ export function WelcomePage() {
     </main>
   )
 }
-
-const Waiting = ({ children }: { children: ReactNode }) => <p className="welcome-waiting" role="status"><Spinner />{children}</p>
 
 function Heading({ title, hint }: { title: string; hint: string | null }) {
   return <div className="welcome-heading"><h1>{title}</h1>{hint && <p>{hint}</p>}</div>
@@ -124,14 +126,28 @@ const stateText = localized((): Record<Exclude<AgentReadiness['state'], 'unsuppo
 }))
 
 // By their marks alone: with several the names would fill the foot. A mark says its name when pointed at.
-function ReadyAgents({ agents }: { agents: readonly AgentKind[] }) {
+function ReadyAgents({ agents, places }: { agents: readonly AgentKind[]; places: RefObject<MarkPlaces> }) {
+  const row = useRef<HTMLSpanElement>(null)
+  const still = useReducedMotion()
+  // Those looked for a moment ago come down from where they stood.
+  useLayoutEffect(() => {
+    const from = new Map(places.current)
+    places.current.clear()
+    if (still || from.size === 0) return
+    for (const mark of row.current?.querySelectorAll<HTMLElement>('[data-agent]') ?? []) {
+      const start = [...from].find(([agent]) => agent === mark.dataset.agent)?.[1]
+      if (!start) continue
+      const { left, top, width, height } = mark.getBoundingClientRect()
+      mark.animate([{ transform: `translate(${start.x - left - width / 2}px, ${start.y - top - height / 2}px) scale(1.5)` }, { transform: 'none' }], { duration: 480, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' })
+    }
+  }, [])
   const names = (kinds: readonly AgentKind[]) => kinds.map(agentLabel).join(t('labels.listSeparator'))
   const more = agents.slice(MARKS)
   return (
-    <span className="welcome-ready">
+    <span className="welcome-ready" ref={row}>
       <span aria-hidden="true">{stateText.ready}</span>
       <span className="visually-hidden">{t('Welcome.ready', { agents: names(agents) })}</span>
-      {agents.slice(0, MARKS).map((kind) => <span key={kind} className="welcome-ready-mark" aria-hidden="true" data-tooltip={agentLabel(kind)} data-tooltip-side="top"><AgentIcon agent={kind} /></span>)}
+      {agents.slice(0, MARKS).map((kind) => <span key={kind} className="welcome-ready-mark" aria-hidden="true" data-agent={kind} data-tooltip={agentLabel(kind)} data-tooltip-side="top"><AgentIcon agent={kind} /></span>)}
       {more.length > 0 && <span aria-hidden="true" data-tooltip={names(more)} data-tooltip-side="top">+{more.length}</span>}
     </span>
   )
