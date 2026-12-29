@@ -1,8 +1,9 @@
 import { createElement } from 'react'
+import Markdown from 'react-markdown'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createRpcClient, Task, type RpcConnection } from '@antumi/protocol'
 import { ChatFilesContext } from './ChatContextMenu'
-import { ChatMarkdown, ChatRoots } from './ChatMarkdown'
+import { ChatMarkdown, ChatRoots, streamingRehypePlugins } from './ChatMarkdown'
 import { ChatRunScope } from './ChatCodeRun'
 import { parseSvgDimensions } from './ChatDiagram'
 import { TaskPlanCard } from './TaskPlanCard'
@@ -325,6 +326,21 @@ describe('chat link presentation', () => {
     expect(parseSvgDimensions('<svg viewBox="0 0 1240.4 680.2" width="100%"></svg>')).toEqual({ width: 1241, height: 681 })
     expect(parseSvgDimensions('<svg width="640" height="320"></svg>')).toEqual({ width: 640, height: 320 })
     expect(parseSvgDimensions('<svg></svg>')).toEqual({ width: 800, height: 480 })
+  })
+
+  it('sanitizes raw HTML tags and attributes in the rehype pipeline even without remarkChatHtml', () => {
+    const html = renderToStaticMarkup(createElement(Markdown, {
+      rehypePlugins: streamingRehypePlugins
+    }, '<script>alert(1)</script><iframe src="https://evil.invalid"></iframe><details open onclick="alert(1)"><summary onmouseover="alert(1)">info</summary><a href="javascript:alert(1)" data-chat-href="file:///etc/passwd">bad</a><img src="x" onerror="alert(1)"></details>'))
+    expect(html).toContain('<details open="">')
+    expect(html).toContain('<summary>info</summary>')
+    expect(html).not.toContain('<script')
+    expect(html).not.toContain('<iframe')
+    expect(html).not.toContain('onclick')
+    expect(html).not.toContain('onmouseover')
+    expect(html).not.toContain('onerror')
+    expect(html).not.toContain('javascript:')
+    expect(html).not.toContain('data-chat-href')
   })
 })
 
