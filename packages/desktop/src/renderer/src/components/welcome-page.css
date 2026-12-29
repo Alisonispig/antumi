@@ -1,27 +1,36 @@
 /* The whole window, in place of the interface rather than over it. */
 .welcome { position: relative; display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; isolation: isolate; background: var(--bg); color: var(--text); }
 /* The website's hills, whose colours are a picture's own and follow only light and dark. They thin
-   out toward the middle, where text stands on them, and end in the page's own ground. */
+   out toward the middle, where text stands on them, and end in mist. */
 .welcome-scenery {
   position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none;
-  background: linear-gradient(light-dark(#cfe8ff, #0a1526) 0%, light-dark(#eaf6ff, #11223a) 36%, light-dark(var(--bg), #0c182a) 80%);
+  background: linear-gradient(light-dark(#cfe8ff, #0a1526) 0%, light-dark(#eaf6ff, #11223a) 36%, light-dark(#f4f8fd, #0c182a) 80%);
 }
 .welcome-scenery > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .welcome-scenery > svg:first-child {
   mask-image: linear-gradient(to right, black 8%, rgb(0 0 0 / 22%) 34%, rgb(0 0 0 / 22%) 66%, black 92%), linear-gradient(black 78%, transparent);
   mask-composite: intersect;
 }
-/* By night the cards take some of the sky, or they would be holes in it. Lines take the sky's blue
-   by day and are light by night. */
+/* What stands in the picture takes its colours, in every palette: the website's blue for what can be
+   pressed or is picked, ink and lines from the same family. By night the cards take some of the sky,
+   or they would be holes in it. Grey text stands on the sky, not on the page's ground, and is deeper. */
 .welcome {
-  --welcome-surface: light-dark(var(--surface), color-mix(in srgb, var(--surface) 55%, #1b3150));
-  --welcome-border: light-dark(rgb(16 74 153 / 12%), rgb(255 255 255 / 10%));
-  --welcome-border-2: light-dark(var(--border-2), rgb(255 255 255 / 18%));
-  /* Grey text stands on the sky here, not on the page's ground, and needs more of the ink. */
-  --welcome-muted: color-mix(in srgb, var(--text-muted) 72%, var(--text));
+  --accent: light-dark(#0665ed, #82b6f7);
+  --accent-text: light-dark(#ffffff, #0a1526);
+  --accent-bg: light-dark(rgb(6 101 237 / 9%), rgb(130 182 247 / 16%));
+  --focus: light-dark(#0665ed66, #82b6f766);
+  --text: light-dark(#101827, #f4f8ff);
+  --text-muted: light-dark(#344154, #b3c0d1);
+  --text-3: var(--text-muted);
+  --fill: light-dark(rgb(16 74 153 / 4%), rgb(214 232 255 / 6%));
+  --fill-2: light-dark(rgb(16 74 153 / 8%), rgb(214 232 255 / 11%));
+  accent-color: var(--accent);
 }
-.welcome > * { --text-muted: var(--welcome-muted); }
-.welcome-body { --surface: var(--welcome-surface); --border: var(--welcome-border); --border-2: var(--welcome-border-2); --text-3: var(--text-muted); }
+.welcome-body {
+  --surface: light-dark(#ffffff, #18263b);
+  --border: light-dark(rgb(16 74 153 / 12%), rgb(214 232 255 / 11%));
+  --border-2: light-dark(rgb(16 74 153 / 22%), rgb(214 232 255 / 20%));
+}
 .welcome-mist { stop-color: light-dark(#e4f2ff, #14263f); }
 .welcome-slope-0 { stop-color: light-dark(#c4e2fa, #24415f); }
 .welcome-slope-1 { stop-color: light-dark(#9fcbf4, #1f3a59); }
@@ -43,7 +52,7 @@
 .welcome-steps > li { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
 .welcome-steps > li + li::before { content: ''; width: 24px; height: 1px; margin-right: 4px; background: currentColor; opacity: .4; }
 .welcome-steps > li[aria-current] { color: var(--text); }
-.welcome-step-mark { display: grid; flex-shrink: 0; place-items: center; width: 20px; height: 20px; border-radius: 999px; background: light-dark(var(--surface), rgb(255 255 255 / 12%)); font-size: 12px; font-variant-numeric: tabular-nums; line-height: 1; }
+.welcome-step-mark { display: grid; flex-shrink: 0; place-items: center; width: 20px; height: 20px; border-radius: 999px; background: light-dark(#ffffff, rgb(214 232 255 / 12%)); font-size: 12px; font-variant-numeric: tabular-nums; line-height: 1; }
 .welcome-step-mark svg { width: 12px; height: 12px; }
 .welcome-steps > li[aria-current] > .welcome-step-mark { background: var(--accent); color: var(--accent-text); }
 .welcome-steps > li[data-done] > .welcome-step-mark { color: var(--status-done); }
