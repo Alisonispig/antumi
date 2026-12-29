@@ -2392,6 +2392,10 @@ export interface MessageValues {
   "SettingsPage.narrow": NoValues
   "SettingsPage.medium": NoValues
   "SettingsPage.fullWidth": NoValues
+  "SettingsPage.effortSlider": NoValues
+  "SettingsPage.effortDefault": NoValues
+  "SettingsPage.effortStars": NoValues
+  "SettingsPage.effortDots": NoValues
   "SettingsPage.foldCompletedTurns": NoValues
   "SettingsPage.foldReasoningCommandsAndInterimRepliesUnderWorked": NoValues
   "SettingsPage.terminalAndCode": NoValues
