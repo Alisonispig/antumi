@@ -458,30 +458,37 @@ function useDockFolded(typing = false, whole = false): { folded: boolean; measur
 
 // A folded card: what kind of request and what it asks, on one line; tapped, the keyboard goes and
 // the card opens in full again.
-function FoldedDock({ icon, label, summary, onOpen }: { icon: ReactNode; label: string; summary: string; onOpen: () => void }) {
+function FoldedDock({ icon, label, summary, who, onOpen }: { icon: ReactNode; label: string; summary: string; who?: Asker; onOpen: () => void }) {
   const theme = useTheme()
+  const text = who ? t('groupMemberSaid', { name: who.name, text: summary }) : summary
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${label} · ${summary}`} accessibilityState={{ expanded: false }} onPress={() => { tap(); onOpen(); void KeyboardController.dismiss() }}
+    <Pressable accessibilityRole="button" accessibilityLabel={`${label} · ${text}`} accessibilityState={{ expanded: false }} onPress={() => { tap(); onOpen(); void KeyboardController.dismiss() }}
       style={[styles.dock, styles.dockFolded, { backgroundColor: theme.surface, borderColor: theme.border, shadowColor: theme.shadow }]}>
       {icon}
       <Text style={[type.sectionLabel, { color: theme.waiting }]}>{label}</Text>
-      <Text style={[type.secondary, styles.flex, { color: theme.text }]} numberOfLines={1}>{summary}</Text>
+      <Text style={[type.secondary, styles.flex, { color: theme.text }]} numberOfLines={1}>{text}</Text>
       <ChevronUp size={16} color={theme.text3} />
     </Pressable>
   )
 }
 
+// Whose request a card is, where the chat has several agents.
+export interface Asker { name: string; mark: ReactNode }
+
 // "需要你确认 · 1/3": what kind of request, and where it stands among those open.
-// who: whose request it is, at the right, where the chat has several agents. Tapped, the card folds.
-function DockKicker({ icon, label, open, who, onFold }: { icon: ReactNode; label: string; open?: number; who?: ReactNode; onFold: () => void }) {
+// who goes at the right. Tapped, the card folds.
+function DockKicker({ icon, label, open, who, onFold }: { icon: ReactNode; label: string; open?: number; who?: Asker; onFold: () => void }) {
   const theme = useTheme()
   const text = open && open > 1 ? `${label} · 1/${open}` : label
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${text} · ${t('foldText')}`} accessibilityState={{ expanded: true }} hitSlop={{ top: 14, bottom: 8, left: 14, right: 14 }} onPress={() => { tap(); onFold() }} style={styles.kicker}>
+    <Pressable accessibilityRole="button" accessibilityLabel={[text, who?.name, t('foldText')].filter(Boolean).join(' · ')} accessibilityState={{ expanded: true }} hitSlop={{ top: 14, bottom: 8, left: 14, right: 14 }} onPress={() => { tap(); onFold() }} style={styles.kicker}>
       {icon}
       <Text style={[type.sectionLabel, { color: theme.waiting }]}>{text}</Text>
       <View style={styles.kickerEnd}>
-        {who}
+        {who ? <>
+          {who.mark}
+          <Text style={[type.sectionLabel, styles.kickerName, { color: theme.text }]} numberOfLines={1}>{who.name}</Text>
+        </> : null}
         <ChevronDown size={16} color={theme.text3} />
       </View>
     </Pressable>
@@ -497,7 +504,7 @@ export function approvalTool(items: readonly ChatItem[], item: Approval): Tool |
 
 // tool: the call it asks about, whose input holds the whole command where the title has only its
 // first line.
-export function ApprovalDock({ item, tool, conversation, who }: { item: Approval; tool: Tool | undefined; conversation: Conversation; who?: ReactNode }) {
+export function ApprovalDock({ item, tool, conversation, who }: { item: Approval; tool: Tool | undefined; conversation: Conversation; who?: Asker }) {
   const theme = useTheme()
   const relative = useRelative()
   const command = isCommandRequest(item.tool)
@@ -525,7 +532,7 @@ export function ApprovalDock({ item, tool, conversation, who }: { item: Approval
   }
   const open = conversation.chat?.request?.requestId === item.requestId ? conversation.chat.request.open : undefined
   const { folded, measure, fold, unfold } = useDockFolded(false, true)
-  if (folded) return <FoldedDock icon={<Shield size={14} color={theme.waiting} strokeWidth={2.2} />} label={t('needsApproval')} summary={title} onOpen={unfold} />
+  if (folded) return <FoldedDock icon={<Shield size={14} color={theme.waiting} strokeWidth={2.2} />} label={t('needsApproval')} summary={title} who={who} onOpen={unfold} />
   return (
     <DockCard>
       <DockKicker icon={<Shield size={14} color={theme.waiting} strokeWidth={2.2} />} label={t('needsApproval')} open={open} who={who} onFold={fold} />
@@ -567,7 +574,7 @@ export function ApprovalDock({ item, tool, conversation, who }: { item: Approval
   )
 }
 
-export function QuestionDock({ item, conversation, who }: { item: Question; conversation: Conversation; who?: ReactNode }) {
+export function QuestionDock({ item, conversation, who }: { item: Question; conversation: Conversation; who?: Asker }) {
   const theme = useTheme()
   const [draft, setDraft] = useState(EMPTY_QUESTION_DRAFT)
   const [busy, setBusy] = useState(false)
@@ -601,7 +608,7 @@ export function QuestionDock({ item, conversation, who }: { item: Question; conv
     void respond(conversation.id, item.requestId, 'allow', { answers, ...shownWith(item) }).finally(() => setBusy(false))
   }
   const open = conversation.chat?.request?.requestId === item.requestId ? conversation.chat.request.open : undefined
-  if (folded) return <FoldedDock icon={<StatusGlyph status="waiting" />} label={t('asksYou')} summary={item.questions[0]?.question ?? ''} onOpen={unfold} />
+  if (folded) return <FoldedDock icon={<StatusGlyph status="waiting" />} label={t('asksYou')} summary={item.questions[0]?.question ?? ''} who={who} onOpen={unfold} />
   return (
     <DockCard>
       <DockKicker icon={<StatusGlyph status="waiting" />} label={t('asksYou')} open={open} who={who} onFold={putAway} />
@@ -891,6 +898,7 @@ const styles = StyleSheet.create({
   },
   kicker: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   kickerEnd: { marginLeft: 'auto', flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  kickerName: { flexShrink: 1 },
   code: { fontFamily: mono, fontSize: 13, lineHeight: 18, borderRadius: radius.tile, paddingHorizontal: space.md, paddingVertical: 9, overflow: 'hidden' },
   plan: { borderRadius: radius.control, padding: space.md },
   dockBody: { flexGrow: 0, flexShrink: 1 },
