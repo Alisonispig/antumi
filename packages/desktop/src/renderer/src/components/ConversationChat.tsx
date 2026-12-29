@@ -52,6 +52,7 @@ import { ChatMarkdown, ChatRoots } from './ChatMarkdown'
 import { ChatUserText } from './ChatUserText'
 import { ChatFilesContext, useChatContextMenu, useChatFiles } from './ChatContextMenu'
 import { canRevealFile } from '../desktop-bridge'
+import { useGitlessProjects } from '../gitless-projects'
 import { FILE_MANAGER, resolveChatFile, revealChatFile, showResolvedFile, useFilePreviewSupported } from '../file-actions'
 import { fileScopeKey, useFileTabs } from '../file-tabs'
 import { sameFile } from '../inspector-file'
@@ -741,7 +742,8 @@ const TurnFold = memo(function TurnFold({ foldKey, conversationId, turn, blocks,
 // The files a finished turn changed, under its answer: three up front, then the rest on demand.
 // A file in the projects opens its current diff in the inspector, where changes are available; one
 // with no git diff (a chat without a project, a plan under ~/.claude) opens in the files panel, or at
-// the turn's own edit when it is gone. Review is offered only when some file is in the projects.
+// the turn's own edit when it is gone; one in a project without git opens at the turn's edit. Review
+// is offered only when git can show some file.
 function TurnChanges({ conversationId, fold, files, turn, reply, collapsible }: { conversationId: string; fold: string; files: readonly TurnFile[]; turn: TurnItem; reply: { key: string; text: string } | null; collapsible: boolean }) {
   const [showAll, setShowAll] = useDisclosure(`changes:${fold}`)
   // The reply above shares its translation by its key; it is the one that comes into view to start
@@ -755,10 +757,12 @@ function TurnChanges({ conversationId, fold, files, turn, reply, collapsible }: 
   const { added, removed } = files.reduce((sum, file) => ({ added: sum.added + file.added, removed: sum.removed + file.removed }), { added: 0, removed: 0 })
   const hidden = Math.max(files.length - 3, 0)
   const shown = showAll ? files : files.slice(0, 3)
-  const inProject = (path: string) => surface.changes !== null && surface.inProject(path)
-  const reviewable = files.some((file) => inProject(file.path))
-  const summary = turnSummary(turn, true)
   const host = useHostKey()
+  const inProject = (path: string) => surface.changes !== null && surface.inProject(path)
+  const gitless = useGitlessProjects(host, surface.changes)
+  const withoutGit = (path: string) => gitless?.includes(surface.projectOf?.(path) ?? '') ?? false
+  const reviewable = files.some((file) => inProject(file.path) && !withoutGit(file.path))
+  const summary = turnSummary(turn, true)
   const scope = useChatFiles()
   const previewSupported = useFilePreviewSupported()
   const revealable = scope !== null && previewSupported && canRevealFile(host)
@@ -795,7 +799,9 @@ function TurnChanges({ conversationId, fold, files, turn, reply, collapsible }: 
             const outside = surface.changes !== null && !inProject(file.path)
             const previewable = scope !== null && previewSupported && !surface.noSidePanel && file.change !== 'delete'
             const active = scope !== null && panelOpen && activeFile !== null && sameFile(file.path, activeFile, scope.roots)
-            const hint = !outside ? file.path
+            const gitlessFile = !outside && withoutGit(file.path)
+            const hint = gitlessFile ? t('ConversationChat.noGitClickToViewThisTurnSEdits', { value1: file.path })
+              : !outside ? file.path
               : previewable ? t('ConversationChat.outsideProjectClickToPreview', { value1: file.path })
               : t('ConversationChat.outsideProjectClickToViewThisTurnS', { value1: file.path })
             const showIn = t('ChatMarkdown.showIn', { FILE_MANAGER: FILE_MANAGER(), value2: name })
@@ -803,7 +809,8 @@ function TurnChanges({ conversationId, fold, files, turn, reply, collapsible }: 
               <div key={file.path} className="chat-changes-row" data-file-path={file.path} data-active={active || undefined}>
                 <button type="button" className="chat-changes-file" data-change={file.change} title={hint}
                   onClick={() => {
-                    if (inProject(file.path)) surface.showFileChange(file.path, edit)
+                    if (gitlessFile) folds.reveal(edit.fold, file.path)
+                    else if (inProject(file.path)) surface.showFileChange(file.path, edit)
                     else if (previewable) void preview(file.path, edit.fold)
                     else folds.reveal(edit.fold, file.path)
                   }}>

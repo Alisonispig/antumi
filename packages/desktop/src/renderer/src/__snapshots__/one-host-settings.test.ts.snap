@@ -1262,7 +1262,7 @@ exports[`draws webhooks as before 1`] = `
 
 exports[`lists the sections as before 1`] = `
 "<div class="settings">
-<aside class="settings-nav" aria-label="Settings categories" style="--sidebar-width:320px">
+<aside class="settings-nav" aria-label="Settings categories" style="--sidebar-width:280px">
 <div class="settings-nav-top">
 <h1>Settings</h1>
 <button type="button" class="settings-back">
