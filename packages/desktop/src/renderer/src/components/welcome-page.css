@@ -106,9 +106,9 @@
 .welcome-resume .bring-over-note + .bring-over-note { padding-top: 0; }
 .welcome-foot { display: flex; flex-shrink: 0; align-items: center; justify-content: center; min-height: 48px; padding: 0 16px; color: var(--text-muted); font-size: 12px; }
 .welcome-foot > .button { flex-shrink: 0; color: var(--text); font-weight: 500; }
-.welcome-ready { display: flex; align-items: center; gap: 6px; min-width: 0; margin-right: 6px; }
-.welcome-ready > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.welcome-ready :is(svg, img) { flex-shrink: 0; width: 14px; height: 14px; }
+.welcome-ready { display: flex; flex-shrink: 0; align-items: center; gap: 8px; margin-right: 6px; white-space: nowrap; }
+.welcome-ready-mark { display: grid; }
+.welcome-ready-mark :is(svg, img) { width: 16px; height: 16px; }
 /* The text reaches the hills at the sides here, so those thin out too. */
 @media (max-width: 960px) {
   .welcome-birds { display: none; }

@@ -96,7 +96,7 @@ export function WelcomePage() {
       </div>
       {screen !== 'agent' && (
         <footer className="welcome-foot">
-          {ready.length > 0 && <span className="welcome-ready">{ready.slice(0, SHOWN).map((kind) => <AgentIcon key={kind} agent={kind} />)}<span>{t('Welcome.ready', { agents: ready.map(agentLabel).join(t('labels.listSeparator')) })}</span></span>}
+          {ready.length > 0 && <ReadyAgents agents={ready} />}
           <button type="button" className="button ghost" onClick={() => setAdding(true)}>{t('Welcome.addAnother')}</button>
           {screen === 'start' && <button type="button" className="button ghost" onClick={() => { enter(); startFeatureTour(host) }}>{t('Welcome.tour')}</button>}
         </footer>
@@ -114,6 +114,7 @@ function Heading({ title, hint }: { title: string; hint: string | null }) {
 // Those most people have, offered before the rest when nothing is installed.
 const COMMON: readonly AgentKind[] = ['claude', 'codex']
 const SHOWN = 4
+const MARKS = 8
 
 // Said for someone who has never seen this app; settings say more of the same.
 const stateText = localized((): Record<Exclude<AgentReadiness['state'], 'unsupported'>, string> => ({
@@ -121,6 +122,20 @@ const stateText = localized((): Record<Exclude<AgentReadiness['state'], 'unsuppo
   'needs-provider': t('Welcome.state.needsProvider'), 'provider-failed': t('Welcome.state.providerFailed'), missing: t('Welcome.state.missing'), 'cli-missing': t('Welcome.state.cliMissing'),
   disabled: t('Welcome.state.disabled'), 'incompatible-version': t('Welcome.state.incompatible'), 'probe-failed': t('Welcome.state.notStarting'), 'needs-check': t('Welcome.state.notStarting'), checking: t('Welcome.checking')
 }))
+
+// By their marks alone: with several the names would fill the foot. A mark says its name when pointed at.
+function ReadyAgents({ agents }: { agents: readonly AgentKind[] }) {
+  const names = (kinds: readonly AgentKind[]) => kinds.map(agentLabel).join(t('labels.listSeparator'))
+  const more = agents.slice(MARKS)
+  return (
+    <span className="welcome-ready">
+      <span aria-hidden="true">{stateText.ready}</span>
+      <span className="visually-hidden">{t('Welcome.ready', { agents: names(agents) })}</span>
+      {agents.slice(0, MARKS).map((kind) => <span key={kind} className="welcome-ready-mark" aria-hidden="true" data-tooltip={agentLabel(kind)} data-tooltip-side="top"><AgentIcon agent={kind} /></span>)}
+      {more.length > 0 && <span aria-hidden="true" data-tooltip={names(more)} data-tooltip-side="top">+{more.length}</span>}
+    </span>
+  )
+}
 
 type Shell = { agent: AgentKind; id: string; installing: boolean }
 

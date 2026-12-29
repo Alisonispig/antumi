@@ -95,6 +95,7 @@ describe('the agents screen', () => {
     expect(render()).not.toContain('先准备好一个 Agent')
     // Counted as ready from then on, or there is no way back from among the agents.
     expect(render()).toContain('已就绪：OpenCode')
+    expect(render().match(/welcome-ready-mark/g)).toHaveLength(1)
     expect(render()).toContain('要再准备好一个 Agent')
     testCore.setState({ environment: environment(check('opencode', null), check('codex', true)) })
     expect(render()).not.toContain('要再准备好一个 Agent')
@@ -124,6 +125,14 @@ describe('the bring-over screen', () => {
 })
 
 describe('the last screen', () => {
+  it('shows who is ready by their marks, counting those past the eighth', () => {
+    const many = ['claude', 'codex', 'opencode', 'cursor', 'gemini', 'kimi', 'pi', 'omp', 'dsh', 'kiro'] as const
+    testCore.setState({ environment: environment(...many.map((tool) => check(tool, true))) })
+    const html = render()
+    expect(html.match(/welcome-ready-mark/g)).toHaveLength(8)
+    expect(html).toContain('>+2</span>')
+  })
+
   it('tells what came in and offers to go on with it', () => {
     updateSetup({ sessionChoice: 'resumed' })
     useBringOver.of(TEST_HOST).setState({ outcome: { projects: 2, sessions: 1, recent: [{ ...session, status: 'imported', conversationId: 'c1' }], setups: [{ name: 'Orca', count: 2 }], unread: [], missed: 0 } })
