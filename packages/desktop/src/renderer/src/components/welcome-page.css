@@ -60,6 +60,8 @@
 .welcome-scroll { display: flex; flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable both-edges; mask-image: linear-gradient(black calc(100% - 24px), transparent); }
 /* In the middle of the window, a little above it to the eye; from the top once it is taller. */
 .welcome-body { display: grid; gap: 24px; width: min(520px, calc(100% - 48px)); margin: auto; padding: 8px 0 32px; }
+/* Two cards side by side, each with its line whole. */
+.welcome-body:has(.first-things) { width: min(688px, calc(100% - 48px)); }
 /* A sign-in's own lines need about 80 columns. */
 .welcome-body:has(.welcome-terminal) { width: min(720px, calc(100% - 48px)); }
 /* With no foot, the room it would take, so the middle is the same. */
