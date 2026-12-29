@@ -1798,7 +1798,9 @@ const environmentReads = new WeakMap<RpcConnection, Promise<Environment>>()
 
 async function loadEnvironment(host: HostKey, rpc: RpcConnection, refresh = false): Promise<void> {
   const before = coreOf(host).getState().environment
-  const request = startupDeadline(rpc.call('system.environment', refresh ? { refresh: true } : {}), 'agent detection timed out')
+  const request = startupDeadline(rpc.call('system.environment', refresh ? { refresh: true } : {}), 'agent detection timed out',
+    // A refresh first runs the user's shell to read PATH, and a slow one is given its time.
+    refresh ? 45_000 : undefined)
   environmentReads.set(rpc, request)
   const isCurrent = () => {
     const state = coreOf(host).getState()

@@ -1295,7 +1295,7 @@ export function createRpcHandlers(
     'system.agentCliStatus': ({ agent, refresh }) => maintenance().list(agent, refresh),
     'system.upgradeAgentCli': ({ agent }) => maintenance().upgrade(agent),
     'system.cancelAgentCliUpgrade': ({ agent }) => maintenance().cancel(agent),
-    'system.environment': ({ refresh }) => environment.check(refresh ?? false),
+    'system.environment': ({ refresh }) => refresh ? environment.recheck() : environment.check(),
     'system.installAgentCli': ({ agent }) => cliInstaller.install(agent),
     'tasks.list': ({ status }, connection) => service.list(status).filter((task) => readsTask(connection, task)),
     'tasks.get': ({ id }, connection) => {
