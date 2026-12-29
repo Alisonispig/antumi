@@ -62,6 +62,8 @@ export const HostPreferences = z.object({
   agentOrder: z.array(AgentKind).catch([]),
   // The project the Git page last showed.
   gitLastProject: z.string().catch(''),
+  // The repository last shown there of a project folder that holds several, by folder.
+  gitFolderRepositories: z.record(z.string(), z.string()).catch({}),
   gitFoldedGroups: z.record(z.string(), z.array(z.string())).catch({}),
   // Saved agents kept atop the conversation list, in its 智能体 section, in the order pinned.
   pinnedAgentIds: z.array(z.string().uuid()).catch([]),

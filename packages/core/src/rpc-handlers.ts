@@ -969,11 +969,12 @@ export function createRpcHandlers(
     'squads.dispatch': ({ id, memberId, instruction, capability, retryOf, scope, workspace }) => squadService().dispatch(id, memberId, instruction, capability, retryOf, scope, workspace),
     'squads.steer': async ({ id, workId, text }) => { await squadService().steer(id, workId, text); return OK },
     'squads.finish': async ({ id, summary }) => { await squadService().finish(id, summary); return OK },
-    'git.openProject': async ({ path }) => {
+    'git.openProject': async ({ path, folder }) => {
       const project = await git.openProject(path)
-      projects.remember([project.project])
+      projects.remember([folder ?? project.project])
       return project
     },
+    'git.repositories': ({ path }) => git.repositories(path),
     'git.status': (target) => git.status(target),
     'git.favorite': async ({ ref, favorite, ...target }) => { await git.favorite(target, ref, favorite); return OK },
     'git.history': ({ ref, offset, query, tips, ...target }) => git.history(target, ref, offset, query, tips),

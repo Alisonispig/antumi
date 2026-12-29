@@ -6739,6 +6739,10 @@ export interface MessageValues {
   "GitPage.close": NoValues
   "GitPage.project": NoValues
   "GitPage.workspace": NoValues
+  "GitPage.repository": NoValues
+  "GitPage.searchRepositories": NoValues
+  "GitPage.noMatchingRepositories": NoValues
+  "GitPage.repositoriesTruncated": NoValues
   "GitPage.openProject": NoValues
   "GitPage.refresh": NoValues
   "GitPage.missing": NoValues
