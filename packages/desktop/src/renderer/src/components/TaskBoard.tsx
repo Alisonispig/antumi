@@ -13,7 +13,8 @@ import { useShownHosts } from '../host-filter'
 import { useHostPreferences } from '../host-preferences'
 import { HostScope, useHosts, useWorkedOut, type OfHost } from '../host-scope'
 import type { CoreState } from '../host-store'
-import { hostOf } from '../hosts'
+import { coreOf, hostOf } from '../hosts'
+import { defaultAgent } from '../default-agent'
 import { mergedRecords } from '../merged-hosts'
 import { useHostMarks, type RowMark } from '../host-marks'
 import { useMergedProjects, type MergedProjects, type ProjectPlace } from '../merged-projects'
@@ -22,6 +23,7 @@ import { Mark, SpokenMark } from './HostMark'
 import { HostFilterPicker } from './HostFilterPicker'
 import { ItemScope } from './HostScopes'
 import { OutOfReachMenu } from './OutOfReach'
+import { useBoardNewTask } from '../new-task-start'
 import { openNewTask, openOverview } from '../window-store'
 import { agentLabel, STATUS_LABEL } from '../labels'
 import { setPreference, TASK_SORTS, usePreferences } from '../preferences'
@@ -104,6 +106,12 @@ export function TaskBoard() {
     : filter.projectHost === newHost ? filter.project
     : projectHost ? projects.places(projectHost, filter.project).find((place) => place.host === newHost)?.project ?? null
     : null
+  // The full dialog starts on it too, with the agent it would have picked by itself.
+  const newTask = () => {
+    const { tasks, conversations } = coreOf(newHost).getState()
+    openNewTask(newHost, quickProject ? { title: '', repos: [quickProject], agent: defaultAgent(newHost, tasks, conversations) } : null)
+  }
+  useBoardNewTask(newTask)
   const [menu, setMenu] = useState<{ id: string; at: MenuPoint } | null>(null)
   const closeMenu = useCallback(() => setMenu(null), [])
   const [renamingId, setRenamingId] = useState<string | null>(null)
@@ -276,7 +284,7 @@ export function TaskBoard() {
           onClick={() => setPreference('showAbandonedTasks', !abandoned)}
         >{t('ChatRequestCards.cancelled')}</button>
         <SortButton value={sort} />
-        <button type="button" className="button primary task-board-new" data-tour-target="new-task" onClick={() => openNewTask(newHost)}>{tr('TaskBoard.newTask', { value1: <span className="task-board-key">{newTaskKey}</span> })}</button>
+        <button type="button" className="button primary task-board-new" data-tour-target="new-task" onClick={newTask}>{tr('TaskBoard.newTask', { value1: <span className="task-board-key">{newTaskKey}</span> })}</button>
         <button type="button" className="tool-button task-board-close" aria-label={t('BackdropPicker.close')} data-tooltip={t('BackdropPicker.close')} onClick={openOverview}><CloseIcon /></button>
       </header>
       {view === 'board' ? (
