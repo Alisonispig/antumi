@@ -9,6 +9,7 @@ import type { ActionableTarget, Notice } from './attention'
 import { ShortcutAction, type ShortcutSettings } from '../../shared/keyboard-shortcuts'
 import { BackendAccess, ConnectedHost, HostChange, HostPlaces, HostKey, HostStartup, type NewServer, type ServerEdit } from '../../shared/backend-location'
 import { askServerFolder } from './server-folder-dialog'
+import { ConversationIds, OverviewWindowEvent } from '../../shared/overview-window'
 import type { PanelBrowserContext, PanelCommand, PanelDockPayload, PanelHandoff, PanelKind } from '../../shared/panel-window'
 import { NativeRuleTrashResult, type NativeRuleTrashRequest } from '../../shared/native-rule-trash'
 import type { WebClient } from './web/web-client'
@@ -120,6 +121,12 @@ declare global {
       pickBookmarksFile?(): Promise<unknown>
       onBrowserFocused?(listener: (event: unknown) => void): () => void
       onBrowserShortcut?(listener: (event: unknown) => void): () => void
+      // The overview's own window; absent from a main older than the renderer.
+      openOverviewWindow?(): Promise<unknown>
+      tellOverviewUnseen?(unseen: string[]): void
+      onOverviewUnseen?(listener: (unseen: unknown) => void): () => void
+      sendOverviewEvent?(event: unknown): void
+      onOverviewEvent?(listener: (event: unknown) => void): () => void
       openPanelWindow?(kind: string, commands: unknown): Promise<unknown>
       focusPanelWindow?(kind: string): Promise<unknown>
       closePanelWindow?(kind: string): Promise<unknown>
@@ -726,6 +733,41 @@ export function hidePanelWindow(payload: PanelHandoff): void {
 
 export function onPanelRequestClose(listener: () => void): () => void {
   return window.antumi?.onPanelRequestClose?.(listener) ?? (() => {})
+}
+
+// Whether main can put the overview in a window of its own: in Electron, and one new enough.
+export function canOpenOverviewWindow(): boolean {
+  return typeof window !== 'undefined' && window.antumi?.openOverviewWindow !== undefined
+}
+
+// Opens it, or brings the one there is forward.
+export async function openOverviewWindow(): Promise<boolean> {
+  try { return await window.antumi?.openOverviewWindow?.() === true } catch { return false }
+}
+
+// From the main window: the chats with a reply not looked at, for the overview's window to show.
+export function tellOverviewUnseen(unseen: string[]): void {
+  window.antumi?.tellOverviewUnseen?.(unseen)
+}
+
+// In the overview's window: what the main one tells; null while there is none.
+export function onOverviewUnseen(listener: (unseen: string[] | null) => void): () => void {
+  return window.antumi?.onOverviewUnseen?.((unseen) => {
+    const parsed = ConversationIds.nullable().safeParse(unseen)
+    if (parsed.success) listener(parsed.data)
+  }) ?? (() => {})
+}
+
+// From the overview's window to the main one, which main brings up for somewhere to go.
+export function sendOverviewEvent(event: OverviewWindowEvent): void {
+  window.antumi?.sendOverviewEvent?.(event)
+}
+
+export function onOverviewEvent(listener: (event: OverviewWindowEvent) => void): () => void {
+  return window.antumi?.onOverviewEvent?.((event) => {
+    const parsed = OverviewWindowEvent.safeParse(event)
+    if (parsed.success) listener(parsed.data)
+  }) ?? (() => {})
 }
 
 export function panelHostReady(): void {

@@ -241,6 +241,19 @@ contextBridge.exposeInMainWorld('antumi', {
     ipcRenderer.on('antumi:panel-shortcut', handler)
     return () => ipcRenderer.removeListener('antumi:panel-shortcut', handler)
   },
+  openOverviewWindow: (): Promise<unknown> => ipcRenderer.invoke('antumi:overview-window-open'),
+  tellOverviewUnseen: (unseen: string[]): void => ipcRenderer.send('antumi:overview-unseen', unseen),
+  onOverviewUnseen: (listener: (unseen: unknown) => void): (() => void) => {
+    const handler = (_event: IpcRendererEvent, unseen: unknown) => listener(unseen)
+    ipcRenderer.on('antumi:overview-unseen', handler)
+    return () => ipcRenderer.removeListener('antumi:overview-unseen', handler)
+  },
+  sendOverviewEvent: (event: unknown): void => ipcRenderer.send('antumi:overview-event', event),
+  onOverviewEvent: (listener: (event: unknown) => void): (() => void) => {
+    const handler = (_event: IpcRendererEvent, event: unknown) => listener(event)
+    ipcRenderer.on('antumi:overview-event', handler)
+    return () => ipcRenderer.removeListener('antumi:overview-event', handler)
+  },
   voiceInstallState: (customModelDir?: string | null): Promise<unknown> => ipcRenderer.invoke('antumi:voice-install-state', customModelDir ?? null),
   voiceInstallStart: (request: unknown, customModelDir?: string | null): Promise<unknown> => ipcRenderer.invoke('antumi:voice-install-start', request, customModelDir ?? null),
   voiceInstallCancel: (): Promise<unknown> => ipcRenderer.invoke('antumi:voice-install-cancel'),

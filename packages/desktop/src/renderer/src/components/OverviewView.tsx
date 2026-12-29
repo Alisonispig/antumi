@@ -2,21 +2,24 @@ import { useLayoutEffect, useRef } from 'react'
 import { useAnsweredRows } from '../answered-rows'
 import { closeBringOutcome, useBringOver, useBringSources } from '../bring-over-controller'
 import { refreshAttentionSummaries, useCore, useHostKey, useOverview } from '../core-store'
+import { canOpenOverviewWindow, openOverviewWindow } from '../desktop-bridge'
 import { HostScope, useHostKeys, useHosts } from '../host-scope'
 import { useHostPlace } from '../host-place'
 import type { CoreState } from '../host-store'
 import { t, tr } from '../i18n'
 import { agoText, chatDayAndTime, dayWithWeekday } from '../labels'
 import type { HostRow, Overview } from '../overview'
+import { leaveOverview } from '../overview-leave'
 import { rowChat, streamRows } from '../overview-stream'
+import { inOverviewWindow } from '../overview-window-kind'
 import { usePreferences } from '../preferences'
 import { scheduleTime } from '../schedules'
-import { setOverviewScroll, useWindow } from '../window-store'
+import { setOverviewScroll, showError, useWindow } from '../window-store'
 import { BringOverButton, BringOverList, BringOverOutcome, bringOutcomeTitle } from './BringOver'
 import { SupportActions } from './ContactAuthor'
 import { HostMark, RowHostMark } from './HostMark'
 import { EachHost, FrontScope, NewScope } from './HostScopes'
-import { CheckIcon } from './icons'
+import { CheckIcon, PopOutIcon } from './icons'
 import { OverviewChatDialog } from './OverviewChatDialog'
 import { FoldedPanel, Panel } from './OverviewPanel'
 import { OverviewQuickStart } from './OverviewQuickStart'
@@ -39,7 +42,7 @@ function BringOverPanel() {
   if (guiding) return null
   if (outcome) return (
     <Panel title={bringOutcomeTitle(outcome)}>
-      <div className="overview-bring-over"><BringOverOutcome outcome={outcome} guided={false} /></div>
+      <div className="overview-bring-over"><BringOverOutcome outcome={outcome} guided={false} onOpen={(id) => leaveOverview({ to: 'chat', id })} /></div>
       <button type="button" className="button" onClick={() => closeBringOutcome(host)}>{t('BringOver.close')}</button>
     </Panel>
   )
@@ -150,6 +153,8 @@ export function OverviewView() {
           <h2>{t('OverviewEntry.overview_1276')}</h2>
           <p className="muted">{summary}</p>
         </div>
+        {canOpenOverviewWindow() && !inOverviewWindow() && <button type="button" className="tool-button" aria-label={t('OverviewStream.ownWindow')} data-tooltip={t('OverviewStream.ownWindow')}
+          onClick={() => void openOverviewWindow().then((opened) => { if (!opened) showError(t('PanelWindow.openFailed')) })}><PopOutIcon /></button>}
       </header>
       <EachHost><HostReading empty={empty} /></EachHost>
       {/* What the user acts on, and beside it what goes on without them. */}

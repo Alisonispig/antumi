@@ -31,10 +31,17 @@ export function openTodos(entry: Pick<TodoEntry, 'taskId' | 'conversationId'>): 
 
 // How a line leaves for the chat it is about, where the page it is on has its own way out.
 export type TodoExits = {
-  open(target: Pick<TodoEntry, 'taskId' | 'conversationId'>): void
+  // quote: what goes into that chat's input first, for its agent to take on.
+  open(target: Pick<TodoEntry, 'taskId' | 'conversationId'>, quote?: { text: string; note: string }): void
   handOver(host: HostKey, conversationId: string, groupId: string, item: TodoItem): void
 }
-export const TodoExit = createContext<TodoExits>({ open: openTodos, handOver: (...to) => void handOver(...to) })
+export const TodoExit = createContext<TodoExits>({
+  open: (target, quote) => {
+    if (quote) addQuote(target.conversationId, null, quote.text, quote.note)
+    openTodos(target)
+  },
+  handOver: (...to) => void handOver(...to)
+})
 
 // Items checked off on this visit to the overview, kept on show (done) until the user leaves it.
 export const KeepChecked = createContext<(itemId: string) => void>(() => {})
@@ -88,10 +95,7 @@ export function TodoLineView({ entry, line, batch = NO_BATCH, markOf = () => nul
   ) : !batch.active && line.item.owner === 'agent' && !done && (
     <span className="overview-actions overview-secondary">
       <button type="button" className="button ghost" aria-label={t('OverviewView.assignToAgent_1297', { value1: line.item.text })} data-tooltip={t('OverviewView.openConversationAndPutThisInTheComposer')}
-        onClick={() => {
-          addQuote(conversationId, null, line.item.text, t('OverviewView.pleaseHandleThisToDoAndMarkIt'))
-          open()
-        }}>{t('OverviewView.assignToAgent')}</button>
+        onClick={() => exit.open({ taskId: entry.taskId, conversationId }, { text: line.item.text, note: t('OverviewView.pleaseHandleThisToDoAndMarkIt') })}>{t('OverviewView.assignToAgent')}</button>
     </span>
   )
   return (

@@ -126,7 +126,7 @@ const TODO_OWNERS = localized(() => ([
 ] as const))
 
 const EXIT: TodoExits = {
-  open: ({ taskId, conversationId }) => leaveOverview({ to: 'todos', taskId, conversationId }),
+  open: ({ taskId, conversationId }, quote) => leaveOverview({ to: 'todos', taskId, conversationId, ...(quote ? { quote } : {}) }),
   handOver: (host, conversationId, groupId, item) => leaveOverview({ to: 'handOver', host, conversationId, groupId, item })
 }
 

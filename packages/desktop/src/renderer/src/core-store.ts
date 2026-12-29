@@ -866,6 +866,36 @@ export function markRoutineRunSeen(conversationId: string): void {
   }
 }
 
+// Unread as another window tells of it (overview-window-page.ts, overview-window-host.ts).
+export function addUnseen(ids: readonly string[]): void {
+  for (const [host, group] of Map.groupBy(ids, (id) => hostOf(id))) {
+    if (host) coreOf(host).setState((s) => ({ unseen: { ...s.unseen, ...Object.fromEntries(group.map((id) => [id, true as const])) } }))
+  }
+}
+
+export function dropUnseen(ids: readonly string[]): void {
+  const gone = new Set(ids)
+  for (const host of hostKeys()) {
+    coreOf(host).setState((s) => Object.keys(s.unseen).some((id) => gone.has(id))
+      ? { unseen: Object.fromEntries(Object.entries(s.unseen).filter(([id]) => !gone.has(id))) } : s)
+  }
+}
+
+export function replaceUnseen(ids: readonly string[]): void {
+  const byHost = Map.groupBy(ids, (id) => hostOf(id))
+  for (const host of hostKeys()) {
+    const now = byHost.get(host) ?? []
+    coreOf(host).setState((s) => now.length === Object.keys(s.unseen).length && now.every((id) => s.unseen[id])
+      ? s : { unseen: Object.fromEntries(now.map((id) => [id, true as const])) })
+  }
+}
+
+// Whether this window counts what is unread itself; not while another one does it for both.
+let countsUnseen = true
+export function keepUnseenHere(here: boolean): void {
+  countsUnseen = here
+}
+
 function clearUnseen(id: string): void {
   const host = hostOf(id)
   coreOf(host).setState((s) => (s.unseen[id] ? { unseen: without(s.unseen, id) } : s))
@@ -918,7 +948,7 @@ function openTaskMember(taskId: string, conversationId: string): void {
   useWindow.setState({ taskMemberConversationId: conversationId, inspectorOpen: true, taskInspectorTab: 'squad' })
 }
 
-export function openAttentionItem(item: ActionableItem): void {
+export function openAttentionItem(item: Pick<ActionableItem, 'target' | 'conversationId'>): void {
   const host = hostOf(item.target.id)
   if (item.target.kind === 'conversation') {
     if (coreOf(host).getState().conversations[item.target.id]) openConversationTarget(item.target.id)
@@ -1655,12 +1685,13 @@ export async function setAwakeMode(host: HostKey, mode: ComputerAwakeStatus['mod
 // A turn that was going and is now over, in a conversation the user is not looking at. A
 // routine's conversation is left out: core keeps whether its run was looked at.
 function finishedUnseen(w: WindowState, s: CoreState, previous: Conversation | undefined, next: Conversation): boolean {
+  if (!countsUnseen) return false
   if (next.delegation?.open || isHelper(next) || next.routineId || next.discussionId || next.squadRunId || next.parentConversationId) return false
   // Both columns of a split are in view: neither one finishing is news. Nor is a task's chat open,
-  // or one in the overview's dialog.
+  // or one in the overview's dialog, here or in its own window.
   const looking = w.section === 'conversations' && (w.selectedConversationId === next.id || Boolean(visiblePanes(w)?.includes(next.id)))
     || w.section === 'tasks' && w.view === 'chat' && w.selectedId !== null && s.tasks[w.selectedId]?.conversationId === next.id
-    || w.overviewChat?.id === next.id
+    || w.overviewChat?.id === next.id || w.overviewWindowChat === next.id
   return previous !== undefined && conversationFinished(previous, next) && !looking
 }
 

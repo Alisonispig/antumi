@@ -415,7 +415,9 @@ function ComposerBody({ conversation, state, onSendNow, repairPermission, varian
   const steerKey = currentShortcutLabel('steer-message', shortcuts)
   const sendKey = currentShortcutLabel('send-message', shortcuts)
   const sendLabel = [t('ChatComposer.send'), sendKey].filter(Boolean).join(' · ')
-  const interruptLabel = [t('ChatComposer.interrupt'), currentShortcutLabel('interrupt-turn', shortcuts)].filter(Boolean).join(' · ')
+  // In a dialog that key closes it and leaves the turn alone.
+  const interruptKey = variant === 'dialog' ? '' : currentShortcutLabel('interrupt-turn', shortcuts)
+  const interruptLabel = [t('ChatComposer.interrupt'), interruptKey].filter(Boolean).join(' · ')
   const sendHint = sendKey ? t('ChatComposer.sendKeyHint', { keys: sendKey }) : ''
   const { id } = conversation
   const initialMessage = useInitialMessages((messages) => messages[id])
@@ -807,7 +809,7 @@ function ComposerBody({ conversation, state, onSendNow, repairPermission, varian
         placeholder={compact ? t('ChatComposer.askHelper') :
           handingOff ? t('ChatComposer.handOffToAddInstructionsOrPressEnter', { value1: agentLabel(handingOff), send: sendHint })
           : surface.sendBlocker ?? initialHint ?? (switchingPermission ? t('ChatComposer.switchingPermission') : null) ?? suggestion ?? (memberEditing && delegationChat ? t('ChatComposer.memberEditing') : null) ?? (idle || stopped ? channelNote ?? t('ChatComposer.messageAgentEnterToSendShiftEnterFor', { send: sendHint, value1: commandEntries.length > 0 ? t('ChatComposer.forCommands') : '', value2: mentionsSupported ? t('ChatComposer.toReferenceFiles') : '' })
-            : workingPlaceholder({ awaiting: turn === 'awaiting', queueable, steerable, interruptSendable }, { send: currentShortcutLabel('send-message', shortcuts), steer: steerKey, interrupt: currentShortcutLabel('interrupt-turn', shortcuts) }))
+            : workingPlaceholder({ awaiting: turn === 'awaiting', queueable, steerable, interruptSendable }, { send: currentShortcutLabel('send-message', shortcuts), steer: steerKey, interrupt: interruptKey }))
         }
         setValue={(next) => {
           // Taking it reports here too: only other text puts it away.

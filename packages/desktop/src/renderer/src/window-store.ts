@@ -151,6 +151,8 @@ export type WindowState = {
   overviewScroll: number
   // The conversation open in a dialog over the overview; it goes with the page.
   overviewChat: { id: string } | null
+  // The one open in the overview's own window, as that window tells the main one; null for none.
+  overviewWindowChat: string | null
   // The overview's folded panels the user has open, until the window closes.
   overviewFolds: OverviewFolds
   // The ⌘K search, open on this category; null while closed.
@@ -247,6 +249,7 @@ export const useWindow = create<WindowState>()(() => ({
   overviewView: 'now',
   overviewScroll: 0,
   overviewChat: null,
+  overviewWindowChat: null,
   overviewFolds: { next: false, todos: false },
   search: null,
   usageCardAgent: null,

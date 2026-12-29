@@ -98,6 +98,8 @@ Click any row to open its conversation in a dialog; press Esc to be back where y
 
 The line at the top starts a conversation: pick an agent of your own, write the first message and press Enter. It opens in the dialog, runs on that agent's settings and is in no project. While you have no agents, there is a button to create one instead.
 
+In the desktop app, the button at the top right puts the overview in a window of its own and leaves the main window to your conversations; whatever leads to another page opens in the main window, which comes forward.
+
 On the right are **In progress** and, folded, **Up next** and **To-dos** (absent when the to-do feature is off).
 
 ### The sidebar

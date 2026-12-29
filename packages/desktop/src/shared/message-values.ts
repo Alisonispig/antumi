@@ -5284,6 +5284,7 @@ export interface MessageValues {
   "OverviewStream.reviewTask": { title: unknown }
   "OverviewStream.openPage": NoValues
   "OverviewStream.moreWaiting": { count: unknown }
+  "OverviewStream.ownWindow": NoValues
   "OverviewStream.startWith": NoValues
   "OverviewStream.startPlaceholder": { name: unknown }
   "OverviewStream.startMessage": NoValues
@@ -8420,6 +8421,7 @@ export interface MessageValues {
   "Native.panelFiles": NoValues
   "Native.panelGit": NoValues
   "Native.panelTerminal": NoValues
+  "Native.overview": NoValues
   "Native.chooseBackgroundImage": NoValues
   "Native.images": NoValues
   "Native.chooseVoiceModelFolder": NoValues

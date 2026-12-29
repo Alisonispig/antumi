@@ -25,6 +25,7 @@ export function useOverviewSurface(conversation: Conversation): ChatSurface {
     return {
       ...surface,
       leavesPage: true,
+      openConversation: (other) => leaveOverview({ to: 'chat', id: other }),
       showPlan: (key) => beside({ kind: 'plan', key }),
       showChanges: () => beside({ kind: 'changes' }),
       showFileChange: (path, edit) => beside({ kind: 'file', path, edit }),

@@ -81,8 +81,8 @@ export function BringOverButton({ sources, className }: { sources: BringSource[]
 export const bringOutcomeTitle = ({ projects, sessions }: BringOutcome): string =>
   projects + sessions > 0 ? t('BringOver.done', { projects, sessions }) : t('BringOver.nothing')
 
-// guided: the setup guide has more steps after it.
-export function BringOverOutcome({ outcome, guided }: { outcome: BringOutcome; guided: boolean }) {
+// guided: the setup guide has more steps after it. onOpen: where a conversation it brought opens.
+export function BringOverOutcome({ outcome, guided, onOpen = selectConversation }: { outcome: BringOutcome; guided: boolean; onOpen?: (id: string) => void }) {
   const host = useHostKey()
   const brought = outcome.projects + outcome.sessions > 0
   return (
@@ -90,7 +90,7 @@ export function BringOverOutcome({ outcome, guided }: { outcome: BringOutcome; g
       {brought && <p>{t(outcome.recent.length === 0 ? 'BringOver.inSidebar' : guided ? 'BringOver.pickOrGoOn' : 'BringOver.pick')}</p>}
       {outcome.recent.length > 0 && <ResumableSessionList sessions={outcome.recent} onResume={(session) => {
         closeBringOutcome(host)
-        selectConversation(session.conversationId)
+        if (session.conversationId) onOpen(session.conversationId)
       }} />}
       {outcome.setups.map(({ name, count }) => <p key={name} className="bring-over-note">{t('BringOver.leftSetups', { name, count })}</p>)}
       {outcome.unread.map((name) => <p key={name} className="bring-over-note" role="alert">{t('BringOver.unread', { name })}</p>)}

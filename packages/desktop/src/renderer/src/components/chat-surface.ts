@@ -21,6 +21,8 @@ export type ChatSurface = {
   sourceUpdates?: SourceUpdateTarget
   // There is nothing beside the chat: what would open there leads to its own page.
   leavesPage?: boolean
+  // Where another conversation the chat names opens; left out, in this one's place.
+  openConversation?(id: string): void
   // The side panel on a plan (by item key; null for the newest), or on the changes.
   showPlan(key: string | null): void
   showChanges(): void
