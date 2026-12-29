@@ -13,14 +13,15 @@ import { startOverviewWindowPage } from './overview-window-page'
 import { byId, chat, connected, HERE, task, uuid } from './test-two-hosts'
 import { setSettingsOpen, useWindow } from './window-store'
 
-const bridge = vi.hoisted((): { sent: unknown[]; fed: unknown[]; unseen: (unseen: string[] | null) => void; event: (event: OverviewWindowEvent) => void } => ({ sent: [], fed: [], unseen: () => {}, event: () => {} }))
+const bridge = vi.hoisted((): { sent: unknown[]; fed: unknown[]; unseen: (unseen: string[] | null) => void; event: (event: OverviewWindowEvent) => void; window: (open: boolean) => void } => ({ sent: [], fed: [], unseen: () => {}, event: () => {}, window: () => {} }))
 vi.mock('./desktop-bridge', async (original) => ({
   ...await original<typeof import('./desktop-bridge')>(),
   canOpenOverviewWindow: () => true,
   sendOverviewEvent: (event: unknown) => { bridge.sent.push(event) },
   tellOverviewUnseen: (unseen: string[]) => { bridge.fed.push(unseen) },
   onOverviewUnseen: (listener: (unseen: string[] | null) => void) => { bridge.unseen = listener; return () => {} },
-  onOverviewEvent: (listener: (event: OverviewWindowEvent) => void) => { bridge.event = listener; return () => {} }
+  onOverviewEvent: (listener: (event: OverviewWindowEvent) => void) => { bridge.event = listener; return () => {} },
+  watchOverviewWindow: (listener: (open: boolean) => void) => { bridge.window = listener; return () => {} }
 }))
 
 let stop: () => void = () => {}
@@ -38,6 +39,15 @@ afterEach(() => {
   stop()
   keepUnseenHere(true)
   removeHost(HERE)
+})
+
+it('has the main window say where its overview went, with no chat left open over the page', () => {
+  stop = startOverviewWindowHost()
+  openOverviewChat(uuid(1))
+  bridge.window(true)
+  expect(useWindow.getState()).toMatchObject({ overviewAway: true, overviewChat: null })
+  bridge.window(false)
+  expect(useWindow.getState().overviewAway).toBe(false)
 })
 
 describe('the overview in its own window', () => {

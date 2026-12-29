@@ -242,6 +242,13 @@ contextBridge.exposeInMainWorld('antumi', {
     return () => ipcRenderer.removeListener('antumi:panel-shortcut', handler)
   },
   openOverviewWindow: (): Promise<unknown> => ipcRenderer.invoke('antumi:overview-window-open'),
+  closeOverviewWindow: (): void => ipcRenderer.send('antumi:overview-window-close'),
+  overviewWindowState: (): Promise<unknown> => ipcRenderer.invoke('antumi:overview-window-state'),
+  onOverviewWindow: (listener: (open: unknown) => void): (() => void) => {
+    const handler = (_event: IpcRendererEvent, open: unknown) => listener(open)
+    ipcRenderer.on('antumi:overview-window', handler)
+    return () => ipcRenderer.removeListener('antumi:overview-window', handler)
+  },
   tellOverviewUnseen: (unseen: string[]): void => ipcRenderer.send('antumi:overview-unseen', unseen),
   onOverviewUnseen: (listener: (unseen: unknown) => void): (() => void) => {
     const handler = (_event: IpcRendererEvent, unseen: unknown) => listener(unseen)

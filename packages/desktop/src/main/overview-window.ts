@@ -5,6 +5,7 @@ interface PageWindow {
   restore(): void
   show(): void
   focus(): void
+  close(): void
   once(event: 'closed', listener: () => void): void
   webContents: {
     isDestroyed(): boolean
@@ -15,14 +16,24 @@ interface PageWindow {
 
 // The overview in a window of its own, one at most. Its renderer is a client of core like any
 // window's; main only holds the window and passes on what the two renderers tell each other.
+// While it is open, the main window says so where its overview was.
 export class OverviewWindow {
   private window: PageWindow | null = null
   private loaded = false
   // The chats with a reply not looked at, as the main window has them; null while there is none.
   private unseen: string[] | null = null
 
-  // gone: its page is no more, closed or crashed, and has nothing open.
-  constructor(private readonly create: () => PageWindow, private readonly gone: () => void) {}
+  // gone: its page is no more, closed or crashed, and has nothing open. changed: there is a window
+  // now, or none any more.
+  constructor(private readonly create: () => PageWindow, private readonly gone: () => void, private readonly changed: (open: boolean) => void = () => {}) {}
+
+  isOpen(): boolean {
+    return this.window !== null && !this.window.isDestroyed()
+  }
+
+  close(): void {
+    if (this.isOpen()) this.window?.close()
+  }
 
   open(): void {
     const existing = this.window
@@ -47,7 +58,9 @@ export class OverviewWindow {
     window.once('closed', () => {
       if (this.window === window) this.window = null
       this.gone()
+      if (!this.window) this.changed(false)
     })
+    this.changed(true)
   }
 
   owns(contents: unknown): boolean {

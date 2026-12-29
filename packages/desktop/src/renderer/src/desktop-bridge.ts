@@ -123,6 +123,9 @@ declare global {
       onBrowserShortcut?(listener: (event: unknown) => void): () => void
       // The overview's own window; absent from a main older than the renderer.
       openOverviewWindow?(): Promise<unknown>
+      closeOverviewWindow?(): void
+      overviewWindowState?(): Promise<unknown>
+      onOverviewWindow?(listener: (open: unknown) => void): () => void
       tellOverviewUnseen?(unseen: string[]): void
       onOverviewUnseen?(listener: (unseen: unknown) => void): () => void
       sendOverviewEvent?(event: unknown): void
@@ -743,6 +746,19 @@ export function canOpenOverviewWindow(): boolean {
 // Opens it, or brings the one there is forward.
 export async function openOverviewWindow(): Promise<boolean> {
   try { return await window.antumi?.openOverviewWindow?.() === true } catch { return false }
+}
+
+export function closeOverviewWindow(): void {
+  window.antumi?.closeOverviewWindow?.()
+}
+
+// Whether that window is there, now and as it changes.
+export function watchOverviewWindow(listener: (open: boolean) => void): () => void {
+  let told = false
+  const off = window.antumi?.onOverviewWindow?.((open) => { told = true; listener(open === true) })
+  // Asked too, for a page loaded while it was already open; what was told since is newer.
+  void window.antumi?.overviewWindowState?.().then((open) => { if (!told) listener(open === true) }, () => {})
+  return off ?? (() => {})
 }
 
 // From the main window: the chats with a reply not looked at, for the overview's window to show.

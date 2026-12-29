@@ -17,6 +17,7 @@ import { setOverviewScroll, showError, useWindow } from '../window-store'
 import { BringOverButton, BringOverList, BringOverOutcome, bringOutcomeTitle } from './BringOver'
 import { SupportActions } from './ContactAuthor'
 import { HostMark, RowHostMark } from './HostMark'
+import { OverviewAway } from './OverviewAway'
 import { EachHost, FrontScope, NewScope } from './HostScopes'
 import { CheckIcon, PopOutIcon } from './icons'
 import { OverviewChatDialog } from './OverviewChatDialog'
@@ -107,6 +108,11 @@ function RunningRow({ row }: { row: HostRow }) {
 }
 
 export function OverviewView() {
+  // Never set in the overview's own window: only the main one is told of it.
+  return useWindow((s) => s.overviewAway) ? <OverviewAway /> : <OverviewPage />
+}
+
+function OverviewPage() {
   const data = useOverview()
   const read = useHosts(reachedAndRead)
   const unheard = useHosts(neverAnswered)

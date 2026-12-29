@@ -469,7 +469,7 @@ const overviewWindow = new OverviewWindow(() => {
   // The overview has what waits in it, as the main window does: the card has done its job.
   win.on('focus', () => requestPopup.want(false))
   return win
-}, () => tellMainOfOverview({ type: 'viewing', id: null }))
+}, () => tellMainOfOverview({ type: 'viewing', id: null }), (open) => sendIfAlive(mainWindow, 'antumi:overview-window', open))
 
 function fromMain(sender: WebContents): boolean {
   return sender === mainWindow?.webContents
@@ -600,6 +600,10 @@ ipcMain.handle('antumi:overview-window-open', (event) => {
   if (!ipcGuards.isMainWindow(event)) return false
   overviewWindow.open()
   return true
+})
+ipcMain.handle('antumi:overview-window-state', (event) => ipcGuards.isMainWindow(event) && overviewWindow.isOpen())
+ipcMain.on('antumi:overview-window-close', (event) => {
+  if (ipcGuards.isMainWindow(event)) overviewWindow.close()
 })
 ipcMain.on('antumi:overview-unseen', (event, unseen: unknown) => {
   const parsed = ConversationIds.safeParse(unseen)

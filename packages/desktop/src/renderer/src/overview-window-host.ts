@@ -1,10 +1,10 @@
 import type { HostKey } from '../../shared/backend-location'
 import type { OverviewExit, OverviewWindowEvent } from '../../shared/overview-window'
 import { addUnseen, dropUnseen } from './core-store'
-import { canOpenOverviewWindow, onOverviewEvent, tellOverviewUnseen } from './desktop-bridge'
+import { canOpenOverviewWindow, onOverviewEvent, tellOverviewUnseen, watchOverviewWindow } from './desktop-bridge'
 import { coreOf, followCores, hostKeys, hostOf } from './hosts'
 import { goTo } from './overview-leave'
-import { useWindow } from './window-store'
+import { closeOverviewChat, useWindow } from './window-store'
 
 // What an exit is about, where it names something a host has to have listed first.
 function subject(exit: OverviewExit): string | null {
@@ -64,9 +64,14 @@ export function startOverviewWindowHost(): () => void {
   }
   tell()
   const offEvents = onOverviewEvent(hear)
+  const offWindow = watchOverviewWindow((open) => {
+    // Its dialog goes to that window with the rest, and does not come back up with the page.
+    if (open) closeOverviewChat()
+    useWindow.setState({ overviewAway: open })
+  })
   const offCores = followCores((_host, next, previous) => {
     if (next.unseen !== previous.unseen) tell()
     settle()
   }, () => { tell(); settle() })
-  return () => { offEvents(); offCores() }
+  return () => { offEvents(); offWindow(); offCores() }
 }

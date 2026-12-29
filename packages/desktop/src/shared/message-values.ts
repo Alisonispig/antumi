@@ -5304,6 +5304,10 @@ export interface MessageValues {
   "OverviewStream.openPage": NoValues
   "OverviewStream.moreWaiting": { count: unknown }
   "OverviewStream.ownWindow": NoValues
+  "OverviewStream.away": NoValues
+  "OverviewStream.awayHint": NoValues
+  "OverviewStream.showWindow": NoValues
+  "OverviewStream.bringBack": NoValues
   "OverviewStream.startWith": NoValues
   "OverviewStream.startPlaceholder": { name: unknown }
   "OverviewStream.startMessage": NoValues

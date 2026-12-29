@@ -24,12 +24,13 @@ class Window extends EventEmitter {
 function overview() {
   const made: Window[] = []
   const gone = vi.fn()
+  const changed = vi.fn<(open: boolean) => void>()
   const create = vi.fn(() => {
     const window = new Window()
     made.push(window)
     return window
   })
-  return { made, gone, create, overview: new OverviewWindow(create, gone) }
+  return { made, gone, changed, create, overview: new OverviewWindow(create, gone, changed) }
 }
 
 it('brings the window there is forward, and makes another only once that one is closed', () => {
@@ -44,6 +45,21 @@ it('brings the window there is forward, and makes another only once that one is 
   expect(gone).toHaveBeenCalledTimes(1)
   page.open()
   expect(create).toHaveBeenCalledTimes(2)
+})
+
+it('says when there is a window and when there is none, and closes the one there is', () => {
+  const { made, changed, overview: page } = overview()
+  page.close()
+  expect(page.isOpen()).toBe(false)
+  page.open()
+  page.open()
+  expect(page.isOpen()).toBe(true)
+  made[0]!.webContents.emit('render-process-gone')
+  expect(changed.mock.calls).toEqual([[true]])
+  page.close()
+  expect(made[0]!.destroyed).toBe(true)
+  expect(page.isOpen()).toBe(false)
+  expect(changed.mock.calls).toEqual([[true], [false]])
 })
 
 it('owns its own page and no other, and none once it is closed', () => {

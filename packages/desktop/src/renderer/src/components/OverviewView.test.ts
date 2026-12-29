@@ -877,3 +877,13 @@ describe('overview page', () => {
     receiveTodos(c1, [])
   })
 })
+
+it('only says where it went while it has a window of its own', () => {
+  useWindow.setState({ overviewAway: true })
+  const page = render()
+  useWindow.setState({ overviewAway: false })
+  expect(page).toContain('总览在独立窗口里')
+  expect(page).toContain('显示窗口')
+  expect(page).toContain('收回到这里')
+  expect(page).not.toContain('overview-dock')
+})

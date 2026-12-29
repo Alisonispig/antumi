@@ -188,6 +188,9 @@
 .overview-quiet p { margin: 0; font-size: 14px; }
 .overview-quiet-mark { display: grid; place-items: center; width: 36px; height: 36px; margin-bottom: 8px; border-radius: 50%; background: color-mix(in srgb, var(--status-done) 14%, transparent); color: var(--status-done); }
 .overview-quiet-mark svg { width: 16px; height: 16px; }
+/* The overview is in its own window: where it went, and the two ways from here. */
+.overview-away-mark { background: var(--surface-muted); color: var(--text-muted); }
+.overview-away-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 16px; }
 
 .overview-panel { min-width: 0; padding: 12px; border: 1px solid var(--border-2); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow); }
 .overview-panel > header { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
