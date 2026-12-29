@@ -21,6 +21,7 @@ import { AgentIcon, CheckIcon } from './icons'
 import { usePetSkin } from './PetSprite'
 import { SessionTerminal } from './SessionTerminal'
 import { Spinner } from './Spinner'
+import { WelcomeScenery } from './WelcomeScenery'
 import { terminalReady, typeIntoTerminal } from './terminal-surface'
 import './welcome-page.css'
 
@@ -64,6 +65,7 @@ export function WelcomePage() {
 
   return (
     <main className="welcome">
+      <WelcomeScenery />
       <header className="welcome-bar">
         <ol className="welcome-steps">
           {screens.map((each, index) => (
@@ -92,7 +94,7 @@ export function WelcomePage() {
               {things.length > 0 && <FirstThingsPanel things={things} guided={{ onStart: enter, onNeedAgent: () => setAdding(true) }} />}
               {outcome && <section className="welcome-resume">
                 {outcome.recent.length > 0 && <h3>{t('Welcome.orResume')}</h3>}
-                <BringOverOutcome outcome={outcome} onResume={enter} />
+                <div className="welcome-card"><BringOverOutcome outcome={outcome} onResume={enter} /></div>
               </section>}
               {things.length === 0 && <div className="welcome-actions"><button type="button" className="button primary" onClick={enter}>{t('Welcome.enter')}</button></div>}
             </>}
