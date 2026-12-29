@@ -42,7 +42,7 @@ import { randomBytes } from 'node:crypto'
 import { mkdir, realpath, rm, stat } from 'node:fs/promises'
 import path from 'node:path'
 import os from 'node:os'
-import { isPluginToolsServer, agentCallOpen, antumiToolsOff, handedOutItems, channelPlatform, isHome, isLocked, latestStartedAgent, mobileAccounts, coreUrl, untrustedSource, SOURCE_REPORT_LIMIT, isStartRef, AGENT_KINDS, agentReadiness, backendChoice, agentDescriptor, agentQuestionCallIds, agentResultCallIds, providerEndpoint, PLUGIN_INTERFACE_VERSION, PROTOCOL_VERSION, sourceExecutors, quotaVerdict, sameProjectColors, usageAccount, usageReadable, type AgentAuthentication, type AgentKind, type AgentUsage, type ChatItem, type ChatSettings, type Task, type SourceTaskProposal, isTaskOver } from '@antumi/protocol'
+import { isPluginToolsServer, agentCallOpen, antumiToolsOff, handedOutItems, channelPlatform, isHome, isLocked, latestStartedAgent, mobileAccounts, coreUrl, untrustedSource, SOURCE_REPORT_LIMIT, isStartRef, AGENT_KINDS, agentReadiness, backendChoice, agentDescriptor, agentQuestionCallIds, agentResultCallIds, providerEndpoint, PLUGIN_INTERFACE_VERSION, PROTOCOL_VERSION, sourceExecutors, quotaVerdict, DEFAULT_ACCOUNT, sameProjectColors, usageAccount, usageReadable, type AgentAuthentication, type AgentKind, type AgentUsage, type ChatItem, type ChatSettings, type Task, type SourceTaskProposal, isTaskOver } from '@antumi/protocol'
 import packageJson from '../package.json' with { type: 'json' }
 import { removeCoreEndpoint, antumiPaths, writeCoreEndpoint } from '@antumi/protocol/node'
 import { adapterOf } from './agents'
@@ -795,7 +795,7 @@ const standingUsage = {
     const signedIn = new Set(accounts.list().accounts.filter((account) => account.agent === agent && account.signedIn).map((account) => account.id))
     return [readings.filter((entry) => signedIn.has(usageAccount(entry))).reduce((first, entry) => (lifts(entry) < lifts(first) ? entry : first), active)]
   }),
-  refresh: async () => { await usage.refresh(); return standingUsage.list() }
+  refresh: async (agents: ReadonlySet<AgentKind>) => { await usage.refresh(false, agents); return standingUsage.list() }
 }
 
 const schedules = new ScheduleService(paths.database, {
@@ -1363,13 +1363,16 @@ daemon.onEvent((event) => {
     // A routine's precheck: no agent, so it spent nothing and nothing it was is shown.
     if (terminals.isQuiet(sessionId)) return terminals.handleExit(sessionId, event.exitCode)
     const installation = terminals.list().some((terminal) => terminal.sessionId === sessionId && !terminal.conversationId && terminal.command)
+    // The stage as it ran, before its end is recorded.
+    const conversation = conversationsStore.bySession(sessionId)
+    const stage = conversation && conversationsStore.activeStage(conversation.id)
     notifyAttached(sessionId, (connection) => connection.notify('sessions.exit', { sessionId, exitCode: event.exitCode }))
     conversations.handleExit(sessionId, event.exitCode)
     terminals.handleExit(sessionId, event.exitCode)
     if (installation) void environment.check(true).then((detected) => cliMaintenance.refreshInstalled(detected))
       .catch((error: unknown) => console.error('[antumi-core] post-install detection failed', error))
-    // An agent that ended is when the numbers most likely moved.
-    void usage.refresh()
+    // An agent that ended is when its account's numbers most likely moved; on a model provider they did not.
+    if (stage?.sessionId === sessionId && !stage.route) void usage.refreshOne(stage.agent, stage.account ?? DEFAULT_ACCOUNT)
     refreshAwake()
   } else {
     conversations.handleStderr(sessionId, event.data)
