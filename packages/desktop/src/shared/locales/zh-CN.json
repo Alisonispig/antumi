@@ -3308,7 +3308,7 @@
     "more": "显示另外 {count} 个",
     "recheck": "重新检测",
     "checking": "正在检测…",
-    "terminalSignIn": "按下面的提示登录 {agent}。登录完回到这里，会自动检测。",
+    "terminalSignIn": "按下面的提示登录 {agent}，登录完点「关闭」，会重新检测。",
     "terminalInstall": "正在安装 {agent}，装完会自动检测。",
     "closeTerminal": "关闭",
     "next": "下一步",

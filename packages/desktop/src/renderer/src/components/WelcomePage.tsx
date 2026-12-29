@@ -168,6 +168,8 @@ function Agents({ usable, onNext }: { usable: readonly AgentKind[]; onNext: () =
     if (shell && !shell.installing) closeTerminal(shell.id)
     setShell(null)
   }
+  // One that asks for a code is finished in the terminal, with no window to come back from.
+  const done = () => { close(); void recheck() }
   const signIn = async (agent: AgentKind, command: string) => {
     close()
     const opened = await perform(host, (rpc) => rpc.call('terminals.open', {}))
@@ -222,7 +224,7 @@ function Agents({ usable, onNext }: { usable: readonly AgentKind[]; onNext: () =
               {help === kind && <p className="welcome-agent-help">{missing ? how : signInHow}</p>}
               {shell?.agent === kind && terminal && <div className="welcome-terminal">
                 <div className="welcome-terminal-head"><span>{t(shell.installing ? 'Welcome.terminalInstall' : 'Welcome.terminalSignIn', { agent: agentLabel(kind) })}</span>
-                  <button type="button" className="button ghost" onClick={close}>{t('Welcome.closeTerminal')}</button></div>
+                  <button type="button" className="button ghost" onClick={done}>{t('Welcome.closeTerminal')}</button></div>
                 <SessionTerminal key={terminal.sessionId} sessionId={terminal.sessionId} />
               </div>}
             </li>

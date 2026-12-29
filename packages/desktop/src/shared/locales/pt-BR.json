@@ -3308,7 +3308,7 @@
     "more": "Mostrar mais {count}",
     "recheck": "Verificar de novo",
     "checking": "Verificando…",
-    "terminalSignIn": "Siga os passos abaixo para entrar no {agent}. Ao voltar para cá, a verificação é automática.",
+    "terminalSignIn": "Siga os passos abaixo para entrar no {agent} e depois escolha Fechar para verificar de novo.",
     "terminalInstall": "Instalando o {agent}. A verificação é automática ao terminar.",
     "closeTerminal": "Fechar",
     "next": "Próximo",

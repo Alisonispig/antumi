@@ -1039,7 +1039,7 @@ PenguinHarness（`penguin`）不说 ACP，但本机服务提供 Agent API（AMSP
 
 第一次打开时，引导页（`WelcomePage.tsx`）占满窗口，主界面、状态栏和宠物都还不出现（`App.tsx` 按 `useWelcoming` 二选一；各主机的常驻逻辑照常挂着）。最多三屏：准备一个能用的 Agent、把之前的工作带过来、从一件事开始。已经就绪的那一屏直接跳过，没有可带的就不算那一步；不问任务来源（刚装好的人还用不上，在设置里接入），不发送模型请求。右上角「直接进入」随时可以离开。背景是官网首页的山景（`WelcomeScenery.tsx`），由几组高度和固定种子算出来，不带图片；浅色是白天，深色是夜里，中间淡下去让文字看得清。按钮、勾选、图标和文字也在这一页换成同一组蓝色（`welcome-page.css` 在 `.welcome` 上改写令牌），不随配色走。
 
-准备 Agent 这一屏先列就绪和已安装的，再列常见的 Claude Code、Codex，只露出 4 个，其余收起；状态用专门的短句，不用设置页的说法。登录在页面里的终端进行，命令来自 descriptor 的 `environment.signInCommand`，没有的显示文字说明；安装走 `system.installAgentCli`。窗口重新获得焦点、终端退出时重新检测，不轮询。离开这一屏时关掉登录用的终端，正在装的留在终端面板里继续。
+准备 Agent 这一屏先列就绪和已安装的，再列常见的 Claude Code、Codex，只露出 4 个，其余收起；状态用专门的短句，不用设置页的说法。登录在页面里的终端进行，命令来自 descriptor 的 `environment.signInCommand`，没有的显示文字说明；安装走 `system.installAgentCli`。窗口重新获得焦点、终端退出、点「关闭」收起终端时重新检测，不轮询。离开这一屏时关掉登录用的终端，正在装的留在终端面板里继续。
 
 `agent-readiness.ts`（protocol）统一供引导和外部智能体 设置页使用：先看启用、安装及兼容性，再看原生登录或兼容且有密钥的供应商。供应商已配置与连接测试成功是两件事，测试结果按配置 revision 保留在 renderer，编辑后旧结果不再使用；已知测试失败会展示原因并留在 Agent 配置步骤，原生账号或其他供应商可用时仍可继续，不强制发起测试。侧栏环境提示也识别供应商配置，避免误报未登录。descriptor 的 `setup` 声明原生账号、原生供应商或首次使用授权，客户端不按 Agent 名称判断。core 在环境检查中可选返回 `problem`，区分 `incompatible-version` 与 `probe-failed`；旧 core 未说明的原因保持未知。
 
