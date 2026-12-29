@@ -5338,6 +5338,9 @@ export interface MessageValues {
   "OverviewStream.notDelivered": NoValues
   "OverviewStream.crashed": { code: unknown }
   "OverviewStream.retry": { title: unknown }
+  "OverviewStream.dismiss": NoValues
+  "OverviewStream.dismissed": NoValues
+  "OverviewStream.dismissRun": { title: unknown }
   "OverviewStream.review": NoValues
   "OverviewStream.reviewTask": { title: unknown }
   "OverviewStream.openPage": NoValues

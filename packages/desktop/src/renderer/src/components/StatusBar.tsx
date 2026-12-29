@@ -1,4 +1,5 @@
 import { localized, t, tr, useLocale } from '../i18n'
+import { failedUnseen } from '@antumi/protocol'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { keepsAwake, openConversationDraft, setAwakeMode, toggleTerminalPanel, useAwakeSupported, useFilesScope, useBrowserSupported, useCore, useSchedulesSupported, useWorktreesSupported, useProductHelpEnabled, useHostKey } from '../core-store'
@@ -492,7 +493,7 @@ function ScheduleButton() {
   const open = useSchedulesOpen()
   if (!supported || (runs.length === 0 && !open)) return null
   const waiting = openRuns(runs).length
-  const failed = runs.filter((run) => run.status === 'failed').length
+  const failed = runs.filter(failedUnseen).length
   return (
     <button
       type="button"

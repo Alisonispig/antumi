@@ -119,6 +119,11 @@ describe('overview mine', () => {
     expect(result.mine[0]).toMatchObject({ scheduleId: id(1), reason: '没能开始：请先添加项目', failed: true, waits: 1 })
   })
 
+  it('leaves out a failed schedule once it is dismissed, and keeps the others', () => {
+    const result = overview(input({ schedules: [run(id(1), { status: 'failed', seenAt: now }), run(id(2), { status: 'failed' })] }))
+    expect(result.mine.map((row) => row.scheduleId)).toEqual([id(2)])
+  })
+
   it('counts a squad awaiting review once when no member is waiting', () => {
     const { squadRun, squadTask } = squadFixture()
     const result = overview(input({ tasks: { [squadTask.id]: { ...squadTask, status: 'review', awaitingInput: false } },

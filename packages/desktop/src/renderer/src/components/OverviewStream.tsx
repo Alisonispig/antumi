@@ -105,7 +105,7 @@ function Row({ row, section, answer }: { row: HostRow; section: StreamSection; a
         onClick={(event) => { if (!(event.target instanceof Element && event.target.closest('button, input, textarea, select, a, summary, label'))) open() }}>
         {row.kind === 'squad' && row.detail && <p className="overview-asked">{row.detail}</p>}
         {offer === 'read' ? <UnreadActions row={row} conversation={conversation} answer={answer} onSeen={() => markSeen(host, row)} />
-          : offer === 'page' ? <FailedRunActions row={row} kind={KIND_LABEL[row.kind]} />
+          : offer === 'page' ? <FailedRunActions row={row} kind={KIND_LABEL[row.kind]} answer={answer} onSeen={() => markSeen(host, row)} />
           : row.attention && <WaitingActions item={row.attention} conversation={conversation} items={items} name={name} answer={answer} />}
         {!!row.members?.length && <details className="overview-members">
           <summary>{tr('OverviewView.findMember', { value1: row.members.length })}</summary>

@@ -14,6 +14,7 @@ import { useInitialMessages } from '../initial-messages'
 import { leaveOverview } from '../overview-leave'
 import type { HostRow } from '../overview'
 import { itemOffer, takesReply } from '../overview-stream'
+import { dismissSchedule } from '../schedules'
 import { useChatTypeface } from '../chat-typeface'
 import { AnswerListening } from './ChatRequestCards'
 import { ArrowUpIcon } from './icons'
@@ -203,13 +204,31 @@ export function WaitingActions({ item, conversation, items, name, answer }: { it
   return <ActionLine actions={respondTo(item)}>{asked}{others}</ActionLine>
 }
 
-// A run that failed with nothing to answer: the page that lists it says the rest.
-export function FailedRunActions({ row, kind }: { row: HostRow; kind: string }) {
+// A run that failed with nothing to answer: the page that lists it says the rest. Dismissed, it stays
+// in that page's history and no longer waits on the user.
+export function FailedRunActions({ row, kind, answer, onSeen }: { row: HostRow; kind: string; answer: RowAnswer; onSeen: () => void }) {
   const host = useHostKey()
-  const schedule = row.kind === 'schedule'
+  const connected = useCore((s) => s.rpc !== null)
+  const dismissable = useCore((s) => s.rpc?.features.includes('schedule-dismiss') ?? false)
+  const [busy, setBusy] = useState(false)
+  const schedule = row.kind === 'schedule' ? row.scheduleId : undefined
+  const dismiss = async () => {
+    if (busy) return
+    if (schedule) {
+      setBusy(true)
+      answer.sending()
+      const dismissed = await dismissSchedule(host, schedule)
+      setBusy(false)
+      if (!dismissed) return answer.failed()
+    } else onSeen()
+    answer.done(t('OverviewStream.dismissed'))
+  }
   return (
-    <ActionLine actions={<button type="button" className="button" aria-label={t('OverviewView.viewFailed', { value1: kind, value2: row.title })}
-      onClick={() => leaveOverview({ to: schedule ? 'schedules' : 'routines', host })}>{schedule ? t('OverviewView.goToSchedules') : t('EnvironmentNotice.view')}</button>}>
+    <ActionLine actions={<>
+      {(schedule ? dismissable : row.routineId) && <button type="button" className="button ghost" disabled={busy || !connected} aria-label={t('OverviewStream.dismissRun', { title: row.title })} onClick={() => void dismiss()}>{t('OverviewStream.dismiss')}</button>}
+      <button type="button" className="button" aria-label={t('OverviewView.viewFailed', { value1: kind, value2: row.title })}
+        onClick={() => leaveOverview({ to: schedule ? 'schedules' : 'routines', host })}>{schedule ? t('OverviewView.goToSchedules') : t('EnvironmentNotice.view')}</button>
+    </>}>
       {row.detail && <p className="overview-asked">{row.detail}</p>}
     </ActionLine>
   )
