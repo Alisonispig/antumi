@@ -831,7 +831,7 @@ const schedules = new ScheduleService(paths.database, {
 const automation = new UsageAutomation(paths.database, {
   accounts: () => accounts.list(),
   waitForAccounts: (agent) => accounts.whenInitialCheckSettled(agent),
-  usage: () => usage.list(), refresh: (agent, account) => usage.readAccount(agent, account),
+  usage: () => usage.list(), refresh: (agent, account) => usage.readAccount(agent, account), reads: (agent) => usage.readsOf(agent),
   switchAccount: (agent, account) => accounts.switchFrom(agent, account, usage.list(), Date.now()),
   consume: (agent, account, request, credit) => usage.useResetCredit(agent, request, credit, account),
   warmup: async (agent, account) => {
@@ -1117,6 +1117,7 @@ const chatSettings = new ChatSettingsStore(paths.chatSettings, (settings) => {
   announcements.settingsChanged()
   loginPoints.setEnabled(raccoonLoginPointsOn(settings))
   usage.setPaused(settings.disabledAgents ?? [])
+  usage.setReads(settings.quotaReads ?? {})
   server?.broadcast('system.chatSettingsChanged', { settings })
   const nextDefaultPermissionMode = settings.defaultPermissionMode ?? null
   const nextProjectColors = settings.projectColors ?? {}
@@ -1146,6 +1147,7 @@ let lastDefaultPermissionMode = initialChatSettings.defaultPermissionMode ?? nul
 let lastProjectColors = initialChatSettings.projectColors
 let lastDisabledAgents = initialChatSettings.disabledAgents
 usage.setPaused(initialChatSettings.disabledAgents ?? [])
+usage.setReads(initialChatSettings.quotaReads)
 await worktreeRoots.load()
 const agentProxy = new AgentProxyService(initialChatSettings.agentProxy)
 let agentProxySettingsKey = JSON.stringify(initialChatSettings.agentProxy)
