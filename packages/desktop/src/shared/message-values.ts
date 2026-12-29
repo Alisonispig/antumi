@@ -10,7 +10,7 @@ export type MessageTag = typeof tag
 export type NoValues = Record<string, never>
 
 // Rich text only tr() can show.
-export type TaggedKey = "RoutineEditor.precheckHint" | "RoutineEditor.runsUnattendedInModeNothingRunsWhileThe" | "SchedulePicker.runsUnattendedInMode" | "ChatFind.failedToLoadEarlierMessages" | "RoutinesView.scheduledPermissions" | "RoutinesView.nothingRunsWhileTheComputerSleepsOnlyThe" | "SchedulesPanel.runASpecifiedTaskOrConversationOnceStarts" | "SchedulesPanel.keepComputerAwakeIsOffSchedulesWillNot" | "SourceInboxView.syncFailed_1794" | "SourceInboxView.importedAsTaskChooseItsProjectsNext" | "SquadLaunchDialog.recommended" | "TaskDetail.cancelledReopen" | "TaskDetail.cancelledBecauseReopen"
+export type TaggedKey = "RoutineEditor.precheckHint" | "RoutineEditor.runsUnattendedInModeNothingRunsWhileThe" | "SchedulePicker.runsUnattendedInMode" | "ChatFind.failedToLoadEarlierMessages" | "OverviewStream.keys" | "RoutinesView.scheduledPermissions" | "RoutinesView.nothingRunsWhileTheComputerSleepsOnlyThe" | "SchedulesPanel.runASpecifiedTaskOrConversationOnceStarts" | "SchedulesPanel.keepComputerAwakeIsOffSchedulesWillNot" | "SourceInboxView.syncFailed_1794" | "SourceInboxView.importedAsTaskChooseItsProjectsNext" | "SquadLaunchDialog.recommended" | "TaskDetail.cancelledReopen" | "TaskDetail.cancelledBecauseReopen"
 
 export interface MessageValues {
   "ModelRoutePicker.label": NoValues
@@ -5186,7 +5186,6 @@ export interface MessageValues {
   "OverviewView.more": { value1: unknown }
   "OverviewView.viewFailed": { value1: unknown; value2: unknown }
   "OverviewView.goToSchedules": NoValues
-  "OverviewView.markAsRead": NoValues
   "OverviewView.markAsRead_1291": { value1: unknown }
   "OverviewView.open": { value1: unknown }
   "OverviewView.runNow": NoValues
@@ -5206,18 +5205,9 @@ export interface MessageValues {
   "OverviewView.running": NoValues
   "OverviewView.upNext": NoValues
   "OverviewView.unread": NoValues
-  "OverviewView.nothingWaitingOnYou": NoValues
-  "OverviewView.itemsForYou": { value1: number | string }
-  "OverviewView.itemsAgentCanContinue": { value1: number | string }
-  "OverviewView.noToDos": NoValues
   "OverviewView.starting": NoValues
-  "OverviewView.nothingRunning": NoValues
   "OverviewView.next": { value1: unknown }
   "OverviewView.waitingForConditions": { value1: unknown }
-  "OverviewView.nothingScheduled": NoValues
-  "OverviewView.latest": { value1: unknown }
-  "OverviewView.allRead": NoValues
-  "OverviewView.needsMe": NoValues
   "OverviewView.hideArchivedItems": { count: number | string }
   "OverviewView.includeArchivedItems": { count: number | string }
   "OverviewView.today": NoValues
@@ -5229,7 +5219,6 @@ export interface MessageValues {
   "OverviewView.loadingPendingItems": NoValues
   "OverviewView.currentCoreProvidesIncompleteTaskChatDetails": NoValues
   "OverviewView.chatSummariesFailedToLoadItemsMayBe": { value1: unknown }
-  "OverviewView.workScope": NoValues
   "OverviewView.noWorkInProgress": NoValues
   "OverviewView.todoViewMode": NoValues
   "OverviewView.groupByConversation": NoValues
@@ -5263,6 +5252,36 @@ export interface MessageValues {
   "OverviewView.batchCompleteUnavailable": { value1: number | string }
   "OverviewView.batchCompleteSomeUnavailable": { value1: unknown; value2: unknown }
   "OverviewView.batchCompletePartialFailureAndUnavailable": { value1: unknown; value2: unknown; value3: unknown }
+  "OverviewStream.waiting": { count: number }
+  "OverviewStream.running": { count: unknown }
+  "OverviewStream.newReply": NoValues
+  "OverviewStream.newReplies": NoValues
+  "OverviewStream.aside": NoValues
+  "OverviewStream.nothingRunning": NoValues
+  "OverviewStream.nothingWaiting": NoValues
+  "OverviewStream.nothingWaitingHint": NoValues
+  "OverviewStream.keys": { kbd: MessageTag }
+  "OverviewStream.allowed": NoValues
+  "OverviewStream.denied": NoValues
+  "OverviewStream.answered": NoValues
+  "OverviewStream.skipped": NoValues
+  "OverviewStream.replied": NoValues
+  "OverviewStream.retried": NoValues
+  "OverviewStream.read": NoValues
+  "OverviewStream.followUp": NoValues
+  "OverviewStream.followUpOn": { title: unknown }
+  "OverviewStream.followUpPlaceholder": NoValues
+  "OverviewStream.reply": NoValues
+  "OverviewStream.replyTo": { title: unknown }
+  "OverviewStream.replyPlaceholder": { name: unknown }
+  "OverviewStream.sending": NoValues
+  "OverviewStream.notDelivered": NoValues
+  "OverviewStream.crashed": { code: unknown }
+  "OverviewStream.retry": { title: unknown }
+  "OverviewStream.review": NoValues
+  "OverviewStream.reviewTask": { title: unknown }
+  "OverviewStream.openPage": NoValues
+  "OverviewStream.moreWaiting": { count: unknown }
   "PanelSeparator.resize": { panelName: unknown }
   "PanelSeparator.uses": { panelName: unknown; value2: unknown }
   "PlanComments.commentOnThisPlanPassage": NoValues
@@ -6155,10 +6174,6 @@ export interface MessageValues {
   "overview.byTime": NoValues
   "overview.running_2528": { members: unknown }
   "overview.waitingForDependencies": { dependencies: number | string }
-  "overview.error": NoValues
-  "overview.awaitingAnswer": NoValues
-  "overview.awaitingApproval": NoValues
-  "overview.awaitingReply": NoValues
   "overview.tomorrow": NoValues
   "palettes.terracotta": NoValues
   "palettes.antumiDefaultNeutralGraysWithTerracotta": NoValues

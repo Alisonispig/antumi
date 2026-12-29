@@ -11,6 +11,11 @@ import { OverviewView } from './OverviewView'
 import { SchedulePicker } from './SchedulePicker'
 import { testCore, renderToStaticMarkup } from '../test-host'
 
+vi.hoisted(() => {
+  vi.stubGlobal('window', { antumi: undefined, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) })
+  vi.stubGlobal('navigator', { userAgent: 'Mac', platform: 'MacIntel' })
+})
+
 // Keep the existing SSR markup checks; capture handlers to exercise the same RPC and navigation paths.
 const captured = vi.hoisted(() => {
   const nodes: { type: unknown; props: Record<string, unknown> }[] = []
@@ -80,7 +85,7 @@ function connect() {
 }
 beforeEach(() => {
   testCore.setState(testCore.getInitialState(), true)
-  useWindow.setState(useWindow.getInitialState(), true)
+  useWindow.setState({ ...useWindow.getInitialState(), overviewFolds: { next: true, todos: true } }, true)
   captured.values.clear()
   captured.cursor = 0
   vi.spyOn(Date, 'now').mockReturnValue(now)
@@ -100,7 +105,8 @@ describe('overview page', () => {
     })
     render()
     const projects = captured.nodes.filter((entry) => entry.type === 'span' && entry.props.className === 'overview-project')
-    expect(projects).toHaveLength(4)
+    // The running row says who and what they are on, and leaves the project to its chat.
+    expect(projects).toHaveLength(3)
     for (const { props } of projects) {
       expect(props.children).toBe('antumi-agents')
       expect(props.title).toBe(projectPaths.join('\n'))
@@ -131,10 +137,10 @@ describe('overview page', () => {
     expect(render()).toContain('当前 core 的任务聊天详情不完整')
     expect(render()).toContain('以下为最近收到的信息')
     expect(render()).toContain('验收登录修复')
-    expect(render()).toContain('去处理')
+    expect(render()).toContain('去验收')
   })
 
-  it('offers allow and deny for a plain approval, and only the chat for a plan', async () => {
+  it('offers allow and deny for a plain approval, and only the chat, over the page, for a plan', async () => {
     const { sent, rpc } = connect()
     const bash = { requestId: 'r1', kind: 'approval', tool: 'Bash', title: 'git commit -m fix', decisions: ['allow', 'deny'], open: 2 }
     testCore.setState({ conversations: { [id(1)]: chat({ chat: { turn: 'awaiting', request: bash } }) } })
@@ -150,8 +156,11 @@ describe('overview page', () => {
     click('拒绝：git commit -m fix')
     expect(sent[1]).toMatchObject({ method: 'conversations.respond', params: { decision: 'deny' } })
     testCore.setState({ conversations: { [id(1)]: chat({ chat: { turn: 'awaiting', request: { ...bash, tool: 'ExitPlanMode', title: '计划', open: 1 } } }) } })
+    captured.values.clear()
     expect(render()).not.toContain('允许一次')
-    expect(render()).toContain('去处理')
+    expect(render()).toContain('查看计划')
+    click('去处理：提交修复')
+    expect(useWindow.getState()).toMatchObject({ overviewOpen: true, overviewChat: { id: id(1) } })
   })
 
   it('keeps the entry at zero and counts conversations rather than requests', () => {
@@ -160,33 +169,23 @@ describe('overview page', () => {
     expect(empty).not.toContain('inbox-entry-count')
     testCore.setState({ tasks: { task: task({ awaitingInput: true }) } })
     expect(renderToStaticMarkup(createElement(OverviewEntry))).toContain('总览，1 项等你处理')
-    expect(render()).toContain('等我 1')
+    captured.values.clear()
+    expect(render()).toContain('1 件等你')
   })
 
-  it('toggles each range and returns to all without losing navigation scroll', () => {
+  it('opens a row over the page, which stays where it was, and has looked at it by that', () => {
     connect()
-    testCore.setState({ tasks: { task: task(), review: task({ id: 'review', status: 'review', title: '待验收' }) }, schedules: [run()], conversations: { [id(1)]: chat() }, unseen: { [id(1)]: true } })
-    expect(render()).toContain('aria-label="未读"')
-    for (const [label, range, section] of [['等我 1', 'mine', '需要我'], ['在跑 1', 'running', '进行中'], ['接下来 1', 'next', '接下来'], ['未读 1', 'unread', '未读']] as const) {
-      render()
-      click(label)
-      expect(useWindow.getState().overviewFilter).toBe(range)
-      const filtered = render()
-      expect(filtered).toContain(`aria-label="${section}"`)
-      expect(filtered).not.toContain(`aria-label="${section === '未读' ? '需要我' : '未读'}"`)
-      expect(filtered).toContain('aria-pressed="true"')
-      click(label)
-      expect(useWindow.getState().overviewFilter).toBeNull()
-    }
+    testCore.setState({ tasks: { task: task() }, conversations: { [id(1)]: chat() }, unseen: { [id(1)]: true } })
     render()
     const scroll = node('section', (props) => props['aria-label'] === '总览').onScroll
     if (typeof scroll !== 'function') throw new Error('missing scroll handler')
     scroll({ currentTarget: { scrollTop: 420 } })
     click('打开：提交修复')
-    expect(useWindow.getState()).toMatchObject({ overviewOpen: false, selectedConversationId: id(1), overviewScroll: 420 })
+    expect(useWindow.getState()).toMatchObject({ overviewOpen: true, overviewChat: { id: id(1) }, selectedConversationId: null, overviewScroll: 420 })
+    expect(testCore.getState().unseen).toEqual({})
   })
 
-  it('says in the head what waits, who works and what comes next', () => {
+  it('says in the head what waits, what is new and what runs, and only that', () => {
     connect()
     testCore.setState({
       tasks: { review: task({ id: 'review', status: 'review', title: '待验收' }) },
@@ -194,11 +193,50 @@ describe('overview page', () => {
       schedules: [run({ notBefore: now + 3600_000 })]
     })
     const markup = render()
-    expect(markup).toContain('1 待验收')
+    expect(markup).toContain('1 件等你 · 1 个在跑</p>')
     expect(markup).toContain('Claude Code 工作中')
     expect(markup).toContain('下一个 13:00')
-    expect(markup).toContain('都看过了')
     expect(markup).toContain('data-next=""')
+  })
+
+  it('folds what comes up and the to-dos to their counts, and draws them once unfolded', () => {
+    const { rpc } = connect()
+    useWindow.setState({ overviewFolds: { next: false, todos: false } })
+    testCore.setState({ rpc: { ...rpc, features: ['todo-overview'] }, schedules: [run()], conversations: { [id(1)]: chat() } })
+    receiveTodos(id(1), [{ id: 'g', title: 't', note: null, createdAt: now, updatedAt: now, items: [{ id: 'a', text: '通知运营', owner: 'user', done: false, createdAt: now, doneAt: null }] }])
+    const folded = render()
+    expect(folded).toContain('aria-label="接下来"')
+    expect(folded).toContain('aria-label="待办"')
+    expect(folded).toContain('下一个 13:00')
+    expect(folded).not.toContain('预约工作')
+    expect(folded).not.toContain('通知运营')
+    const fold = node('details', (props) => props['aria-label'] === '待办').onToggle
+    if (typeof fold !== 'function') throw new Error('missing toggle handler')
+    const details = { open: true }
+    fold({ target: details, currentTarget: details })
+    expect(useWindow.getState().overviewFolds).toEqual({ next: false, todos: true })
+    expect(render()).toContain('通知运营')
+    receiveTodos(id(1), [])
+  })
+
+  it('takes a reply in the row, or the way to the chat where the core cannot keep one', () => {
+    const { rpc } = connect()
+    testCore.setState({ rpc: { ...rpc, features: ['deferred-conversation-start'] }, tasks: { task: task({ awaitingInput: true, conversationId: id(1), repos: [{ path: '/w/app', worktreePath: null, branch: null }] }) }, conversations: { [id(1)]: chat({ taskId: 'task' }) } })
+    expect(render()).toContain('placeholder="回复 Codex，回车发送"')
+    testCore.setState({ rpc })
+    captured.values.clear()
+    expect(render()).not.toContain('placeholder=')
+    click('回复：运行任务')
+    expect(useWindow.getState().overviewChat).toEqual({ id: id(1) })
+  })
+
+  it('says nothing waits once all is answered, with what still runs beside it', () => {
+    connect()
+    testCore.setState({ conversations: { [id(1)]: chat({ chat: { turn: 'running' } }) } })
+    const markup = render()
+    expect(markup).toContain('没有等你的事了')
+    expect(markup).toContain('提交修复')
+    expect(markup).not.toContain('暂时没有进行中的工作')
   })
 
   it('gathers what is left to do, checks an item off and hands an agent\'s one to it', () => {
@@ -210,8 +248,7 @@ describe('overview page', () => {
       { id: 'c', text: '改版本号', owner: 'user', done: true, createdAt: now, doneAt: now }
     ] }])
     const markup = render()
-    expect(markup).toContain('aria-label="待办 2"')
-    expect(markup).toContain('1 件归你 · 1 件 Agent 可接着做')
+    expect(markup).toContain('<h3>待办</h3><span class="overview-count">2</span>')
     expect(markup).toContain('aria-label="待办"')
     expect(markup).toContain('通知运营')
     expect(markup).toContain('上线前 · 周五前')
@@ -296,30 +333,14 @@ describe('overview page', () => {
   })
 
   it('restores the saved scroll when the overview mounts again', () => {
-    useWindow.setState({ overviewScroll: 420, overviewFilter: 'mine' })
+    useWindow.setState({ overviewScroll: 420 })
     render()
     const ref = node('section', (props) => props['aria-label'] === '总览').ref
     const element = { scrollTop: 0 }
     if (!ref || typeof ref !== 'object' || !('current' in ref)) throw new Error('missing page ref')
     ref.current = element
-    for (const effect of captured.layouts) effect()
+    captured.layouts[0]?.()
     expect(element.scrollTop).toBe(420)
-  })
-
-  it('resets the page and saved scroll when switching ranges in either direction', () => {
-    testCore.setState({ tasks: { task: task({ status: 'review' }) } })
-    useWindow.setState({ overviewScroll: 420 })
-    for (const expectedFilter of ['mine', null] as const) {
-      render()
-      const ref = node('section', (props) => props['aria-label'] === '总览').ref
-      const element = { scrollTop: 420 }
-      if (!ref || typeof ref !== 'object' || !('current' in ref)) throw new Error('missing page ref')
-      ref.current = element
-      click('等我 1')
-      expect(element.scrollTop).toBe(0)
-      expect(useWindow.getState()).toMatchObject({ overviewFilter: expectedFilter, overviewScroll: 0 })
-      useWindow.setState({ overviewScroll: 420 })
-    }
   })
 
   it('opens the management pages for failed appointments and routines', () => {
@@ -327,8 +348,8 @@ describe('overview page', () => {
     testCore.setState({ schedules: [run({ status: 'failed' })], routines: [routine({ unread: 1, lastRun: run({ status: 'failed' }) })] })
     const markup = render()
     expect(markup.match(/data-reason="crashed"/g)).toHaveLength(2)
-    expect(markup).toContain('role="img" aria-label="预约 · Codex"')
-    expect(markup).toContain('role="img" aria-label="定时任务"')
+    expect(markup).toContain('role="img" aria-label="预约 · Codex · 没能开始：未知原因"')
+    expect(markup).toContain('role="img" aria-label="定时任务 · 运行失败"')
     expect(markup).toContain('aria-hidden="true"')
     click('查看失败的预约：预约工作')
     expect(useWindow.getState()).toMatchObject({ routinesOpen: true, routinesTab: 'schedules', overviewOpen: false })
@@ -336,15 +357,10 @@ describe('overview page', () => {
     expect(useWindow.getState()).toMatchObject({ routinesOpen: true, routinesTab: 'routines' })
   })
 
-  it('opens a running task from the row by keyboard', () => {
+  it('opens a running task on its page while its chat is not known yet', () => {
     testCore.setState({ tasks: { task: task() } })
     render()
-    const row = node('div', (props) => props.role === 'button')
-    expect(row.tabIndex).toBe(0)
-    const preventDefault = vi.fn()
-    if (typeof row.onKeyDown !== 'function') throw new Error('missing keyboard handler')
-    row.onKeyDown({ key: 'Enter', preventDefault })
-    expect(preventDefault).toHaveBeenCalled()
+    click('打开：运行任务')
     expect(useWindow.getState()).toMatchObject({ overviewOpen: false, selectedId: 'task' })
   })
 
@@ -374,7 +390,8 @@ describe('overview page', () => {
     render()
     click('标为已读：运行任务')
     expect(testCore.getState().unseen).toEqual({})
-    expect(render()).not.toContain('aria-label="未读"')
+    captured.values.clear()
+    expect(render()).not.toContain('aria-label="新回复"')
   })
 
   it('reschedules appointments and immediately runs appointments and routines', async () => {
@@ -498,8 +515,7 @@ describe('overview page', () => {
     receiveTodos(c2, [g2])
 
     const initial = render()
-    expect(initial).toContain('aria-label="待办 4"')
-    expect(initial).toContain('2 件归你 · 2 件 Agent 可接着做')
+    expect(initial).toContain('<h3>待办</h3><span class="overview-count">4</span>')
 
     // Filter to user items before batch selecting.
     click('归我')
@@ -548,9 +564,7 @@ describe('overview page', () => {
 
     await vi.waitFor(() => {
       const after = render()
-      expect(after).toContain('aria-label="待办 2"')
-      expect(after).toContain('2 件 Agent 可接着做')
-      expect(after).not.toContain('件归你')
+      expect(after).toContain('<h3>待办</h3><span class="overview-count">2</span>')
       expect(after).not.toContain('已选 2 项')
     })
 
@@ -605,7 +619,7 @@ describe('overview page', () => {
     await vi.waitFor(() => {
       const after = render()
       expect(after).toContain('已完成 1 项，仍有 1 项未完成，可重试')
-      expect(after).toContain('aria-label="待办 1"')
+      expect(after).toContain('<h3>待办</h3><span class="overview-count">1</span>')
       expect(after).toContain('已选 1 项')
       expect(after).toContain('标记完成 (1)')
     })

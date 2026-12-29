@@ -107,7 +107,7 @@ import { mergeOverviews, overview, type HostRow, type Overview } from './overvie
 import { attentionSummaryMode, fetchAttentionSummaries, replaySummaryChanges } from './attention-summaries'
 import { lastTurnKey, workFailureRecovered } from './pet-dismissed-failures'
 import {
-  closeSaveDiscussionPreset, hiddenUtilityPanel, leavePluginPage, openOverview, panelIsOut, selectDiscussion, showError, showTaskChanges,
+  closeOverviewChat, closeSaveDiscussionPreset, hiddenUtilityPanel, leavePluginPage, openOverview, panelIsOut, selectDiscussion, showError, showTaskChanges,
   showTerminal, shownUtilityPanel, useWindow, utilityPanels, type DraftCarry, type DraftIssue, type TaskView, type WindowState
 } from './window-store'
 
@@ -805,6 +805,12 @@ export function selectConversation(id: string | null): void {
   setSplitPanes(panesAfterSelect(savedPanes(), section === 'conversations' ? selectedConversationId : null, id))
   useWindow.setState((w) => ({ selectedConversationId: id, section: 'conversations', inspectorFile: w.section === 'conversations' && w.selectedConversationId === id ? w.inspectorFile : null, chatTodoReveal: w.section === 'conversations' && w.selectedConversationId === id ? w.chatTodoReveal : null, settingsOpen: false, marketOpen: false, worktreesOpen: false, routinesOpen: false, overviewOpen: false, inboxOpen: false, conversationDraft: false }))
   if (!id) return
+  markConversationRead(id)
+}
+
+// A conversation in a dialog over the overview, which stays where it is behind it.
+export function openOverviewChat(id: string): void {
+  useWindow.setState({ overviewChat: { id } })
   markConversationRead(id)
 }
 
@@ -1650,9 +1656,11 @@ export async function setAwakeMode(host: HostKey, mode: ComputerAwakeStatus['mod
 // routine's conversation is left out: core keeps whether its run was looked at.
 function finishedUnseen(w: WindowState, s: CoreState, previous: Conversation | undefined, next: Conversation): boolean {
   if (next.delegation?.open || isHelper(next) || next.routineId || next.discussionId || next.squadRunId || next.parentConversationId) return false
-  // Both columns of a split are in view: neither one finishing is news. Nor is a task's chat open.
+  // Both columns of a split are in view: neither one finishing is news. Nor is a task's chat open,
+  // or one in the overview's dialog.
   const looking = w.section === 'conversations' && (w.selectedConversationId === next.id || Boolean(visiblePanes(w)?.includes(next.id)))
     || w.section === 'tasks' && w.view === 'chat' && w.selectedId !== null && s.tasks[w.selectedId]?.conversationId === next.id
+    || w.overviewChat?.id === next.id
   return previous !== undefined && conversationFinished(previous, next) && !looking
 }
 
@@ -2063,6 +2071,7 @@ export function startHostConnection(host: HostKey, scope: 'app' | 'requests' | '
         rpc.on('conversations.deleted', ({ id }) => {
           if (isOthers(host, id)) return
           forgetSidebarOrder(id)
+          if (useWindow.getState().overviewChat?.id === id) closeOverviewChat()
           if (full) forgetDiffCommentDrafts(id)
           forgetFileTabs(host, fileScopeKey({ conversationId: id, roots: [] }))
           // A column whose conversation went leaves the other on its own, in front where it was.

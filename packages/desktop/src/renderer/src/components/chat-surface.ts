@@ -7,6 +7,10 @@ import { insideProjects, locateInspectorFile, type ChatEdit } from '../inspector
 import type { BranchTarget } from './BranchStatus'
 import { continueConversation } from './ConversationActions'
 
+// How much of a chat is drawn around its messages. compact: a side tab's, for the helper. dialog: over
+// another page, for a quick answer; what only makes sense with the whole page beside it is left out.
+export type ChatVariant = 'full' | 'compact' | 'dialog'
+
 // What the chat view does beyond itself, which a free conversation and a task's chat do differently:
 // where its plans and changes open, how an agent gets ready for a message, and what a plan offers.
 export type ChatSurface = {

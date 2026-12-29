@@ -120,6 +120,7 @@ export function App() {
   const saveDiscussionPresetTarget = useWindow((s) => s.saveDiscussionPresetTarget)
   const view = useWindow((s) => s.view)
   const error = useWindow((s) => s.error)
+  const overviewChatOpen = useWindow((s) => s.overviewChat !== null)
   const newTaskHost = useWindow((s) => s.newTaskHost)
   const draftHost = useWindow((s) => s.conversationDraftHost)
   const newTaskOpen = useWindow((s) => s.newTaskOpen)
@@ -266,7 +267,7 @@ export function App() {
       {taskLaunchId && <ItemScope id={taskLaunchId}><TaskLaunchDialog key={taskLaunchId} taskId={taskLaunchId} /></ItemScope>}
       {saveDiscussionPresetTarget && <ItemScope id={saveDiscussionPresetTarget.id}><SaveDiscussionPresetDialog key={saveDiscussionPresetTarget.id} discussion={saveDiscussionPresetTarget} /></ItemScope>}
       <EachHost><SignIn /><ProjectTrustDialog /></EachHost>
-      {error && !newTaskOpen && !taskLaunchId && !saveDiscussionPresetTarget && <ErrorToast message={error} />}
+      {error && !overviewChatOpen && !newTaskOpen && !taskLaunchId && !saveDiscussionPresetTarget && <ErrorToast message={error} />}
       <PluginCommandNotice />
       <BackendLocationOverlay />
       <FrontScope><FeatureTour /></FrontScope>

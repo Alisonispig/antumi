@@ -152,7 +152,8 @@ const CHOICE_LABEL: Record<Exclude<PlanChoice, 'revise' | 'squad'>, string> = lo
 const SUBMIT_LABEL: Record<PlanChoice, string> = localized(() => ({ run: t('ChatPlan.execute'), allow: t('ChatPlan.execute'), allowForSession: t('ChatPlan.execute'), squad: t('ChatPlan.startSquadDevelopment'), save: t('ChatPlan.savePlan'), revise: t('ChatPlan.continuePlanning'), stop: t('ChatPlan.stop') }))
 const PREVIEW_LINES = 12
 
-export function ChatPlanCard({ conversationId, item, modes }: { conversationId: string; item: PlanItem; modes: readonly string[] }) {
+// escapeToStop: whether Escape is the card's; where it closes what holds the card, it stops nothing.
+export function ChatPlanCard({ conversationId, item, modes, escapeToStop = true }: { conversationId: string; item: PlanItem; modes: readonly string[]; escapeToStop?: boolean }) {
   const perform = usePerform()
   const surface = useChatSurface()
   const { busy, respond } = useResponder(conversationId, item.requestId)
@@ -237,6 +238,7 @@ export function ChatPlanCard({ conversationId, item, modes }: { conversationId: 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.metaKey || event.ctrlKey || event.altKey || event.nativeEvent.isComposing) return
     if (event.key === 'Escape') {
+      if (!escapeToStop) return
       event.preventDefault()
       if (!busy && !saving) void stop()
     } else if (event.key === 'Enter') {
@@ -311,7 +313,7 @@ export function ChatPlanCard({ conversationId, item, modes }: { conversationId: 
         ))}
       </div>
       <div className="chat-approve-footer">
-        <span className="chat-approve-hint">{t('ChatPlan.numberKeysToSelectEnterToSubmitEsc')}</span>
+        <span className="chat-approve-hint">{escapeToStop ? t('ChatPlan.numberKeysToSelectEnterToSubmitEsc') : t('ChatRequestCards.numberKeysToSelectEnterToSubmit')}</span>
         {choice === 'run'
           ? nativeRunMode
             ? <button type="button" className="button primary" disabled={busy || saving} onClick={() => void submit()}>

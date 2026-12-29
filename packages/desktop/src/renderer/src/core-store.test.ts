@@ -2,11 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AgentProfile, Discussion, DiscussionPreset, Squad, SquadRun, Task, createRpcClient, type Conversation, type RpcConnection } from '@antumi/protocol'
 import { actionableItems } from './attention'
 import {
-  reusableAgentAccount, reusableAgentProfile, openAttentionItem, openConversationDraft, selectConversation, selectTask, filesContext,
+  reusableAgentAccount, reusableAgentProfile, openAttentionItem, openOverviewChat, openConversationDraft, selectConversation, selectTask, filesContext,
   receivePlugins, receivePluginsState, refreshAttentionSummaries, setInboxOpen, setTaskStarting, openChatWhileStarting,
   installAgentCli, openConversationTarget, markConversationsRead
 } from './core-store'
-import { clearInspectorFile, closeConversationDraft, closeSaveDiscussionPreset, conversationDraftKey, leavePluginPage, openDiscussionDraft, openDiscussionDraftPreset, openDiscussionPresets, openGit, openOverview, openPluginPage, openSaveDiscussionPreset, openStats, selectDiscussion, selectSquad, setFilesMaximized, setGitLocation, setGitMaximized, setOverviewFilter, setOverviewScroll, setRoutinesOpen, setSchedulesOpen, setSettingsOpen, setWorktreesOpen, showConversationChanges, showInspectorFile, showTaskChanges, switchDraftMode, toggleBrowserPanel, toggleFilesPanel, toggleGitPanel, useWindow } from './window-store'
+import { clearInspectorFile, closeConversationDraft, closeSaveDiscussionPreset, conversationDraftKey, leavePluginPage, openDiscussionDraft, openDiscussionDraftPreset, openDiscussionPresets, openGit, openOverview, openPluginPage, openSaveDiscussionPreset, openStats, selectDiscussion, selectSquad, setFilesMaximized, setGitLocation, setGitMaximized, setOverviewFold, setOverviewScroll, setRoutinesOpen, setSchedulesOpen, setSettingsOpen, setWorktreesOpen, showConversationChanges, showInspectorFile, showTaskChanges, switchDraftMode, toggleBrowserPanel, toggleFilesPanel, toggleGitPanel, useWindow } from './window-store'
 import { conversationSurface } from './components/chat-surface'
 import { PluginInfo } from '@antumi/protocol'
 import { PanelContext } from '../../shared/panel-window'
@@ -209,15 +209,23 @@ describe('inspector file navigation', () => {
 })
 
 describe('overview navigation', () => {
-  it('opens on every launch and remembers the range and scroll while visiting a conversation', () => {
-    expect(useWindow.getState().overviewOpen).toBe(true)
-    setOverviewFilter('mine')
+  it('opens on every launch and remembers what is unfolded and the scroll while visiting a conversation', () => {
+    expect(useWindow.getState()).toMatchObject({ overviewOpen: true, overviewFolds: { next: false, todos: false } })
+    setOverviewFold('todos', true)
     setOverviewScroll(240)
     selectConversation('chat')
     openOverview()
-    expect(useWindow.getState()).toMatchObject({ overviewOpen: true, overviewFilter: 'mine', overviewScroll: 240 })
-    setOverviewFilter(null)
-    expect(useWindow.getState().overviewScroll).toBe(0)
+    expect(useWindow.getState()).toMatchObject({ overviewOpen: true, overviewFolds: { next: false, todos: true }, overviewScroll: 240 })
+  })
+
+  it('shows a conversation over the page, and lets go of it however the page is left', () => {
+    for (const leave of [() => selectConversation('other'), () => selectTask('task'), () => openStats(), () => setSettingsOpen(true)]) {
+      openOverview()
+      openOverviewChat('chat')
+      expect(useWindow.getState()).toMatchObject({ overviewOpen: true, overviewChat: { id: 'chat' }, selectedConversationId: null })
+      leave()
+      expect(useWindow.getState().overviewChat).toBeNull()
+    }
   })
 
   it('always lands on the overview itself, whichever of the two pages was left', () => {

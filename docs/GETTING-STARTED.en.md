@@ -79,7 +79,7 @@ It is the same CLI underneath. An agent adds a fixed identity: its instructions,
 | Inspector | The panel to the right of a chat, listing what changed from the branch start to now: commits, file diffs, plan, to-dos | The button at the top right of a task |
 | Project | A Git repository folder. Tasks and conversations belong to a project | Chosen when you create a task or conversation |
 | Inbox | Tasks or bugs synced from GitHub, Jira, Linear or ZenTao; pick one and **Import task** | **Inbox** in the sidebar |
-| Overview | The home page: what waits on you, to-dos, what is running, what is next, what is unread | **Overview** in the sidebar |
+| Overview | The home page: what waits on you, new replies, what is in progress, what is next and to-dos, most of it handled on the spot | **Overview** in the sidebar |
 | Delegation | Type `@` in the input box to hand a self-contained piece of work to another agent; the result returns to the main conversation | `@` in the input box |
 | Team | A lead (read-only) splits the work, developers implement, reviewers check, in a shared workspace or each in its own worktree | Agents → Teams |
 | Group chat | 2 to 5 agents discuss a topic without changing code, and a moderator sums up | The group chat section of the sidebar |
@@ -92,7 +92,11 @@ It walks you through the overview, conversations (one agent and group chat), tas
 
 ### Overview: look here first each day
 
-The home page. A row of five counts across the top: Waiting on me, To-dos, Running, Up next, Unread (the To-dos count is absent when the to-do feature is off). Below is **Needs me**, listing conversations waiting for your reply and conversations or tasks that exited abnormally, each with a **Respond** button that opens it directly. Questions and approvals from delegated members and team members also collect here.
+The home page, and where you deal with things. One line under the title says how many items wait on you, how many replies are new and how much is running. On the left, **Waiting on me** lists what wants your approval, answer, reply or review, and what exited abnormally; whatever can be done on the spot is done in the row: allow or deny, answer a question, write a line back, retry. Work whose changes you should look at has **Review**. Below it, **New replies** holds replies you have not looked at, to mark as read or follow up. Questions and approvals from delegated members and team members also collect here.
+
+Click any row to open its conversation in a dialog; press Esc to be back where you were. **Next** at the bottom right goes to the next one waiting on you, and **Open conversation page** to the full page. J / K move between rows and Enter opens one.
+
+On the right are **In progress** and, folded, **Up next** and **To-dos** (absent when the to-do feature is off).
 
 ### The sidebar
 
@@ -918,9 +922,9 @@ All shortcuts can be viewed and changed in [Settings → Keyboard shortcuts](ant
 | Symptom | Look at first | What to do |
 | --- | --- | --- |
 | An agent is not ready | Settings → External agents | Sign in or install following the prompt in a terminal and click **Scan again**; or run **Help → Check your setup** |
-| Nothing happens after sending a message | The status bar's account quota; the status at the top right of the conversation | When quota is used up it offers to switch accounts or schedule; when an agent exits abnormally, the Overview shows it as exited abnormally, and **Respond** restarts it |
+| Nothing happens after sending a message | The status bar's account quota; the status at the top right of the conversation | When quota is used up it offers to switch accounts or schedule; when an agent exits abnormally, the Overview shows it as exited abnormally, and **Retry** restarts it |
 | A task is stuck on Running | The task's chat | See whether the agent is waiting for plan approval or a permission confirmation; if it is done, click **Submit for review** |
-| Many items under “Needs me” in the Overview | Overview → Needs me | Take each with **Respond**, approving or answering; questions from delegated members gather here too |
+| Many items under “Waiting on me” in the Overview | Overview → Waiting on me | Approve, answer or reply in the row, or open the conversation; questions from delegated members gather here too |
 | Routines or schedules did not run | Whether the computer slept; the Routines page status | Turn on **Keep awake**; a paused rule restarts its count after you resume it |
 | The phone cannot connect | Settings → Phone | See the FAQ “The phone cannot connect to the computer?” |
 | No system notifications | System settings → Notifications | See the FAQ “No system notifications?” |
