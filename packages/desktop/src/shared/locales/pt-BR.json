@@ -577,7 +577,7 @@
     "followUpFull": "Já há trabalho demais em andamento. Tente de novo quando algo terminar"
   },
   "AgentCoordinator": {
-    "coordinatesHint": "Ele não altera o código em si: o trabalho do código sai como tarefas do conselho, a análise como delegações somente leitura, e não é necessário nenhum dos dois. Somente suas instruções o obrigam a isso; permitiu tudo, ainda pode agir.",
+    "coordinatesHint": "Ele não altera o código em si: o trabalho do código sai como tarefas do conselho, a análise como delegações somente leitura, e ele não recebe nenhum dos dois. Pode liderar uma equipe. Somente suas instruções o obrigam a isso; permitiu tudo, ainda pode agir.",
     "unattendedHint": " Sem ninguém acompanhando (rotinas, conexões abertas), ele só distribui trabalho se “Também na minha ausência” estiver ativado abaixo.",
     "confirm": "Fazer com que “{name}” apenas distribua tarefas? Ele deixa de alterar o próprio código e entrega o trabalho de código a outros agentes como tarefas; isso é mantido apenas pelas instruções, não por um modo bloqueado. As tarefas já atribuídas a ele e ainda não iniciadas informarão que ele está indisponível e precisarão de outro agente."
   },
@@ -630,7 +630,8 @@
     "leadSummary": "Planejar · Delegar · Revisar",
     "totalPeople": "{count, plural, one {# pessoa} other {# pessoas}}",
     "searchHint": "Buscar equipes, descrições ou membros",
-    "coordinatorMemberProfile": "Agent {name} apenas coordena e não pode ser membro da equipe. Escolha outro agente ou mude para um membro personalizado.",
+    "coordinatorMemberProfile": "Agent {name} apenas coordena: pode liderar esta equipe, mas não ocupar outra vaga. Escolha outro agente ou mude para um membro personalizado.",
+    "coordinatorLeaderProfile": "Agent {name} apenas coordena, e o backend do Antumi conectado é antigo demais para deixá-lo liderar uma equipe. Atualize o backend ou escolha outro agente.",
     "unavailableMemberProfile": "Agent {name} não está disponível. Escolha outro agente ou mude para um membro personalizado.",
     "archivedMemberProfile": "Agent {name} é arquivado. Escolha outro agente ou mude para um membro personalizado.",
     "conflictingMemberProfile": "Agent {name} não pode preencher esta função. Escolha outro agente ou mude para um membro personalizado.",

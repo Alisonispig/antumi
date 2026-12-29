@@ -71,7 +71,7 @@ export function enabledCoreFeatures(gates: CoreFeatureGates): CoreFeature[] {
   requireAll(gates.pets, ['pets', 'pets-ecosystem', 'pets-community-thumbnails'])
   requireAll(gates.squads, [
     'squads', 'source-squads', 'squad-permission-mode', 'squad-crests',
-    'squad-member-modes', 'squad-member-mode-switch', 'squad-member-model-switch'
+    'squad-member-modes', 'squad-member-mode-switch', 'squad-member-model-switch', 'squad-coordinator-lead'
   ])
   requireAll(gates.squadCalls, ['squad-calls', 'squad-call-projects'])
   requireAll(gates.taskCalls, ['task-calls'])

@@ -614,6 +614,7 @@ export interface MessageValues {
   "Squads.totalPeople": { count: number }
   "Squads.searchHint": NoValues
   "Squads.coordinatorMemberProfile": { name: unknown }
+  "Squads.coordinatorLeaderProfile": { name: unknown }
   "Squads.unavailableMemberProfile": { name: unknown }
   "Squads.archivedMemberProfile": { name: unknown }
   "Squads.conflictingMemberProfile": { name: unknown }

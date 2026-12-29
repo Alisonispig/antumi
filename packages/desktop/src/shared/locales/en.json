@@ -577,7 +577,7 @@
     "followUpFull": "Too much is handed out already. Try again once something ends"
   },
   "AgentCoordinator": {
-    "coordinatesHint": "It changes no code itself: code work goes out as board tasks, analysis as read-only delegations, and it takes neither. Only its instructions hold it to this; allowed everything, it may still act.",
+    "coordinatesHint": "It changes no code itself: code work goes out as board tasks, analysis as read-only delegations, and it takes neither. It can lead a team. Only its instructions hold it to this; allowed everything, it may still act.",
     "unattendedHint": " Unattended (routines, open connections), it hands out work only if “Also while I’m away” is on below.",
     "confirm": "Make “{name}” only dispatch? It stops changing code itself and hands code work to other agents as tasks; only its instructions hold it to this, not a locked mode. Tasks already given to it and not started will report it unavailable and need another agent."
   },
@@ -630,7 +630,8 @@
     "leadSummary": "Plan · Assign · Review",
     "totalPeople": "{count, plural, one {# person} other {# people}}",
     "searchHint": "Search teams, descriptions or members",
-    "coordinatorMemberProfile": "Agent {name} only coordinates and cannot be a team member. Choose another agent or switch to a custom member.",
+    "coordinatorMemberProfile": "Agent {name} only coordinates, so it can lead this team but take no other seat. Choose another agent or switch to a custom member.",
+    "coordinatorLeaderProfile": "Agent {name} only coordinates, and the connected Antumi backend is too old to let it lead a team. Update the backend or choose another agent.",
     "unavailableMemberProfile": "Agent {name} is unavailable. Choose another agent or switch to a custom member.",
     "archivedMemberProfile": "Agent {name} is archived. Choose another agent or switch to a custom member.",
     "conflictingMemberProfile": "Agent {name} cannot fill this role. Choose another agent or switch to a custom member.",
