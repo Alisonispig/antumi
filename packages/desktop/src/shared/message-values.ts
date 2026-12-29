@@ -5201,7 +5201,6 @@ export interface MessageValues {
   "OverviewView.inactiveForDays": { value1: number | string }
   "OverviewView.more_1303": { more: unknown }
   "OverviewView.remainingConversations": { value1: number | string }
-  "OverviewView.now": NoValues
   "OverviewView.statistics": NoValues
   "OverviewView.waitingOnMe": NoValues
   "OverviewView.running": NoValues
@@ -5224,7 +5223,6 @@ export interface MessageValues {
   "OverviewView.today": NoValues
   "OverviewView.itemsTomorrowOrLater": { value1: number | string }
   "OverviewView.waitingForConditions_1328": NoValues
-  "OverviewView.overviewContent": NoValues
   "OverviewView.notConnectedToCoreItemsAreNotUp": { value1: unknown }
   "OverviewView.showingTheLatestReceivedInformation": NoValues
   "OverviewView.workOverviewAppearsAfterConnecting": NoValues
@@ -5663,7 +5661,6 @@ export interface MessageValues {
   "StatusBar.scanCommunityQr": NoValues
   "StatusBar.communityQr": NoValues
   "StatusBar.settings": NoValues
-  "StatusBar.stats": NoValues
   "StatusBar.manageDevelopmentServicePorts": NoValues
   "StatusBar.agentsWorking": { value1: unknown }
   "StatusBar.schedulesPending": { value1: number | string }

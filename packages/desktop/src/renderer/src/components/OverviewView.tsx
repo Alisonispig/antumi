@@ -4,11 +4,10 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode
 import { RpcError, type ChatDecision } from '@antumi/protocol'
 import { quickApproval, type ActionableItem } from '../attention'
 import {
-  openAttentionItem, refreshAttentionSummaries, selectConversation, selectTask, showView, keepsStats, perform,
+  openAttentionItem, refreshAttentionSummaries, selectConversation, selectTask, showView, perform,
   useOverview, useCore, usePerform, useHostKey
 } from '../core-store'
-import { type OverviewFilter, setOverviewFilter, setOverviewScroll, setOverviewView, setRoutinesOpen, setSchedulesOpen, useWindow } from '../window-store'
-import { DashboardPanel } from './DashboardPanel'
+import { type OverviewFilter, setOverviewFilter, setOverviewScroll, setRoutinesOpen, setSchedulesOpen, useWindow } from '../window-store'
 import { Segmented } from './SettingsControls'
 import { getAllTodos, receiveTodos, useAllTodos, useTodoOverviewShown } from '../conversation-todos'
 import {
@@ -402,7 +401,6 @@ function BringOverPanel() {
   )
 }
 
-const PANES = localized(() => ([{ value: 'now', label: t('OverviewView.now') }, { value: 'stats', label: t('OverviewView.statistics') }] as const))
 const TODO_GROUPINGS = localized(() => ([
   { value: 'conversation' as const, label: t('OverviewView.groupByConversation') },
   { value: 'project' as const, label: t('OverviewView.groupByProject') }
@@ -446,10 +444,6 @@ export function OverviewView() {
   const data = useOverview()
   const [laterOpen, setLaterOpen] = useState(false)
   const filter = useWindow((s) => s.overviewFilter)
-  // The stats are the overview's other side, where core keeps them.
-  const statsSupported = useHosts(keepsStats).find((each) => each.host === host)?.value ?? false
-  const chosenPane = useWindow((s) => s.overviewView)
-  const pane = statsSupported ? chosenPane : 'now'
   const read = useHosts(reachedAndRead)
   const unheard = useHosts(neverAnswered)
   const reached = read.some(({ value }) => value) && read.every(({ value }, index) => value || unheard[index]?.value)
@@ -771,15 +765,7 @@ export function OverviewView() {
           <h2>{t('OverviewEntry.overview_1276')}</h2>
           <p className="muted">{dayWithWeekday(today)}</p>
         </div>
-        {statsSupported && <>
-          <Segmented labelId="overview-pane" value={pane} options={PANES} onChange={(next) => {
-            setOverviewView(next)
-            if (page.current) page.current.scrollTop = 0
-          }} />
-          <span id="overview-pane" hidden>{t('OverviewView.overviewContent')}</span>
-        </>}
       </header>
-      {pane === 'stats' ? <FrontScope><DashboardPanel /></FrontScope> : <>
       <EachHost><HostReading empty={empty} /></EachHost>
       <div className="overview-kpis" role="group" aria-label={t('OverviewView.workScope')} data-count={ranges.length}>
         {ranges.map(({ value, label }) => <button type="button" key={value} className="overview-kpi" aria-pressed={filter === value}
@@ -802,7 +788,6 @@ export function OverviewView() {
       {empty && reached && <>
         <FrontScope><BringOverPanel /></FrontScope>
         <p className="attention-empty muted">{t('OverviewView.noWorkInProgress')}</p>
-      </>}
       </>}
     </section>
   )

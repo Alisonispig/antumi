@@ -667,10 +667,6 @@ export function useUsageLimitSupported(): boolean {
 
 export const keepsStats = (s: CoreState): boolean => s.rpc?.features.includes('dashboard') ?? false
 
-export function useDashboardSupported(): boolean {
-  return useCore(keepsStats)
-}
-
 export function useProductHelpEnabled(): boolean {
   return useCore((s) => Boolean(s.rpc?.features.includes('product-help-skill') && s.chatSettings?.productHelpEnabled !== false))
 }

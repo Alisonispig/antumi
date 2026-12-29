@@ -45,6 +45,8 @@ import { SaveDiscussionPresetDialog } from './components/SaveDiscussionPresetDia
 import { BackendLocationMenu } from './components/BackendLocationMenu'
 import { OverviewEntry } from './components/OverviewEntry'
 import { OverviewView } from './components/OverviewView'
+import { StatsEntry, useStatsShown } from './components/StatsEntry'
+import { StatsView } from './components/StatsView'
 import { GuideView } from './components/GuideView'
 import { SetupGuide } from './components/SetupGuide'
 import { useFirstRunSetup } from './setup-controller'
@@ -127,6 +129,7 @@ export function App() {
   const worktreesOpen = useWindow((s) => s.worktreesOpen)
   const routinesOpen = useWindow((s) => s.routinesOpen)
   const overviewOpen = useWindow((s) => s.overviewOpen)
+  const statsShown = useStatsShown()
   const guideOpen = useWindow((s) => s.guideOpen)
   const inboxOpen = useWindow((s) => s.inboxOpen)
   const terminalPanelOpen = useWindow((s) => s.terminalPanelOpen)
@@ -191,6 +194,7 @@ export function App() {
                 <OverviewEntry />
                 <InboxEntry />
                 <RoutinesEntry />
+                <StatsEntry />
                 <PluginPageEntries />
                 <SquadsEntry />
               </>}
@@ -203,7 +207,7 @@ export function App() {
             {marketOpen ? (
               <ConfigurationScope><PluginMarketPage /></ConfigurationScope>
             ) : overviewOpen ? (
-              guideOpen ? <FrontScope><GuideView /></FrontScope> : <OverviewView />
+              guideOpen ? <FrontScope><GuideView /></FrontScope> : statsShown ? <StatsView /> : <OverviewView />
             ) : inboxOpen ? (
               <SourceInboxView />
             ) : worktreesOpen ? (

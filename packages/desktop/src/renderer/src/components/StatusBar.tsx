@@ -1,12 +1,12 @@
 import { localized, t, tr, useLocale } from '../i18n'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { keepsAwake, openConversationDraft, setAwakeMode, toggleTerminalPanel, useAwakeSupported, useFilesScope, useBrowserSupported, useCore, useDashboardSupported, useSchedulesSupported, useWorktreesSupported, useProductHelpEnabled, useHostKey } from '../core-store'
+import { keepsAwake, openConversationDraft, setAwakeMode, toggleTerminalPanel, useAwakeSupported, useFilesScope, useBrowserSupported, useCore, useSchedulesSupported, useWorktreesSupported, useProductHelpEnabled, useHostKey } from '../core-store'
 import { HostScope, useHostKeys } from '../host-scope'
 import { hostName, useSeveralHosts } from '../host-links'
 import { openHostSettings } from '../front-host'
 import type { ConnectionState } from '../host-store'
-import { openGuide, openStats, setOverviewView, setSchedulesOpen, setSettingsOpen, setWorktreesOpen, toggleBrowserPanel, toggleDevicesPanel, toggleFilesPanel, toggleGitPanel, togglePluginPanel, togglePortsPanel, useSchedulesOpen, useStatsOpen, useWindow } from '../window-store'
+import { openGuide, setSchedulesOpen, setSettingsOpen, setWorktreesOpen, toggleBrowserPanel, toggleDevicesPanel, toggleFilesPanel, toggleGitPanel, togglePluginPanel, togglePortsPanel, useSchedulesOpen, useWindow } from '../window-store'
 import { ALL_TABS, useBrowserTabs } from '../browser-state'
 import { formatBytes, worktreeRows, worktreeSummary } from '../worktree-groups'
 import { useWorktrees } from '../worktree-store'
@@ -14,7 +14,7 @@ import { useShortcutLabel } from '../keyboard-shortcuts'
 import { usePanelShortcut } from '../panel-shortcuts'
 import { useCompactToolbar } from '../toolbar-layout'
 import { useDevicesHere } from '../devices'
-import { BoltIcon, BookIcon, BugIcon, ChartIcon, WorktreeIcon, ChatIcon, CheckIcon, ClockIcon, CoffeeIcon, DanmakuIcon, EmulatorIcon, FilesIcon, GearIcon, GitIcon, GlobeIcon, HelpIcon, MegaphoneIcon, PortsIcon, PulseIcon, SparkIcon, TerminalIcon } from './icons'
+import { BoltIcon, BookIcon, BugIcon, WorktreeIcon, ChatIcon, CheckIcon, ClockIcon, CoffeeIcon, DanmakuIcon, EmulatorIcon, FilesIcon, GearIcon, GitIcon, GlobeIcon, HelpIcon, MegaphoneIcon, PortsIcon, PulseIcon, SparkIcon, TerminalIcon } from './icons'
 import { pluginOwnerName } from '../plugin-owner-name'
 import { PLUGIN_VIEWS_FEATURE, pluginViewEntries, viewMark } from '../plugin-view-surfaces'
 import { pluginPanelKind } from '../utility-panel-order'
@@ -100,25 +100,6 @@ function SettingsButton() {
       onClick={() => setSettingsOpen(!open)}
     >
       <GearIcon />
-    </button>
-  )
-}
-
-function StatsButton() {
-  const supported = useDashboardSupported()
-  const open = useStatsOpen()
-  if (!supported) return null
-  return (
-    <button
-      type="button"
-      className="tool-button statusbar-stats"
-      aria-label={t('StatusBar.stats')}
-      aria-pressed={open}
-      data-tooltip={t('StatusBar.stats')}
-      data-tooltip-side="top"
-      onClick={() => open ? setOverviewView('now') : openStats()}
-    >
-      <ChartIcon />
     </button>
   )
 }
@@ -602,7 +583,6 @@ export function StatusBar({ panelsInTitleBar }: { panelsInTitleBar: boolean }) {
     <footer ref={bar} className="statusbar">
       <SettingsButton />
       <HelpButton />
-      <StatsButton />
       <EachHost><ConnectionStatus /></EachHost>
       <UpdatesButton />
       <BarHostMark />

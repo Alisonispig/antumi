@@ -6,7 +6,7 @@ import {
   receivePlugins, receivePluginsState, refreshAttentionSummaries, setInboxOpen, setTaskStarting, openChatWhileStarting,
   installAgentCli, openConversationTarget, markConversationsRead
 } from './core-store'
-import { clearInspectorFile, closeConversationDraft, closeSaveDiscussionPreset, conversationDraftKey, leavePluginPage, openDiscussionDraft, openDiscussionDraftPreset, openDiscussionPresets, openGit, openOverview, openPluginPage, openSaveDiscussionPreset, openStats, selectDiscussion, selectSquad, setFilesMaximized, setGitLocation, setGitMaximized, setOverviewFilter, setOverviewScroll, setOverviewView, setRoutinesOpen, setSchedulesOpen, setSettingsOpen, setWorktreesOpen, showConversationChanges, showInspectorFile, showTaskChanges, switchDraftMode, toggleBrowserPanel, toggleFilesPanel, toggleGitPanel, useWindow } from './window-store'
+import { clearInspectorFile, closeConversationDraft, closeSaveDiscussionPreset, conversationDraftKey, leavePluginPage, openDiscussionDraft, openDiscussionDraftPreset, openDiscussionPresets, openGit, openOverview, openPluginPage, openSaveDiscussionPreset, openStats, selectDiscussion, selectSquad, setFilesMaximized, setGitLocation, setGitMaximized, setOverviewFilter, setOverviewScroll, setRoutinesOpen, setSchedulesOpen, setSettingsOpen, setWorktreesOpen, showConversationChanges, showInspectorFile, showTaskChanges, switchDraftMode, toggleBrowserPanel, toggleFilesPanel, toggleGitPanel, useWindow } from './window-store'
 import { conversationSurface } from './components/chat-surface'
 import { PluginInfo } from '@antumi/protocol'
 import { PanelContext } from '../../shared/panel-window'
@@ -220,18 +220,15 @@ describe('overview navigation', () => {
     expect(useWindow.getState().overviewScroll).toBe(0)
   })
 
-  it('keeps the stats pane it was left on, from the top', () => {
+  it('always lands on the overview itself, whichever of the two pages was left', () => {
     expect(useWindow.getState().overviewView).toBe('now')
-    setOverviewScroll(240)
-    setOverviewView('stats')
-    expect(useWindow.getState()).toMatchObject({ overviewView: 'stats', overviewScroll: 0 })
+    openStats()
     selectTask('task')
     openOverview()
-    expect(useWindow.getState().overviewView).toBe('stats')
+    expect(useWindow.getState()).toMatchObject({ overviewOpen: true, overviewView: 'now' })
   })
 
   it('opens the stats in one step, from any page', () => {
-    setOverviewView('now')
     selectConversation('chat')
     openStats()
     expect(useWindow.getState()).toMatchObject({ overviewOpen: true, selectedConversationId: null, overviewView: 'stats', overviewScroll: 0 })

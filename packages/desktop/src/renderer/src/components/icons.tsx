@@ -903,12 +903,10 @@ export function ChartIcon() {
   return (
     <svg {...stroked}>
       <path d="M3.5 16.5h13" />
-      <g className="bar-motion-steps">
-        <path className="bar-motion-bar" d="M5.5 13.5v-3" />
-        <path className="bar-motion-bar" d="M9 13.5v-7" />
-        <path className="bar-motion-bar" d="M12.5 13.5V9" />
-        <path className="bar-motion-bar" d="M16 13.5V4.5" />
-      </g>
+      <path className="nav-motion-bar" d="M5.5 13.5v-3" />
+      <path className="nav-motion-bar" d="M9 13.5v-7" />
+      <path className="nav-motion-bar" d="M12.5 13.5V9" />
+      <path className="nav-motion-bar" d="M16 13.5V4.5" />
     </svg>
   )
 }

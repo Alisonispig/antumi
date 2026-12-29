@@ -103,6 +103,7 @@ Entries from top to bottom:
 | Overview | The home page, collecting what waits on you |
 | Inbox | Items synced from external task sources; **Import task** turns one into a board task. Appears once a task source plugin is installed |
 | Routines | The page for routines and scheduled sends |
+| Statistics | Tokens, cost and work done, by time, model, account and project |
 | Plugin entries, such as Reading | Between Routines and Agents; not everyone has them |
 | Agents | Three tabs: My agents, Teams, Group chat configs |
 | Tasks | The board; the + beside it creates a task |
@@ -111,7 +112,7 @@ Entries from top to bottom:
 
 ### The status bar at the bottom
 
-- Left: Settings (gear), Help (question mark; its menu has **User guide**, **Feature tour**, **Check your setup**, **Ask AI about Antumi**), Usage statistics (bar chart, opens **Overview → Statistics** directly), and “N updates available”.
+- Left: Settings (gear), Help (question mark; its menu has **User guide**, **Feature tour**, **Check your setup**, **Ask AI about Antumi**), and “N updates available”.
 - Middle: the current account's quota, for example the 5-hour and weekly windows, so you see how long it can still run; accounts can be switched here.
 - Right: entries for the Files, Git, Browser, Terminal and Ports panels (Files, Terminal and Browser can each be dragged into their own window); the coffee cup is **Keep computer awake**; “N schedules” opens the list to view, reschedule or cancel.
 
@@ -708,8 +709,8 @@ Before your first message to the helper, you can tick **Include main conversatio
 | Chat commands | Save instructions you use often as commands; pin up to 3 above the input box and send with one click |
 | Files, terminal, browser | Edit files, watch dev servers and check pages in the workbench; agents can also open a page and read the console themselves |
 | Import sessions | The **Import sessions** entry at the top right of [Settings → Chats](antumi:settings/conversation): bring a half-finished CLI session from the terminal into Antumi and carry on |
-| Usage | **Overview → Statistics** shows tokens and cost by time, model, account and project; [Settings → Quota](antumi:settings/usage) shows what each account has left |
-| Year in review | From December 15 to January 31, open it in **Overview → Statistics**. Your year of agent usage becomes a set of cards and a **Story**, which you can copy or save as pictures. Counted on this computer, never uploaded |
+| Usage | **Statistics** in the sidebar shows tokens and cost by time, model, account and project; [Settings → Quota](antumi:settings/usage) shows what each account has left |
+| Year in review | From December 15 to January 31, open it from **Statistics** in the sidebar. Your year of agent usage becomes a set of cards and a **Story**, which you can copy or save as pictures. Counted on this computer, never uploaded |
 | Skills and MCP | [Settings → Skills](antumi:settings/skills) manages the skills library; Settings → MCP connects your own MCP servers |
 
 ## Settings reference

@@ -146,7 +146,7 @@ export type WindowState = {
   taskLaunchId: string | null
   squadLaunch: boolean
   squadPlan: SquadPlanRef | null
-  // What the overview shows: the work now, or the stats of the days before.
+  // Which page `overviewOpen` stands for: the overview itself, or the statistics.
   overviewView: OverviewPane
   overviewFilter: OverviewFilter
   overviewScroll: number
@@ -388,7 +388,7 @@ export function closeConversationDraft(): void {
 // The overview has no close of its own: it is what every other page leaves behind when it closes,
 // but a task, which goes back to the task board.
 const OVERVIEW = {
-  overviewOpen: true, guideOpen: false, section: 'tasks', selectedId: null, selectedConversationId: null, conversationDraft: false,
+  overviewOpen: true, overviewView: 'now', guideOpen: false, section: 'tasks', selectedId: null, selectedConversationId: null, conversationDraft: false,
   squadDraft: false, inboxOpen: false, worktreesOpen: false, routinesOpen: false, marketOpen: false, settingsOpen: false
 } as const
 
@@ -414,7 +414,8 @@ export function openGuide(): void {
   useWindow.setState({ ...OVERVIEW, guideOpen: true })
 }
 
-// The statistics are a pane of the overview, reached in one step from the status bar.
+// The statistics are a page of their own, kept as a view of the overview so every list of pages
+// covers them.
 export function openStats(): void {
   useWindow.setState({ ...OVERVIEW, overviewView: 'stats', overviewScroll: 0 })
 }
@@ -724,10 +725,6 @@ export function openSearch(category: SearchCategory = 'all'): void {
 
 export function closeSearch(): void {
   useWindow.setState({ search: null })
-}
-
-export function setOverviewView(view: OverviewPane): void {
-  useWindow.setState({ overviewView: view, overviewScroll: 0 })
 }
 
 export function setOverviewFilter(filter: OverviewFilter): void {
