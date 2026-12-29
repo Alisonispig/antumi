@@ -335,19 +335,6 @@ export function mergeOverviews(each: readonly OfHost<Overview>[]): Overview<Host
   }
 }
 
-// What waits on the user, by kind, for the overview's head: "3 等回复 · 1 待验收".
-export function waitBreakdown(rows: readonly OverviewRow[]): string {
-  const counts: Record<string, number> = { [t('overview.awaitingApproval')]: 0, [t('overview.awaitingAnswer')]: 0, [t('overview.awaitingReply')]: 0, [t('SquadWorkPanel.awaitingReview')]: 0, [t('overview.error')]: 0 }
-  for (const row of rows) {
-    const reason = row.attention?.primaryReason
-    const label = row.failed || reason === 'crashed' ? t('overview.error')
-      : reason === 'awaiting' ? (row.attention?.request?.kind === 'question' ? t('overview.awaitingAnswer') : t('overview.awaitingApproval'))
-      : reason === 'reply' ? t('overview.awaitingReply') : reason === 'review' ? t('SquadWorkPanel.awaitingReview') : null
-    if (label) counts[label] = (counts[label] ?? 0) + row.waits
-  }
-  return Object.entries(counts).filter(([, count]) => count > 0).map(([label, count]) => `${count} ${label}`).join(' · ')
-}
-
 // What comes due after today, a run of rows per day: 明天, then the date.
 export function laterByDay<Row extends OverviewRow>(rows: readonly Row[], now: number): { day: string; rows: Row[] }[] {
   const days: { day: string; rows: Row[] }[] = []

@@ -4042,6 +4042,8 @@ export interface MessageValues {
   "ChatPlan.choosePermissionsForExecution": NoValues
   "ChatPlan.executionPermissions": NoValues
   "ChatPlan.planAwaitingApprovalViewOnTheRightRespond": NoValues
+  "ChatPlan.planAwaitingApprovalViewOnItsPage": NoValues
+  "ChatPlan.viewOnItsPage": NoValues
   "ChatPlan.planView": { value1: unknown }
   "ChatPlan.implementPlan_396": NoValues
   "ChatPlan.implementPlanAskBeforeEditingFilesOrRunning": NoValues
@@ -5246,7 +5248,6 @@ export interface MessageValues {
   "OverviewView.more": { value1: unknown }
   "OverviewView.viewFailed": { value1: unknown; value2: unknown }
   "OverviewView.goToSchedules": NoValues
-  "OverviewView.markAsRead": NoValues
   "OverviewView.markAsRead_1291": { value1: unknown }
   "OverviewView.open": { value1: unknown }
   "OverviewView.runNow": NoValues
@@ -5261,37 +5262,23 @@ export interface MessageValues {
   "OverviewView.inactiveForDays": { value1: number | string }
   "OverviewView.more_1303": { more: unknown }
   "OverviewView.remainingConversations": { value1: number | string }
-  "OverviewView.now": NoValues
   "OverviewView.statistics": NoValues
   "OverviewView.waitingOnMe": NoValues
   "OverviewView.running": NoValues
   "OverviewView.upNext": NoValues
   "OverviewView.unread": NoValues
-  "OverviewView.nothingWaitingOnYou": NoValues
-  "OverviewView.itemsForYou": { value1: number | string }
-  "OverviewView.itemsAgentCanContinue": { value1: number | string }
-  "OverviewView.noToDos": NoValues
   "OverviewView.starting": NoValues
-  "OverviewView.nothingRunning": NoValues
-  "OverviewView.next": { value1: unknown }
-  "OverviewView.waitingForConditions": { value1: unknown }
-  "OverviewView.nothingScheduled": NoValues
-  "OverviewView.latest": { value1: unknown }
-  "OverviewView.allRead": NoValues
-  "OverviewView.needsMe": NoValues
   "OverviewView.hideArchivedItems": { count: number | string }
   "OverviewView.includeArchivedItems": { count: number | string }
   "OverviewView.today": NoValues
   "OverviewView.itemsTomorrowOrLater": { value1: number | string }
   "OverviewView.waitingForConditions_1328": NoValues
-  "OverviewView.overviewContent": NoValues
   "OverviewView.notConnectedToCoreItemsAreNotUp": { value1: unknown }
   "OverviewView.showingTheLatestReceivedInformation": NoValues
   "OverviewView.workOverviewAppearsAfterConnecting": NoValues
   "OverviewView.loadingPendingItems": NoValues
   "OverviewView.currentCoreProvidesIncompleteTaskChatDetails": NoValues
   "OverviewView.chatSummariesFailedToLoadItemsMayBe": { value1: unknown }
-  "OverviewView.workScope": NoValues
   "OverviewView.noWorkInProgress": NoValues
   "OverviewView.todoViewMode": NoValues
   "OverviewView.groupByConversation": NoValues
@@ -5325,6 +5312,52 @@ export interface MessageValues {
   "OverviewView.batchCompleteUnavailable": { value1: number | string }
   "OverviewView.batchCompleteSomeUnavailable": { value1: unknown; value2: unknown }
   "OverviewView.batchCompletePartialFailureAndUnavailable": { value1: unknown; value2: unknown; value3: unknown }
+  "OverviewStream.waiting": { count: number }
+  "OverviewStream.running": { count: unknown }
+  "OverviewStream.newReply": NoValues
+  "OverviewStream.newReplies": NoValues
+  "OverviewStream.nothingRunning": NoValues
+  "OverviewStream.nothingWaiting": NoValues
+  "OverviewStream.nothingNew": NoValues
+  "OverviewStream.nothingNext": NoValues
+  "OverviewStream.nothingWaitingHint": NoValues
+  "OverviewStream.allowed": NoValues
+  "OverviewStream.denied": NoValues
+  "OverviewStream.answered": NoValues
+  "OverviewStream.skipped": NoValues
+  "OverviewStream.replied": NoValues
+  "OverviewStream.retried": NoValues
+  "OverviewStream.read": NoValues
+  "OverviewStream.followUp": NoValues
+  "OverviewStream.followUpOn": { title: unknown }
+  "OverviewStream.followUpPlaceholder": NoValues
+  "OverviewStream.reply": NoValues
+  "OverviewStream.replyTo": { title: unknown }
+  "OverviewStream.replyPlaceholder": { name: unknown }
+  "OverviewStream.sending": NoValues
+  "OverviewStream.notDelivered": NoValues
+  "OverviewStream.crashed": { code: unknown }
+  "OverviewStream.retry": { title: unknown }
+  "OverviewStream.review": NoValues
+  "OverviewStream.reviewTask": { title: unknown }
+  "OverviewStream.openPage": NoValues
+  "OverviewStream.moreWaiting": { count: unknown }
+  "OverviewStream.ownWindow": NoValues
+  "OverviewStream.away": NoValues
+  "OverviewStream.awayHint": NoValues
+  "OverviewStream.showWindow": NoValues
+  "OverviewStream.bringBack": NoValues
+  "OverviewStream.startWith": NoValues
+  "OverviewStream.startPlaceholder": { name: unknown }
+  "OverviewStream.startMessage": NoValues
+  "OverviewStream.start": NoValues
+  "OverviewStream.startNotConnected": NoValues
+  "OverviewStream.startUnread": NoValues
+  "OverviewStream.findAgent": NoValues
+  "OverviewStream.noAgentFound": NoValues
+  "OverviewStream.noAgents": NoValues
+  "OverviewStream.createAgent": NoValues
+  "OverviewStream.defaultModeUnread": NoValues
   "PanelSeparator.resize": { panelName: unknown }
   "PanelSeparator.uses": { panelName: unknown; value2: unknown }
   "PlanComments.commentOnThisPlanPassage": NoValues
@@ -5393,6 +5426,8 @@ export interface MessageValues {
   "PluginSettings.allTurnedOff": NoValues
   "PluginSettings.allTurnedOn": NoValues
   "PluginSettings.refusedAllOff": NoValues
+  "PortsPanel.stopAll": NoValues
+  "PortsPanel.confirmAll": { count: unknown }
   "PortsPanel.listening": NoValues
   "PortsPanel.openPage": { value1: unknown }
   "PortsPanel.terminal": { value1: unknown }
@@ -5727,7 +5762,6 @@ export interface MessageValues {
   "StatusBar.scanCommunityQr": NoValues
   "StatusBar.communityQr": NoValues
   "StatusBar.settings": NoValues
-  "StatusBar.stats": NoValues
   "StatusBar.manageDevelopmentServicePorts": NoValues
   "StatusBar.agentsWorking": { value1: unknown }
   "StatusBar.schedulesPending": { value1: number | string }
@@ -6222,10 +6256,6 @@ export interface MessageValues {
   "overview.byTime": NoValues
   "overview.running_2528": { members: unknown }
   "overview.waitingForDependencies": { dependencies: number | string }
-  "overview.error": NoValues
-  "overview.awaitingAnswer": NoValues
-  "overview.awaitingApproval": NoValues
-  "overview.awaitingReply": NoValues
   "overview.tomorrow": NoValues
   "palettes.terracotta": NoValues
   "palettes.antumiDefaultNeutralGraysWithTerracotta": NoValues
@@ -8467,6 +8497,7 @@ export interface MessageValues {
   "Native.panelFiles": NoValues
   "Native.panelGit": NoValues
   "Native.panelTerminal": NoValues
+  "Native.overview": NoValues
   "Native.chooseBackgroundImage": NoValues
   "Native.images": NoValues
   "Native.chooseVoiceModelFolder": NoValues

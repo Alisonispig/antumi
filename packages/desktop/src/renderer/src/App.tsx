@@ -45,6 +45,8 @@ import { SaveDiscussionPresetDialog } from './components/SaveDiscussionPresetDia
 import { BackendLocationMenu } from './components/BackendLocationMenu'
 import { OverviewEntry } from './components/OverviewEntry'
 import { OverviewView } from './components/OverviewView'
+import { StatsEntry, useStatsShown } from './components/StatsEntry'
+import { StatsView } from './components/StatsView'
 import { GuideView } from './components/GuideView'
 import { SetupGuide } from './components/SetupGuide'
 import { useFirstRunSetup, useWelcoming } from './setup-controller'
@@ -133,6 +135,7 @@ export function App() {
   const saveDiscussionPresetTarget = useWindow((s) => s.saveDiscussionPresetTarget)
   const view = useWindow((s) => s.view)
   const error = useWindow((s) => s.error)
+  const overviewChatOpen = useWindow((s) => s.overviewChat !== null)
   const newTaskHost = useWindow((s) => s.newTaskHost)
   const draftHost = useWindow((s) => s.conversationDraftHost)
   const newTaskOpen = useWindow((s) => s.newTaskOpen)
@@ -142,6 +145,7 @@ export function App() {
   const worktreesOpen = useWindow((s) => s.worktreesOpen)
   const routinesOpen = useWindow((s) => s.routinesOpen)
   const overviewOpen = useWindow((s) => s.overviewOpen)
+  const statsShown = useStatsShown()
   const guideOpen = useWindow((s) => s.guideOpen)
   const inboxOpen = useWindow((s) => s.inboxOpen)
   const terminalPanelOpen = useWindow((s) => s.terminalPanelOpen)
@@ -209,6 +213,7 @@ export function App() {
                 <OverviewEntry />
                 <InboxEntry />
                 <RoutinesEntry />
+                <StatsEntry />
                 <PluginPageEntries />
                 <SquadsEntry />
               </>}
@@ -223,7 +228,7 @@ export function App() {
             {marketOpen ? (
               <ConfigurationScope><PluginMarketPage /></ConfigurationScope>
             ) : overviewOpen ? (
-              guideOpen ? <FrontScope><GuideView /></FrontScope> : <OverviewView />
+              guideOpen ? <FrontScope><GuideView /></FrontScope> : statsShown ? <StatsView /> : <OverviewView />
             ) : inboxOpen ? (
               <SourceInboxView />
             ) : worktreesOpen ? (
@@ -281,7 +286,7 @@ export function App() {
       {taskLaunchId && <ItemScope id={taskLaunchId}><TaskLaunchDialog key={taskLaunchId} taskId={taskLaunchId} /></ItemScope>}
       {saveDiscussionPresetTarget && <ItemScope id={saveDiscussionPresetTarget.id}><SaveDiscussionPresetDialog key={saveDiscussionPresetTarget.id} discussion={saveDiscussionPresetTarget} /></ItemScope>}
       <EachHost><SignIn /><ProjectTrustDialog /></EachHost>
-      {error && !newTaskOpen && !taskLaunchId && !saveDiscussionPresetTarget && <ErrorToast message={error} />}
+      {error && !overviewChatOpen && !newTaskOpen && !taskLaunchId && !saveDiscussionPresetTarget && <ErrorToast message={error} />}
       <PluginCommandNotice />
       <BackendLocationOverlay />
       <FrontScope><FeatureTour /></FrontScope>

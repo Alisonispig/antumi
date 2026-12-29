@@ -82,7 +82,8 @@ export const bringOutcomeTitle = ({ projects, sessions }: BringOutcome): string 
   projects + sessions > 0 ? t('BringOver.done', { projects, sessions }) : t('BringOver.nothing')
 
 // onResume: on the first-run page, which already says what came in and goes away with it.
-export function BringOverOutcome({ outcome, onResume }: { outcome: BringOutcome; onResume?: () => void }) {
+// onOpen: where a conversation it brought opens.
+export function BringOverOutcome({ outcome, onResume, onOpen = selectConversation }: { outcome: BringOutcome; onResume?: () => void; onOpen?: (id: string) => void }) {
   const host = useHostKey()
   const brought = outcome.projects + outcome.sessions > 0
   return (
@@ -91,7 +92,7 @@ export function BringOverOutcome({ outcome, onResume }: { outcome: BringOutcome;
       {outcome.recent.length > 0 && <ResumableSessionList sessions={outcome.recent} onResume={(session) => {
         closeBringOutcome(host)
         onResume?.()
-        selectConversation(session.conversationId)
+        if (session.conversationId) onOpen(session.conversationId)
       }} />}
       {outcome.setups.map(({ name, count }) => <p key={name} className="bring-over-note">{t('BringOver.leftSetups', { name, count })}</p>)}
       {outcome.unread.map((name) => <p key={name} className="bring-over-note" role="alert">{t('BringOver.unread', { name })}</p>)}
