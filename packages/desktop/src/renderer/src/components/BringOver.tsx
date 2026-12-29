@@ -3,7 +3,7 @@ import { bringOver, closeBringOutcome, openBringSource, tickBringProject, tickBr
 import { selectConversation, useCore, useHostKey } from '../core-store'
 import { t } from '../i18n'
 import { agentLabel } from '../labels'
-import { AgentIcon, CheckIcon } from './icons'
+import { AgentIcon, CheckIcon, ChevronDownIcon } from './icons'
 import { projectName } from './ProjectPicker'
 import { ResumableSessionList } from './ResumableSessions'
 import { Spinner } from './Spinner'
@@ -42,7 +42,7 @@ export function BringOverList({ sources }: { sources: readonly BringSource[] }) 
               </label>
               {running === null && !choices.off.includes(source.id) && (
                 <button type="button" className="button ghost" aria-expanded={expanded} aria-label={t('BringOver.chooseLabel', { name })} onClick={() => void openBringSource(host, source)}>
-                  {t(expanded ? 'BringOver.collapse' : 'BringOver.choose')}
+                  {t(expanded ? 'BringOver.collapse' : 'BringOver.choose')}<ChevronDownIcon />
                 </button>
               )}
             </div>

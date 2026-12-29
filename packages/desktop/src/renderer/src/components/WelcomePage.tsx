@@ -17,7 +17,7 @@ import { useFirstThings } from '../use-first-things'
 import { openOverview } from '../window-store'
 import { BringOverButton, BringOverList, BringOverOutcome, bringOutcomeTitle } from './BringOver'
 import { FirstThingsPanel } from './FirstThings'
-import { AgentIcon, CheckIcon } from './icons'
+import { AgentIcon, CheckIcon, ChevronDownIcon } from './icons'
 import { usePetSkin } from './PetSprite'
 import { SessionTerminal } from './SessionTerminal'
 import { Spinner } from './Spinner'
@@ -85,15 +85,17 @@ export function WelcomePage() {
               <Heading title={t('Welcome.bringTitle')} hint={t('BringOver.found', at)} />
               <div className="welcome-card"><BringOverList sources={bringable} /></div>
               <div className="welcome-actions">
-                {!bringing && <button type="button" className="button ghost" onClick={() => declineBringOver(host, bringable)}>{t('Welcome.decline')}</button>}
                 <BringOverButton sources={bringable} className="button primary" />
+                {!bringing && <button type="button" className="button ghost" onClick={() => declineBringOver(host, bringable)}>{t('Welcome.decline')}</button>}
               </div>
             </> : <>
               <Heading title={t(things.length > 0 ? 'Welcome.startTitle' : 'Welcome.doneTitle')} hint={things.length > 0 ? t('Welcome.startHint') : null} />
-              {outcome && <p className="welcome-outcome" role="status"><CheckIcon />{bringOutcomeTitle(outcome)}</p>}
               {things.length > 0 && <FirstThingsPanel things={things} guided={{ onStart: enter, onNeedAgent: () => setAdding(true) }} />}
               {outcome && <section className="welcome-resume">
-                {outcome.recent.length > 0 && <h3>{t('Welcome.orResume')}</h3>}
+                <header>
+                  {outcome.recent.length > 0 && <h3>{t('Welcome.orResume')}</h3>}
+                  <p className="welcome-outcome" role="status"><CheckIcon />{bringOutcomeTitle(outcome)}</p>
+                </header>
                 <div className="welcome-card"><BringOverOutcome outcome={outcome} onResume={enter} /></div>
               </section>}
               {things.length === 0 && <div className="welcome-actions"><button type="button" className="button primary" onClick={enter}>{t('Welcome.enter')}</button></div>}
@@ -102,7 +104,7 @@ export function WelcomePage() {
       </div>
       {screen !== 'agent' && (
         <footer className="welcome-foot">
-          {ready.length > 0 && <span className="welcome-ready">{ready.map((kind) => <AgentIcon key={kind} agent={kind} />)}{t('Welcome.ready', { agents: ready.map(agentLabel).join(t('labels.listSeparator')) })}</span>}
+          {ready.length > 0 && <span className="welcome-ready">{ready.slice(0, SHOWN).map((kind) => <AgentIcon key={kind} agent={kind} />)}<span>{t('Welcome.ready', { agents: ready.map(agentLabel).join(t('labels.listSeparator')) })}</span></span>}
           <button type="button" className="button ghost" onClick={() => setAdding(true)}>{t('Welcome.addAnother')}</button>
           {screen === 'start' && <button type="button" className="button ghost" onClick={() => { enter(); startFeatureTour(host) }}>{t('Welcome.tour')}</button>}
         </footer>
@@ -193,12 +195,12 @@ function Agents({ onNext }: { onNext: (() => void) | null }) {
     const { signInCommand } = agentDescriptor(kind).environment
     const howTo = <button type="button" className="button" aria-expanded={help === kind} onClick={() => setHelp(help === kind ? null : kind)}>{t('Welcome.howTo')}</button>
     switch (readiness.state) {
-      case 'ready': return <span className="welcome-agent-ready"><CheckIcon /></span>
+      case 'ready': return <span className="welcome-agent-ready"><CheckIcon />{stateText.ready}</span>
       case 'missing': case 'cli-missing':
         return environment?.cliInstallations?.some((each) => each.agent === kind) ? <button type="button" className="button" onClick={() => void install(kind)}>{t('Welcome.install')}</button> : howTo
       case 'needs-account': case 'unknown-auth': case 'authorize-on-use': return <>
-        {readiness.state !== 'needs-account' && <button type="button" className="button ghost" onClick={() => { updateSetup({ agent: kind, confirmed: agentSetupIdentity(kind, environment) }); onNext?.() }}>{t(readiness.state === 'unknown-auth' ? 'Welcome.signedIn' : 'SetupGuide.deferAuth')}</button>}
         {readiness.state === 'authorize-on-use' ? null : signInCommand ? <button type="button" className="button" onClick={() => void signIn(kind, signInCommand)}>{t('Welcome.signIn')}</button> : howTo}
+        {readiness.state !== 'needs-account' && <button type="button" className="button" onClick={() => { updateSetup({ agent: kind, confirmed: agentSetupIdentity(kind, environment) }); onNext?.() }}>{t(readiness.state === 'unknown-auth' ? 'Welcome.signedIn' : 'SetupGuide.deferAuth')}</button>}
       </>
       case 'needs-provider': case 'provider-failed': return <button type="button" className="button" onClick={() => openHostSettings(host, 'model-providers')}>{t('Welcome.provider')}</button>
       case 'disabled': return <button type="button" className="button" onClick={() => setHostPreference(host, 'disabledAgents', disabled.filter((each) => each !== kind))}>{t('SetupGuide.enable')}</button>
@@ -216,8 +218,8 @@ function Agents({ onNext }: { onNext: (() => void) | null }) {
             <li key={kind} data-missing={missing || undefined}>
               <div className="welcome-agent">
                 <AgentIcon agent={kind} />
-                <span className="welcome-agent-name"><b>{agentLabel(kind)}</b><span>{readiness.state === 'unsupported' ? null : stateText[readiness.state]}</span></span>
-                {action(kind, readiness)}
+                <span className="welcome-agent-name"><b>{agentLabel(kind)}</b>{readiness.state !== 'unsupported' && readiness.state !== 'ready' && <span>{stateText[readiness.state]}</span>}</span>
+                <span className="welcome-agent-do">{action(kind, readiness)}</span>
               </div>
               {help === kind && <p className="welcome-agent-help">{missing ? how : signInHow}</p>}
               {shell?.agent === kind && terminal && <div className="welcome-terminal">
@@ -228,12 +230,12 @@ function Agents({ onNext }: { onNext: (() => void) | null }) {
             </li>
           )
         })}
-        {!all && rows.length > near.length && <li><button type="button" className="button ghost" onClick={() => setAll(true)}>{t('Welcome.more', { count: rows.length - near.length })}</button></li>}
+        <li className="welcome-agents-foot">
+          {!all && rows.length > near.length && <button type="button" className="button ghost" onClick={() => setAll(true)}>{t('Welcome.more', { count: rows.length - near.length })}<ChevronDownIcon /></button>}
+          <button type="button" className="button ghost" disabled={checking} onClick={() => void recheck()}>{t(checking ? 'Welcome.checking' : 'Welcome.recheck')}</button>
+        </li>
       </ul>
-      <div className="welcome-actions">
-        <button type="button" className="button ghost" disabled={checking} onClick={() => void recheck()}>{t(checking ? 'Welcome.checking' : 'Welcome.recheck')}</button>
-        {onNext && <button type="button" className="button primary" onClick={onNext}>{t('Welcome.next')}</button>}
-      </div>
+      {onNext && <div className="welcome-actions"><button type="button" className="button primary" onClick={onNext}>{t('Welcome.next')}</button></div>}
     </>
   )
 }

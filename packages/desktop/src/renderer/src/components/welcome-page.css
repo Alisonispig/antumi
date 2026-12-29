@@ -11,10 +11,11 @@
   mask-image: linear-gradient(to right, black 8%, rgb(0 0 0 / 22%) 34%, rgb(0 0 0 / 22%) 66%, black 92%), linear-gradient(black 78%, transparent);
   mask-composite: intersect;
 }
-/* By night the cards take some of the sky, or they would be holes in it, and lines on them are light. */
+/* By night the cards take some of the sky, or they would be holes in it. Lines take the sky's blue
+   by day and are light by night. */
 .welcome {
   --welcome-surface: light-dark(var(--surface), color-mix(in srgb, var(--surface) 55%, #1b3150));
-  --welcome-border: light-dark(var(--border), rgb(255 255 255 / 10%));
+  --welcome-border: light-dark(rgb(16 74 153 / 12%), rgb(255 255 255 / 10%));
   --welcome-border-2: light-dark(var(--border-2), rgb(255 255 255 / 18%));
   /* Grey text stands on the sky here, not on the page's ground, and needs more of the ink. */
   --welcome-muted: color-mix(in srgb, var(--text-muted) 72%, var(--text));
@@ -31,54 +32,76 @@
 .welcome-slope-6 { stop-color: light-dark(#0d3978, #081424); }
 .welcome-birds { fill: light-dark(rgb(52 86 123 / 80%), transparent); }
 .welcome-stars { fill: light-dark(transparent, rgb(214 232 255 / 72%)); }
-.welcome-bar { display: grid; grid-template-columns: 1fr auto 1fr; flex-shrink: 0; align-items: center; min-height: 52px; padding: 0 16px; }
+/* The skip label ends 24px from the window's edge, its padding included. */
+.welcome-bar { display: grid; grid-template-columns: 1fr auto 1fr; flex-shrink: 0; align-items: center; min-height: 52px; padding: 0 14px; }
 [data-titlebar='inset'] .welcome-bar { -webkit-app-region: drag; }
 [data-titlebar='inset'] .welcome-bar .button { -webkit-app-region: no-drag; }
-.welcome-bar > .button { justify-self: end; }
-.welcome-steps { display: flex; grid-column: 2; align-items: center; gap: 24px; margin: 0; padding: 0; list-style: none; color: var(--text-muted); font-size: 12px; }
-.welcome-steps > li { display: flex; align-items: center; gap: 8px; }
-.welcome-steps > li[aria-current] { color: var(--text); font-weight: 600; }
-.welcome-step-mark { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 999px; background: var(--fill-2); font-variant-numeric: tabular-nums; }
+.welcome-bar > .button { grid-column: 3; justify-self: end; }
+.welcome :is(.welcome-bar, .welcome-foot, .welcome-card) .button { height: 28px; padding: 0 10px; font-size: 12px; }
+/* One weight throughout, so the row keeps its width from screen to screen. */
+.welcome-steps { display: flex; grid-column: 2; align-items: center; gap: 12px; margin: 0; padding: 0; list-style: none; color: var(--text-muted); font-size: 12px; font-weight: 500; }
+.welcome-steps > li { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.welcome-steps > li + li::before { content: ''; width: 24px; height: 1px; margin-right: 4px; background: currentColor; opacity: .4; }
+.welcome-steps > li[aria-current] { color: var(--text); }
+.welcome-step-mark { display: grid; flex-shrink: 0; place-items: center; width: 20px; height: 20px; border-radius: 999px; background: light-dark(var(--surface), rgb(255 255 255 / 12%)); font-size: 12px; font-variant-numeric: tabular-nums; line-height: 1; }
 .welcome-step-mark svg { width: 12px; height: 12px; }
-.welcome-steps > li[aria-current] > .welcome-step-mark { background: var(--accent-bg); color: var(--accent); }
+.welcome-steps > li[aria-current] > .welcome-step-mark { background: var(--accent); color: var(--accent-text); }
 .welcome-steps > li[data-done] > .welcome-step-mark { color: var(--status-done); }
-.welcome-scroll { display: flex; flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable both-edges; }
-/* Centred while it fits, from the top once it does not. */
-.welcome-body { display: grid; gap: 24px; width: min(720px, calc(100% - 48px)); margin: auto; padding: 24px 0 48px; }
-.welcome-pet { justify-self: center; width: 80px; height: 80px; margin-bottom: -8px; }
-.welcome-heading { display: grid; gap: 8px; text-align: center; }
-.welcome-heading h1 { margin: 0; font-size: 24px; font-weight: 600; line-height: 1.3; text-wrap: balance; }
-.welcome-heading p { margin: 0; color: var(--text-muted); text-wrap: pretty; }
+/* What goes on under the foot fades out rather than being cut. */
+.welcome-scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable both-edges; mask-image: linear-gradient(black calc(100% - 24px), transparent); }
+/* Set from the top, a share of a tall window's room above it: centred, the heading would jump from
+   screen to screen with the length of what follows it. */
+.welcome-body { display: grid; gap: 24px; width: min(720px, calc(100% - 48px)); margin: 0 auto; padding: clamp(4px, calc(26vh - 170px), 200px) 0 32px; }
+.welcome-pet { justify-self: center; width: 80px; height: 80px; margin-bottom: -12px; }
+.welcome-heading { display: grid; gap: 8px; margin-bottom: 4px; text-align: center; }
+.welcome-heading h1 { margin: 0; font-size: 28px; font-weight: 600; line-height: 1.25; text-wrap: balance; }
+.welcome-heading p { margin: 0; color: var(--text-muted); line-height: 1.5; text-wrap: balance; }
 .welcome-card { margin: 0; padding: 4px 16px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); list-style: none; }
-.welcome-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+/* Text buttons at a card's edges line their words up with it, not their padding. */
+.welcome-card .button.ghost:first-child { margin-left: -11px; }
+.welcome-card .button.ghost:last-child { margin-right: -11px; }
+/* The way on, on the page's axis, with the way around it underneath. */
+.welcome-actions { display: grid; justify-items: center; gap: 4px; }
+.welcome-actions > .primary { min-width: 176px; height: 36px; }
 .welcome-waiting { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; color: var(--text-muted); }
-.welcome-agents > li { padding: 10px 0; }
+/* Marks take 28px on every screen, so names start on one line. */
+.welcome-agents > li { padding: 8px 0; }
 .welcome-agents > li + li { border-top: 1px solid var(--border); }
-.welcome-agent { display: flex; align-items: center; gap: 12px; min-height: 36px; }
-.welcome-agent > :is(svg, img) { flex: 0 0 24px; width: 24px; height: 24px; }
+.welcome-agent { display: flex; align-items: center; gap: 12px; min-height: 40px; }
+.welcome-agent > :is(svg, img) { flex: 0 0 24px; width: 24px; height: 24px; margin: 0 2px; }
 .welcome-agents > li[data-missing] .welcome-agent > :is(svg, img) { opacity: .5; }
 .welcome-agent-name { display: grid; flex: 1; min-width: 0; }
 .welcome-agent-name b { font-weight: 500; }
 .welcome-agent-name span { color: var(--text-muted); font-size: 12px; }
-.welcome-agent > .button { flex-shrink: 0; }
-.welcome-agent-ready { display: grid; color: var(--status-done); }
-.welcome-agent-ready svg { width: 16px; height: 16px; }
-.welcome-agent-help { margin: 4px 0 0 36px; color: var(--text-muted); font-size: 12px; overflow-wrap: anywhere; user-select: text; }
+.welcome-agent-do { display: flex; flex-shrink: 0; align-items: center; gap: 8px; }
+.welcome-agent-ready { display: flex; align-items: center; gap: 4px; color: var(--text-muted); font-size: 12px; }
+.welcome-agent-ready svg { width: 14px; height: 14px; color: var(--status-done); }
+.welcome-agents > .welcome-agents-foot { display: flex; justify-content: space-between; padding: 6px 0; }
+.welcome-card > .welcome-agents-foot > .button.ghost:last-child { margin-left: auto; }
+.welcome-agents-foot svg { width: 12px; height: 12px; }
+.welcome-agent-help { margin: 4px 0 0 40px; color: var(--text-muted); font-size: 12px; overflow-wrap: anywhere; user-select: text; }
 .welcome-terminal { display: flex; flex-direction: column; gap: 8px; height: 300px; margin-top: 12px; }
 .welcome-terminal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--text-muted); font-size: 12px; }
-.welcome .first-things-head { justify-content: center; }
-.welcome .first-things-head h3 { color: var(--text-muted); font-weight: 400; }
-.welcome-outcome { display: flex; align-items: center; justify-content: center; gap: 8px; margin: -8px 0 0; color: var(--text-muted); }
+.welcome .bring-over-source { padding: 8px 0; }
+.welcome .bring-over-row { min-height: 40px; }
+.welcome-resume { display: grid; gap: 12px; }
+.welcome-resume > header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+.welcome-resume h3 { margin: 0; font-size: 14px; font-weight: 600; }
+.welcome-outcome { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--text-muted); font-size: 12px; }
 .welcome-outcome svg { width: 14px; height: 14px; color: var(--status-done); }
-.welcome-resume { display: grid; gap: 8px; }
-.welcome-resume:empty { display: none; }
-.welcome-resume h3 { margin: 0; color: var(--text-muted); font-size: 14px; font-weight: 400; text-align: center; }
-.welcome-resume p { margin: 0; }
-.welcome-resume > .welcome-card { padding: 8px 16px; }
 .welcome-resume > .welcome-card:empty { display: none; }
-.welcome-foot { display: flex; flex-shrink: 0; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 8px 16px; color: var(--text-muted); font-size: 12px; }
-.welcome-foot > .button { height: 28px; padding: 0 10px; font-size: 12px; }
-.welcome-ready { display: flex; align-items: center; gap: 6px; }
-.welcome-ready :is(svg, img) { width: 14px; height: 14px; }
-@media (max-width: 960px) { .welcome-birds { display: none; } }
-@media (max-width: 720px) { .welcome-steps { gap: 12px; } .welcome-steps > li:not([aria-current]) { font-size: 0; gap: 0; } }
+.welcome-resume .bring-over-note { margin: 0; padding: 10px 0; }
+.welcome-resume .resumable-sessions + .bring-over-note { border-top: 1px solid var(--border); }
+.welcome-resume .bring-over-note + .bring-over-note { padding-top: 0; }
+.welcome-foot { display: flex; flex-shrink: 0; align-items: center; justify-content: center; min-height: 48px; padding: 0 16px; color: var(--text-muted); font-size: 12px; }
+.welcome-foot > .button { flex-shrink: 0; color: var(--text); font-weight: 500; }
+.welcome-ready { display: flex; align-items: center; gap: 6px; min-width: 0; margin-right: 6px; }
+.welcome-ready > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.welcome-ready :is(svg, img) { flex-shrink: 0; width: 14px; height: 14px; }
+/* The text reaches the hills at the sides here, so those thin out too. */
+@media (max-width: 960px) {
+  .welcome-birds { display: none; }
+  .welcome-scenery > svg:first-child { mask-image: linear-gradient(to right, rgb(0 0 0 / 22%), rgb(0 0 0 / 18%) 30%, rgb(0 0 0 / 18%) 70%, rgb(0 0 0 / 22%)), linear-gradient(black 78%, transparent); }
+}
+@media (max-width: 720px) { .welcome-steps > li:not([aria-current]) { font-size: 0; gap: 0; } .welcome-steps > li + li::before { width: 12px; } .welcome-steps > li:not([aria-current]) + li:not([aria-current])::before, .welcome-steps > li[aria-current] + li::before { margin-right: 12px; } }
+@media (max-height: 720px) { .welcome-body { gap: 16px; } .welcome-pet { width: 56px; height: 56px; margin-bottom: -8px; } .welcome-heading h1 { font-size: 24px; } }
