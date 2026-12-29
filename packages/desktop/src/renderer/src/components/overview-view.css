@@ -281,8 +281,10 @@
 .overview-timeline-dot { position: relative; z-index: 1; justify-self: center; width: 7px; height: 7px; margin-top: 6px; border-radius: 50%; background: var(--palette-surface); box-shadow: 0 0 0 1.5px var(--border-2); }
 /* The next thing due. */
 .overview-timeline-item[data-next] .overview-timeline-dot { background: var(--accent); box-shadow: 0 0 0 1.5px var(--accent); }
-/* Over the title while the pointer is on it: the column has no room to spare beside it. */
-.overview-timeline-item > .overview-actions { position: absolute; top: 4px; right: 0; padding-left: 8px; background: var(--surface); }
+/* Over the line under the title while the pointer is on the row, so neither takes width from the title.
+   They take no press until they show: the tap that brings them up is not one on them. */
+.overview-timeline-item > .overview-actions { position: absolute; right: 0; bottom: 2px; padding-left: 8px; background: var(--surface); pointer-events: none; transition: opacity 0.12s, pointer-events 0s 0.12s allow-discrete; }
+.overview-timeline-item:hover > .overview-actions, .overview-timeline-item:focus-within > .overview-actions { pointer-events: auto; }
 .overview-kind { display: inline-flex; flex-shrink: 0; color: var(--text-3); }
 .overview-kind svg { width: 14px; height: 14px; }
 .overview-timeline .overview-meta { margin-top: 2px; }
