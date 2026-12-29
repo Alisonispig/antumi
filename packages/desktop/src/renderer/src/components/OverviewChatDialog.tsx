@@ -5,6 +5,7 @@ import { markRoutineRunSeen, openOverviewChat, useCore, useHostKey } from '../co
 import { useHostOf } from '../front-host'
 import { HostScope } from '../host-scope'
 import { t } from '../i18n'
+import { useInitialMessages } from '../initial-messages'
 import { agentLabel } from '../labels'
 import type { HostRow } from '../overview'
 import { followPanelsOut, leaveOverview } from '../overview-leave'
@@ -53,13 +54,23 @@ function ChatDialog({ id, mine }: { id: string; mine: readonly HostRow[] }) {
 
   useEffect(() => followPanelsOut(id), [id])
 
+  // A conversation just made takes nothing in its input until its first message is off; the dialog
+  // holds the keyboard for it meanwhile.
+  const opening = useInitialMessages((messages) => messages[id] !== undefined)
+  const focusedFor = useRef<string | null>(null)
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
-      const first = FIRST.reduce<HTMLElement | null>((found, each) => found ?? dialog.current?.querySelector<HTMLElement>(each) ?? null, null)
+      const element = dialog.current
+      if (!element) return
+      const waited = focusedFor.current === id
+      focusedFor.current = id
+      if (waited && document.activeElement !== element && document.activeElement !== document.body) return
+      const first = FIRST.reduce<HTMLElement | null>((found, each) => found ?? element.querySelector<HTMLElement>(each), null)
       first?.focus({ preventScroll: true })
+      if (!first || document.activeElement !== first) element.focus({ preventScroll: true })
     })
     return () => cancelAnimationFrame(frame)
-  }, [id])
+  }, [id, opening])
 
   // Escape closes the dialog, before a card in it reads it as a refusal or the input as an
   // interruption; a menu open in it closes first.
@@ -78,7 +89,7 @@ function ChatDialog({ id, mine }: { id: string; mine: readonly HostRow[] }) {
   }, [])
 
   return (
-    <dialog ref={dialog} className="modal overview-chat-dialog" aria-labelledby={titleId}
+    <dialog ref={dialog} tabIndex={-1} className="modal overview-chat-dialog" aria-labelledby={titleId}
       onCancel={(event) => { if (event.target === event.currentTarget) { event.preventDefault(); close() } }}
       onClick={(event) => { if (event.target === event.currentTarget) close() }}>
       <HostScope key={host} host={host}><Chat key={id} id={id} titleId={titleId} onClose={close} /></HostScope>

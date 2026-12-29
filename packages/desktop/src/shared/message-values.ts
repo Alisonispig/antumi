@@ -3984,6 +3984,8 @@ export interface MessageValues {
   "ChatPlan.choosePermissionsForExecution": NoValues
   "ChatPlan.executionPermissions": NoValues
   "ChatPlan.planAwaitingApprovalViewOnTheRightRespond": NoValues
+  "ChatPlan.planAwaitingApprovalViewOnItsPage": NoValues
+  "ChatPlan.viewOnItsPage": NoValues
   "ChatPlan.planView": { value1: unknown }
   "ChatPlan.implementPlan_396": NoValues
   "ChatPlan.implementPlanAskBeforeEditingFilesOrRunning": NoValues
@@ -5282,6 +5284,17 @@ export interface MessageValues {
   "OverviewStream.reviewTask": { title: unknown }
   "OverviewStream.openPage": NoValues
   "OverviewStream.moreWaiting": { count: unknown }
+  "OverviewStream.startWith": NoValues
+  "OverviewStream.startPlaceholder": { name: unknown }
+  "OverviewStream.startMessage": NoValues
+  "OverviewStream.start": NoValues
+  "OverviewStream.startNotConnected": NoValues
+  "OverviewStream.startUnread": NoValues
+  "OverviewStream.findAgent": NoValues
+  "OverviewStream.noAgentFound": NoValues
+  "OverviewStream.noAgents": NoValues
+  "OverviewStream.createAgent": NoValues
+  "OverviewStream.defaultModeUnread": NoValues
   "PanelSeparator.resize": { panelName: unknown }
   "PanelSeparator.uses": { panelName: unknown; value2: unknown }
   "PlanComments.commentOnThisPlanPassage": NoValues

@@ -4260,6 +4260,8 @@
     "choosePermissionsForExecution": "选择执行时的权限",
     "executionPermissions": "执行时的权限",
     "planAwaitingApprovalViewOnTheRightRespond": "计划等你确认 · 在右侧查看，在下方回答",
+    "planAwaitingApprovalViewOnItsPage": "计划等你确认 · 在完整对话页查看，在下方回答",
+    "viewOnItsPage": "在完整对话页查看",
     "planView": "计划 · {value1} · 查看",
     "implementPlan_396": "按计划执行",
     "implementPlanAskBeforeEditingFilesOrRunning": "按计划执行，改文件、跑命令前逐项确认",
@@ -5705,7 +5707,18 @@
     "review": "去验收",
     "reviewTask": "去验收：{title}",
     "openPage": "进入对话详情",
-    "moreWaiting": "还有 {count} 个等我"
+    "moreWaiting": "还有 {count} 个等我",
+    "startWith": "新会话用的智能体",
+    "startPlaceholder": "给 {name} 发消息，回车开始新会话",
+    "startMessage": "新会话的第一条消息",
+    "start": "开始新会话",
+    "startNotConnected": "尚未连接，暂时不能开始会话",
+    "startUnread": "没能读取你的智能体，暂时不能开始会话",
+    "findAgent": "搜索智能体",
+    "noAgentFound": "没有匹配的智能体",
+    "noAgents": "还没有自定义智能体，创建后就能在这里直接开始会话。",
+    "createAgent": "去创建智能体",
+    "defaultModeUnread": "无法读取默认权限，请重试。"
   },
   "PanelSeparator": {
     "resize": "调整{panelName}宽度",

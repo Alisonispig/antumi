@@ -96,6 +96,8 @@ The home page, and where you deal with things. One line under the title says how
 
 Click any row to open its conversation in a dialog; press Esc to be back where you were. **Next** at the bottom right goes to the next one waiting on you, and **Open conversation page** to the full page. J / K move between rows and Enter opens one.
 
+The line at the top starts a conversation: pick an agent of your own, write the first message and press Enter. It opens in the dialog, runs on that agent's settings and is in no project. While you have no agents, there is a button to create one instead.
+
 On the right are **In progress** and, folded, **Up next** and **To-dos** (absent when the to-do feature is off).
 
 ### The sidebar

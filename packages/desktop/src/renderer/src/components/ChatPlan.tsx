@@ -131,7 +131,7 @@ export function ChatPlanLine({ item }: { item: PlanItem }) {
   const note = surface.planNote(item)
   return (
     <button type="button" className="chat-request-line chat-plan-line" data-waiting={waiting || undefined} onClick={() => surface.showPlan(itemKey(item))}>
-      {waiting ? t('ChatPlan.planAwaitingApprovalViewOnTheRightRespond') : t('ChatPlan.planView', { value1: note ?? status(item) })}
+      {waiting ? t(surface.leavesPage ? 'ChatPlan.planAwaitingApprovalViewOnItsPage' : 'ChatPlan.planAwaitingApprovalViewOnTheRightRespond') : t('ChatPlan.planView', { value1: note ?? status(item) })}
     </button>
   )
 }
@@ -262,7 +262,7 @@ export function ChatPlanCard({ conversationId, item, modes, escapeToStop = true 
     <div className="chat-request chat-plan" data-waiting onFocusCapture={keepChoice} onPointerDownCapture={keepChoice} onKeyDown={onKeyDown}>
       <div className="chat-request-title">{tr('ChatPlan.planAwaitingYourApproval', { value1: inView
           ? <span className="chat-plan-aside">{t('ChatPlan.fullPlanOnTheRight')}</span>
-          : <button type="button" className="link-button" onClick={() => surface.showPlan(key)}>{t('ChatPlan.viewFullPlanInInspector')}</button>, value2: surface.handoffPlan && <button type="button" className="link-button" disabled={busy || saving} onClick={() => surface.handoffPlan?.(item)}>{t('ChatPlan.assignToSquad')}</button>, value3: schedulable && <SchedulePlanButton conversationId={conversationId} />, value4: !inView && translated.foreign && <TranslateButton translated={translated} what={t('ChatPlan.thisPlan')} /> })}</div>
+          : <button type="button" className="link-button" onClick={() => surface.showPlan(key)}>{t(surface.leavesPage ? 'ChatPlan.viewOnItsPage' : 'ChatPlan.viewFullPlanInInspector')}</button>, value2: surface.handoffPlan && <button type="button" className="link-button" disabled={busy || saving} onClick={() => surface.handoffPlan?.(item)}>{t('ChatPlan.assignToSquad')}</button>, value3: schedulable && <SchedulePlanButton conversationId={conversationId} />, value4: !inView && translated.foreign && <TranslateButton translated={translated} what={t('ChatPlan.thisPlan')} /> })}</div>
       {squadStart
         ? <p className="chat-request-detail muted">{tr('ChatPlan.afterApprovalTheLeaderAssignsWorkToMembers', { value1: squadStart.name })}</p>
         : savePlan && planSaveReason && <p className="chat-request-detail muted">{planSaveReason === 'dependencies'

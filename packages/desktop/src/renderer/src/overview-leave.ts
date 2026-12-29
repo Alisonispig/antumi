@@ -1,6 +1,7 @@
 import type { TodoItem } from '@antumi/protocol'
 import type { HostKey } from '../../shared/backend-location'
 import type { ActionableItem } from './attention'
+import { createAgentProfile } from './components/AgentProfiles'
 import { conversationSurface } from './components/chat-surface'
 import { showTaskFileChange } from './components/task-surface'
 import { openTodos } from './components/TodoLineView'
@@ -24,7 +25,7 @@ export type OverviewExit =
   | { to: 'task'; id: string }
   | { to: 'todos'; taskId: string | null; conversationId: string }
   | { to: 'handOver'; host: HostKey; conversationId: string; groupId: string; item: TodoItem }
-  | { to: 'routines' | 'schedules'; host: HostKey }
+  | { to: 'routines' | 'schedules' | 'newAgent'; host: HostKey }
 
 // The one way out of the overview to another page.
 export function leaveOverview(exit: OverviewExit): void {
@@ -37,6 +38,7 @@ export function leaveOverview(exit: OverviewExit): void {
     case 'handOver': return void handOver(exit.host, exit.conversationId, exit.groupId, exit.item)
     case 'routines': return setRoutinesOpen(true, 'routines', exit.host)
     case 'schedules': return setSchedulesOpen(true, exit.host)
+    case 'newAgent': return createAgentProfile(exit.host)
   }
 }
 

@@ -19,6 +19,8 @@ export type ChatSurface = {
   // The chat may open no side panel, so files are not previewed from it.
   noSidePanel?: boolean
   sourceUpdates?: SourceUpdateTarget
+  // There is nothing beside the chat: what would open there leads to its own page.
+  leavesPage?: boolean
   // The side panel on a plan (by item key; null for the newest), or on the changes.
   showPlan(key: string | null): void
   showChanges(): void

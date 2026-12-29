@@ -4260,6 +4260,8 @@
     "choosePermissionsForExecution": "Escolha permissões para execução",
     "executionPermissions": "Permissões de execução",
     "planAwaitingApprovalViewOnTheRightRespond": "Plano aguardando aprovação · Visualização à direita, responda abaixo",
+    "planAwaitingApprovalViewOnItsPage": "Plano aguardando aprovação · Veja na conversa completa, responda abaixo",
+    "viewOnItsPage": "Ver na conversa completa",
     "planView": "Plano · {value1} · Ver",
     "implementPlan_396": "Implementar plano",
     "implementPlanAskBeforeEditingFilesOrRunning": "Implementar plano; pergunte antes de editar arquivos ou executar comandos",
@@ -5705,7 +5707,18 @@
     "review": "Revisar",
     "reviewTask": "Revisar: {title}",
     "openPage": "Abrir página da conversa",
-    "moreWaiting": "Mais {count} esperando você"
+    "moreWaiting": "Mais {count} esperando você",
+    "startWith": "Agente para uma nova conversa",
+    "startPlaceholder": "Mensagem para {name}, Enter para iniciar uma nova conversa",
+    "startMessage": "Primeira mensagem de uma nova conversa",
+    "start": "Iniciar uma nova conversa",
+    "startNotConnected": "Sem conexão, não é possível iniciar uma conversa agora",
+    "startUnread": "Não foi possível ler seus agentes, então não é possível iniciar uma conversa agora",
+    "findAgent": "Buscar agentes",
+    "noAgentFound": "Nenhum agente encontrado",
+    "noAgents": "Você ainda não tem agentes próprios. Crie um para iniciar conversas aqui mesmo.",
+    "createAgent": "Criar um agente",
+    "defaultModeUnread": "Não foi possível ler o modo de permissão padrão. Tente novamente."
   },
   "PanelSeparator": {
     "resize": "Redimensionar {panelName}",

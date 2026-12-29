@@ -15,10 +15,11 @@ import { setOverviewScroll, useWindow } from '../window-store'
 import { BringOverButton, BringOverList, BringOverOutcome, bringOutcomeTitle } from './BringOver'
 import { SupportActions } from './ContactAuthor'
 import { HostMark, RowHostMark } from './HostMark'
-import { EachHost, FrontScope } from './HostScopes'
+import { EachHost, FrontScope, NewScope } from './HostScopes'
 import { CheckIcon } from './icons'
 import { OverviewChatDialog } from './OverviewChatDialog'
 import { FoldedPanel, Panel } from './OverviewPanel'
+import { OverviewQuickStart } from './OverviewQuickStart'
 import { OverviewGroup, useOpenRow, useRowKeys } from './OverviewStream'
 import { OverviewTimeline } from './OverviewTimeline'
 import { OverviewTodos } from './OverviewTodos'
@@ -153,9 +154,7 @@ export function OverviewView() {
       <EachHost><HostReading empty={empty} /></EachHost>
       {/* What the user acts on, and beside it what goes on without them. */}
       <div className="overview-columns">
-        <div className="overview-stream">
-          <OverviewGroup title={t('OverviewView.waitingOnMe')} count={counts.mine} rows={mine} section="mine" answerOf={answerOf} />
-          <OverviewGroup title={t('OverviewStream.newReplies')} count={counts.unread} rows={unread} section="unread" answerOf={answerOf} />
+        <div className="overview-stream" data-quiet={quiet || undefined}>
           {quiet && reached && <>
             {empty && <FrontScope><BringOverPanel /></FrontScope>}
             <div className="overview-quiet">
@@ -164,6 +163,9 @@ export function OverviewView() {
               <p className="muted">{empty ? t('OverviewView.noWorkInProgress') : t('OverviewStream.nothingWaitingHint')}</p>
             </div>
           </>}
+          <NewScope key="start"><OverviewQuickStart large={quiet} /></NewScope>
+          <OverviewGroup title={t('OverviewView.waitingOnMe')} count={counts.mine} rows={mine} section="mine" answerOf={answerOf} />
+          <OverviewGroup title={t('OverviewStream.newReplies')} count={counts.unread} rows={unread} section="unread" answerOf={answerOf} />
           {!quiet && <p className="overview-keys">{tr('OverviewStream.keys', { kbd: (key) => <kbd>{key}</kbd> })}</p>}
         </div>
         <aside className="overview-side" aria-label={t('OverviewStream.aside')}>

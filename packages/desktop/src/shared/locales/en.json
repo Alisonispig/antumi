@@ -4260,6 +4260,8 @@
     "choosePermissionsForExecution": "Choose permissions for execution",
     "executionPermissions": "Execution permissions",
     "planAwaitingApprovalViewOnTheRightRespond": "Plan awaiting approval · View on the right, respond below",
+    "planAwaitingApprovalViewOnItsPage": "Plan awaiting approval · View in the full conversation, respond below",
+    "viewOnItsPage": "View in the full conversation",
     "planView": "Plan · {value1} · View",
     "implementPlan_396": "Implement plan",
     "implementPlanAskBeforeEditingFilesOrRunning": "Implement plan; ask before editing files or running commands",
@@ -5705,7 +5707,18 @@
     "review": "Review",
     "reviewTask": "Review: {title}",
     "openPage": "Open conversation page",
-    "moreWaiting": "{count} more waiting on you"
+    "moreWaiting": "{count} more waiting on you",
+    "startWith": "Agent for a new conversation",
+    "startPlaceholder": "Message {name}, Enter to start a new conversation",
+    "startMessage": "First message of a new conversation",
+    "start": "Start a new conversation",
+    "startNotConnected": "Not connected, so a conversation can’t start right now",
+    "startUnread": "Your agents could not be read, so a conversation can’t start right now",
+    "findAgent": "Search agents",
+    "noAgentFound": "No matching agents",
+    "noAgents": "You have no agents of your own yet. Create one to start conversations right here.",
+    "createAgent": "Create an agent",
+    "defaultModeUnread": "The default permission mode could not be read. Try again."
   },
   "PanelSeparator": {
     "resize": "Resize {panelName}",
