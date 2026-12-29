@@ -15,11 +15,11 @@ import { setPreference } from '../preferences'
 import { useProviderProbes } from '../provider-probes'
 import { useLikelyProject } from '../use-first-things'
 import { openNewTask, switchDraftMode } from '../window-store'
-import { FileChangesIcon, GroupChatIcon, PenLineIcon, SearchIcon } from './icons'
+import { ClipboardCheckDuotoneIcon, CompassDuotoneIcon, DialogDuotoneIcon, PenDuotoneIcon } from './icons'
 import { ProjectPicker } from './ProjectPicker'
 import './first-things.css'
 
-const ICONS: Record<FirstThing, ReactNode> = { understand: <SearchIcon />, change: <PenLineIcon />, review: <FileChangesIcon />, discuss: <GroupChatIcon /> }
+const ICONS: Record<FirstThing, ReactNode> = { understand: <CompassDuotoneIcon />, change: <PenDuotoneIcon />, review: <ClipboardCheckDuotoneIcon />, discuss: <DialogDuotoneIcon /> }
 
 // write: puts the words into the message being written, for the agent named, or whichever is picked.
 // discuss: turns the page to a group chat on them.
