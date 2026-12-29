@@ -47,8 +47,10 @@ export class UsageService {
   // Reads that did not come from a poll, so stop can wait for them too.
   private readonly reads = new Set<Promise<void>>()
   private readonly manualRefreshListeners: Array<() => void> = []
-  private inFlight: Promise<AgentUsage[]> | null = null
-  private lastRefresh = Number.NEGATIVE_INFINITY
+  // By slot: the refresh under way, which another asking waits for, and when the newest read of any
+  // kind began.
+  private readonly refreshing = new Map<string, Promise<void>>()
+  private readonly readAt = new Map<string, number>()
   private timer: ReturnType<typeof setInterval> | undefined
   private decorate: (entry: AgentUsage) => AgentUsage = (entry) => entry
   private stopped = false
@@ -92,7 +94,7 @@ export class UsageService {
     this.stopped = true
     clearInterval(this.timer)
     // A read already under way cleans up before we are done; none is started after this.
-    await Promise.all([this.inFlight, ...this.reads])
+    await Promise.all(this.reads)
   }
 
   // The user asked to refresh: the usage, and whatever else rides it.
@@ -116,27 +118,34 @@ export class UsageService {
     }
   }
 
-  // A call within MIN_REFRESH_MS of the previous one answers with the numbers already held.
+  // An account read within MIN_REFRESH_MS answers with the numbers already held.
   // manual: the user asked for it, so sources may bypass a signed-out cooldown.
-  refresh(manual = false): Promise<AgentUsage[]> {
-    if (this.stopped) return Promise.resolve(this.list())
-    if (this.inFlight) {
-      return this.inFlight
-    }
-    if (this.now() - this.lastRefresh < MIN_REFRESH_MS) {
-      return Promise.resolve(this.list())
-    }
-    this.lastRefresh = this.now()
+  // agents: whose accounts to read; all of them without it.
+  async refresh(manual = false, agents?: ReadonlySet<AgentKind>): Promise<AgentUsage[]> {
+    if (this.stopped) return this.list()
     const accounts = this.polled()
     // An account no longer kept is no longer shown, and a read already under way for it is dropped.
     const kept = new Set(accounts.map((account) => keyOf(account.agent, account.id)))
     for (const key of new Set([...this.usage.keys(), ...this.tokens.keys(), ...this.identities.keys()])) if (!kept.has(key)) this.dropSlot(key)
-    this.inFlight = Promise.all(accounts.map((account) => this.track(this.refreshAccount(account, manual))))
-      .then(() => this.list())
-      .finally(() => {
-        this.inFlight = null
-      })
-    return this.inFlight
+    await Promise.all(accounts.filter((account) => !agents || agents.has(account.agent)).map((account) => this.refreshDue(account, manual)))
+    return this.list()
+  }
+
+  // One account's numbers likely moved: what ran on it ended, or said so.
+  async refreshOne(agent: AgentKind, id: string): Promise<void> {
+    if (this.stopped) return
+    const account = this.polled().find((each) => each.agent === agent && each.id === id)
+    if (account) await this.refreshDue(account)
+  }
+
+  private refreshDue(account: UsageAccount, manual = false): Promise<void> {
+    const key = keyOf(account.agent, account.id)
+    const under = this.refreshing.get(key)
+    if (under) return under
+    if (this.now() - (this.readAt.get(key) ?? Number.NEGATIVE_INFINITY) < MIN_REFRESH_MS) return Promise.resolve()
+    const work = this.track(this.refreshAccount(account, manual)).finally(() => { this.refreshing.delete(key) })
+    this.refreshing.set(key, work)
+    return work
   }
 
   // Spends one of the agent's resets, then reads its usage again at once, rate limit or not: what
@@ -162,7 +171,7 @@ export class UsageService {
       }
       throw error
     } finally {
-      await this.inFlight
+      await this.refreshing.get(keyOf(agent, account))
       if (this.sources[agent]) await this.track(this.refreshAccount(target, true))
     }
   }
@@ -214,7 +223,7 @@ export class UsageService {
       this.emit(next)
     }
     if (report.refresh) {
-      void this.refresh()
+      void this.refreshOne(agent, account)
     }
   }
 
@@ -235,6 +244,7 @@ export class UsageService {
     // Taken before anything waits: whatever answer comes back later belongs to this read alone.
     const token = {}
     this.tokens.set(key, token)
+    this.readAt.set(key, this.now())
     // Both checked, because the list can lose the slot without this read being forgotten first.
     const mine = () => this.tokens.get(key) === token
     const present = () => this.accounts().some((each) => each.agent === account.agent && each.id === account.id)

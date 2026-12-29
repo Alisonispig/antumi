@@ -287,6 +287,42 @@ describe('UsageService accounts', () => {
   })
 })
 
+describe('UsageService reads only whose numbers moved', () => {
+  function accounts() {
+    let now = 1_000_000
+    const reads: string[] = []
+    const source = (agent: string) => async (home?: string): Promise<UsageReading> => { reads.push(`${agent}/${home ?? 'default'}`); return { signedIn: true, windows: [window], plan: null } }
+    const service = new UsageService({ claude: source('claude'), codex: source('codex') }, () => {}, () => now, {},
+      () => [{ agent: 'claude', id: 'default', home: undefined }, { agent: 'claude', id: 'work', home: 'work' }, { agent: 'codex', id: 'default', home: undefined }])
+    return { service, reads, advance: (ms: number) => { now += ms } }
+  }
+
+  it('reads one account, or one agent’s, and leaves the others alone', async () => {
+    const { service, reads, advance } = accounts()
+    await service.refreshOne('claude', 'work')
+    expect(reads).toEqual(['claude/work'])
+    await service.refreshOne('claude', 'work')
+    expect(reads).toHaveLength(1)
+    advance(30_000)
+    await service.refresh(false, new Set(['claude'] as const))
+    expect(reads.slice(1)).toEqual(['claude/default', 'claude/work'])
+  })
+
+  it('reads the account a report asks for alone', async () => {
+    const { service, reads } = accounts()
+    service.report('claude', 'work', { at: 1_000_000, windows: [], refresh: true })
+    await service.stop()
+    expect(reads).toEqual(['claude/work'])
+  })
+
+  it('still reads the rest when the user refreshes just after one account was read', async () => {
+    const { service, reads } = accounts()
+    await service.refreshOne('codex', 'default')
+    await service.requestRefresh()
+    expect(reads).toEqual(['codex/default', 'claude/default', 'claude/work'])
+  })
+})
+
 describe('UsageService readings that finish late or for another identity', () => {
   const wallet = { balance: '5', hasCredits: true, unlimited: false }
   const subscription = { status: 'active' as const, remainingPercent: 50, endsAt: 2_000_000_000_000 }
