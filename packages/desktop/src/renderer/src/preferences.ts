@@ -102,6 +102,7 @@ export const Preferences = z.object({
   // with it (PingFang, or Songti beside a serif).
   chatCjkFontFamily: z.string().max(200).catch(''),
   // How wide a chat's messages and composer may grow: 800px, 1200px, or the whole chat pane.
+  effortSkin: z.enum(['default', 'stars', 'dots']).catch('default'),
   chatWidth: z.enum(['narrow', 'medium', 'full']).catch('narrow'),
   // Off, a finished turn's work stays in view rather than behind how long it worked.
   foldTurns: z.boolean().catch(true),
