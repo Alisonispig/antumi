@@ -8622,11 +8622,15 @@ export interface MessageValues {
   "WebAccess.portDescription": { port: unknown }
   "WebAccess.origins": NoValues
   "WebAccess.originsDescription": NoValues
+  "WebAccess.originHttp": { address: unknown }
+  "WebAccess.originHttpOutdated": { address: unknown }
+  "WebAccess.originHttpWarning": NoValues
+  "WebAccess.originHttpClosed": NoValues
   "WebAccess.originInvalid": { address: unknown }
   "WebAccess.originsTooMany": { max: unknown }
   "WebAccess.lanProxy": NoValues
   "WebAccess.lanProxyDescription": { place: string; host: unknown }
-  "WebAccess.lanProxyWarning": { place: string; host: unknown }
+  "WebAccess.lanProxyWarning": NoValues
   "WebAccess.browsers": NoValues
   "WebAccess.noBrowsers": NoValues
   "WebAccess.addBrowser": NoValues

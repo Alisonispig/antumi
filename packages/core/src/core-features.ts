@@ -50,7 +50,7 @@ export function enabledCoreFeatures(gates: CoreFeatureGates): CoreFeature[] {
   }
 
   requireAll(gates.agentProxy, ['agent-proxy'])
-  requireAll(gates.web, ['web-access', 'web-scan-sign-in'])
+  requireAll(gates.web, ['web-access', 'web-scan-sign-in', 'web-lan-http'])
   requireAll(gates.devices, ['devices'])
   requireAll(gates.milestones, ['milestones'])
   requireAll(gates.analytics, ['annual-review'])
