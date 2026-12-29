@@ -14,8 +14,8 @@ export type SetupSituation = {
   disabled: readonly AgentKind[]
   providers: readonly ModelProvider[]
   probes?: ProviderReadiness
-  // Where bringing earlier work over stands: what there is to bring, or what just came in.
-  bring: 'finding' | 'none' | 'offered' | 'brought'
+  // Whether there is earlier work to bring over.
+  bring: 'finding' | 'none' | 'offered'
 }
 
 export function initialSetupStatus(guideSeen: boolean, hasWork: boolean): SetupProgress['status'] {
@@ -29,7 +29,7 @@ export function preferredSetupAgent({ environment, disabled, providers, probes }
     ?? known[0] ?? null
 }
 
-export type SetupStep = 'waiting' | 'agent' | 'bring' | 'result' | 'done'
+export type SetupStep = 'waiting' | 'agent' | 'bring' | 'done'
 
 // Going on with work already under way comes before anything new: right after an agent can run it.
 export function setupStep(progress: SetupProgress, situation: SetupSituation): SetupStep {
@@ -40,14 +40,6 @@ export function setupStep(progress: SetupProgress, situation: SetupSituation): S
   const confirmed = (readiness.state === 'unknown-auth' || readiness.state === 'authorize-on-use')
     && progress.confirmed !== null && progress.confirmed === agentSetupIdentity(agent, situation.environment)
   if (readiness.state !== 'ready' && !confirmed) return 'agent'
-  if (situation.bring === 'brought') return 'result'
   if (progress.sessionChoice === 'pending' && situation.bring !== 'none') return 'bring'
   return 'done'
-}
-
-// Which of how many the step is, by the steps this visit has shown.
-export function setupPosition(step: SetupStep, shown: ReadonlySet<SetupStep>): { current: number; total: number } | null {
-  const steps: SetupStep[] = [...(shown.has('agent') ? ['agent' as const] : []), ...(shown.has('bring') || shown.has('result') ? ['bring' as const, 'result' as const] : [])]
-  const at = steps.indexOf(step)
-  return at < 0 || steps.length === 1 ? null : { current: at + 1, total: steps.length }
 }

@@ -28,7 +28,7 @@ type Page = { write: (text: string, agent: AgentKind | null) => void; discuss: (
 // Things to start with, a card each: what it does, and which way of handing work over it is. A click
 // only fills in what would be sent; the user sends it.
 // compact: titles only, where the composer needs the room, so one that cannot start yet is left out.
-function Cards({ things, project, onProject, page, compact = false }: { compact?: boolean; things: readonly FirstThing[]; project: string | null; onProject: (path: string) => void; page: (project: string | null) => Page }) {
+function Cards({ things, project, onProject, page, onStart, onNeedAgent, compact = false }: { compact?: boolean; onStart?: () => void; onNeedAgent?: () => void; things: readonly FirstThing[]; project: string | null; onProject: (path: string) => void; page: (project: string | null) => Page }) {
   const host = useHostKey()
   const installed = useInstalledAgents()
   const usual = useCore((state) => defaultAgent(host, state.tasks, state.conversations))
@@ -39,10 +39,11 @@ function Cards({ things, project, onProject, page, compact = false }: { compact?
   const pair = reviewPair(installed, usual, { environment, disabled, providers, probes })
   // Each is about a project: with none picked, that is asked first.
   const start = async (thing: FirstThing) => {
-    if (thing === 'review' && !pair) return openHostSettings(host, 'agents')
+    if (thing === 'review' && !pair) return onNeedAgent ? onNeedAgent() : openHostSettings(host, 'agents')
     const on = project ?? (canPickFolder() ? await pickFolder(host) : null)
     if (!on && canPickFolder()) return
     if (on) onProject(on)
+    onStart?.()
     if (thing === 'understand') page(on).write(t('FirstThings.understandText'), null)
     else if (thing === 'change') openNewTask(host, { title: t('FirstThings.changeTask'), details: t('FirstThings.changeDetails'), repos: on ? [on] : [], agent: usual ?? installed[0] ?? null })
     else if (thing === 'discuss') page(on).discuss(t('FirstThings.discussText'), on)
@@ -76,7 +77,8 @@ function Cards({ things, project, onProject, page, compact = false }: { compact?
 const hide = () => setPreference('firstThingsHidden', true)
 
 // On the overview, with the project they are about above them.
-export function FirstThingsPanel({ things }: { things: readonly FirstThing[] }) {
+// guided: on the first-run page, which goes away once one is started.
+export function FirstThingsPanel({ things, guided }: { things: readonly FirstThing[]; guided?: { onStart: () => void; onNeedAgent: () => void } }) {
   const host = useHostKey()
   const [picked, setPicked] = useState<string | null | undefined>(undefined)
   const likely = useLikelyProject()
@@ -101,12 +103,12 @@ export function FirstThingsPanel({ things }: { things: readonly FirstThing[] }) 
   return (
     <section className="first-things" aria-labelledby="first-things-title">
       <header className="first-things-head">
-        <h3 id="first-things-title">{t('FirstThings.title')}</h3>
+        <h3 id="first-things-title">{t(guided ? 'Welcome.project' : 'FirstThings.title')}</h3>
         <ProjectPicker projects={project ? [{ path: project, worktreePath: null }] : []} maxProjects={1} onChange={([path]) => setPicked(path ?? null)} />
-        <button type="button" className="button ghost" onClick={hide}>{t('FirstThings.hide')}</button>
+        {!guided && <button type="button" className="button ghost" onClick={hide}>{t('FirstThings.hide')}</button>}
       </header>
-      <Cards things={things} project={project} onProject={setPicked} page={page} />
-      <p className="first-things-note muted">{t('FirstThings.note')}</p>
+      <Cards things={things} project={project} onProject={setPicked} page={page} onStart={guided?.onStart} onNeedAgent={guided?.onNeedAgent} />
+      {!guided && <p className="first-things-note muted">{t('FirstThings.note')}</p>}
     </section>
   )
 }

@@ -388,7 +388,7 @@ function BringOverPanel() {
   if (guiding) return null
   if (outcome) return (
     <Panel title={bringOutcomeTitle(outcome)}>
-      <div className="overview-bring-over"><BringOverOutcome outcome={outcome} guided={false} /></div>
+      <div className="overview-bring-over"><BringOverOutcome outcome={outcome} /></div>
       <button type="button" className="button" onClick={() => closeBringOutcome(host)}>{t('BringOver.close')}</button>
     </Panel>
   )

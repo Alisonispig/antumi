@@ -3094,33 +3094,15 @@ export interface MessageValues {
   "Readiness.accountReady": NoValues
   "Readiness.providerReady": NoValues
   "SetupGuide.title": NoValues
-  "SetupGuide.done": NoValues
   "SetupGuide.waiting": NoValues
   "SetupGuide.disconnected": NoValues
-  "SetupGuide.chooseAgent": NoValues
-  "SetupGuide.pause": NoValues
-  "SetupGuide.resumeHint": NoValues
-  "SetupGuide.agents": NoValues
   "SetupGuide.enable": NoValues
-  "SetupGuide.providers": NoValues
   "SetupGuide.refresh": NoValues
   "SetupGuide.checking": NoValues
-  "SetupGuide.confirm": NoValues
   "SetupGuide.deferAuth": NoValues
-  "SetupGuide.confirmed": NoValues
-  "SetupGuide.deferredAuth": NoValues
-  "SetupGuide.providerConfigured": { name: unknown }
-  "SetupGuide.providerUntested": NoValues
-  "SetupGuide.providerPassed": NoValues
   "SetupGuide.providerFailed": NoValues
-  "SetupGuide.providerTesting": NoValues
-  "SetupGuide.finish": NoValues
   "SetupGuide.noSupportedAgent": NoValues
-  "SetupGuide.takeTour": NoValues
-  "SetupGuide.tourHint": NoValues
-  "SetupGuide.doneStart": NoValues
-  "SetupGuide.startHint": NoValues
-  "SetupGuide.pickOne": NoValues
+  "SetupGuide.back": NoValues
   "FirstThings.title": NoValues
   "FirstThings.hide": NoValues
   "FirstThings.note": NoValues
@@ -3143,11 +3125,58 @@ export interface MessageValues {
   "FirstThings.discussBody": NoValues
   "FirstThings.discussWay": NoValues
   "FirstThings.discussText": NoValues
+  "Welcome.skip": NoValues
+  "Welcome.skipHint": NoValues
+  "Welcome.stepAgent": NoValues
+  "Welcome.stepBring": NoValues
+  "Welcome.stepStart": NoValues
+  "Welcome.connecting": NoValues
+  "Welcome.looking": { place: string }
+  "Welcome.agentTitle": NoValues
+  "Welcome.agentHint": { place: string }
+  "Welcome.signIn": NoValues
+  "Welcome.install": NoValues
+  "Welcome.howTo": NoValues
+  "Welcome.signedIn": NoValues
+  "Welcome.provider": NoValues
+  "Welcome.fix": NoValues
+  "Welcome.more": { count: number }
+  "Welcome.recheck": NoValues
+  "Welcome.checking": NoValues
+  "Welcome.terminalSignIn": { agent: unknown }
+  "Welcome.terminalInstall": { agent: unknown }
+  "Welcome.closeTerminal": NoValues
+  "Welcome.next": NoValues
+  "Welcome.bringTitle": NoValues
+  "Welcome.decline": NoValues
+  "Welcome.startTitle": NoValues
+  "Welcome.startHint": NoValues
+  "Welcome.project": NoValues
+  "Welcome.orResume": NoValues
+  "Welcome.ready": { agents: unknown }
+  "Welcome.addAnother": NoValues
+  "Welcome.tour": NoValues
+  "Welcome.doneTitle": NoValues
+  "Welcome.enter": NoValues
+  "Welcome.anotherTitle": NoValues
+  "Welcome.anotherHint": NoValues
+  "Welcome.state.ready": NoValues
+  "Welcome.state.needsAccount": NoValues
+  "Welcome.state.unknown": NoValues
+  "Welcome.state.onUse": NoValues
+  "Welcome.state.needsProvider": NoValues
+  "Welcome.state.providerFailed": NoValues
+  "Welcome.state.missing": NoValues
+  "Welcome.state.cliMissing": NoValues
+  "Welcome.state.disabled": NoValues
+  "Welcome.state.incompatible": NoValues
+  "Welcome.state.notStarting": NoValues
   "BringOver.title": NoValues
   "BringOver.finding": { place: string; host: unknown }
   "BringOver.found": { place: string; host: unknown }
   "BringOver.history": { agents: unknown }
   "BringOver.projectsAndSessions": NoValues
+  "BringOver.inApp": { name: unknown }
   "BringOver.picked": { projects: number; sessions: number }
   "BringOver.usual": { projects: number; sessions: number }
   "BringOver.notThisTime": NoValues
@@ -3158,16 +3187,13 @@ export interface MessageValues {
   "BringOver.sessions": { count: number }
   "BringOver.bring": NoValues
   "BringOver.bringing": NoValues
-  "BringOver.decline": NoValues
   "BringOver.done": { projects: number; sessions: number }
   "BringOver.nothing": NoValues
   "BringOver.inSidebar": NoValues
   "BringOver.pick": NoValues
-  "BringOver.pickOrGoOn": NoValues
   "BringOver.leftSetups": { count: number; name: unknown }
   "BringOver.unread": { name: unknown }
   "BringOver.missed": { count: number }
-  "BringOver.goOn": NoValues
   "BringOver.close": NoValues
   "ResumableSessions.resume": NoValues
   "ResumableSessions.resumeLabel": { title: unknown }

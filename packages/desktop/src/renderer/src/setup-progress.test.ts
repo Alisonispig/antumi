@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { agentSetupIdentity, type EnvironmentCheck, type EnvironmentTool } from '@antumi/protocol'
-import { initialSetupStatus, preferredSetupAgent, SetupProgress, setupPosition, setupStep, type SetupSituation } from './setup-progress'
+import { initialSetupStatus, preferredSetupAgent, SetupProgress, setupStep, type SetupSituation } from './setup-progress'
 
 const check = (tool: EnvironmentTool, signedIn: boolean | null, status: EnvironmentCheck['status'] = 'ok'): EnvironmentCheck => ({ tool, status, signedIn, version: '1.0.0', path: `/bin/${tool}` })
 const situation = (...checks: EnvironmentCheck[]): SetupSituation => ({ environment: { checks, checkedAt: 0, searchPath: [] }, disabled: [], providers: [], bring: 'none' })
@@ -57,20 +57,6 @@ describe('first-run setup', () => {
     expect(setupStep({ ...active, sessionChoice: 'skip' }, s)).toBe('done')
     expect(setupStep(active, situation(check('claude', true)))).toBe('done')
     expect(setupStep(active, { ...situation(check('claude', false)), bring: 'offered' })).toBe('agent')
-  })
-
-  it('tells what came in until the user goes on', () => {
-    const s = situation(check('claude', true))
-    const brought = { ...active, sessionChoice: 'resumed' as const }
-    expect(setupStep(brought, { ...s, bring: 'brought' })).toBe('result')
-    expect(setupStep(brought, s)).toBe('done')
-  })
-
-  it('counts only the steps this visit has', () => {
-    expect(setupPosition('agent', new Set(['agent']))).toBeNull()
-    expect(setupPosition('bring', new Set(['bring']))).toEqual({ current: 1, total: 2 })
-    expect(setupPosition('result', new Set(['agent', 'bring', 'result']))).toEqual({ current: 3, total: 3 })
-    expect(setupPosition('done', new Set(['agent', 'done']))).toBeNull()
   })
 
   it('returns to the broken agent before completion', () => {
