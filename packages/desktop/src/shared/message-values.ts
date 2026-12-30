@@ -717,6 +717,7 @@ export interface MessageValues {
   "AgentChannels.runOpenHint": { how: unknown }
   "AgentChannels.runRequired": NoValues
   "AgentChannels.confirmOpen": { platform: unknown; how: unknown }
+  "AgentChannels.confirmOpenGroups": { platform: unknown; how: unknown }
   "AgentChannels.openConfirm": NoValues
   "AgentChannels.openTimeout": NoValues
   "AgentChannels.openTimeoutFollow": NoValues
@@ -850,6 +851,9 @@ export interface MessageValues {
   "AgentChannels.followUpsScope": { scope: unknown }
   "AgentChannels.followUpsChip": NoValues
   "AgentChannels.allowDirect": NoValues
+  "AgentChannels.allowGroupMembers": NoValues
+  "AgentChannels.allowGroupMembersHint": NoValues
+  "AgentChannels.groupMembersChip": NoValues
   "AgentChannels.step5": NoValues
   "AgentChannels.dailyPerUser": NoValues
   "AgentChannels.dailyTotal": NoValues
