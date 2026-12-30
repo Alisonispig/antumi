@@ -23,7 +23,7 @@ export function TabBar() {
   const insets = useSafeAreaInsets()
   const active = useHomeTabs((s) => s.tab)
   const waiting = useWaitingConversations().length
-  const review = useSession((s) => tasksToReview(s.tasks))
+  const review = useSession((s) => tasksToReview(s.tasks, s.conversations))
   const counts: Partial<Record<HomeTab, number>> = { conversations: waiting, tasks: review }
   // Switches on touch-down, as a native tab bar does; onPress still comes for screen readers.
   const choose = (tab: HomeTab) => {
