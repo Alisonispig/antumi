@@ -36,7 +36,6 @@ import { ChatVisualization, type VisualizationScope } from './ChatVisualization'
 
 // The folders a conversation works in, the primary first: where a file a reply names is looked for.
 export const ChatRoots = createContext<readonly string[]>([])
-const WindowsPaths = createContext(false)
 
 // Files open in the chat inspector; outside a chat, or on older cores, they are revealed.
 function FileLink({ reference, code = true, children }: { reference: FileReference; code?: boolean; children: ReactNode }) {
@@ -138,16 +137,14 @@ function ImageLink({ image, children }: { image: LocalImage; children: ReactNode
 function ChatLink({ href, title, className, children }: { href?: string; title?: string; className?: string; children: ReactNode }) {
   const host = useHostKey()
   const roots = useContext(ChatRoots)
-  const windowsPaths = useContext(WindowsPaths)
-  const resolvedHref = href ? urlTransform(href, windowsPaths) : href
-  const conversationId = resolvedHref ? conversationReferenceId(resolvedHref) : null
+  const conversationId = href ? conversationReferenceId(href) : null
   if (conversationId) return <ConversationReferenceLink id={conversationId}>{children}</ConversationReferenceLink>
-  const settings = resolvedHref ? chatSettingsSection(resolvedHref) : null
-  if (settings) return <a href={resolvedHref} onClick={(event) => {
+  const settings = href ? chatSettingsSection(href) : null
+  if (settings) return <a href={href} onClick={(event) => {
     event.preventDefault()
     openHostSettings(host, settings)
   }}>{children}</a>
-  const target = resolvedHref ? linkTarget(resolvedHref) : null
+  const target = href ? linkTarget(href) : null
   const image = localImage(host, target, roots)
   if (image) return <ImageLink image={image}>{children}</ImageLink>
   if (target?.kind === 'file') return <FileLink reference={target} code={false}>{children}</FileLink>
@@ -155,7 +152,7 @@ function ChatLink({ href, title, className, children }: { href?: string; title?:
   // The Harmony shell hosts its own browser, so a page opens in the app's own tab instead of a window.
   // Only a page: an obsidian link, a mailto or an anchor keeps the scheme the reply wrote.
   const page = typeof window !== 'undefined' && window.antumi?.platform === 'ohos' && target?.kind === 'web' ? target.href : null
-  return <a href={resolvedHref} title={title ?? resolvedHref} className={className} target="_blank" rel="noreferrer" onClick={page ? (event) => { event.preventDefault(); void openWebPage(host, page) } : undefined}>{standalone ? <><span className="chat-web-link-label">{children}</span><ExternalIcon /></> : children}</a>
+  return <a href={href} title={title ?? href} className={className} target="_blank" rel="noreferrer" onClick={page ? (event) => { event.preventDefault(); void openWebPage(host, page) } : undefined}>{standalone ? <><span className="chat-web-link-label">{children}</span><ExternalIcon /></> : children}</a>
 }
 
 // An image a reply embeds. One on this machine is shown; one on the web is not fetched, which would
@@ -170,49 +167,27 @@ function ReplyImage({ src, alt }: { src?: string; alt?: string }) {
   return <>{alt}</>
 }
 
-type SanitizeNode = { type: string; tagName?: string; properties?: Record<string, unknown>; children?: SanitizeNode[] }
-
-function rehypePreserveChatLinks() {
-  return (tree: SanitizeNode): void => {
-    const walk = (node: SanitizeNode): void => {
-      if (node.type === 'element' && node.properties) {
-        delete node.properties.dataChatHref
-        delete node.properties.dataChatSrc
-        if (node.tagName === 'a' && typeof node.properties.href === 'string') {
-          const href = node.properties.href.trim()
-          if (conversationReferenceId(href) || chatSettingsSection(href) || linkTarget(href)?.kind === 'file' || linkTarget(href)?.kind === 'app') {
-            node.properties.dataChatHref = href
-          }
-        }
-        if (node.tagName === 'img' && typeof node.properties.src === 'string') {
-          const src = node.properties.src.trim()
-          if (linkTarget(src)?.kind === 'file') node.properties.dataChatSrc = src
-        }
-      }
-      for (const child of node.children ?? []) walk(child)
-    }
-    walk(tree)
-  }
-}
-
-const chatSanitizeSchema: typeof defaultSchema = {
+// A second check behind remarkChatHtml, on the parsed HTML: only known tags and attributes are drawn.
+const chatSchema: typeof defaultSchema = {
   ...defaultSchema,
+  // remark-rehype has already prefixed footnote ids.
   clobberPrefix: '',
+  // Links and images go through urlTransform afterwards, which also knows Antumi's own links and file paths.
+  protocols: { ...defaultSchema.protocols, href: [], src: [] },
   attributes: {
     ...defaultSchema.attributes,
     a: [
-      ...(defaultSchema.attributes?.a ?? []).filter((entry) => (Array.isArray(entry) ? entry[0] : entry) !== 'className'),
+      // Only the first className rule of a tag counts.
       ['className', 'data-footnote-backref', 'chat-web-link', 'chat-link-standalone', 'chat-link-space-before', 'chat-link-space-after'],
-      'dataChatHref'
+      ...(defaultSchema.attributes?.a ?? [])
     ],
-    img: [...(defaultSchema.attributes?.img ?? []), 'dataChatSrc'],
-    blockquote: [...(defaultSchema.attributes?.blockquote ?? []), ['className', 'chat-alert'], ['dataAlert', 'note', 'tip', 'important', 'warning', 'caution']],
+    blockquote: [['className', 'chat-alert'], ['dataAlert', 'note', 'tip', 'important', 'warning', 'caution']],
     code: [['className', /^language-./, 'math-inline', 'math-display']]
   }
 }
-const sanitizeChat = () => rehypeSanitize(chatSanitizeSchema)
+const sanitizeChat = () => rehypeSanitize(chatSchema)
 
-export const streamingRehypePlugins = [rehypeRaw, rehypePreserveChatLinks, sanitizeChat, rehypeMath]
+export const streamingRehypePlugins = [rehypeRaw, sanitizeChat, rehypeMath]
 const rehypePlugins = [...streamingRehypePlugins, rehypeHighlight]
 const chatRemarkPlugins = [...remarkPlugins, remarkMathSyntax, remarkChatHtml, remarkChatLinks]
 
@@ -233,7 +208,7 @@ function LinkedImages({ node }: { node: HastElement | undefined }) {
   const walk = (element: HastElement) => {
     for (const child of element.children) {
       if (child.type !== 'element' || BLOCKS.has(child.tagName)) continue
-      const href = child.properties.dataChatHref ?? child.properties.href
+      const href = child.properties.href
       const image = child.tagName === 'a' && typeof href === 'string' ? localImage(host, linkTarget(href), roots) : null
       if (image) found.set(image.src, image)
       walk(child)
@@ -278,14 +253,8 @@ function ChatCodeBlock({ language, source, pre }: { language: string | null; sou
 
 // A web link goes to the browser; a file's link and image are Antumi's to show.
 const components: Components = {
-  a: ({ node, href, title, className, children }) => {
-    const preserved = typeof node?.properties?.dataChatHref === 'string' ? node.properties.dataChatHref : href
-    return <ChatLink href={preserved} title={title} className={className}>{children}</ChatLink>
-  },
-  img: ({ node, src, alt }) => {
-    const preserved = typeof node?.properties?.dataChatSrc === 'string' ? node.properties.dataChatSrc : src
-    return <ReplyImage src={typeof preserved === 'string' ? preserved : undefined} alt={alt} />
-  },
+  a: ({ node: _node, href, title, className, children }) => <ChatLink href={href} title={title} className={className}>{children}</ChatLink>,
+  img: ({ node: _node, src, alt }) => <ReplyImage src={typeof src === 'string' ? src : undefined} alt={alt} />,
   p: ({ node, ...props }) => (
     <>
       <p {...props} />
@@ -364,17 +333,15 @@ export const ChatMarkdown = memo(function ChatMarkdown({ text, highlight = true,
   const transform = windowsPaths ? transformWindowsUrl : transformPosixUrl
   return (
     <MarkdownSurface theme={theme} packs={packs}>
-      <WindowsPaths.Provider value={windowsPaths}>
-        <ChatRunnable.Provider value={runnable}>
-          <ChatSettled.Provider value={highlight}>
-            <ChatSkillConversation.Provider value={conversationId ?? null}>
-              {(visualization ? codexVisualizations(text, !highlight) : [{ kind: 'markdown' as const, text }]).map((part, index) => part.kind === 'visualization' && visualization
-                ? <ChatVisualization key={`${index}:${part.reference.path}`} scope={visualization} reference={part.reference} />
-                : part.kind === 'markdown' ? <Markdown key={index} remarkPlugins={chatRemarkPlugins} rehypePlugins={highlight ? rehypePlugins : streamingRehypePlugins} components={components} urlTransform={transform}>{part.text}</Markdown> : null)}
-            </ChatSkillConversation.Provider>
-          </ChatSettled.Provider>
-        </ChatRunnable.Provider>
-      </WindowsPaths.Provider>
+      <ChatRunnable.Provider value={runnable}>
+        <ChatSettled.Provider value={highlight}>
+          <ChatSkillConversation.Provider value={conversationId ?? null}>
+            {(visualization ? codexVisualizations(text, !highlight) : [{ kind: 'markdown' as const, text }]).map((part, index) => part.kind === 'visualization' && visualization
+              ? <ChatVisualization key={`${index}:${part.reference.path}`} scope={visualization} reference={part.reference} />
+              : part.kind === 'markdown' ? <Markdown key={index} remarkPlugins={chatRemarkPlugins} rehypePlugins={highlight ? rehypePlugins : streamingRehypePlugins} components={components} urlTransform={transform}>{part.text}</Markdown> : null)}
+          </ChatSkillConversation.Provider>
+        </ChatSettled.Provider>
+      </ChatRunnable.Provider>
     </MarkdownSurface>
   )
 }, sameChatMarkdownProps)

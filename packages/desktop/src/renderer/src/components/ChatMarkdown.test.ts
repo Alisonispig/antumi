@@ -272,6 +272,20 @@ describe('chat link presentation', () => {
     }
   })
 
+  it('names pictures on a Windows drive without the slash of a file URL', () => {
+    const desktop = window.antumi
+    Object.assign(window, { antumi: { platform: 'win32' } })
+    try {
+      for (const text of ['[图](/C:/shots/a.png)', '- [图](/C:/shots/a.png)', '![图](/C:/shots/a.png)']) {
+        const html = render(text)
+        expect(html).toContain('class="chat-image-button" data-file-path="C:/shots/a.png"')
+        expect(html).not.toContain('data-file-path="/C:')
+      }
+    } finally {
+      Object.assign(window, { antumi: desktop })
+    }
+  })
+
   it('spaces links beside Chinese through emphasis without inserting text or inline icons', () => {
     const html = render(`参见**[设计方案](${url})**写好了。`)
     expect(html).toContain('chat-link-space-before chat-link-space-after')
