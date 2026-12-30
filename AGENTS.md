@@ -48,7 +48,7 @@ The full text is in [CONTRIBUTING.md](CONTRIBUTING.md), Design principles.
 - Avoid type assertions except `as const`.
 - Name files after the concept they hold, never `utils` or `helpers`.
 - Cross-platform: keep platform checks explicit (named pipes on Windows, `spawn-helper` on macOS).
-- Visual decisions (colour, type, spacing, radius, the chat's row rhythm) follow `DESIGN.md`; read tokens from `styles.css`'s `:root`, never hard-code a colour.
+- Visual decisions (colour, type, spacing, radius, the chat's row rhythm) follow `docs/DESIGN.md`; read tokens from `styles.css`'s `:root`, never hard-code a colour.
 - Interface text goes in `packages/desktop/src/shared/locales/` (English the source, ICU MessageFormat), never inline zh/en pairs; see `docs/I18N.md`.
 
 ## Verify
