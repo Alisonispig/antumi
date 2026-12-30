@@ -4395,7 +4395,7 @@ div.inspector-empty > p { margin: 0 0 8px; }
 .statusbar .statusbar-feedback { display: inline-flex; align-items: center; gap: 4px; width: auto; height: 24px; padding: 0 6px; }
 .statusbar .statusbar-feedback svg { width: 15px; height: 15px; }
 .statusbar .statusbar-feedback[aria-expanded='true'] { background: var(--surface-muted); color: var(--text); }
-.feedback-issue-link { color: inherit; text-decoration: none; }
+.menu-link { color: inherit; text-decoration: none; }
 .feedback-community-dialog { width: min(420px, calc(100vw - 32px)); }
 .feedback-community-dialog .modal-body { gap: 12px; padding: 22px; }
 .feedback-community-description { margin: 0; color: var(--text-muted); font-size: 14px; line-height: 1.5; }
