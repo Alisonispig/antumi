@@ -655,7 +655,7 @@ worker-src blob:; connect-src 'none'; frame-src 'none'; base-uri 'none'; form-ac
 
 #### 让用户选文件夹
 
-需要插件接口 0.26.0。插件只能在用户打开过的项目里开会话、建任务。要在用户指定的另一个文件夹里工作（内容库、笔记库），就声明一个 `folder` 设置：
+需要 SDK 0.25.0 和插件接口 0.26.0。插件只能在用户打开过的项目里开会话、建任务。要在用户指定的另一个文件夹里工作（内容库、笔记库），就声明一个 `folder` 设置：
 
 ```json
 { "key": "library", "type": "text", "folder": true, "label": "内容库文件夹", "required": true }
@@ -856,7 +856,7 @@ if (host.has('conversations.archive')) await host.call('conversations.archive', 
 
 ### 选模型
 
-需要插件接口 0.26.0。`agents.models` 列出一个智能体（`{ agent }`）或一个已保存的智能体（`{ profileId }`，按它自己的模型服务商）能用的模型，`default` 是不指定时会用的那个，`null` 表示由智能体自己决定。智能体不报模型时 `models` 是空的，这时不要给用户选。
+需要 SDK 0.25.0 和插件接口 0.26.0。`agents.models` 列出一个智能体（`{ agent }`）或一个已保存的智能体（`{ profileId }`，按它自己的模型服务商）能用的模型，`default` 是不指定时会用的那个，`null` 表示由智能体自己决定。智能体不报模型时 `models` 是空的，这时不要给用户选。
 
 ```ts
 if (host.has('agents.models')) {
