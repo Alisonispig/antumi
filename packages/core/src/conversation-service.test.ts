@@ -3751,13 +3751,15 @@ describe('ConversationService', () => {
   it('hands off with the handoff prompt and the user\'s note as the first message, keeping only the note as said', async () => {
     const created = await codexOpens(service.create('codex', []))
     await service.stop(created.id)
-    const handed = await service.handoff(created.id, 'claude', 'watch the tests', false)
+    const handed = await service.handoff(created.id, 'claude', 'watch the tests', false, undefined, { ref: 'r-1' })
     const [first] = daemon.written(handed.sessionId!).filter((frame) => JSON.stringify(frame).includes('"type":"user"'))
     expect(JSON.stringify(first)).toContain('请先阅读 Antumi 移交文件')
     expect(JSON.stringify(first)).toContain('watch the tests')
     await settle()
     expect(service.messages(created.id).filter((message) => message.role === 'user').map((message) => message.text)).toEqual(['watch the tests'])
     expect(service.get(created.id).title).not.toContain('Antumi')
+    // By the ref it was given, which its sender is known by.
+    expect(service.chatPage(created.id).items.filter((item) => item.kind === 'user').map((item) => item.id)).toEqual(['u:r-1'])
   })
 
   it.each(['Look at these screenshots', ''])('attaches images to the first handoff message with note %j', async (note) => {

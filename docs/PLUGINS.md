@@ -123,7 +123,7 @@ core 在远程机器上时，`files` 和 `processes` 指的是那台机器，界
 | `tasks:write` | 创建和启动任务 | `tasks.create`、`tasks.start`、`tasks.complete` |
 | `conversations:read` | 读取会话列表和状态 | `conversations.list`、`conversations.get`；事件 `conversation.created`、`conversation.archived`、`turn.ended`、`request.waiting` |
 | `conversations:content` | 读取会话内容 | `conversations.items` |
-| `conversations:send` | 向智能体发消息，让它执行操作 | `conversations.create`、`conversations.send`、`chat.card` |
+| `conversations:send` | 向智能体发消息，让它执行操作 | `conversations.create`、`conversations.send`、`conversations.setModel`、`conversations.handoff`、`chat.card` |
 | `workspace:read` | 读取代码改动和 PR | `workspace.changes`、`workspace.diff`、`workspace.pullRequest`；事件 `pullRequest.changed` |
 | `sources:read` | 读取任务来源的事项 | `sources.inbox`、`sources.item`；事件 `source.itemArrived`、`source.commentArrived` |
 | `agents:read` | 读取智能体配置 | `agents.list`、`agents.models` |
@@ -759,7 +759,7 @@ if (host.has('conversations.archive')) await host.call('conversations.archive', 
 ```
 
 - 答案来自 Antumi 在握手里报的方法列表，马上返回，不算一次宿主请求。
-- 旧的 Antumi 不报这个列表，SDK 按它们都有的那些方法回答：[宿主方法](#宿主方法)里除了 `tasks.update`、`conversations.archive`、`conversations.rename`、`conversations.interrupt`、`conversations.setModel`、`agents.models` 和 `pullRequests.*` 的全部。没有宿主接口的更旧的 Antumi，一律是 `false`。
+- 旧的 Antumi 不报这个列表，SDK 按它们都有的那些方法回答：[宿主方法](#宿主方法)里除了 `tasks.update`、`conversations.archive`、`conversations.rename`、`conversations.interrupt`、`conversations.setModel`、`conversations.handoff`、`agents.models` 和 `pullRequests.*` 的全部。没有宿主接口的更旧的 Antumi，一律是 `false`。
 - 它只说有没有这个方法，不说插件有没有它要的范围。范围写在你自己的 manifest 里，用户装上就是同意了；没有声明时，`has` 是 `true`，调用仍以 `access-denied` 拒绝。
 - 需要新范围的方法（比如 `conversations:manage`）不能靠它兼容旧版本：旧 Antumi 不认识这个范围，插件装不上，要写好 `engines.antumi`。
 
@@ -786,6 +786,7 @@ if (host.has('conversations.archive')) await host.call('conversations.archive', 
 | `conversations.create` | 新开一个会话 | `conversations:send` | 项目同样限于用户已打开过的，或在这个插件设置里[选的文件夹](#让用户选文件夹)；智能体和已保存的智能体二选一；`model` 可指定模型，见[选模型](#选模型)；不能指定模式和账号，只能用 `readOnly: true` 让它只读，见[只读的会话](#只读的会话)；智能体没能启动（比如没登录）时会被拒绝，不留下会话 |
 | `conversations.setModel` | 给插件自己开的会话换模型 | `conversations:send` | 从下一轮开始生效；别的会话一律以 `conversation-unavailable` 拒绝，见[选模型](#选模型) |
 | `conversations.send` | 向会话发一条消息 | `conversations:send` | 最多 16,000 字符；已归档的、聊天平台的、自动分析的会话一律拒绝；返回这条消息的 `ref`。插件接口 0.27.0 起可以发进任务的会话，见[给任务的会话发消息](#给任务的会话发消息) |
+| `conversations.handoff` | 把插件自己开的会话移交给另一种智能体 | `conversations:send` | 会话不变，`text` 是说给接手的智能体的第一句话，最多 16,000 字符；返回这条消息的 `ref`；需要插件接口 0.27.0，见[移交会话](#移交会话) |
 | `conversations.archive` | 归档一个会话 | `conversations:manage` | 有 `conversations:read` 时返回带 `conversation`，下面两个也一样；智能体还在工作（`chat-busy`）、任务里的会话（`task-conversation`）等用户自己也归档不了的一律拒绝，另见下文；没有取消归档和删除 |
 | `conversations.rename` | 给会话改名 | `conversations:manage` | 最多 200 字符；改过之后 Antumi 不再自动起名，和用户自己改名一样 |
 | `conversations.interrupt` | 停下会话正在进行的一轮 | `conversations:manage` | 和用户点「停止」一样，这一轮派出去的委派也一起停，正在等的审批和提问作废；没有进行中的一轮时以 `no-turn` 拒绝 |
@@ -832,7 +833,7 @@ if (host.has('conversations.archive')) await host.call('conversations.archive', 
 
 | 做什么 | 每小时最多 |
 |---|---|
-| 发消息（`conversations.send`，也包括 `chat.card`） | 30 |
+| 发消息（`conversations.send`，也包括 `conversations.handoff` 和 `chat.card`） | 30 |
 | 新开会话（`conversations.create`） | 10 |
 | 建任务（`tasks.create`） | 60 |
 | 改任务（`tasks.update`） | 60 |
@@ -869,6 +870,21 @@ if (host.has('agents.models')) {
 - 换了已保存智能体的模型时，它原来设的思考强度不再沿用。
 - `conversations.setModel` 只能改插件自己开的会话：用户自己的会话用什么模型、花多少额度，由用户决定。
 - 列表里没有的模型以 `chat-option-invalid` 拒绝。
+
+### 移交会话
+
+需要插件接口 0.27.0，先用 `host.has('conversations.handoff')` 判断。和用户在输入框里换 Agent 一样：会话还是那一个，接手的智能体先读到之前说过的话，再收到 `text`。用户换智能体时用它，不必另开会话。
+
+```ts
+const handed = await host.call('conversations.handoff', { id, agent: 'codex', text: '接着改第二段', model: picked })
+if (!handed.ok && handed.reason === 'profile-managed') { /* 已保存的智能体不能移交，只能另开会话 */ }
+```
+
+- **只能移交插件自己开的会话**，别的一律以 `conversation-unavailable` 拒绝；任务的会话以 `task-conversation` 拒绝。
+- **已保存的智能体不行**：它的会话以 `profile-managed` 拒绝，也不能移交给已保存的智能体，只能给 `agent`。同一种智能体以 `conversation-same-agent` 拒绝，换模型用 `conversations.setModel`。
+- **正在工作时**以 `conversation-running` 拒绝，不会替用户停下它。
+- **权限模式**沿用会话现在的；接手的智能体没有这个模式时，用它自己的默认模式。只读的会话移交后仍然只读。
+- 和 `conversations.send` 合用每小时的次数。
 
 ### 给任务的会话发消息
 
