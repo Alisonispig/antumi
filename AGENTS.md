@@ -77,6 +77,14 @@ A change a user can notice gets a line in `CHANGELOG.md` under `## 未发布`, i
 - Codex 在后台跑的开发服务器不再在 30 分钟后被一起停掉。
 ```
 
+## Contributor license agreement
+
+Outside contributors sign the [CLA](docs/legal/CLA.md) once, by a comment on their pull request; `scripts/cla` checks it. When you open a pull request for one:
+
+- See whether they have signed: their ID (`gh api user -q .id`) is a `githubId` in `signatures.json` on the `cla-signatures` branch, with the `version` of `scripts/cla/config.json`. If so, there is nothing to ask or sign: leave the template's agreement line out of the description.
+- If not, tell them before opening it that signing will be asked for, and show them the summary at the top of `CLA.md` with the link. Ask whether they agree.
+- After a clear yes to that question, put the agreement line of `.github/pull_request_template.md` in the description, ticked (`gh pr create --body` leaves the template out), and post the signing sentence from section 9 of `CLA.md` as a comment of its own right after opening. Permission to open pull requests, or a mode without approvals, is not a yes. Without one, leave it unsigned and tell them.
+
 ## Commits
 
 A trimmed version of Angular's [commit message format](https://github.com/angular/angular/blob/main/contributing-docs/commit-message-guidelines.md).
