@@ -49,14 +49,15 @@ function fakeChats(found: Conversation = conversation()) {
 function setup(found?: Conversation, settings: ReturnType<PluginConversationDeps['settings']> = {}, held: AgentProfile['delegationMode'] = null) {
   const { chats, order } = fakeChats(found)
   const origins = { recordMessage: vi.fn(() => { order.push('record') }), forgetMessage: vi.fn(), messagePlugin: vi.fn((_id: string, ref: string) => (ref === 'r1' ? 'acme.board' : null)) }
+  const readyTask = vi.fn(async (_taskId: string, _id: string) => { order.push('ready') })
   const host = new PluginHost()
   host.register(pluginConversationMethods({
     chats, origins, settings: () => settings, recentProjects: () => ['/code/app'], pickedFolders: (id) => id === 'acme.notes' ? ['/notes'] : [], limits: new PluginRateLimits(),
-    interrupt: async () => {}, archiveQuestion: async () => null,
+    readyTask, interrupt: async () => {}, archiveQuestion: async () => null,
     profiles: { saved: (id) => (id === profile.id ? profile : null), heldMode: async () => held }
   }))
   const call = (method: string, params: unknown, scopes = ['conversations:read', 'conversations:content', 'conversations:send'], id?: string) => host.call({ manifest: { ...manifest(scopes), ...(id ? { id } : {}) }, signal: AbortSignal.timeout(5000) }, method, params)
-  return { chats, order, origins, call }
+  return { chats, order, origins, readyTask, call }
 }
 
 describe('plugin conversations', () => {
@@ -173,6 +174,18 @@ describe('plugin conversations', () => {
     // A mode in the params is no param of the method.
     expect(await call('conversations.send', { id: ID, text: 'x', permissionMode: 'bypass' })).toMatchObject({ result: { ok: true } })
     expect(chats.send).toHaveBeenLastCalledWith(ID, 'x', [], true, false, expect.any(String))
+  })
+
+  it('sends into a task\'s conversation once the task has readied it, and not where the task refuses', async () => {
+    const { chats, order, readyTask, call } = setup(conversation({ taskId: 't1' }))
+    expect(await call('conversations.send', { id: ID, text: 'checks failed' })).toMatchObject({ result: { ok: true } })
+    expect(readyTask).toHaveBeenCalledWith('t1', ID)
+    // Never continued as a conversation of its own would be.
+    expect(order).toEqual(['ready', 'attend', 'record', 'send'])
+    readyTask.mockRejectedValue(new Rejection('task-finished', 'done'))
+    expect(await call('conversations.send', { id: ID, text: 'x' })).toEqual({ result: { ok: false, reason: 'task-finished', message: 'done' } })
+    expect(await call('conversations.send', { id: ID, text: 'x' }, ['conversations:send'])).toMatchObject({ result: { ok: false, reason: 'conversation-unavailable' } })
+    expect(chats.send).toHaveBeenCalledTimes(1)
   })
 
   it('forgets a message that never went, and refuses where the service does', async () => {

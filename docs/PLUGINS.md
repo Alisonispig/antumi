@@ -254,7 +254,7 @@ npm run check
 
 `normalizeSettings` 负责校验和规范化地址，包括平台是否支持自定义域名、端口或部署子目录。`bindsCredential: true` 会在地址变更时退出登录；Token 等密钥通过登录问答获取，不做成设置字段。需要环境变量时，同时写进 manifest 的 `env` 白名单和 `envCredential` 实现。
 
-`engines.antumi` 写的是**插件接口版本**的范围，不是 Antumi 自己的版本号：0.23.4 及以前两者相同，从 Antumi 0.24.0 起，接口版本单独编号（`packages/protocol/src/plugin-engines.ts` 的 `PLUGIN_INTERFACE_VERSION`，现在是 0.26.0），Antumi 换编号方式不影响已有插件。插件能用的东西有新增时升第二位，有不兼容的改动时升到 1.0.0，所以上限写 `<1.0.0`。已有的范围照常有效，不用改。下限按实际验证过的接口版本填写，不要直接沿用模板范围。协议都是 v1，也可能只有较新的宿主支持图片等可选能力。
+`engines.antumi` 写的是**插件接口版本**的范围，不是 Antumi 自己的版本号：0.23.4 及以前两者相同，从 Antumi 0.24.0 起，接口版本单独编号（`packages/protocol/src/plugin-engines.ts` 的 `PLUGIN_INTERFACE_VERSION`，现在是 0.27.0），Antumi 换编号方式不影响已有插件。插件能用的东西有新增时升第二位，有不兼容的改动时升到 1.0.0，所以上限写 `<1.0.0`。已有的范围照常有效，不用改。下限按实际验证过的接口版本填写，不要直接沿用模板范围。协议都是 v1，也可能只有较新的宿主支持图片等可选能力。
 
 ### 3. 实现来源接口
 
@@ -785,7 +785,7 @@ if (host.has('conversations.archive')) await host.call('conversations.archive', 
 | `conversations.items` | 分页读会话里说过的话 | `conversations:content` | 最新的在最后；`limit` 最多 100（默认 50），一页最多约 256 KiB；文字每条最多 16,000 字符并标 `truncated`；工具调用只给摘要和最多 1000 字符的节选；没有推理过程，图片只给张数 |
 | `conversations.create` | 新开一个会话 | `conversations:send` | 项目同样限于用户已打开过的，或在这个插件设置里[选的文件夹](#让用户选文件夹)；智能体和已保存的智能体二选一；`model` 可指定模型，见[选模型](#选模型)；不能指定模式和账号，只能用 `readOnly: true` 让它只读，见[只读的会话](#只读的会话)；智能体没能启动（比如没登录）时会被拒绝，不留下会话 |
 | `conversations.setModel` | 给插件自己开的会话换模型 | `conversations:send` | 从下一轮开始生效；别的会话一律以 `conversation-unavailable` 拒绝，见[选模型](#选模型) |
-| `conversations.send` | 向会话发一条消息 | `conversations:send` | 最多 16,000 字符；任务里的会话、已归档的、聊天平台的、自动分析的会话一律拒绝；返回这条消息的 `ref` |
+| `conversations.send` | 向会话发一条消息 | `conversations:send` | 最多 16,000 字符；已归档的、聊天平台的、自动分析的会话一律拒绝；返回这条消息的 `ref`。插件接口 0.27.0 起可以发进任务的会话，见[给任务的会话发消息](#给任务的会话发消息) |
 | `conversations.archive` | 归档一个会话 | `conversations:manage` | 有 `conversations:read` 时返回带 `conversation`，下面两个也一样；智能体还在工作（`chat-busy`）、任务里的会话（`task-conversation`）等用户自己也归档不了的一律拒绝，另见下文；没有取消归档和删除 |
 | `conversations.rename` | 给会话改名 | `conversations:manage` | 最多 200 字符；改过之后 Antumi 不再自动起名，和用户自己改名一样 |
 | `conversations.interrupt` | 停下会话正在进行的一轮 | `conversations:manage` | 和用户点「停止」一样，这一轮派出去的委派也一起停，正在等的审批和提问作废；没有进行中的一轮时以 `no-turn` 拒绝 |
@@ -869,6 +869,14 @@ if (host.has('agents.models')) {
 - 换了已保存智能体的模型时，它原来设的思考强度不再沿用。
 - `conversations.setModel` 只能改插件自己开的会话：用户自己的会话用什么模型、花多少额度，由用户决定。
 - 列表里没有的模型以 `chat-option-invalid` 拒绝。
+
+### 给任务的会话发消息
+
+需要插件接口 0.27.0，旧 Antumi 一律以 `task-conversation` 拒绝，所以 `engines.antumi` 从 `>=0.27.0` 写起。范围还是 `conversations:send`，会话 ID 取任务的 `conversationId`。
+
+- **会发生什么**：和用户在任务里接着说一样，用任务现有的权限模式，智能体停着就先启动，正在工作就排队等这一轮结束。还没开始、正在规划的任务继续规划；**评审中的任务会回到进行中**。
+- **自动处理会停**：任务由「事项自动化」推进时，插件发了消息就算有人接手，自动处理不再推进它。
+- **不能发**：已完成的任务以 `task-finished` 拒绝，重新打开只能由用户来；已废弃的以 `abandoned` 拒绝；团队在做的任务以 `squad-managed` 拒绝；还没有会话的任务没有 ID 可发，先用 `tasks.start`。
 
 ### 只读的会话
 
@@ -1785,7 +1793,7 @@ await host.call('chat.card', {
 - `fallback`（1 到 500 字符）是同样意思的一句话。不认识卡片的客户端（手机、旧版桌面）把它当作一条信息提示显示，实时和翻历史都一样。
 - 卡片记在会话里，重启后还在。插件卸载之后，卡片仍然显示，按钮不能再点，并标明「插件已不可用」。
 
-`chat.card` 需要范围 `conversations:send`，并且按发一条消息计入每小时 30 次的限额，和 `conversations.send` 共用。成功时返回 `{ ok: true, id }`。被拒绝有两种形式：树太大、含表单、按钮指向没声明过的命令，抛出 `invalid-params`；超过限额抛出 `rate-limited`；会话不存在或插件无权看到它抛出 `not-found`；会话不接受插件的消息时返回 `{ ok: false, reason, message }`，原因同 `conversations.send`：聊天平台的会话、任务里的会话、已归档的会话和自动分析的会话，以及还在准备中的会话。
+`chat.card` 需要范围 `conversations:send`，并且按发一条消息计入每小时 30 次的限额，和 `conversations.send` 共用。成功时返回 `{ ok: true, id }`。被拒绝有两种形式：树太大、含表单、按钮指向没声明过的命令，抛出 `invalid-params`；超过限额抛出 `rate-limited`；会话不存在或插件无权看到它抛出 `not-found`；会话不接受插件的消息时返回 `{ ok: false, reason, message }`，聊天平台的会话、任务里的会话（`conversations.send` 可以发，卡片不行）、已归档的会话和自动分析的会话，以及还在准备中的会话。
 
 ## 输入框：@ 引用和补充上下文
 

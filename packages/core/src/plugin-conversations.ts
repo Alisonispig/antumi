@@ -110,7 +110,7 @@ export function itemsPage(read: (stage?: string, item?: string) => ChatPage, map
   return { items, before: page.before === null ? null : cursorOf(page.before) }
 }
 
-// Why a plugin may not write into a conversation: where the user could not type either, or where
+// Why a plugin may not put a card in a conversation or change its model: where the user could not type either, or where
 // what is said is not the user's to say (a chat platform's, a run core drives, one being fetched).
 // Null where it may.
 export type PluginSendTarget = Pick<Conversation, 'channel' | 'taskId' | 'archivedAt' | 'helperOf' | 'parentConversationId' | 'agentCallId' | 'squadRunId' | 'discussionId' | 'autoInvestigationId' | 'preparing'>
@@ -120,9 +120,9 @@ export function pluginSendBlocker(conversation: PluginSendTarget): string | null
   return pluginContextBlocker(conversation)
 }
 
-// Why a plugin may not add context to what the user sends there (plugin-prompt-context.ts): as for
-// its own messages, except in a task's conversation, where the user still writes and a task taken
-// from an issue is the likeliest to name one.
+// Why a plugin may not send a message there, or add context to what the user sends
+// (plugin-prompt-context.ts): as above, except in a task's conversation, where the user still
+// writes. A message also needs the task to take it (readyTaskChat).
 export function pluginContextBlocker(conversation: PluginSendTarget): string | null {
   if (conversation.channel) return 'channel-managed'
   if (conversation.archivedAt != null) return 'conversation-archived'
@@ -171,6 +171,8 @@ export async function archiveQuestion(deps: ArchiveQuestionDeps, id: string): Pr
 export type PluginConversationDeps = {
   // The service itself: send and create go through the same calls the user's do.
   chats: Pick<ConversationService, 'list' | 'get' | 'chatPage' | 'attend' | 'continue' | 'send' | 'create' | 'discardFailed' | 'startModesFor' | 'rename' | 'setArchived' | 'setOption'>
+  // Readies a task's conversation for a message, or refuses it (readyTaskChat).
+  readyTask(taskId: string, id: string): Promise<void>
   // The user's own stop: the running turn, with what it handed out.
   interrupt(id: string): Promise<void>
   archiveQuestion(id: string): Promise<{ reason: string; message: string } | null>
@@ -284,8 +286,13 @@ export function pluginConversationMethods(deps: PluginConversationDeps): PluginH
     'conversations.send': async ({ id, text }, { manifest }) => {
       const conversation = await visible(id)
       deps.limits.take(manifest.id, 'message')
-      const blocker = pluginSendBlocker(conversation)
+      const blocker = pluginContextBlocker(conversation)
       if (blocker) return sendRefusal(blocker, conversation, manifest)
+      const { taskId } = conversation
+      if (taskId) {
+        const refused = await refusing(() => deps.readyTask(taskId, id))
+        if (refused) return conversation.plugin === manifest.id || reads(manifest) ? refused : refusal('conversation-unavailable', '这个会话不接受插件消息')
+      }
       const ref = randomUUID()
       return refusing(async () => {
         // Not a run nobody watches: what its agent asks from now on waits for the user.
@@ -293,7 +300,7 @@ export function pluginConversationMethods(deps: PluginConversationDeps): PluginH
         deps.origins.recordMessage(manifest.id, id, ref)
         try {
           // Its agent up in the mode it runs in now, the message waiting behind a turn that runs.
-          await chats.continue(id)
+          if (!taskId) await chats.continue(id)
           await chats.send(id, text, [], true, false, ref)
         } catch (error) {
           deps.origins.forgetMessage(id, ref)
