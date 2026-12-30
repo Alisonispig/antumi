@@ -853,7 +853,10 @@ describe('plugin installation and activation', () => {
     await pluginFixture(from, { extra: { env: ['TRACKER_TOKEN'] } })
     await expect(plugins.install(source, false, { ...approval, env: [] })).rejects.toMatchObject({ reason: 'plugin-package-changed' })
     await expect(plugins.install(source, false, approval)).resolves.toMatchObject({ version: '1.0.0' })
-    expect((await plugins.inspect(source)).env).toBeUndefined()
+    // Installed, and nothing added: the client shows the whole list again.
+    const again = await plugins.inspect(source)
+    expect(again.added).toBeUndefined()
+    expect(again.env).toEqual(['TRACKER_TOKEN'])
   })
 
   it('installs only the package the user was shown', async () => {

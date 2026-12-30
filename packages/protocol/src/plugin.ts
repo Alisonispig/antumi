@@ -386,8 +386,8 @@ export const PluginInspection = z.object({
   added: PluginAccessAdded.optional(),
   // The MCP servers it brings, as added has them, where it is not installed yet.
   mcpServers: PluginAccessAdded.shape.mcpServers,
-  // The environment variables its backend is given, likewise; empty for none, so that an install can
-  // be held to that too.
+  // The environment variables its backend is given, installed or not: a version that adds nothing is
+  // reviewed whole. Empty for none, so that an install can be held to that too.
   env: PluginEnvNames.optional()
 })
 export type PluginInspection = z.infer<typeof PluginInspection>
