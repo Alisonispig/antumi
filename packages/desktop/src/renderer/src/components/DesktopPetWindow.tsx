@@ -583,7 +583,6 @@ export function DesktopPetWindow() {
 
   const petLeft = geometry?.petLeft ?? 28
   const petTop = geometry?.petTop ?? 32
-  const windowWidth = geometry?.windowWidth ?? petSize + 56
   const windowHeight = geometry?.windowHeight ?? petSize + 48
   const overlaySide = geometry?.overlaySide ?? 'top'
   const overlayAlign = geometry?.overlayAlign ?? 'center'

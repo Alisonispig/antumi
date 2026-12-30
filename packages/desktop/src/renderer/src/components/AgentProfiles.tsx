@@ -26,7 +26,7 @@ import type { BatchImportResult } from './AgentMarkdownBatch'
 import { runLimited } from '../agent-markdown-batch'
 import { channelStateText } from './AgentChannels'
 import { useChannels } from '../channels'
-import { agentMode, channelOpenings, channelPlatform, coordinates, forChannels, allowsChannels } from '@antumi/protocol'
+import { agentMode, channelOpenings, channelPlatform, coordinates, forChannels } from '@antumi/protocol'
 import { useHostPreferences } from '../host-preferences'
 import { newAgentConversation, pinAgent } from '../pinned-agents'
 import { agentHome, useAgentHomeSupported } from '../agent-home'
@@ -169,7 +169,6 @@ function ProfilesView() {
   const host = useHostKey()
   const perform = usePerform()
   const profiles = useCore((state) => state.agentProfiles)
-  const squads = useCore((state) => state.squads)
   const channels = useChannels()
   const pendingMemories = useCore((state) => state.agentMemoryPending)
   const pinnedIds = useHostPreferences((state) => state.pinnedAgentIds)
