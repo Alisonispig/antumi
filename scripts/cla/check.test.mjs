@@ -122,7 +122,7 @@ function fakeGitHub() {
     issueText: `Read ${URL}`,
     on,
     open(number, user, commits, extra = {}) {
-      pulls.set(number, { number, user, state: 'open', head: { sha: `head${number}` }, commits, ...extra })
+      pulls.set(number, { number, user, state: 'open', head: { sha: `head${number}` }, additions: number, deletions: 0, commits, ...extra })
     },
     pull: (number) => pulls.get(number),
     push: (number, overrides) => go('pull_request_target', { pull_request: { number } }, overrides),
@@ -208,6 +208,14 @@ describe('the pull request check', () => {
     expect(hub.signed()[0].shownAt).toBe(hub.on(1)[0].html_url)
     expect([1, 2, 3].map(hub.state)).toEqual(['success', 'success', 'success'])
     expect(hub.on(2)).toEqual([])
+  })
+
+  it('puts the notice on the smallest pull request of each person', async () => {
+    const hub = fakeGitHub()
+    hub.open(1, ann, [[author(ann)]], { additions: 900, deletions: 50 })
+    hub.open(2, ann, [[author(ann)]], { additions: 3, deletions: 2 })
+    await hub.sweep()
+    expect([hub.on(1).length, hub.on(2).length]).toEqual([0, 1])
   })
 
   it('clears a pull request of someone else that waited for a co-author', async () => {

@@ -169,6 +169,13 @@ export async function run({ github, context, core, config }) {
     if (!config.checkPulls) return
     const signatures = await loadSignatures(github, repo)
     const open = await github.paginate(github.rest.pulls.list, { ...repo, state: 'open', per_page: 100 })
+    // Smallest first, as the notice goes on the first one of each person and that one then waits for them
+    const sizes = new Map()
+    for (const { number } of open) {
+      const { data } = await github.rest.pulls.get({ ...repo, pull_number: number })
+      sizes.set(number, data.additions + data.deletions)
+    }
+    open.sort((a, b) => sizes.get(a.number) - sizes.get(b.number))
     // One at a time, so that each sees whom the ones before have asked
     for (const pr of open) await checkPull(pr.number, signatures)
     return
