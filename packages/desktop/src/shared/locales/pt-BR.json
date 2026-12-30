@@ -6580,6 +6580,8 @@
     "retryTranslation": "Tentar novamente a tradução"
   },
   "UsageBar": {
+    "largeTasks": "Há cota para tarefas grandes ou paralelas",
+    "routineTasks": "Use outro modelo para tarefas de rotina",
     "toppedUpBalance": "Saldo de recargas",
     "grantedBalance": "Saldo promocional",
     "signInCredentialsExpiredRunToRefresh": "As credenciais de login expiraram. Execute {value1} para atualizar",

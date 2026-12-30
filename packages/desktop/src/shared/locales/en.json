@@ -6580,6 +6580,8 @@
     "retryTranslation": "Retry translation"
   },
   "UsageBar": {
+    "largeTasks": "Plenty of quota for large or parallel tasks",
+    "routineTasks": "Use another model for routine work",
     "toppedUpBalance": "Top-up balance",
     "grantedBalance": "Promotional balance",
     "signInCredentialsExpiredRunToRefresh": "Sign-in credentials expired. Run {value1} to refresh",

@@ -6580,6 +6580,8 @@
     "retryTranslation": "重试翻译"
   },
   "UsageBar": {
+    "largeTasks": "额度充足，适合跑大任务或并行任务",
+    "routineTasks": "日常任务可换用其他模型，留出额度攻克难题",
     "toppedUpBalance": "充值余额",
     "grantedBalance": "赠金余额",
     "signInCredentialsExpiredRunToRefresh": "登录凭据已过期，运行一次 {value1} 即可刷新",
