@@ -4621,6 +4621,7 @@ div.inspector-empty > p { margin: 0 0 8px; }
 [data-level='critical'] { --level-color: var(--danger); }
 
 .usage-meter {
+  --quota-fill: var(--info);
   width: 44px;
   height: 5px;
   border-radius: 999px;
@@ -4633,11 +4634,24 @@ div.inspector-empty > p { margin: 0 0 8px; }
   height: 100%;
   border-radius: inherit;
   background: var(--level-color);
-  transition: width 0.3s;
 }
 
-.usage-meter[data-level='normal'] > span {
-  opacity: 0.6;
+.usage-meter[data-level='normal'],
+.usage-card-row[data-level='normal'] .usage-meter {
+  --level-color: var(--quota-fill);
+}
+
+.usage-meter > .usage-meter-fill {
+  --shine: light-dark(var(--surface), var(--text));
+  --stripe: color-mix(in srgb, var(--shine) 28%, transparent);
+  background:
+    repeating-linear-gradient(120deg, transparent 0 4px, var(--stripe) 4px 6px),
+    linear-gradient(90deg, var(--level-color), color-mix(in srgb, var(--level-color) 65%, var(--shine)));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .usage-meter > span:first-child { transition: width 0.3s; }
+  .usage-meter > .usage-meter-time { transition: left 0.3s; }
 }
 
 .usage-window[data-level='warning'],

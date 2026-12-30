@@ -1,6 +1,7 @@
 import { getLanguage, getLocale, t, tr } from '../i18n'
 import { Fragment, useCallback, useEffect, useId, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
+import { useReducedMotion } from '../reduced-motion'
 import { useOccludesBrowser } from '../browser-occlusion'
 import {
   AGENT_KINDS,
@@ -271,6 +272,25 @@ export function UsageWindowGroups({ windows, children }: {
   })
 }
 
+function UsageMeterFill({ window, display }: { window: UsageWindow; display: Preferences['usageDisplay'] }) {
+  const fill = useRef<HTMLSpanElement>(null)
+  const previous = useRef(window.usedPercent)
+  const reduced = useReducedMotion()
+  useEffect(() => {
+    // The width also changes when switching views, even with no new reading.
+    const changed = previous.current !== window.usedPercent
+    previous.current = window.usedPercent
+    if (!changed || reduced) return
+    const animation = fill.current?.animate(
+      { backgroundPosition: ['-28px 0, 0 0', '0 0, 0 0'] },
+      { duration: 720, easing: 'ease-out' }
+    )
+    return () => animation?.cancel()
+  }, [window.usedPercent, reduced, display])
+
+  return <span ref={fill} className="usage-meter-fill" style={{ width: `${shownPercent(window, display)}%` }} />
+}
+
 export function UsageWindowRow({ window, now, display, showPace, forecast, advice, alternative, usage, omitModel = false }: {
   window: UsageWindow
   now: number
@@ -298,7 +318,7 @@ export function UsageWindowRow({ window, now, display, showPace, forecast, advic
         aria-hidden="true"
         title={elapsed === null ? undefined : t('UsageBar.usedAndElapsed', { used: Math.round(window.usedPercent), elapsed: Math.round(elapsed) })}
       >
-        <span style={{ width: `${shownPercent(window, display)}%` }} />
+        <UsageMeterFill window={window} display={display} />
         {mark !== null && <span className="usage-meter-time" style={{ left: `${mark}%` }} />}
       </span>
       <span className="usage-card-value">{percentText(window, display)}</span>

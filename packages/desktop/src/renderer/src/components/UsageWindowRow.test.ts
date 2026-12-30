@@ -50,6 +50,12 @@ describe('UsageWindowRow', () => {
     expect(html).toContain('title="已用 36%，时间已过 17%"')
   })
 
+  it.each([[59, 'normal'], [60, 'warning'], [80, 'critical']] as const)('keeps the usage level at %i%% used in remaining mode', (usedPercent, level) => {
+    const html = render({ window: { ...weekly, usedPercent }, display: 'remaining', advice: [] })
+    expect(html).toContain(`class="usage-card-row" data-level="${level}"`)
+    expect(html).toContain(`class="usage-meter-fill" style="width:${100 - usedPercent}%"`)
+  })
+
   it('flips the mark with the fill when remaining quota is shown', () => {
     const html = render({ display: 'remaining' })
     expect(html).toContain('style="width:64%"')
