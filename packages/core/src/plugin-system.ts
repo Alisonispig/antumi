@@ -92,7 +92,7 @@ export type PluginHostDeps = {
   profiles: Pick<AgentProfileService, 'saved' | 'heldMode' | 'list' | 'cancel' | 'cancelForParent'>
   projects: Pick<ProjectRegistry, 'recent'>
   chatSettings: Pick<ChatSettingsStore, 'current'>
-  conversations: Pick<ConversationService, 'setBeforeTool' | 'list' | 'get' | 'chatPage' | 'attend' | 'continue' | 'leaveStaleLaunch' | 'send' | 'create' | 'discardFailed' | 'startModesFor' | 'rename' | 'setArchived' | 'setOption' | 'interrupt' | 'delegatesOf' | 'addPluginCard' | 'changes' | 'diff' | 'chatCatalog' | 'quickProviderFor'>
+  conversations: Pick<ConversationService, 'setBeforeTool' | 'list' | 'get' | 'chatPage' | 'attend' | 'continue' | 'leaveStaleLaunch' | 'send' | 'create' | 'discardFailed' | 'startModesFor' | 'rename' | 'setArchived' | 'setOption' | 'handoff' | 'interrupt' | 'delegatesOf' | 'addPluginCard' | 'changes' | 'diff' | 'chatCatalog' | 'quickProviderFor'>
   terminals: Pick<TerminalService, 'list'>
   worktrees: Pick<WorktreeService, 'list'>
   sources: Pick<SourceService, 'list' | 'inbox'>

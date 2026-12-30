@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import {
-  agentDescriptor, agentSupportsReadOnly, cleanableOnceAway, pluginJsonBytes, resolveDefaultPermissionMode, workspaceReadOnlyFor,
+  agentDescriptor, agentSupportsReadOnly, cleanableOnceAway, parseHandoffMessage, pluginJsonBytes, resolveDefaultPermissionMode, workspaceReadOnlyFor,
   PLUGIN_ITEMS_PAGE_BYTES, PLUGIN_TEXT_LIMIT, PLUGIN_TOOL_EXCERPT,
   type AgentKind, type AgentProfile, type ChatItem, type ChatPermissionMode, type Conversation, type ManagedWorktree, type PluginChatItem,
   type PluginConversation, type PluginConversationState, type PluginManifest, type PluginRefusal, type PluginTurnState, type Terminal
@@ -56,7 +56,8 @@ export function pluginChatItem(item: ChatItem, plugin: (ref: string) => string |
   const base = { id: item.id, at: item.at }
   switch (item.kind) {
     case 'user': {
-      const { text, truncated } = clip(item.text, PLUGIN_TEXT_LIMIT)
+      // Without Antumi's own words to an agent taking over, as the chat shows it.
+      const { text, truncated } = clip(parseHandoffMessage(item.text)?.note ?? item.text, PLUGIN_TEXT_LIMIT)
       const sender = item.id.startsWith('u:') ? plugin(item.id.slice(2)) : null
       return { ...base, kind: 'user', text, truncated, images: item.images.length, ...(sender ? { plugin: sender } : {}) }
     }
@@ -170,7 +171,7 @@ export async function archiveQuestion(deps: ArchiveQuestionDeps, id: string): Pr
 
 export type PluginConversationDeps = {
   // The service itself: send and create go through the same calls the user's do.
-  chats: Pick<ConversationService, 'list' | 'get' | 'chatPage' | 'attend' | 'continue' | 'send' | 'create' | 'discardFailed' | 'startModesFor' | 'rename' | 'setArchived' | 'setOption'>
+  chats: Pick<ConversationService, 'list' | 'get' | 'chatPage' | 'attend' | 'continue' | 'send' | 'create' | 'discardFailed' | 'startModesFor' | 'rename' | 'setArchived' | 'setOption' | 'handoff'>
   // Readies a task's conversation for a message, or refuses it (readyTaskChat).
   readyTask(taskId: string, id: string): Promise<void>
   // The user's own stop: the running turn, with what it handed out.
@@ -302,6 +303,33 @@ export function pluginConversationMethods(deps: PluginConversationDeps): PluginH
           // Its agent up in the mode it runs in now, the message waiting behind a turn that runs.
           if (!taskId) await chats.continue(id)
           await chats.send(id, text, [], true, false, ref)
+        } catch (error) {
+          deps.origins.forgetMessage(id, ref)
+          throw error
+        }
+        return { ok: true as const, ref }
+      })
+    },
+    'conversations.handoff': async ({ id, agent, text, model }, { manifest }) => {
+      const conversation = await visible(id)
+      deps.limits.take(manifest.id, 'message')
+      // Who answers the user's own conversations stays theirs to say.
+      if (conversation.plugin !== manifest.id) return refusal('conversation-unavailable', '插件只能移交自己开的会话')
+      const blocker = pluginSendBlocker(conversation)
+      if (blocker) return refusal(blocker, SEND_BLOCKED[blocker])
+      if (conversation.profile) return refusal('profile-managed', '已保存的智能体的会话不能移交')
+      if (agent === conversation.agent) return refusal('conversation-same-agent', '会话已经由这个智能体负责')
+      if (deps.settings().disabledAgents?.includes(agent)) return refusal('agent-disabled', '这个智能体已被停用')
+      const ref = randomUUID()
+      return refusing(async () => {
+        const offered = await chats.startModesFor(agent, conversation.modelProvider ?? undefined, model ?? null)
+        // As the desktop hands over: in the mode the chat is in, never the default for new ones,
+        // which may allow more than the user has this one do.
+        const permissionMode = pluginStartMode(agent, { held: null, profile: null, offered, readOnly: workspaceReadOnlyFor(conversation), globalDefault: offered.find((mode) => mode === conversation.chatOptions?.permissionMode) })
+        chats.attend(id)
+        deps.origins.recordMessage(manifest.id, id, ref)
+        try {
+          await chats.handoff(id, agent, text, false, undefined, { permissionMode, model, ref })
         } catch (error) {
           deps.origins.forgetMessage(id, ref)
           throw error
