@@ -31,6 +31,10 @@ describe('PluginReview', () => {
     expect(drawn({ ...inspection, access: { antumi: [], network: [], files: [], processes: [] }, env: ['TRACKER_TOKEN'] })).toContain('TRACKER_TOKEN')
   })
 
+  it('says nothing of variables that only name folders', () => {
+    expect(drawn({ ...inspection, env: ['APPDATA'] })).toBe(drawn(inspection))
+  })
+
   it('still names the servers a core from before gives only as contributions', () => {
     expect(drawn(inspection)).toContain('demo_docs')
   })

@@ -1,4 +1,4 @@
-import { pluginAccessScopeText, type PluginAccess, type PluginAccessAdded, PluginAccessGrant, PluginAccessScope, PluginContribution, PluginContributionKind, PluginSkipped } from '@antumi/protocol'
+import { notableEnv, pluginAccessScopeText, type PluginAccess, type PluginAccessAdded, PluginAccessGrant, PluginAccessScope, PluginContribution, PluginContributionKind, PluginSkipped } from '@antumi/protocol'
 import { getLocale, type MessageKey, t, translation } from './i18n'
 
 export function scopeText(scope: PluginAccessScope): string {
@@ -32,7 +32,7 @@ export function accessView(access: PluginAccess | PluginAccessAdded): AccessView
       ...(added.code ? [{ id: 'code', text: t('PluginAccess.addedCode') }] : []),
       ...(added.mcpServers ?? []).map((server) => ({ id: `mcp:${server.name}`, text: server.tools ? t('PluginAccess.addedTools', { name: server.name }) : server.url ? t('PluginAccess.addedMcpRemote', { name: server.name, url: server.url }) : t('PluginAccess.addedMcpScript', { name: server.name }) }))
     ],
-    env: (added.env ?? []).map((name) => ({ id: `env:${name}`, text: name }))
+    env: notableEnv(added.env ?? []).map((name) => ({ id: `env:${name}`, text: name }))
   }
 }
 

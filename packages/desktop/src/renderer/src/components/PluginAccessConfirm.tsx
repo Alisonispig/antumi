@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import { accessAdded, isPinnedPluginEntry, type PluginAccessAdded, type PluginApproval, type PluginInfo, type PluginInspection, type PluginMarketEntry, type PluginInstallSource, type PluginKeptDataChoice, type PluginKeptDataRefusal, type PluginWidenedRefusal, type RpcConnection } from '@antumi/protocol'
+import { accessAdded, isPinnedPluginEntry, notableEnv, type PluginAccessAdded, type PluginApproval, type PluginInfo, type PluginInspection, type PluginMarketEntry, type PluginInstallSource, type PluginKeptDataChoice, type PluginKeptDataRefusal, type PluginWidenedRefusal, type RpcConnection } from '@antumi/protocol'
 import { askConfirm } from '../confirm-dialog'
 import { t } from '../i18n'
 import { pluginOrigin } from '../plugin-installed-view'
@@ -16,7 +16,7 @@ export function PluginReview({ inspection }: { inspection: PluginInspection }) {
   const { mcpServers, env } = inspection
   return <>
     <PluginAccessList access={inspection.access ?? (inspection.code ? undefined : NO_ACCESS)} />
-    {(mcpServers || env?.length) && <PluginAccessList access={{ ...NO_ACCESS, mcpServers, env }} added />}
+    {(mcpServers || notableEnv(env ?? []).length > 0) && <PluginAccessList access={{ ...NO_ACCESS, mcpServers, env }} added />}
     <PluginContributionList contributions={inspection.contributions.filter((item) => !mcpServers || (item.kind !== 'mcpServer' && item.kind !== 'tool'))} />
   </>
 }

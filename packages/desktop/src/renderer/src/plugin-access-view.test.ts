@@ -33,7 +33,8 @@ describe('what a version adds beyond its list', () => {
     expect(view.brings.map((line) => line.text)).toEqual(['开始含代码：Antumi 会运行它的后台或 MCP 脚本', 'MCP 服务 docs：智能体会把工具调用发到 https://mcp.example.com/mcp', 'MCP 服务 run：智能体会运行插件里的脚本'])
   })
 
-  it('names the environment variables apart from the rest', () => {
+  it('names the environment variables apart from the rest, but no plain folders', () => {
+    expect(accessView({ ...empty, env: ['USERPROFILE', 'APPDATA'] }).env).toEqual([])
     expect(accessView({ ...empty, env: ['API_TOKEN'] })).toEqual({ antumi: [], declared: [], brings: [], env: [{ id: 'env:API_TOKEN', text: 'API_TOKEN' }] })
   })
 })

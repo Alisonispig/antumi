@@ -72,6 +72,16 @@ export function pluginHasCode(manifest: { entry?: unknown; contributes: { fileVi
 
 // The host's environment variables a plugin's backend is given; it gets no others.
 export const PluginEnvNames = z.array(z.string().regex(/^[A-Z_][A-Z0-9_]*$/)).max(32)
+// Folders, the login name and the locale: every program reads these, and none holds a secret. Not
+// here: a proxy, whose address can carry a password, nor ANTUMI_ names, which any plugin can declare.
+const PLAIN_ENV: ReadonlySet<string> = new Set([
+  'HOME', 'USER', 'LOGNAME', 'SHELL', 'LANG', 'LC_ALL', 'LC_CTYPE', 'TZ', 'TMPDIR', 'TEMP', 'TMP',
+  'XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_CACHE_HOME', 'XDG_STATE_HOME', 'XDG_RUNTIME_DIR',
+  'USERPROFILE', 'USERNAME', 'HOMEDRIVE', 'HOMEPATH', 'APPDATA', 'LOCALAPPDATA', 'PROGRAMDATA', 'PROGRAMFILES',
+  'SYSTEMROOT', 'SYSTEMDRIVE', 'WINDIR', 'COMSPEC', 'PATHEXT'
+])
+// The variables worth telling the user about: asking about the rest teaches them to click through.
+export const notableEnv = (names: readonly string[]): string[] => names.filter((name) => !PLAIN_ENV.has(name))
 
 // What a version adds over the installed one, as a client lists it: its access list's additions, and
 // what reaches as far without being on the list: code where there was none, MCP servers, which
@@ -96,7 +106,7 @@ export function pluginAccessAdded(before: Reaching, after: Reaching): PluginAcce
   const tools = (after.contributes.tools ?? []).length > 0 && (before.contributes.tools ?? []).length === 0
   const code = !pluginHasCode(before) && pluginHasCode(after)
   const access = accessAdded(before.access, after.access)
-  const env = (after.env ?? []).filter((name) => !(before.env ?? []).includes(name))
+  const env = notableEnv(after.env ?? []).filter((name) => !(before.env ?? []).includes(name))
   const added: PluginAccessAdded['mcpServers'] = [
     ...servers.map((server) => ({ name: server.name, ...('url' in server ? { url: server.url } : {}) })),
     ...(tools ? [{ name: pluginToolsRecordName(after.id), tools: true as const }] : [])

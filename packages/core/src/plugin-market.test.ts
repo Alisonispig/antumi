@@ -124,6 +124,7 @@ describe('plugin market index', () => {
     const update = (env?: string[]) => marketUpdate(installed, [], indexEntry({ version: '1.1.0', ...(env ? { env } : {}) }), [], 5).accessAdded
     expect(update(['API_TOKEN', 'HOME'])).toEqual({ antumi: [], network: [], files: [], processes: [], env: ['API_TOKEN'] })
     expect(update(['HOME'])).toBeUndefined()
+    expect(update(['APPDATA', 'HOME'])).toBeUndefined()
     expect(update()).toBeUndefined()
   })
 

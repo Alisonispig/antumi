@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { rcompare } from 'semver'
 import { z } from 'zod'
-import { accessAdded, isPinnedPluginEntry, pluginHasCode, pluginRunsOn, type PinnedPluginEntry, PinnedPluginEntry as PinnedSchema, type PluginAccess, PluginFlag, PluginIndexEntry, type PluginInstallSource, type PluginManifest, type PluginMarket, type PluginMarketEntry, PluginMarketStats, type PluginPlatform, type PluginUpdate, UnpinnedPluginEntry } from '@antumi/protocol'
+import { accessAdded, isPinnedPluginEntry, notableEnv, pluginHasCode, pluginRunsOn, type PinnedPluginEntry, PinnedPluginEntry as PinnedSchema, type PluginAccess, PluginFlag, PluginIndexEntry, type PluginInstallSource, type PluginManifest, type PluginMarket, type PluginMarketEntry, PluginMarketStats, type PluginPlatform, type PluginUpdate, UnpinnedPluginEntry } from '@antumi/protocol'
 import { readJsonIfExists, writePrivateJson } from '@antumi/protocol/node'
 import { fetchMarketIndex, fetchMarketStats } from './plugin-package'
 
@@ -66,7 +66,7 @@ export function marketUpdate(installed: Pick<PluginManifest, 'id' | 'version' | 
   const available = rcompare(entry.version, installed.version) < 0 && !kept.includes(entry.version) && !flagFor(entry.id, entry.version, flagged) && pluginRunsOn(entry.platforms, platform)
   const access = available ? accessAdded(installed.access, entry.access) : null
   const code = available && entry.code && !pluginHasCode(installed)
-  const env = available ? (entry.env ?? []).filter((name) => !installed.env.includes(name)) : []
+  const env = available ? notableEnv(entry.env ?? []).filter((name) => !installed.env.includes(name)) : []
   const added = access || code || env.length > 0 ? { ...(access ?? { antumi: [], network: [], files: [], processes: [] }), ...(code ? { code: true as const } : {}), ...(env.length > 0 ? { env } : {}) } : null
   return { availability: available ? 'available' : 'current', latestVersion: available ? entry.version : installed.version, checkedAt: now, error: null, ...(added ? { accessAdded: added } : {}) }
 }
