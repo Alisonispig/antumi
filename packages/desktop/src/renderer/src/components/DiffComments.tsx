@@ -24,6 +24,8 @@ type CommentableDiffProps = {
   split?: boolean
 }
 
+type DraftLines = Omit<DiffCommentDraft, 'note'>
+
 export function CommentableDiff(props: CommentableDiffProps) {
   return <DiffWithComments key={JSON.stringify([props.conversationId, props.diffKey])} {...props} />
 }
@@ -34,7 +36,7 @@ const DiffWithComments = memo(function DiffWithComments({ patch, path, conversat
   const ids = useMemo(() => rows.map(diffRowId), [rows])
   const quotes = useQuotes(conversationId)
   const comments = quotes.filter((quote) => quote.anchor?.diff === diffKey)
-  const [draft, setDraft] = useState<DiffCommentDraft | null>(() => diffCommentDraft(conversationId, diffKey))
+  const [draft, setDraft] = useState<DraftLines | null>(() => diffCommentDraft(conversationId, diffKey))
   const focusDraft = useRef(false)
   const draftInput = useRef<HTMLInputElement>(null)
 
@@ -53,15 +55,17 @@ const DiffWithComments = memo(function DiffWithComments({ patch, path, conversat
     if (at >= 0) below.set(at, [...below.get(at) ?? [], quote])
   }
   const pick = resolveDiffCommentDraft(draft, rows, ids)
-  const note = draft?.note ?? ''
   const from = pick ? Math.min(pick.origin, pick.reach) : -1
   const to = pick ? Math.max(pick.origin, pick.reach) : -1
 
-  const updateDraft = (next: DiffCommentDraft | null) => {
+  // Only a new selection needs to redraw the diff. The input owns the note between picks;
+  // save every edit so even a layout switch that remounts the input restores the latest text.
+  const currentNote = () => draftInput.current?.value ?? ''
+  const selectLines = (next: DraftLines | null) => {
     setDraft(next)
-    saveDiffCommentDraft(conversationId, diffKey, next)
+    saveDiffCommentDraft(conversationId, diffKey, next && { ...next, note: currentNote() })
   }
-  const clearDraft = () => updateDraft(null)
+  const clearDraft = () => selectLines(null)
 
   const choose = (index: number, extend: boolean) => {
     const rowId = ids[index]
@@ -70,12 +74,12 @@ const DiffWithComments = memo(function DiffWithComments({ patch, path, conversat
     const originId = ids[origin]
     if (!originId) return
     focusDraft.current = true
-    updateDraft({ originId, reachId: rowId, rowIds: diffCommentRowIds(ids, origin, index), note })
+    selectLines({ originId, reachId: rowId, rowIds: diffCommentRowIds(ids, origin, index) })
   }
   const submit = () => {
     if (!pick || !draft) return
     const chosen = rows.slice(from, to + 1).filter((row) => row.hunk !== null)
-    addQuote(conversationId, null, diffQuoteText(path, chosen), note, { diff: diffKey, rows: draft.rowIds })
+    addQuote(conversationId, null, diffQuoteText(path, chosen), currentNote(), { diff: diffKey, rows: draft.rowIds })
     clearDraft()
   }
 
@@ -116,10 +120,10 @@ const DiffWithComments = memo(function DiffWithComments({ patch, path, conversat
     <div className="diff-comment diff-comment-draft">
       <input
         ref={draftInput}
-        value={note}
+        defaultValue={diffCommentDraft(conversationId, diffKey)?.note ?? ''}
         placeholder={pick && from === to ? t('DiffComments.commentOnLine_794', { line: rows[to]?.newLine ?? rows[to]?.oldLine }) : t('DiffComments.commentOnTheseLines')}
         aria-label={t('DiffComments.comments')}
-        onChange={(event) => updateDraft({ ...draft, note: event.target.value })}
+        onChange={(event) => saveDiffCommentDraft(conversationId, diffKey, { ...draft, note: event.target.value })}
         onKeyDown={(event) => {
           if (event.nativeEvent.isComposing) return
           if (event.key === 'Enter') {
