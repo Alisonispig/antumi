@@ -493,7 +493,7 @@ export function createRpcHandlers(
   conversations.setTitleGenerator(async (conversation, prompt) => (await quick.ask(conversation.agent, prompt,
     chatSettings.current().titleModels[conversation.agent], {
       kind: 'title', conversationId: conversation.id, baseline: () => conversations.costBaseline(conversation.id)
-    }, conversations.quickProvider(conversation.id))).text)
+    }, conversations.quickProvider(conversation.id), { allowDriver: true })).text)
   // The small model rewrites an agent's last reply as an issue's summary when it drafted none.
   writeback?.setCondenser(async (conversationId, platform, reply, guidance, audience) => {
     const conversation = conversations.get(conversationId)
