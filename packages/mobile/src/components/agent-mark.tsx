@@ -1,8 +1,8 @@
 import { Image } from 'react-native'
 import Svg, { Defs, LinearGradient, Path, Stop, SvgXml } from 'react-native-svg'
-import { agentDescriptor, type AgentKind } from '@antumi/protocol'
+import type { AgentKind } from '@antumi/protocol'
 import { AGENT_BRAND_ARTWORK } from './agent-brand-artwork'
-import { shownConnector } from '../labels'
+import { connectorFor } from '../labels'
 
 // The desktop's marks and brand artwork, with simplified traced outlines for CodeArts.
 
@@ -50,13 +50,11 @@ const MARKS: Record<AgentKind, Mark> = {
 const OWN_COLOR: Partial<Record<AgentKind, string>> = { claude: '#D97757' }
 
 // color: what a one-colour mark is drawn in; one with a colour of its own ignores it.
-export function AgentMark({ agent, size, color }: { agent: AgentKind; size: number; color: string }) {
-  // A connector draws the only manifest's own icon when it ships a PNG (React Native does not draw
-  // SVG images); an SVG icon keeps the kind's generic mark.
-  if (agentDescriptor(agent).dynamicBackends) {
-    const icon = shownConnector()?.icon
-    if (icon && !icon.startsWith('data:image/svg+xml')) return <Image source={{ uri: icon }} style={{ width: size, height: size }} accessibilityIgnoresInvertColors />
-  }
+export function AgentMark({ agent, backend, size, color }: { agent: AgentKind; backend?: string | null; size: number; color: string }) {
+  // A connector draws its own icon when it ships a PNG (React Native does not draw SVG images); an
+  // SVG icon keeps the kind's generic mark.
+  const icon = connectorFor(agent, backend)?.icon
+  if (icon && !icon.startsWith('data:image/svg+xml')) return <Image source={{ uri: icon }} style={{ width: size, height: size }} accessibilityIgnoresInvertColors />
   const mark = MARKS[agent]
   if ('xml' in mark) return <SvgXml xml={mark.xml} width={size} height={size} color={color} />
   return (

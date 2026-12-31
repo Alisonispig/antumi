@@ -13,31 +13,18 @@ export function connectorLabel(info: ConnectorInfo): string {
   return locale === 'zh' ? info.label : info.labelEn ?? info.label
 }
 
-// The connector manifest a conversation ran on, by the backend it recorded.
-export function connectorOf(backend: string | null | undefined): ConnectorInfo | null {
-  return backend ? connectors.find((each) => each.id === backend) ?? null : null
-}
-
-// The manifest a connector shows as when no backend is recorded: the only one installed.
-export function shownConnector(): ConnectorInfo | null {
+// The connector an agent stands for: the one the conversation recorded, or none once that was
+// removed. With no backend to go by, the only one installed.
+export function connectorFor(agent: AgentKind, backend?: string | null): ConnectorInfo | null {
+  if (!agentDescriptor(agent).dynamicBackends) return null
+  if (backend) return connectors.find((each) => each.id === backend) ?? null
   return connectors.length === 1 ? connectors[0]! : null
 }
 
-export function agentName(agent: AgentKind): string {
-  if (agentDescriptor(agent).dynamicBackends) {
-    const shown = shownConnector()
-    if (shown) return connectorLabel(shown)
-  }
-  return agentDescriptor(agent, locale === 'zh' ? 'zh-CN' : 'en').label
-}
-
-// The name an agent goes by for a conversation: the connector manifest it ran, else agentName.
-export function agentDisplayName(agent: AgentKind, backend?: string | null): string {
-  if (agentDescriptor(agent).dynamicBackends) {
-    const info = connectorOf(backend) ?? shownConnector()
-    if (info) return connectorLabel(info)
-  }
-  return agentName(agent)
+// backend: a conversation's own, where it is one's agent that is named.
+export function agentName(agent: AgentKind, backend?: string | null): string {
+  const connector = connectorFor(agent, backend)
+  return connector ? connectorLabel(connector) : agentDescriptor(agent, locale === 'zh' ? 'zh-CN' : 'en').label
 }
 
 export function modeName(agent: AgentKind, mode: string): string {
@@ -85,5 +72,5 @@ export function folderName(path: string): string {
 
 export function where(conversation: Conversation): string {
   const project = conversation.projectPaths[0]
-  return [agentDisplayName(conversation.agent, conversation.backend), project ? folderName(project) : null].filter(Boolean).join(' · ')
+  return [agentName(conversation.agent, conversation.backend), project ? folderName(project) : null].filter(Boolean).join(' · ')
 }

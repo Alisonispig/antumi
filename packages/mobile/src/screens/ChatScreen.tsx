@@ -119,7 +119,7 @@ function DeliveryMessage({ item, conversation }: { item: Extract<ChatItem, { kin
   const delivery = useSession((s) => s.deliveries[conversation.id]?.find((each) => `u:${each.ref}` === item.id))
   return (
     <View style={styles.delivery}>
-      <UserMessage item={item} agent={conversation.agent} />
+      <UserMessage item={item} agent={conversation.agent} backend={conversation.backend} />
       {delivery ? (
         <View style={styles.deliveryStatus}>
           {delivery.phase === 'sending' ? <ActivityIndicator size="small" color={theme.textMuted} /> : null}
@@ -248,7 +248,7 @@ function OptionsSheet({ conversation, state, handoff, onClose }: { conversation:
   return (
     <Sheet title={t('options')} onClose={onClose} extra={updating ? <Text style={[type.meta, { color: theme.textMuted }]}>{t('optionsUpdating')}</Text> : undefined}>
       {handoff ? (
-        <ChoiceList title={t('agent')} choices={[{ value: agent, label: agentName(agent), detail: t('handOffAction') }]} current={null}
+        <ChoiceList title={t('agent')} choices={[{ value: agent, label: agentName(agent, conversation.backend), detail: t('handOffAction') }]} current={null}
           onPick={() => { onClose(); push({ name: 'handoff', id }) }} />
       ) : null}
       {note ? <Muted>{note}</Muted> : null}

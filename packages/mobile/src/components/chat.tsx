@@ -117,13 +117,13 @@ export function ChatFileCard({ file, width = 220 }: { file: UploadedFile; width?
 
 // What the user said, as they said it: a handoff's own note, the quotes it opens with as cards,
 // and the rest in the bubble. Results core brings back from delegations read as their own card.
-export const UserMessage = memo(function UserMessage({ item, agent }: { item: Extract<ChatItem, { kind: 'user' }>; agent: AgentKind }) {
+export const UserMessage = memo(function UserMessage({ item, agent, backend }: { item: Extract<ChatItem, { kind: 'user' }>; agent: AgentKind; backend?: string | null }) {
   const theme = useTheme()
   if (agentResultCallIds(item).length > 0) return <DelegationResults item={item} />
   const files = uploadedFiles(item.references)
   const written = textWithoutUploadedFiles(item.text, item.references)
   const handoff = parseHandoffMessage(written)
-  const said = handoff ? handoff.note || t('handoffNoNote', { agent: agentName(agent) }) : withoutMessageNotes(written)
+  const said = handoff ? handoff.note || t('handoffNoNote', { agent: agentName(agent, backend) }) : withoutMessageNotes(written)
   const { quotes, body } = parseQuotes(said)
   const label = handoff ? t('handoff') : runLabel(written) ?? (item.steer ? t('steer') : null)
   return (
