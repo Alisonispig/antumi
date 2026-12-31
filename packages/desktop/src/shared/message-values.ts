@@ -5308,6 +5308,9 @@ export interface MessageValues {
   "OverviewView.upNext": NoValues
   "OverviewView.unread": NoValues
   "OverviewView.starting": NoValues
+  "OverviewView.hideEarlierItems": { count: number | string }
+  "OverviewView.includeEarlierItems": { count: number | string }
+  "OverviewView.noRecentToDos": NoValues
   "OverviewView.hideArchivedItems": { count: number | string }
   "OverviewView.includeArchivedItems": { count: number | string }
   "OverviewView.today": NoValues
