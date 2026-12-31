@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { SourceCommentOptions, SourceCommentPage, SourceCommentState } from './source-comments'
-import { MAX_WRITEBACK_COMMENT, SourceCommentResult, SourceStatusResult, SourceTransitions, SourceUser } from './source-writeback'
+import { MAX_WRITEBACK_COMMENT, SourceCommentResult, SourceStatusResult, SourceTransitions, SourceTransitionValues, SourceUser } from './source-writeback'
 import { MAX_ATTACHMENT_BYTES, MAX_TASK_IMAGES } from './attachments'
 import { LoginNotice, LoginPrompt, SettingField, SourceId, SourceIssue, SourceProblem } from './source'
 import { TextTranslations, translationsOf } from './localization'
@@ -479,7 +479,8 @@ export const pluginMethods = {
   // Writing back (writeback: 1): the statuses the issue can move to now, a move to one of them by
   // its id, and a comment. writeId is unique per write, for a tracker that can dedupe by it.
   transitions: { params: z.object({ source: SourceId, settings: Settings, credential: PluginCredential, key: z.string() }), result: SourceTransitions },
-  transition: { params: z.object({ source: SourceId, settings: Settings, credential: PluginCredential, key: z.string(), id: z.string().min(1).max(500) }), result: SourceStatusResult },
+  // values: what the user filled in for the option's inputs; an older SDK ignores it.
+  transition: { params: z.object({ source: SourceId, settings: Settings, credential: PluginCredential, key: z.string(), id: z.string().min(1).max(500), values: SourceTransitionValues.optional() }), result: SourceStatusResult },
   // mentions: whom to notify, sent only to a source declaring commentMentions.
   comment: { params: z.object({ source: SourceId, settings: Settings, credential: PluginCredential, key: z.string(), markdown: z.string().min(1).max(MAX_WRITEBACK_COMMENT), writeId: z.string().uuid(), mentions: z.array(SourceUser).max(20).optional() }), result: SourceCommentResult },
   // context: absent from a core before it; an older SDK ignores it.

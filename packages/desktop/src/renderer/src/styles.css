@@ -13719,6 +13719,11 @@ summary.plugin-run:focus-visible { outline: 2px solid var(--focus); outline-offs
 .source-writeback-state { color: var(--text-muted); white-space: nowrap; }
 .source-writeback-time { color: var(--text-3); font-variant-numeric: tabular-nums; white-space: nowrap; text-align: end; }
 .source-writeback-note { grid-column: 1 / -1; color: var(--text-muted); overflow-wrap: anywhere; }
+/* What a move still needs, filled in on its record and tried again from there. */
+.source-writeback-fill { grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding-top: 4px; }
+.source-writeback-fill .button { height: 26px; padding-inline: 8px; font-size: 12px; }
+.source-writeback-input { display: inline-flex; align-items: center; gap: 8px; }
+.source-writeback-input .input { width: 80px; height: 26px; padding-block: 0; font-size: 12px; }
 /* Nothing reached the issue: the record reads as a note, not as something written. */
 .source-writeback-history li[data-state='skipped'] :is(.source-writeback-what, .source-writeback-state) { color: var(--text-muted); }
 .source-writeback-history li[data-state='skipped'] .source-writeback-note { color: var(--text-3); }

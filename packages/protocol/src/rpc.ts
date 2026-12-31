@@ -9,7 +9,7 @@ import { z } from 'zod'
 import { AdapterCommand, AdapterId, ConnectorInfo } from './adapter-manifest'
 import { AutoInvestigationConfig, AutoInvestigationInfo, AutoInvestigationPage, AutoInvestigationRun, SourceFixInfo } from './source'
 import { SourceCommentOptions, SourceCommentPage, SourceDeliveryInfo, SourceUpdateTarget, SourceUpdateSummary, SourceUpdates } from './source-comments'
-import { MAX_SOURCE_REPORT, MAX_WRITEBACK_COMMENT, SOURCE_REPORT_LIMIT, SourceOutcome, SourceTaskDraft, SourceTaskProposal, SourceTransitions, SourceWrite, SourceWriteback, SourceWritePlan } from './source-writeback'
+import { MAX_SOURCE_REPORT, MAX_WRITEBACK_COMMENT, SOURCE_REPORT_LIMIT, SourceOutcome, SourceTaskDraft, SourceTaskProposal, SourceTransitions, SourceTransitionValues, SourceWrite, SourceWriteback, SourceWritePlan } from './source-writeback'
 import { SourceWritebackConfig, WritebackLane, WritebackOptions, WritebackPerson } from './source-writeback-rules'
 import { BrowserDownload, BrowserDownloadAction, BrowserUploadOptions } from './browser'
 import { ChatReference } from './chat-reference'
@@ -1972,9 +1972,9 @@ export const rpcMethods = {
   // Writing back to the issue a task or conversation came from (docs/SOURCE-WRITEBACK.md).
   'sources.writeback': { params: z.object({ target: SourceUpdateTarget }), result: SourceWriteback },
   'sources.writebackTransitions': { params: z.object({ target: SourceUpdateTarget }), result: SourceTransitions },
-  'sources.writebackTransition': { params: z.object({ target: SourceUpdateTarget, id: z.string().min(1).max(500) }), result: SourceWrite },
+  'sources.writebackTransition': { params: z.object({ target: SourceUpdateTarget, id: z.string().min(1).max(500), values: SourceTransitionValues.optional() }), result: SourceWrite },
   'sources.writebackComment': { params: z.object({ target: SourceUpdateTarget, markdown: z.string().min(1).max(MAX_WRITEBACK_COMMENT) }), result: SourceWrite },
-  'sources.writebackRetry': { params: z.object({ id: z.string().uuid() }), result: SourceWrite },
+  'sources.writebackRetry': { params: z.object({ id: z.string().uuid(), values: SourceTransitionValues.optional() }), result: SourceWrite },
   // lanes and options left out stay as they are, so a client from before them loses nothing.
   'sources.saveWriteback': { params: InstanceRef.extend({ config: SourceWritebackConfig, lanes: z.array(WritebackLane).max(50).optional(), options: WritebackOptions.optional() }), result: SourceDescriptor },
   // Adds someone whose replies to a question on the issue may wake its run (WritebackOptions
