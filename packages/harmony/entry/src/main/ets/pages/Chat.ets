@@ -1227,9 +1227,17 @@ struct ChatPage {
         .width('100%')
         .flexShrink(0)
       } else if (this.live().access() === 'view') {
+        // On a card, as in a group chat: the chat scrolls behind it.
         Text($r('app.string.view_only'))
-          .fontSize(13)
+          .fontSize(Type.rowSub.size)
+          .lineHeight(Type.rowSub.line)
           .fontColor(this.colors.textMuted)
+          .textAlign(TextAlign.Center)
+          .width('100%')
+          .padding(Space.md)
+          .borderRadius(Radius.group)
+          .backgroundColor(this.colors.surface)
+          .border({ width: 0.5, color: this.colors.border })
           .flexShrink(0)
       }
     }
