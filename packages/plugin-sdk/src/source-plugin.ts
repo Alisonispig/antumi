@@ -37,6 +37,12 @@ export type SourcePlugin = {
   normalizeKey?(key: string): string | Promise<string>
   envCredential?(env: Readonly<Record<string, string | undefined>>): SourceCredential | null
   login(session: LoginSession, settings: SourceSettings, signal: AbortSignal): Promise<{ credential: SourceCredential; account: string }>
+  // For a source declaring credentialRenewal: 1 (SDK 0.26.0). Antumi asks once when a call throws
+  // SourceError('auth-failed'), keeps what this answers in place of the old credential and makes the
+  // call again. null: only the user can sign in again. A secret the tracker refused should be left out
+  // of the answer, or it is tried again on every sync and may get the account locked. Throw for a
+  // failure that may pass, such as a network error: the credential is kept as it is.
+  renewCredential?(settings: SourceSettings, credential: SourceCredential, signal: AbortSignal): Promise<SourceCredential | null>
   list(settings: SourceSettings, credential: SourceCredential, signal: AbortSignal): Promise<SourceIssue[]>
   // images false: Antumi wants the issue's text at once and asks for the images in a later call; a
   // plugin that honours it leaves them out and counts them in imagesDeferred. Absent means true.

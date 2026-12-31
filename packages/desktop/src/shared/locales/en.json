@@ -9107,7 +9107,8 @@
     "comment": "Post comment",
     "normalizeSettings": "Check settings",
     "normalizeKey": "Check item number",
-    "envCredential": "Read credential"
+    "envCredential": "Read credential",
+    "renewCredential": "Renew sign-in"
   },
   "PluginCheckin": {
     "title": "Daily check-in",

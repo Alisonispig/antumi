@@ -60,6 +60,9 @@ export type SourceProvider = {
     settings: SourceSettings,
     signal: AbortSignal
   ): Promise<{ credential: SourceCredential; account: string }>
+  // With credentialRenewal: a new credential for one that stopped working, or null when only the user
+  // can sign in again.
+  renewCredential?(settings: SourceSettings, credential: SourceCredential, signal: AbortSignal): Promise<SourceCredential | null>
   list(settings: SourceSettings, credential: SourceCredential, signal: AbortSignal): Promise<SourceIssue[]>
   // images false: the text alone, the images left to a later call, if the provider can; one that
   // cannot sends them anyway.

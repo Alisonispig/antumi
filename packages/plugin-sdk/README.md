@@ -20,6 +20,7 @@ runSourcePlugin({ manifest, sources: [source] })
 - `normalizeKey(key)`：可选，校验并规范化事项编号；默认原样返回。
 - `envCredential(env)`：可选，从 manifest 白名单中的环境变量读取凭据；默认返回 `null`。
 - `login(session, settings, signal)`：使用 `session.prompt()` 顺序提问（`text` / `secret` / `select`），用 `session.notify()` 显示进度。成功返回经过平台验证的 `{ credential, account }`。
+- `renewCredential(settings, credential, signal)`：可选（SDK 0.26.0 起），manifest 里声明 `credentialRenewal: 1` 的来源实现，用来自动续期会过期的登录。某次调用抛出 `SourceError('auth-failed', …)` 时，Antumi 调用它一次，把返回的凭据存下来代替旧的，再重做那次调用；几个调用同时失效只续期一次。只能由用户重新登录时返回 `null`。平台拒绝了保存的密码时，返回去掉密码的凭据：否则每次同步都会再试一遍，可能把用户的账号锁住。网络错误等暂时的失败直接抛出，凭据保持不变。来自环境变量的凭据不会续期；旧版 Antumi 不会调用它。
 - `list(settings, credential, signal)`：返回最多 200 个 `SourceIssue`，在平台侧完成分页、筛选和状态映射。列表和详情可返回负责人显示名数组 `assigneeNames` 和提交人显示名 `reporterName`。无人负责时返回空数组，信息未知时省略字段。两者仅用于展示，不参与回写判定。
 - `fetch(settings, credential, key, signal)`：返回事项字段和最多 50,000 字符的 `markdown` 原文快照。SDK 0.1.1 起可附带 `images: [{ name, bytes: Uint8Array }]`（20 张、单张 10 MiB、合计 50 MiB），需要支持来源图片的宿主。SDK 负责 base64 编解码约定，宿主附件仓库验证实际图片。
 - `comments(settings, credential, key, signal, options)`：可选，manifest 里声明 `commentSync: 1` 的来源实现，增量返回评论。SDK 0.1.4 起每条评论可带 `images: [{ id, name }]`，列出评论里的图片（最多 20 张），只给编号不给内容。

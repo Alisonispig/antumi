@@ -39,6 +39,8 @@ export const PluginSource = z.object({ id: SourceId, name: z.string().min(1).max
   // With writeback: comment takes mentions and writes them as the tracker's own (SDK 0.8.0); without
   // it, core puts the names before the text as plain @name.
   commentMentions: z.literal(1).optional(),
+  // It can renew what it signed in with once that expires (renewCredential), without asking the user.
+  credentialRenewal: z.literal(1).optional(),
   // With writeback: how settings offer each stage's status (docs/SOURCE-WRITEBACK.md).
   writebackRules: WritebackRuleHints.optional(),
   // With writeback: the issue types the tracker has, where they are fixed, each with its own stages.
@@ -472,6 +474,9 @@ export const pluginMethods = {
   normalizeKey: { params: z.object({ source: SourceId, key: z.string() }), result: z.string() },
   envCredential: { params: z.object({ source: SourceId }), result: PluginCredential.nullable() },
   login: { params: z.object({ source: SourceId, settings: Settings }), result: z.object({ credential: PluginCredential, account: z.string().max(200) }) },
+  // Asked of a source declaring credentialRenewal after a call failed as auth-failed: the credential
+  // to keep and try again with, or null when only the user can sign in again.
+  renewCredential: { params: z.object({ source: SourceId, settings: Settings, credential: PluginCredential }), result: PluginCredential.nullable() },
   list: { params: z.object({ source: SourceId, settings: Settings, credential: PluginCredential }), result: z.array(SourceIssue).max(200) },
   // images false: the issue's text alone, its images fetched by a later call; a plugin that leaves
   // them out says how many in imagesDeferred. Older plugins ignore it and send the images anyway.
@@ -526,7 +531,7 @@ export type PluginParams<M extends PluginMethod> = z.output<(typeof pluginMethod
 export type PluginResult<M extends PluginMethod> = z.output<(typeof pluginMethods)[M]['result']>
 export const PluginCall = z.object({
   type: z.literal('call'), id: z.string(),
-  method: z.enum(['handshake', 'normalizeSettings', 'normalizeKey', 'envCredential', 'login', 'list', 'fetch', 'comments', 'image', 'transitions', 'transition', 'comment', 'page', 'event', 'schedule', 'command', 'view', 'mention', 'context', 'memoryRecall', 'memoryRemember', 'tool', 'beforeTool', 'quota', 'checkinInspect', 'checkinClaim', 'background']),
+  method: z.enum(['handshake', 'normalizeSettings', 'normalizeKey', 'envCredential', 'login', 'renewCredential', 'list', 'fetch', 'comments', 'image', 'transitions', 'transition', 'comment', 'page', 'event', 'schedule', 'command', 'view', 'mention', 'context', 'memoryRecall', 'memoryRemember', 'tool', 'beforeTool', 'quota', 'checkinInspect', 'checkinClaim', 'background']),
   params: z.unknown()
 })
 export const PluginAnswer = z.object({ type: z.literal('answer'), id: z.string(), value: z.string() })

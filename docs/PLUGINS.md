@@ -277,6 +277,7 @@ runSourcePlugin({ manifest, sources: [source] })
 | `list(settings, credential, signal)` | 分页读取和筛选平台事项，返回最多 200 条 `SourceIssue` |
 | `fetch(settings, credential, key, signal, options)` | 读取完整正文、评论，返回事项字段和 Markdown 原文快照；`options.images === false` 时可先不下载图片，用 `imagesDeferred` 写明留下的张数（SDK 0.1.2） |
 | `normalizeKey(key)`，可选 | 规范化事项编号，例如去掉空格或统一大小写 |
+| `renewCredential(settings, credential, signal)`，可选 | 登录过期时换一份新凭据，返回 `null` 表示只能由用户重新登录；要在 manifest 的来源里声明 `credentialRenewal: 1`（SDK 0.26.0 起） |
 | `envCredential(env)`，可选 | 从获准传入的环境变量读取凭据，未配置时返回 `null` |
 
 `SourceIssue` 的最小例子：
@@ -2372,7 +2373,7 @@ const notice = pickText({ 'zh-CN': '已同步', en: 'Synced', 'pt-BR': 'Sincroni
 {"type":"result","id":"call","result":{}}
 ```
 
-方法为 `handshake`、`normalizeSettings`、`normalizeKey`、`envCredential`、`login`、`list`、`fetch`，以及可选的 `comments`、`image`、`transitions`、`transition`、`comment`，和页面、后台的 `page`、`event`、`schedule`、`command`，以及界面、输入框的 `view`（取一个视图）、`mention`（搜索或取回一个引用）、`context`（补充上下文）、`memoryRecall` 和 `memoryRemember`（查找和保存记忆），还有 `tool`（智能体调用的一个工具）、`beforeTool`（智能体动手前的一次询问）、`quota`（读一份额度），以及 `checkinInspect`（查询签到）和 `checkinClaim`（领取签到）。`fetch` 返回文本快照和可选图片（见下文）。`envCredential` 读取进程自己的环境，返回凭据或 `null`，不得索取完整宿主环境。
+方法为 `handshake`、`normalizeSettings`、`normalizeKey`、`envCredential`、`login`、`list`、`fetch`，以及可选的 `renewCredential`、`comments`、`image`、`transitions`、`transition`、`comment`，和页面、后台的 `page`、`event`、`schedule`、`command`，以及界面、输入框的 `view`（取一个视图）、`mention`（搜索或取回一个引用）、`context`（补充上下文）、`memoryRecall` 和 `memoryRemember`（查找和保存记忆），还有 `tool`（智能体调用的一个工具）、`beforeTool`（智能体动手前的一次询问）、`quota`（读一份额度），以及 `checkinInspect`（查询签到）和 `checkinClaim`（领取签到）。`fetch` 返回文本快照和可选图片（见下文）。`envCredential` 读取进程自己的环境，返回凭据或 `null`，不得索取完整宿主环境。
 
 仅 `login` 期间允许反向消息：
 

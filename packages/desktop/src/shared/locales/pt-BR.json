@@ -9107,7 +9107,8 @@
     "comment": "Publicar comentário",
     "normalizeSettings": "Verificar configurações",
     "normalizeKey": "Verificar número do item",
-    "envCredential": "Ler credencial"
+    "envCredential": "Ler credencial",
+    "renewCredential": "Renovar login"
   },
   "PluginCheckin": {
     "title": "Check-in diário",
