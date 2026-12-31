@@ -2277,9 +2277,15 @@ function rememberImage(id: string, uri: string): void {
   }
 }
 
+// What each reply's picture turned out to be, null for one core will not give: a row drawn again
+// or a dropped link then keeps its picture and its size.
+const replyImages = new Map<string, AttachmentInfo | null>()
+const FINAL_IMAGE_REFUSALS = new Set(['preview-not-shown', 'visualization-outside-workspace', 'visualization-path-invalid', 'visualization-too-large', 'attachment-not-image', 'attachment-too-many-pixels'])
+
 function clearImages(): void {
   imageLoads.clear()
   imageUris.clear()
+  replyImages.clear()
 }
 
 export async function uploadImage(base64: string, computer = computerOf()): Promise<AttachmentInfo | null> {
@@ -2336,7 +2342,7 @@ async function uploadChunks(link: MobileConnection, bytes: Uint8Array): Promise<
 
 // Keep completed images for this computer. An offline miss or an older link's download
 // must not take the place of the next connection's read.
-export function imageUri(id: string): Promise<string | null> {
+export function imageUri(id: string, knownInfo?: AttachmentInfo): Promise<string | null> {
   const uri = imageUris.get(id)
   if (uri) {
     imageUris.delete(id)
@@ -2348,7 +2354,7 @@ export function imageUri(id: string): Promise<string | null> {
   const known = imageLoads.get(id)
   if (known?.link === link) return known.loading
   const loading = (async () => {
-    const info = await link.call('attachments.stat', { id })
+    const info = knownInfo ?? await link.call('attachments.stat', { id })
     if (connection !== link || info.size === 0 || info.size > MAX_ATTACHMENT_BYTES) return null
     const bytes = new Uint8Array(info.size)
     for (let offset = 0; offset < info.size; offset += ATTACHMENT_CHUNK_BYTES) {
@@ -2369,6 +2375,30 @@ export function imageUri(id: string): Promise<string | null> {
   const load: ImageLoad = { link, loading }
   imageLoads.set(id, load)
   return loading
+}
+
+const replyImageKey = (ref: MobilePreviewRef) => JSON.stringify([ref.conversationId, ref.stageId, ref.itemId, ref.path])
+
+export const replyImageInfo = (ref: MobilePreviewRef) => replyImages.get(replyImageKey(ref))
+
+// Asked of core anew unless its bytes are still here: an image held for viewing may have left the
+// computer's memory. A missing file may come back, any other refusal of core's is final.
+export async function replyImageUri(ref: MobilePreviewRef): Promise<string | null> {
+  const key = replyImageKey(ref)
+  const known = replyImages.get(key)
+  if (known === null) return null
+  if (known && imageUris.has(known.id)) return imageUri(known.id)
+  const link = connection
+  if (!link?.welcome.features.includes('mobile-reply-images')) return null
+  try {
+    const info = await link.call('mobile.replyImage', ref)
+    if (link !== connection) return null
+    replyImages.set(key, info)
+    return await imageUri(info.id, info)
+  } catch (error) {
+    if (link === connection && error instanceof RpcError && FINAL_IMAGE_REFUSALS.has(error.reason ?? '')) replyImages.set(key, null)
+    return null
+  }
 }
 
 // A page an agent showed or a Markdown document it wrote, whole. It is read anew each time: the file may have
