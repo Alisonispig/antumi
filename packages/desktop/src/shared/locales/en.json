@@ -1919,6 +1919,11 @@
     "retry": "Retry",
     "heldInBackground": "This request was paused while the page was in the background; try again"
   },
+  "PluginPageEntries": {
+    "count": "{label}, {count} {count, plural, one {item} other {items}}",
+    "error": "{label}, error",
+    "countError": "{label}, {count} {count, plural, one {item} other {items}}, error"
+  },
   "ProjectIconStyle": {
     "label": "Project icons",
     "auto": "Own icon",

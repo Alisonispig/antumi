@@ -17,6 +17,8 @@
 .sidebar-navigation .inbox-entry[aria-current='true'] circle.nav-cut { fill: var(--surface); }
 .sidebar-navigation .sidebar-navigation-label { display: none; }
 .sidebar-navigation :is(.inbox-entry-count, .inbox-entry-alert) { position: absolute; top: -2px; right: -4px; min-width: 16px; padding: 0 4px; line-height: 16px; font-size: 12px; }
+/* Both would sit on the icon's one corner: the error shows, the name still says the count. */
+.sidebar-navigation .inbox-entry-count:has(+ .inbox-entry-alert) { display: none; }
 .sidebar-navigation .sidebar-tasks-entry .inbox-entry { padding: 8px; }
 .sidebar-navigation .sidebar-tasks-add { display: none; }
 .sidebar-navigation .overview-entry { margin-top: 0; }
@@ -28,6 +30,7 @@
   .sidebar-navigation[data-named] :is(.inbox-entry, .sidebar-tasks-entry .inbox-entry) { justify-content: flex-start; gap: 12px; padding: 8px 12px; }
   .sidebar-navigation[data-named] .sidebar-navigation-label { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .sidebar-navigation[data-named] :is(.inbox-entry-count, .inbox-entry-alert) { position: static; }
+  .sidebar-navigation[data-named] .inbox-entry-count:has(+ .inbox-entry-alert) { display: block; }
 }
 @media (max-width: 720px) {
   .sidebar-navigation[data-named] { width: 56px; }

@@ -1825,6 +1825,9 @@ export interface MessageValues {
   "PluginPage.unavailable": NoValues
   "PluginPage.retry": NoValues
   "PluginPage.heldInBackground": NoValues
+  "PluginPageEntries.count": { label: unknown; count: number | string }
+  "PluginPageEntries.error": { label: unknown }
+  "PluginPageEntries.countError": { label: unknown; count: number | string }
   "ProjectIconStyle.label": NoValues
   "ProjectIconStyle.auto": NoValues
   "ProjectIconStyle.letters": NoValues

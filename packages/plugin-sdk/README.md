@@ -114,6 +114,24 @@ runPlugin({
 
 **和旧 Antumi 的兼容。** SDK 在握手里告诉 Antumi 它会处理 `event`、`schedule`、`command`，Antumi 只向声明了的插件发这些调用，旧 SDK（0.9.0 及以前）因此在新 Antumi 上不受影响。反过来在不支持这些功能的 Antumi 上：事件、定时和命令根本不会被叫起；`settings`、`secrets` 是空对象，`locale` 是 `zh-CN`；读 `dataDir` 抛出 `request-failed` 错误，提示升级 Antumi；`host.call` 和 `host.storage` 抛出 `code` 为 `unsupported` 的 `PluginHostError`。需要这些功能的插件应把 `engines.antumi` 设为带它们的 Antumi 版本，这样旧版本直接装不上。
 
+## 0.26.0：收件箱后的页面和页面徽标
+
+页面声明可以加可选字段 `afterInbox: true`，侧栏入口就紧跟「收件箱」显示；不写时仍在原来的位置。用了它，`engines.antumi` 要从 `>=0.27.0` 写起（需要插件接口 0.27.0）。
+
+宿主方法 `ui.setPageBadge` 和 `ui.clearPageBadge` 让插件给自己的侧栏页面入口推数量或错误标记（页面必须在自己的 manifest 里声明）：
+
+```ts
+if (host.has('ui.setPageBadge')) {
+  await host.call('ui.setPageBadge', { page: 'todo', count: 3 }) // count: 0 隐藏数量
+  await host.call('ui.setPageBadge', { page: 'todo', count: 3, error: true }) // 数量和错误一起显示
+  await host.call('ui.clearPageBadge', { page: 'todo' })
+}
+```
+
+- 数量复用侧栏计数样式，`count` 为 0 到 9999 的整数；`error` 为 `true` 时显示错误标记。每次设置都整个替换上一次的：要同时显示就在一次调用里都传，两者都没有时徽标清除。
+- 页面由多台主机提供时，入口只显示点击后会打开的那台主机的值，不跨主机合并。
+- 旧宿主没有这两个方法，先 `host.has('ui.setPageBadge')` 判断；完整说明见 Antumi 的 docs/PLUGINS.md「侧栏页面徽标」。
+
 ## 0.26.0：一直运行的后台
 
 `runPlugin` 多一个可选参数 `background`，对应 manifest 的 `contributes.background`，两边必须同时有或同时没有；原有的不变，旧插件不用改。
