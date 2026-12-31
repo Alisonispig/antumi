@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { realpath } from 'node:fs/promises'
 import {
   CallerQuestion, MAX_TASK_CALL_CHECKS, TASK_CALL_TOOLS, TaskCall, agentBypassMode, agentDescriptor, agentMode, answerRef, answerToSend, callerAnswerMessage, callerReadOnly, checkAnswerQuestion,
   checkAskCaller, checkTaskDispatch, handedOutMode, type DelegationMode, checkTaskMessage, checkTaskProfile, latestQuestion, openQuestion, sendBackOf, taskCallOpen, taskCallStep, taskFollowUpMessage, taskOutcomeText,
@@ -13,7 +14,7 @@ import type { ConversationService } from './conversation-service'
 import type { DelegationResultSource } from './delegation-delivery-service'
 import { readWorktreeOutcome } from './delegation-worktree'
 import { within } from './delegation-scope'
-import { nestedRepositories } from './nested-repositories'
+import { isNestedRepository, nestedRepositories } from './nested-repositories'
 import { PLAN_RUN, planLanguage } from './plan-replies'
 import { findProject, sameProject, unknownProject } from './project-choice'
 import { Rejection } from './rejection'
@@ -231,7 +232,9 @@ export class TaskCallService {
 
     const resolve = async (named: string) => {
       const direct = await findProject(projects, named)
-      for (const folder of direct ? [direct] : projects.filter((dir) => within(dir, named))) {
+      const target = direct ?? await realpath(named).catch(() => null)
+      const choices = new Set<string>()
+      for (const folder of direct ? [direct] : projects.filter((dir) => within(dir, target ?? named))) {
         const { root, paths, truncated } = await optionsOf(folder)
         if (root) {
           if (direct) return { project: direct, root }
@@ -241,13 +244,19 @@ export class TaskCallService {
           const why = truncated ? '未能列出全部仓库' : '有多个 Git 仓库'
           throw unknownProject('task-call-project', `${folder} 下${why}，请用 projects 指定需要的仓库路径`, paths)
         }
-        const child = direct ? paths[0] : paths.find((dir) => sameProject(dir, named))
-        if (!direct && !child) continue
+        let child = direct ? paths[0] : paths.find((dir) => dir === target)
+        if (!direct && !child && truncated && target && writable(target) && await isNestedRepository(folder, target)) {
+          child = target
+        }
+        if (!direct && !child) {
+          for (const dir of paths) choices.add(dir)
+          continue
+        }
         const top = child && await gitTopLevel(child)
         if (!child || !top || !sameProject(top, child)) throw new Rejection('worktree-not-git', `${named} 不是 Git 项目，任务需要独立的 worktree 和分支`)
         return { project: child, root: top }
       }
-      throw unknownProject('task-call-project', `${named} 不是当前会话的项目`, projects)
+      throw unknownProject('task-call-project', `${named} 不是当前会话的项目`, choices.size ? [...choices] : projects)
     }
 
     const chosen = new Set<string>()

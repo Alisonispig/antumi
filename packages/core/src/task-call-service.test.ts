@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
@@ -452,6 +452,47 @@ describe('a conversation handing a task out', () => {
     expect(trust).toHaveBeenCalledExactlyOnceWith([repo])
     await started(call.id)
     expect(taskService.get(call.taskId).repos.map((entry) => entry.path)).toEqual([repo])
+  })
+
+  it('lists the repositories for a typo and resolves a link to a discovered checkout', async () => {
+    const alias = path.join(root, 'alias')
+    symlinkSync(repo, alias, 'junction')
+    parentId = (await chats.create('claude', [root], false, { permissionMode: 'acceptEdits' })).id
+    await expect(dispatch({ projects: [path.join(root, 'typo')] })).rejects.toMatchObject({
+      reason: 'task-call-project', message: expect.stringContaining(`可选：${repo}`)
+    })
+    const call = await dispatch({ projects: [alias] })
+    expect(trust).toHaveBeenCalledExactlyOnceWith([repo])
+    await started(call.id)
+    expect(taskService.get(call.taskId).repos).toMatchObject([{ path: repo }])
+  })
+
+  it('checks an explicit path omitted by an incomplete search without widening the search scope', async () => {
+    const folder = path.join(root, 'project')
+    const api = path.join(folder, 'services', 'api')
+    const reference = path.join(folder, 'reference')
+    const outside = path.join(folder, 'outside')
+    const other = path.join(folder, 'other')
+    const excluded = [
+      path.join(folder, '.hidden'), path.join(folder, 'node_modules', 'lib'),
+      path.join(folder, 'a', 'b', 'deep'), path.join(other, 'inner'), path.join(reference, 'private')
+    ]
+    for (const dir of [api, other, ...excluded]) {
+      mkdirSync(dir, { recursive: true }); git(dir, 'init', '-q')
+    }
+    writeFileSync(path.join(api, 'file'), 'api'); commit(api)
+    symlinkSync(repo, outside, 'junction')
+    parentId = (await chats.create('claude', [folder], false, { permissionMode: 'acceptEdits', referencePaths: [reference] })).id
+    const scan = vi.spyOn(nested, 'nestedRepositories').mockResolvedValue({ repositories: [], truncated: true })
+    onTestFinished(() => { scan.mockRestore() })
+    for (const dir of [...excluded, outside, path.dirname(api)]) {
+      await expect(dispatch({ projects: [dir] })).rejects.toMatchObject({ reason: 'task-call-project' })
+    }
+    expect(trust).not.toHaveBeenCalled()
+    const call = await dispatch({ projects: [api] })
+    expect(trust).toHaveBeenCalledExactlyOnceWith([api])
+    await started(call.id)
+    expect(taskService.get(call.taskId).repos).toMatchObject([{ path: api }])
   })
 
   it('never infers a single repository from an incomplete search', async () => {
