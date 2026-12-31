@@ -125,12 +125,20 @@ export function ConversationDraft() {
   const profile = draftProfile?.agent === agent ? draftProfile : null
   // Asked for again while the page is open (another project's ＋), it takes the new ones.
   const requested = useWindow((s) => s.conversationDraftProjects)
-  const [projectPaths, setProjectPaths] = useState<string[]>(() => [...(carry?.projects ?? requested?.paths ?? [])])
+  const [keptProjects] = useState(() => composerDraft(composerId).projects)
+  // What was asked for or picked last goes before what the page was opened with, and that before
+  // what an unsent draft was left with.
+  const [projectPaths, setProjectPaths] = useState<string[]>(() => [...(requested?.paths ?? carry?.projects ?? keptProjects ?? [])])
   const lastRequest = useRef(requested)
   useEffect(() => {
     if (requested && requested !== lastRequest.current) setProjectPaths([...requested.paths])
     lastRequest.current = requested
   }, [requested])
+  const changeProjectPaths = (paths: string[]) => {
+    touch('projects')
+    setProjectPaths(paths)
+    useWindow.setState({ conversationDraftProjects: { paths: [...paths] } })
+  }
   const investigateSupported = useSourceInvestigateSupported()
   const draftIssue = useWindow((s) => s.conversationDraftIssue)
   const issue = investigateSupported ? draftIssue : null
@@ -234,7 +242,14 @@ export function ConversationDraft() {
     attached.setImages((current) => mergeComposerImages(current, insertion.images, imageLimit))
     if (insertion.quotes) setQuotes((current) => [...current, ...insertion.quotes ?? []])
   })
-  useEffect(() => saveComposerDraft(composerId, { ...value, images: attached.images, quotes }), [composerId, value, attached.images, quotes])
+  // Projects the page was only opened with are not a draft. An issue brings its own, which are not the
+  // ones of the draft whose text it shares.
+  const projectsPicked = !told.projects || keptProjects !== undefined || value.text !== '' || attached.images.length > 0 || quotes.length > 0
+  const projectsToKeep = projectsPicked ? projectPaths : undefined
+  useEffect(() => {
+    const projects = issue ? composerDraft(composerId).projects : projectsToKeep
+    saveComposerDraft(composerId, { ...value, images: attached.images, quotes, ...(projects ? { projects } : {}) })
+  }, [composerId, value, attached.images, quotes, issue, projectsToKeep])
   const width = usePreferences((s) => s.chatWidth)
   const typeface = useChatTypeface()
   const chatCommands = useCore((s) => s.chatCommands)
@@ -761,7 +776,7 @@ export function ConversationDraft() {
                   return {
                     write: (words, kind) => {
                       if (kind && kind !== agent) pickAgent(kind)
-                      if (projects !== projectPaths) { touch('projects'); setProjectPaths(projects) }
+                      if (projects !== projectPaths) changeProjectPaths(projects)
                       setValue(withFirstThing(value, words))
                     },
                     discuss: (words) => switchDraftMode('group', { ...toGroup(), text: withFirstThing(value, words).text, projects })
@@ -773,7 +788,7 @@ export function ConversationDraft() {
           <div className="chat-dock">
             <div className="chat-dock-header chat-draft-projects">
               <HostPicker value={host} onChange={(next) => { if (next) void setHost(next) }} label={t('BackendLocation.title')} upOnly placement="above" disabled={busy || Boolean(issue)} title={issue ? t('HostChoice.fixedByIssue', { host: hostName(host) }) : undefined} />
-              <ProjectPicker projects={projectPaths.map((path) => ({ path, worktreePath: null }))} onChange={(paths) => { touch('projects'); setProjectPaths(paths) }} locked={busy} wanted={projectWanted} />
+              <ProjectPicker projects={projectPaths.map((path) => ({ path, worktreePath: null }))} onChange={changeProjectPaths} locked={busy} wanted={projectWanted} />
               {moved?.projects && told.projects && <ProjectsHint was={moved.projects} all={projectPaths.length === 0} />}
               {branches.options?.git && (
                 <DraftBranchPicker
