@@ -80,6 +80,8 @@ describe('plugin access lists', () => {
     ['a server dropped', pack({ mcpServers: [{ name: 'docs', url: 'https://a.example.com/mcp' }] }), pack(), null],
     ['a first list with code', pack(), pack({ entry: true, access: { network: ['https://a.example.com'] } }), { ...empty, network: ['https://a.example.com'], code: true }],
     ['a newly requested host env variable', pack({ env: ['PUBLIC_URL'] }), pack({ env: ['PUBLIC_URL', 'AWS_SECRET_ACCESS_KEY'] }), { ...empty, env: ['AWS_SECRET_ACCESS_KEY'] }],
+    ['only folders and the locale', pack(), pack({ env: ['HOME', 'APPDATA', 'LANG'] }), null],
+    ['a token named as Antumi\'s own', pack(), pack({ env: ['HOME', 'ANTUMI_GITHUB_TOKEN'] }), { ...empty, env: ['ANTUMI_GITHUB_TOKEN'] }],
     ['an env variable dropped', pack({ env: ['PUBLIC_URL'] }), pack(), null]
   ])('counts what a version adds beyond its access list: %s', (_, before, after, added) => {
     expect(pluginAccessAdded(before, after)).toEqual(added)

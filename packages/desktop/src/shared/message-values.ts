@@ -92,6 +92,7 @@ export interface MessageValues {
   "ContactAuthor.copyFailed": NoValues
   "ContactAuthor.crashed": NoValues
   "ContactAuthor.reload": NoValues
+  "ContactAuthor.close": NoValues
   "StartReport.copy": NoValues
   "StartReport.hint": NoValues
   "AgentPermissions.modeUnset": NoValues
@@ -499,6 +500,9 @@ export interface MessageValues {
   "labels.channelWecomDuplicate": NoValues
   "labels.channelManaged": NoValues
   "labels.profileHasChannels": NoValues
+  "labels.connectorNotInstalled": NoValues
+  "labels.connectorExists": NoValues
+  "labels.connectorInvalid": NoValues
   "labels.agentReadOnlyUnsupported": NoValues
   "labels.agentNoLockdown": NoValues
   "labels.channelsUnavailable": NoValues
@@ -682,6 +686,9 @@ export interface MessageValues {
   "Squads.newDevelopmentSquad": NoValues
   "Squads.aReadOnlyLeaderCoordinatesMembersBreaksDown": NoValues
   "Squads.newSquad_1931": { value1: unknown }
+  "Squads.teamToolSettings": NoValues
+  "Squads.callsOff": NoValues
+  "Squads.turnCallsOn": NoValues
   "TaskExecutorPicker.unavailable": NoValues
   "TaskExecutorPicker.chooseLater": NoValues
   "TaskExecutorPicker.recommendedSingleAgent": NoValues
@@ -714,6 +721,7 @@ export interface MessageValues {
   "AgentChannels.runOpenHint": { how: unknown }
   "AgentChannels.runRequired": NoValues
   "AgentChannels.confirmOpen": { platform: unknown; how: unknown }
+  "AgentChannels.confirmOpenGroups": { platform: unknown; how: unknown }
   "AgentChannels.openConfirm": NoValues
   "AgentChannels.openTimeout": NoValues
   "AgentChannels.openTimeoutFollow": NoValues
@@ -847,6 +855,9 @@ export interface MessageValues {
   "AgentChannels.followUpsScope": { scope: unknown }
   "AgentChannels.followUpsChip": NoValues
   "AgentChannels.allowDirect": NoValues
+  "AgentChannels.allowGroupMembers": NoValues
+  "AgentChannels.allowGroupMembersHint": NoValues
+  "AgentChannels.groupMembersChip": NoValues
   "AgentChannels.step5": NoValues
   "AgentChannels.dailyPerUser": NoValues
   "AgentChannels.dailyTotal": NoValues
@@ -3029,6 +3040,8 @@ export interface MessageValues {
   "StorageSettings.automaticDescription": NoValues
   "SupportSettings.title": NoValues
   "SupportSettings.description": NoValues
+  "SupportSettings.website": NoValues
+  "SupportSettings.copyEmail": { email: unknown }
   "SupportSettings.share": NoValues
   "SupportSettings.shareDescription": NoValues
   "SupportSettings.copyShare": NoValues
@@ -3215,6 +3228,28 @@ export interface MessageValues {
   "InstalledAgentsSettings.backendHint": NoValues
   "InstalledAgentsSettings.backendUpgradeHint": { preferred: unknown; place: string; host: unknown }
   "InstalledAgentsSettings.backendUpgradeHintRow": { preferred: unknown; place: string; host: unknown }
+  "InstalledAgentsSettings.connectedByYou": NoValues
+  "InstalledAgentsSettings.connectorProblem": NoValues
+  "InstalledAgentsSettings.connectorCommandMissing": { install: unknown }
+  "InstalledAgentsSettings.removeConnector": NoValues
+  "InstalledAgentsSettings.removeConnectorNamed": { label: unknown }
+  "InstalledAgentsSettings.removeConnectorConfirm": { label: unknown; folder: unknown }
+  "InstalledAgentsSettings.addConnector": NoValues
+  "InstalledAgentsSettings.addConnectorHint": NoValues
+  "InstalledAgentsSettings.addConnectorLabel": NoValues
+  "InstalledAgentsSettings.addConnectorLabelPlaceholder": NoValues
+  "InstalledAgentsSettings.addConnectorId": NoValues
+  "InstalledAgentsSettings.addConnectorIdInvalid": NoValues
+  "InstalledAgentsSettings.addConnectorCommand": NoValues
+  "InstalledAgentsSettings.addConnectorIcon": NoValues
+  "InstalledAgentsSettings.addConnectorIconPick": NoValues
+  "InstalledAgentsSettings.addConnectorIconChange": NoValues
+  "InstalledAgentsSettings.addConnectorIconClear": NoValues
+  "InstalledAgentsSettings.addConnectorIconHint": NoValues
+  "InstalledAgentsSettings.addConnectorIconInvalid": NoValues
+  "InstalledAgentsSettings.addConnectorAction": NoValues
+  "InstalledAgentsSettings.addConnectorFromFolder": NoValues
+  "InstalledAgentsSettings.addConnectorFolderTitle": NoValues
   "InstalledAgentsSettings.defaultModel": NoValues
   "InstalledAgentsSettings.defaultModelFollow": NoValues
   "InstalledAgentsSettings.defaultModelFollowHint": NoValues
@@ -3830,6 +3865,7 @@ export interface MessageValues {
   "BrowserSidePanel.maximize": NoValues
   "BrowserSidePanel.hideBrowser": NoValues
   "BrowserSidePanel.hideBrowserKeepsRunning": NoValues
+  "BrowserSidePanel.settings": NoValues
   "PanelWindow.openSeparate": NoValues
   "PanelWindow.openSeparateHint": NoValues
   "PanelWindow.returnToMain": NoValues
@@ -4382,6 +4418,7 @@ export interface MessageValues {
   "ConversationList.investigatedFrom": { value1: unknown }
   "ConversationList.forkedFromDeleted": NoValues
   "ConversationList.openSource": NoValues
+  "ConversationList.autoArchiveSettings": NoValues
   "ConversationBranches.switchedToAgentWillBeNotifiedWithYour": { branch: unknown }
   "ConversationBranches.thereAreUncommittedChangesCommitOrStashThem": { value1: unknown }
   "ConversationBranches.alsoUseThisDirectoryAndWillSeeDifferent": { count: number; value1: unknown }
@@ -6051,6 +6088,8 @@ export interface MessageValues {
   "TranslateButton.clickToRetry": { value1: unknown }
   "TranslateButton.translateUsingThisAgentSSmallModel": { what: unknown }
   "TranslateButton.retryTranslation": NoValues
+  "UsageBar.largeTasks": NoValues
+  "UsageBar.routineTasks": NoValues
   "UsageBar.toppedUpBalance": NoValues
   "UsageBar.grantedBalance": NoValues
   "UsageBar.signInCredentialsExpiredRunToRefresh": { value1: unknown }
@@ -6177,6 +6216,7 @@ export interface MessageValues {
   "WorktreeManager.tempNote": NoValues
   "WorktreeManager.othersTotal": { count: unknown; size: unknown; counting: string }
   "WorktreeManager.externalCaution": { count: number | string; recent: number }
+  "WorktreeManager.settings": NoValues
   "chatSurface.uncommittedProjectChangesMayIncludeYourOwnClick": NoValues
   "markdownLivePreview.clickToOpen": { PRIMARY_KEY_LABEL: unknown }
   "conversationState.justNow": NoValues
@@ -8331,6 +8371,9 @@ export interface MessageValues {
   "PluginRuns.mention": NoValues
   "PluginRuns.tool": NoValues
   "PluginRuns.beforeTool": NoValues
+  "PluginRuns.background": NoValues
+  "PluginRuns.memory": { size: unknown }
+  "PluginRuns.since": { time: unknown }
   "PluginRuns.quota": NoValues
   "PluginRuns.checkinInspect": NoValues
   "PluginRuns.checkinClaim": NoValues
@@ -8457,6 +8500,15 @@ export interface MessageValues {
   "PluginMemory.nameWithId": { name: unknown; id: unknown }
   "PluginMemory.paused": { error: unknown }
   "PluginMemory.resumed": NoValues
+  "PluginBackground.added": NoValues
+  "PluginBackground.stays": { label: unknown }
+  "PluginBackground.running": NoValues
+  "PluginBackground.restarting": { error: unknown }
+  "PluginBackground.waiting": { count: unknown }
+  "PluginBackground.paused": { error: unknown }
+  "PluginBackground.start": NoValues
+  "PluginBackground.installTitle": { name: unknown }
+  "PluginBackground.installBody": NoValues
   "PluginBeforeTool.when": { actions: unknown; label: unknown }
   "PluginBeforeTool.whenMatching": { actions: unknown; condition: unknown; label: unknown }
   "PluginBeforeTool.command": NoValues

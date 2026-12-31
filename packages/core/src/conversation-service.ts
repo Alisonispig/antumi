@@ -123,7 +123,8 @@ export type ModelChoice = Pick<TaskLaunchOptions, 'model' | 'effort'>
 // What an agent takes over with on a handoff; each left out stays as the chat last had it.
 // modelProvider: the provider it runs on from here, null its own account.
 // serviceTier and account: the speed tier and the agent's own account it starts on, null its default.
-export type HandoffChoice = Pick<TaskLaunchOptions, 'permissionMode' | 'model' | 'effort'> & { references?: ChatReference[]; images?: readonly string[]; modelProvider?: string | null } & StageRoute
+// ref: the first message's own, where the caller keeps one.
+export type HandoffChoice = Pick<TaskLaunchOptions, 'permissionMode' | 'model' | 'effort'> & { ref?: string; references?: ChatReference[]; images?: readonly string[]; modelProvider?: string | null } & StageRoute
 // What a stage starts on besides its model and effort; each left out stays as the chat last had it.
 type StageRoute = { serviceTier?: string | null; account?: string | null }
 
@@ -1085,6 +1086,16 @@ export class ConversationService {
     return { path: path.join(this.sessionsRoot, `${id}.previews`), anchor: this.sessionsRoot }
   }
 
+  replyImageRoot(id: string, stageId: string) {
+    const stage = this.store.stage(stageId)
+    if (!stage?.providerSessionId || stage.conversationId !== id) return null
+    return adapterOf(stage.agent).replyImageRoot?.({
+      conversationId: id, sessionsRoot: this.sessionsRoot, providerSessionId: stage.providerSessionId,
+      backend: stage.backend, route: stage.route,
+      accountHome: stage.account && !stage.route ? this.accounts?.home?.(stage.agent, stage.account) : undefined
+    })
+  }
+
   async previewDirectory(id: string): Promise<string> {
     if (!this.store.get(id)) throw new Rejection('conversation-not-found')
     const directory = this.previewRoot(id).path
@@ -1925,7 +1936,7 @@ export class ConversationService {
     const rerouted = choice.modelProvider !== undefined
     if (rerouted) this.store.setModelProvider(id, choice.modelProvider ?? null)
     try {
-      return await this.start(id, agent, note, true, { references: choice.references, images, rerouted })
+      return await this.start(id, agent, note, true, { ref: choice.ref, references: choice.references, images, rerouted })
     } catch (error) {
       // The route could not be released, so the handoff did not happen, and the provider it would have taken
       // must not stay on the conversation: only a choice this call made and nothing has since changed is one
