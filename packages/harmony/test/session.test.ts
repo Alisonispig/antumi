@@ -6,7 +6,7 @@ import { Rejection } from '../../core/src/rejection'
 import { Session, failureText, readCache, type SessionStore } from '../entry/src/main/ets/session/session'
 import { computerId } from '../entry/src/main/ets/link/web-scan'
 import { accountChoices, activeAccount } from '../entry/src/main/ets/model/accounts'
-import { conversationWaiting } from '../entry/src/main/ets/model/conversation'
+import { conversationWaiting, where } from '../entry/src/main/ets/model/conversation'
 import { listed } from '../entry/src/main/ets/model/listed-conversations'
 import { latestState, openRequest } from '../entry/src/main/ets/model/chat'
 import { effortDetail, effortName, percentText, providerServes, resetText, tightestWindow, usedText } from '../entry/src/main/ets/model/usage'
@@ -146,6 +146,7 @@ describe('the HarmonyOS app\'s session against the real gateway', () => {
   let created: RpcParams<'tasks.create'>[]
   let upload: { size: number; chunks: Array<{ offset: number; bytes: Buffer }> } | null
   let catalogs: string[]
+  let environment: Environment
   const sessions: Session[] = []
 
   function session(store: SessionStore = new MemoryStore()): Session {
@@ -178,6 +179,7 @@ describe('the HarmonyOS app\'s session against the real gateway', () => {
     upload = null
     created = []
     catalogs = []
+    environment = ENVIRONMENT
     const implemented: Partial<RpcHandlers> = {
       'conversations.list': () => [held],
       'conversations.watchChat': () => ({ items: ITEMS, before: null }),
@@ -208,7 +210,7 @@ describe('the HarmonyOS app\'s session against the real gateway', () => {
       },
       'projects.recent': () => ['/Users/me/web', '/Users/me/api'],
       'projects.branches': ({ path }) => ({ path, git: path === '/Users/me/web', branch: null, changes: 0, refs: [], elsewhere: {}, sharedWith: [] }),
-      'system.environment': () => ENVIRONMENT,
+      'system.environment': () => environment,
       'conversations.chatCatalog': ({ agent, modelProvider }) => {
         catalogs.push(`${agent}:${modelProvider ?? ''}`)
         return agent === 'codex' ? { models: [{ id: 'gpt', label: 'GPT', description: null, efforts: ['low', 'high'], isDefault: true }] } : null
@@ -685,6 +687,16 @@ describe('the HarmonyOS app\'s session against the real gateway', () => {
     // The pictures picked on the new page go with the first message.
     expect(sent[0]).toMatchObject({ id: NEW_ID, text: 'fix the login', images: [PICTURE_ID], queue: true })
     expect(phone.conversations.get(NEW_ID)).toMatchObject({ agent: 'codex', sessionId: 'session-2' })
+  })
+
+  it('is told of a conversation on an agent the user connected, and names it by the one it recorded', async () => {
+    held = conversation({ agent: 'connector', backend: 'beta' })
+    environment = { ...ENVIRONMENT, connectors: [{ id: 'alpha', label: 'Alpha', found: true }, { id: 'beta', label: 'Beta', found: true }] }
+    const phone = session()
+    await paired(phone)
+    await until(() => phone.conversations.get(ID) ?? undefined)
+    expect(phone.conversations.get(ID)!.backend).toBe('beta')
+    await until(() => where(phone.conversations.get(ID)!) === 'Beta · web' ? true : undefined)
   })
 
   it('hands a conversation to another agent with a note, stopping the running one when asked', async () => {

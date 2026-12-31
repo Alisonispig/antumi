@@ -15,7 +15,7 @@ import {
   DEFAULT_CHAT_IMAGES,
   RPC_ERROR,
   RpcError,
-  usageAccount, USAGE_WINDOW_KINDS, type MobileAccounts,
+  agentDescriptor, usageAccount, USAGE_WINDOW_KINDS, type MobileAccounts,
   appendChatText,
   conversationAlert,
   conversationAsking,
@@ -1369,7 +1369,22 @@ export async function refresh(): Promise<void> {
     if (connection === link) say(failure(error))
   }
   await Promise.all([loadUsage(link), loadAccounts(link), loadRoutines(link, id)])
-  await Promise.all([loadAgents(link), loadMemoryPending(link)])
+  await Promise.all([loadAgents(link), loadMemoryPending(link), loadConnectors(link)])
+}
+
+// What a connected agent is called and drawn as, read only where a conversation runs one. Those
+// conversations are put back anew, so their rows are drawn again with it.
+async function loadConnectors(link: MobileConnection): Promise<void> {
+  const runs = (each: Conversation) => agentDescriptor(each.agent).dynamicBackends === true
+  if (!Object.values(useSession.getState().conversations).some(runs)) return
+  try {
+    const environment = await link.call('system.environment', {})
+    if (connection !== link) return
+    setConnectors(environment.connectors ?? [])
+    useSession.setState(({ conversations }) => ({
+      conversations: Object.fromEntries(Object.entries(conversations).map(([id, each]) => [id, runs(each) ? { ...each } : each]))
+    }))
+  } catch {}
 }
 
 // Apart from the rest too: the list of conversations does not wait on the agents.

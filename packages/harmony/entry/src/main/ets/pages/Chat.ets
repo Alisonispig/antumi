@@ -518,7 +518,7 @@ struct ChatPage {
     const note = handoffNote(written);
     if (note === null) return withoutMessageNotes(written);
     const conversation = this.conversation();
-    return note.length > 0 ? note : say('handoff_no_note', conversation !== null ? agentName(conversation.agent) : '');
+    return note.length > 0 ? note : say('handoff_no_note', conversation !== null ? agentName(conversation.agent, conversation.backend) : '');
   }
 
   private delivery(item: ChatItem): Delivery | null {
@@ -936,8 +936,8 @@ struct ChatPage {
   Row(row: ChatRow) {
     if (row.kind === 'turn') {
       Row({ space: Space.sm }) {
-        AgentAvatar({ agent: this.conversation() !== null ? this.conversation()!.agent : '', side: 22 })
-        Text(this.conversation() !== null ? agentName(this.conversation()!.agent) : '')
+        AgentAvatar({ agent: this.conversation() !== null ? this.conversation()!.agent : '', backend: this.conversation() !== null ? this.conversation()!.backend : null, side: 22 })
+        Text(this.conversation() !== null ? agentName(this.conversation()!.agent, this.conversation()!.backend) : '')
           .fontSize(TypeSize.caption)
           .fontWeight(FontWeight.Medium)
           .fontColor(this.colors.textMuted)

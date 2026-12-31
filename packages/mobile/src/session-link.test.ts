@@ -357,6 +357,29 @@ describe('waiting squad and group chat members on connect and live updates', () 
     expect(listed.map((each) => each.id).sort()).toEqual([waitingSquad.id, askingDiscussion.id].sort())
   })
 
+  it('reads what connected agents are called only where a conversation runs one, and draws its row anew', async () => {
+    const { agentName, setConnectors } = await import('./labels')
+    await session.boot()
+    session.useSession.setState({ computers: [computer] })
+    const plain = link()
+    plain.call.mockImplementation(async (method) => method === 'conversations.list' ? [waitingSquad] : [])
+    transport.mockResolvedValueOnce(plain.connection)
+    await session.connect(computer.key)
+    expect(plain.call).not.toHaveBeenCalledWith('system.environment', {})
+
+    const connected: Conversation = { ...waitingSquad, agent: 'connector', backend: 'beta' }
+    const phone = link()
+    phone.call.mockImplementation(async (method) => method === 'conversations.list' ? [connected]
+      : method === 'system.environment' ? { checks: [], connectors: [{ id: 'alpha', label: 'Alpha', found: true }, { id: 'beta', label: 'Beta', found: true }] } : [])
+    transport.mockResolvedValueOnce(phone.connection)
+    await session.connect(computer.key)
+    await vi.waitFor(() => expect(agentName('connector', 'beta')).toBe('Beta'))
+    const row = session.useSession.getState().conversations[connected.id]
+    expect(row).toEqual(connected)
+    expect(row).not.toBe(connected)
+    setConnectors([])
+  })
+
   it('surfaces live waiting members even with conversation alerts off and drops them once answered and refreshed', async () => {
     const { isListedMobileConversation } = await import('./listed-conversations')
     await session.boot()
