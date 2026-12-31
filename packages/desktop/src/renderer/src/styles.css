@@ -9620,6 +9620,13 @@ div.inspector-empty > p { margin: 0 0 8px; }
 
 .chat-quote-add-note:hover { background: var(--fill-2); color: var(--text); }
 
+/* The picture that came with a quote, no taller than a quote with its note. */
+.chat-input-card .chat-quote-card .chat-images { flex-shrink: 0; padding: 0; }
+.chat-quote-card .chat-image-button { height: 36px; max-width: 72px; }
+.chat-quote-card .chat-image-button[data-square] { width: 36px; }
+/* Too small for buttons of its own: a click opens it. */
+.chat-quote-card .chat-image-actions { display: none; }
+
 .chat-quote-remove {
   flex-shrink: 0;
   display: grid;
@@ -13712,6 +13719,11 @@ summary.plugin-run:focus-visible { outline: 2px solid var(--focus); outline-offs
 .source-writeback-state { color: var(--text-muted); white-space: nowrap; }
 .source-writeback-time { color: var(--text-3); font-variant-numeric: tabular-nums; white-space: nowrap; text-align: end; }
 .source-writeback-note { grid-column: 1 / -1; color: var(--text-muted); overflow-wrap: anywhere; }
+/* What a move still needs, filled in on its record and tried again from there. */
+.source-writeback-fill { grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding-top: 4px; }
+.source-writeback-fill .button { height: 26px; padding-inline: 8px; font-size: 12px; }
+.source-writeback-input { display: inline-flex; align-items: center; gap: 8px; }
+.source-writeback-input .input { width: 80px; height: 26px; padding-block: 0; font-size: 12px; }
 /* Nothing reached the issue: the record reads as a note, not as something written. */
 .source-writeback-history li[data-state='skipped'] :is(.source-writeback-what, .source-writeback-state) { color: var(--text-muted); }
 .source-writeback-history li[data-state='skipped'] .source-writeback-note { color: var(--text-3); }

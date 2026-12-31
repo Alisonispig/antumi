@@ -1679,7 +1679,7 @@ export function createRpcHandlers(
       }
       return browser.shareTab(connection, tabId, conversationId)
     },
-    'browser.capture': ({ tabId, mode, accent }, connection) => browser.capture(connection, tabId, mode, accent),
+    'browser.capture': ({ tabId, ...options }, connection) => browser.capture(connection, tabId, options),
     'browser.cancelCapture': async ({ tabId }, connection) => { await browser.cancelCapture(connection, tabId); return OK },
     'browser.devtools': async ({ tabId }, connection) => { await browser.devtools(connection, tabId); return OK },
     'browser.userConsole': ({ tabId, requestId }, connection) => browser.userConsole(connection, tabId, requestId),
@@ -1983,9 +1983,9 @@ export function createRpcHandlers(
     'sources.resync': ({ taskId }) => sources.resync(taskId),
     'sources.writeback': ({ target }) => writer().view(target),
     'sources.writebackTransitions': ({ target }) => writer().transitions(target),
-    'sources.writebackTransition': ({ target, id }) => writer().transition(target, id),
+    'sources.writebackTransition': ({ target, id, values }) => writer().transition(target, id, values),
     'sources.writebackComment': ({ target, markdown }) => writer().comment(target, markdown),
-    'sources.writebackRetry': ({ id }) => writer().retry(id),
+    'sources.writebackRetry': ({ id, values }) => writer().retry(id, values),
     'sources.saveWriteback': ({ provider, instance, config, lanes, options }) => sources.saveWriteback(provider, instance, config, lanes, options),
     'sources.allowReplies': ({ provider, instance, person }) => sources.allowReplies(provider, instance, person),
     'sources.writebackPlan': ({ target, trigger }) => writer().plan(target, trigger),

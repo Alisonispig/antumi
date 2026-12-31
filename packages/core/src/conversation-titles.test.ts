@@ -287,6 +287,13 @@ describe('title text', () => {
     expect(cleanConversationTitle('会话标题：发票核对')).toBe('发票核对')
     expect(openingTitle('## Review `invoice` totals\n\nCheck the tax.')).toBe('Review invoice totals')
     expect(openingTitle('```\n')).toBe('')
+    const picked = '<!-- quote 1 from browser -->\n> button.primary · Buy\n> HTML: <button>'
+    expect(openingTitle(`${picked}\n\nMake it blue\n\n\nFix the page`)).toBe('Fix the page')
+    expect(openingTitle(`${picked}\n\nMake it blue`)).toBe('Make it blue')
+    expect(openingTitle(picked)).toBe('button.primary · Buy')
+    const prompt = conversationTitlePrompt([{ role: 'user', text: `${picked}\n\nMake it blue\n\n\nFix the page` }], false)
+    expect(prompt).toContain('button.primary · Buy\\nMake it blue\\nFix the page')
+    expect(prompt).not.toContain('HTML:')
     expect(openingTitle('Check offline startup. Confirm it opens with no network.')).toBe('Check offline startup')
     expect(openingTitle('核对发票的总额和税额计算。逐项检查明细、折扣和税率，列出所有不一致的地方并说明原因。')).toBe('核对发票的总额和税额计算')
     expect(openingTitle('Fix v1.2 of invoice.js. Then run it')).toBe('Fix v1.2 of invoice.js. Then run it')

@@ -1825,6 +1825,9 @@ export interface MessageValues {
   "PluginPage.unavailable": NoValues
   "PluginPage.retry": NoValues
   "PluginPage.heldInBackground": NoValues
+  "PluginPageEntries.count": { label: unknown; count: number | string }
+  "PluginPageEntries.error": { label: unknown }
+  "PluginPageEntries.countError": { label: unknown; count: number | string }
   "ProjectIconStyle.label": NoValues
   "ProjectIconStyle.auto": NoValues
   "ProjectIconStyle.letters": NoValues
@@ -3763,6 +3766,10 @@ export interface MessageValues {
   "BrowserActions.captureElement": NoValues
   "BrowserActions.includeStyles": NoValues
   "BrowserActions.pickElementHint": NoValues
+  "BrowserActions.pickedElements": { count: number }
+  "BrowserActions.donePicking": NoValues
+  "BrowserActions.elementNote": NoValues
+  "BrowserActions.addElement": NoValues
   "BrowserActions.pickRegionHint": NoValues
   "BrowserActions.share": NoValues
   "BrowserActions.shared": NoValues
@@ -4390,6 +4397,7 @@ export interface MessageValues {
   "ConversationList.noGroupChatsYet": NoValues
   "ConversationList.groupBy": NoValues
   "ConversationList.sortBy": NoValues
+  "ConversationList.activityFirst": NoValues
   "ConversationList.showArchived": { archived: unknown }
   "ConversationList.conversationTitle": NoValues
   "ConversationList.inPane": { value1: unknown }
@@ -5308,6 +5316,9 @@ export interface MessageValues {
   "OverviewView.upNext": NoValues
   "OverviewView.unread": NoValues
   "OverviewView.starting": NoValues
+  "OverviewView.hideEarlierItems": { count: number | string }
+  "OverviewView.includeEarlierItems": { count: number | string }
+  "OverviewView.noRecentToDos": NoValues
   "OverviewView.hideArchivedItems": { count: number | string }
   "OverviewView.includeArchivedItems": { count: number | string }
   "OverviewView.today": NoValues
@@ -8392,6 +8403,7 @@ export interface MessageValues {
   "PluginRuns.normalizeSettings": NoValues
   "PluginRuns.normalizeKey": NoValues
   "PluginRuns.envCredential": NoValues
+  "PluginRuns.renewCredential": NoValues
   "PluginCheckin.title": NoValues
   "PluginCheckin.of": { name: unknown }
   "PluginCheckin.enable": NoValues
@@ -8517,6 +8529,7 @@ export interface MessageValues {
   "PluginBeforeTool.or": NoValues
   "PluginBeforeTool.paused": { error: unknown }
   "PluginBeforeTool.resumed": NoValues
+  "PluginBeforeTool.members": NoValues
   "PluginRecords.title": NoValues
   "PluginRecords.broken": NoValues
   "PluginRecords.newer": NoValues

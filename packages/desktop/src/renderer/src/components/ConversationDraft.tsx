@@ -1,5 +1,7 @@
 import { appendComposerInsertion, useComposerInsertions } from '../composer-insertions'
 import { mergeComposerImages } from '../browser-context'
+import { composeMessage, looseImages, setQuotes as keepQuotes, type ChatQuote } from '../chat-quotes'
+import { QuoteCards } from './ChatQuoteCards'
 import { useShortcutLabel } from '../keyboard-shortcuts'
 import { getLanguage, t, tr } from '../i18n'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -19,7 +21,7 @@ import { defaultAgent } from '../default-agent'
 import { useInstalledAgents } from '../installed-agents'
 import { useNewAgentNames } from '../agent-identity'
 import { agentShortLabel } from '../labels'
-import { agentEntries, antumiEntries, commandQuery, productHelpPrompt, supportsProductHelp, typedProductHelp, withProductHelp } from '../chat-commands'
+import { agentEntries, antumiEntries, commandQuery, isAgentCommand, productHelpPrompt, supportsProductHelp, typedProductHelp, withProductHelp } from '../chat-commands'
 import { useAgentCommands } from '../agent-command-catalog'
 import { confirmQuota, modelText, quotaLevel, quotaTag, quotaText, useRecommendation } from './AgentQuota'
 import { DraftAgentCards, type DraftAgentCard } from './DraftAgentCards'
@@ -123,12 +125,20 @@ export function ConversationDraft() {
   const profile = draftProfile?.agent === agent ? draftProfile : null
   // Asked for again while the page is open (another project's ＋), it takes the new ones.
   const requested = useWindow((s) => s.conversationDraftProjects)
-  const [projectPaths, setProjectPaths] = useState<string[]>(() => [...(carry?.projects ?? requested?.paths ?? [])])
+  const [keptProjects] = useState(() => composerDraft(composerId).projects)
+  // What was asked for or picked last goes before what the page was opened with, and that before
+  // what an unsent draft was left with.
+  const [projectPaths, setProjectPaths] = useState<string[]>(() => [...(requested?.paths ?? carry?.projects ?? keptProjects ?? [])])
   const lastRequest = useRef(requested)
   useEffect(() => {
     if (requested && requested !== lastRequest.current) setProjectPaths([...requested.paths])
     lastRequest.current = requested
   }, [requested])
+  const changeProjectPaths = (paths: string[]) => {
+    touch('projects')
+    setProjectPaths(paths)
+    useWindow.setState({ conversationDraftProjects: { paths: [...paths] } })
+  }
   const investigateSupported = useSourceInvestigateSupported()
   const draftIssue = useWindow((s) => s.conversationDraftIssue)
   const issue = investigateSupported ? draftIssue : null
@@ -226,11 +236,20 @@ export function ConversationDraft() {
   const startBranch = branches.options?.git ? branch ?? restored : null
   const imageLimit = useChatImageLimit(agent)
   const attached = useComposerImages(imageLimit, draft.images)
+  const [quotes, setQuotes] = useState<readonly ChatQuote[]>(() => draft.quotes ?? [])
   useComposerInsertions(composerId, (insertion) => {
     setValue((current) => appendComposerInsertion(current, insertion))
     attached.setImages((current) => mergeComposerImages(current, insertion.images, imageLimit))
+    if (insertion.quotes) setQuotes((current) => [...current, ...insertion.quotes ?? []])
   })
-  useEffect(() => saveComposerDraft(composerId, { ...value, images: attached.images }), [composerId, value, attached.images])
+  // Projects the page was only opened with are not a draft. An issue brings its own, which are not the
+  // ones of the draft whose text it shares.
+  const projectsPicked = !told.projects || keptProjects !== undefined || value.text !== '' || attached.images.length > 0 || quotes.length > 0
+  const projectsToKeep = projectsPicked ? projectPaths : undefined
+  useEffect(() => {
+    const projects = issue ? composerDraft(composerId).projects : projectsToKeep
+    saveComposerDraft(composerId, { ...value, images: attached.images, quotes, ...(projects ? { projects } : {}) })
+  }, [composerId, value, attached.images, quotes, issue, projectsToKeep])
   const width = usePreferences((s) => s.chatWidth)
   const typeface = useChatTypeface()
   const chatCommands = useCore((s) => s.chatCommands)
@@ -388,7 +407,7 @@ export function ConversationDraft() {
   const written = writtenMessage.text
 
   // Until the branches are in, a start would leave out the one picked.
-  const canSend = !((branch ?? wantedBranch) && branches.loading) && (!helpDraft || helpEnabled) && rpc !== null && agent !== null && !busy && !voice.active && !waitingForPermission && !waitingForBackend && !waitingForCatalog && attached.uploading === 0 && (issue !== null || text.trim() !== '' || attached.images.length > 0)
+  const canSend = !((branch ?? wantedBranch) && branches.loading) && (!helpDraft || helpEnabled) && rpc !== null && agent !== null && !busy && !voice.active && !waitingForPermission && !waitingForBackend && !waitingForCatalog && attached.uploading === 0 && (issue !== null || text.trim() !== '' || attached.images.length > 0 || quotes.length > 0)
   // The model a start would run, as quota windows name models; unknown until its catalog is in.
   const modelFor = (kind: AgentKind) => {
     const found = kind === agent ? catalog : catalogs[catalogKey(kind, providerOf(kind), accounts && accountsSupported(kind) ? activeAccount(accounts, kind) : null)]
@@ -475,7 +494,7 @@ export function ConversationDraft() {
   // one fetches it and starts the agent before answering, so the page waits.
   const investigate = async () => {
     if (!agent || !issue || !await quotaAllows(agent)) return
-    const note = written.trim()
+    const note = composeMessage(quotes, written)
     const opened = await perform(async (rpc) => canSubmit(rpc) ? rpc.call('sources.investigate', {
       provider: issue.provider, instance: issue.instance, key: issue.key, agent, ...where, ...(note ? { note } : {}), ...(imagesSupported && attached.images.length > 0 ? { images: attached.images.map((image) => image.id) } : {}), ...(rpc.features.includes('chat-references') ? { references: messageReferences(writtenMessage, note) } : {}), ...startOptions(host), ...chosen
     }) : null)
@@ -517,7 +536,11 @@ export function ConversationDraft() {
       createdOn(host)
       // The long pastes go to the conversation now that there is one, their paths into the message.
       const kept = agent ? writeMentionedText(await keepHeldPastes(created.id, value), agent) : writtenMessage
-      const message = (helpDraft ? productHelpPrompt(kept.text) : typedProductHelp(kept.text, commandEntries)) ?? kept.text.trim()
+      const help = helpDraft ? productHelpPrompt(kept.text) : typedProductHelp(kept.text, commandEntries)
+      // A command goes alone; the quotes wait in the new conversation's input.
+      const alone = help !== null || isAgentCommand(kept.text, commandEntries)
+      if (alone && quotes.length > 0) keepQuotes(created.id, quotes)
+      const message = help ?? (alone ? kept.text.trim() : composeMessage(quotes, kept.text))
       if (await openWithFirstMessage(host, created, message, attached.images, deferStart, messageReferences(kept, message))) saveComposerDraft(composerId, EMPTY_DRAFT)
     } finally {
       sending.current = false
@@ -587,7 +610,7 @@ export function ConversationDraft() {
     try {
       await hostsReady(next)
       const projects = await moveProjects(host, next, projectPaths)
-      const text = await moveDraft(host, next, { ...value, images: attached.images }, projects.found)
+      const text = await moveDraft(host, next, { ...value, images: attached.images, quotes }, projects.found)
       const there = coreOf(next).getState()
       const to = routeThere(host, next, { agent, profile, provider: providerId }, (each) => reusableAgentProfile({ [each.id]: each }, each.id) !== null, defaultAgent(next, there.tasks, there.conversations))
       const nextSlot = newConversationSlot(next, hostKeys())
@@ -753,7 +776,7 @@ export function ConversationDraft() {
                   return {
                     write: (words, kind) => {
                       if (kind && kind !== agent) pickAgent(kind)
-                      if (projects !== projectPaths) { touch('projects'); setProjectPaths(projects) }
+                      if (projects !== projectPaths) changeProjectPaths(projects)
                       setValue(withFirstThing(value, words))
                     },
                     discuss: (words) => switchDraftMode('group', { ...toGroup(), text: withFirstThing(value, words).text, projects })
@@ -765,7 +788,7 @@ export function ConversationDraft() {
           <div className="chat-dock">
             <div className="chat-dock-header chat-draft-projects">
               <HostPicker value={host} onChange={(next) => { if (next) void setHost(next) }} label={t('BackendLocation.title')} upOnly placement="above" disabled={busy || Boolean(issue)} title={issue ? t('HostChoice.fixedByIssue', { host: hostName(host) }) : undefined} />
-              <ProjectPicker projects={projectPaths.map((path) => ({ path, worktreePath: null }))} onChange={(paths) => { touch('projects'); setProjectPaths(paths) }} locked={busy} wanted={projectWanted} />
+              <ProjectPicker projects={projectPaths.map((path) => ({ path, worktreePath: null }))} onChange={changeProjectPaths} locked={busy} wanted={projectWanted} />
               {moved?.projects && told.projects && <ProjectsHint was={moved.projects} all={projectPaths.length === 0} />}
               {branches.options?.git && (
                 <DraftBranchPicker
@@ -810,7 +833,18 @@ export function ConversationDraft() {
             >
               {commandMenu.menu}
               {mentionMenu.menu}
-              {imagesSupported && <ChatImageStrip images={attached.images} uploading={attached.uploading} onRemove={attached.remove} />}
+              {quotes.length > 0 && <QuoteCards
+                quotes={quotes}
+                images={imagesSupported ? attached.images : []}
+                onNote={(id, note) => setQuotes((current) => current.map((quote) => quote.id === id ? { ...quote, note } : quote))}
+                onRemove={(id) => {
+                  const image = quotes.find((quote) => quote.id === id)?.image
+                  if (image) attached.remove(image)
+                  setQuotes((current) => current.filter((quote) => quote.id !== id))
+                }}
+                onDone={() => mentionMenu.inputProps.input.current?.focus()}
+              />}
+              {imagesSupported && <ChatImageStrip images={looseImages(attached.images, quotes)} uploading={attached.uploading} onRemove={attached.remove} />}
               <MentionField
                 value={value}
                 setValue={setValue}

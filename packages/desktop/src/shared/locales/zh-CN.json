@@ -1919,6 +1919,11 @@
     "retry": "重试",
     "heldInBackground": "页面在后台时暂停了这次请求，请重试"
   },
+  "PluginPageEntries": {
+    "count": "{label}，{count} 项",
+    "error": "{label}，有错误",
+    "countError": "{label}，{count} 项，有错误"
+  },
   "ProjectIconStyle": {
     "label": "项目图标",
     "auto": "自带图标",
@@ -3987,7 +3992,11 @@
     "captureSelection": "引用选中文字",
     "captureElement": "选择页面元素",
     "includeStyles": "附带计算样式",
-    "pickElementHint": "点击要引用的元素，Esc 取消。",
+    "pickElementHint": "点击要批注的元素，Esc 取消。",
+    "pickedElements": "已添加 {count} 处，可继续点选，Esc 结束。",
+    "donePicking": "完成",
+    "elementNote": "写点意见（可不填）",
+    "addElement": "添加",
     "pickRegionHint": "拖动框选截图区域，Esc 取消。",
     "share": "共享给 Agent",
     "shared": "管理页面共享",
@@ -4703,6 +4712,7 @@
     "noGroupChatsYet": "还没有群聊。点右上角的 ＋，在新建页切到「群聊讨论」。",
     "groupBy": "分组方式",
     "sortBy": "排序方式",
+    "activityFirst": "活跃优先",
     "showArchived": "显示已归档（{archived}）",
     "conversationTitle": "会话标题",
     "inPane": "在第 {value1} 列",
@@ -5733,6 +5743,9 @@
     "upNext": "接下来",
     "unread": "未读",
     "starting": "正在开始",
+    "hideEarlierItems": "收起更早的和 Agent 可接着做的 {count} 项",
+    "includeEarlierItems": "更早的和 Agent 可接着做的 {count} 项",
+    "noRecentToDos": "最近 3 天没有要你处理的待办",
     "hideArchivedItems": "不看已归档会话的 {count} 项",
     "includeArchivedItems": "也看已归档会话的 {count} 项",
     "today": "今天",
@@ -6579,7 +6592,7 @@
     "agentCanDo": "Agent 可做",
     "incompleteGroups": "{left} 项未完成 · {value2} 组",
     "add": "＋ 添加",
-    "noToDosYetWhenAgentListsThings": "还没有待办。Agent 在回复里列出要你之后处理的事（上线前要做的、要和人对齐的、要你去验证的）时会记在这里，你也可以自己添加。",
+    "noToDosYetWhenAgentListsThings": "还没有待办。只有你本人能做的事（用你的账号或真机、等你拍板、找别人）Agent 会记在这里，你也可以自己添加。",
     "completedGroups": "已完成 {value1} 组",
     "deleteToDoGroup": "删除「{value1}」这一组待办？",
     "markAllOfIncomplete": "把「{value1}」整组改回未完成",
@@ -9094,7 +9107,8 @@
     "comment": "发表评论",
     "normalizeSettings": "检查设置",
     "normalizeKey": "检查事项编号",
-    "envCredential": "读取环境凭据"
+    "envCredential": "读取环境凭据",
+    "renewCredential": "续期登录"
   },
   "PluginCheckin": {
     "title": "每日签到",
@@ -9245,7 +9259,8 @@
     "other": "使用其他工具",
     "or": "或",
     "paused": "操作前的询问已暂停：连续失败多次，智能体的操作不再经过它。最近一次错误：{error}",
-    "resumed": "已恢复操作前的询问"
+    "resumed": "已恢复操作前的询问",
+    "members": "；团队成员和委派成员的操作也会先问它"
   },
   "PluginRecords": {
     "title": "没有加载任何插件：安装记录读不出来",

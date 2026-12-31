@@ -14,7 +14,7 @@ import { useComposerHistory } from '../composer-history'
 import { agentEntries, antumiEntries, commandQuery, expandPrompt, isAgentCommand, takesArguments, typedProductHelp, typedRunCommand, supportsProductHelp, withProductHelp } from '../chat-commands'
 import { commandArgs, runPluginCommand } from '../plugin-command-run'
 import { useAgentCommands } from '../agent-command-catalog'
-import { composeMessage, parseQuotes, readQuotes, removeQuote, replaceQuotes, setQuoteNote, setQuotes, useQuotes, type ChatQuote } from '../chat-quotes'
+import { composeMessage, looseImages, parseQuotes, readQuotes, removeQuote, replaceQuotes, setQuoteNote, setQuotes, useQuotes, type ChatQuote } from '../chat-quotes'
 import { takeDraft } from '../chat-drafts'
 import { endMessageEdit, messageEditOf, setMessageEditSubmitting, setRestoreFiles, useMessageEdit, type MessageEdit } from '../message-edits'
 import { messageReferences, shiftMentions, readMentionedText, writeMentionedText } from '../chat-mentions'
@@ -359,6 +359,7 @@ function ConversationComposer(props: ComposerProps) {
     } else {
       input.setValue((current) => appendComposerInsertion(current, insertion))
       attached.setImages((current) => mergeComposerImages(current, insertion.images, imageLimit))
+      if (insertion.quotes) replaceQuotes(id, [...readQuotes(id), ...insertion.quotes])
     }
   })
   useLayoutEffect(() => {
@@ -387,7 +388,11 @@ function ConversationComposer(props: ComposerProps) {
     <ComposerBody {...props} hidden={Boolean(editing)} input={{
       ...input, attached, quotes,
       onQuoteNote: (quoteId, note) => setQuoteNote(id, quoteId, note),
-      onRemoveQuote: (quoteId) => removeQuote(id, quoteId)
+      onRemoveQuote: (quoteId) => {
+        const image = quotes.find((quote) => quote.id === quoteId)?.image
+        if (image) attached.remove(image)
+        removeQuote(id, quoteId)
+      }
     }} />
   </>
 }
@@ -797,10 +802,10 @@ function ComposerBody({ conversation, state, onSendNow, repairPermission, varian
       {!hidden && commandMenu.menu}
       {!hidden && mentionMenu.menu}
       {!hidden && quotes.length > 0 && <QuoteCards
-        quotes={quotes} onNote={input.onQuoteNote} onRemove={input.onRemoveQuote}
+        quotes={quotes} images={imagesSupported ? attached.images : []} onNote={input.onQuoteNote} onRemove={input.onRemoveQuote}
         onDone={() => mentionMenu.inputProps.input.current?.focus()}
       />}
-      {!hidden && imagesSupported && <ChatImageStrip images={attached.images} uploading={attached.uploading} onRemove={attached.remove} />}
+      {!hidden && imagesSupported && <ChatImageStrip images={looseImages(attached.images, quotes)} uploading={attached.uploading} onRemove={attached.remove} />}
       <MentionField
         value={value}
         aria-label={t('ChatComposer.messageToAgent')}

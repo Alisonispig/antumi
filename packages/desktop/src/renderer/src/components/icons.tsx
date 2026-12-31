@@ -1457,6 +1457,15 @@ export function ClockIcon() {
   )
 }
 
+// A pointer in a frame: something picked on a page.
+export function PickElementIcon() {
+  return (
+    <svg {...stroked}>
+      <path d="M8 16H5a1.5 1.5 0 0 1-1.5-1.5V5A1.5 1.5 0 0 1 5 3.5h10A1.5 1.5 0 0 1 16.5 5v3M9.5 9.5l7 2.6-3 1.4-1.4 3z" />
+    </svg>
+  )
+}
+
 // A quotation mark: for quoting a passage into the next message.
 export function QuoteIcon() {
   return (

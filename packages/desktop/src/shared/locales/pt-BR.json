@@ -1919,6 +1919,11 @@
     "retry": "Tentar novamente",
     "heldInBackground": "Esta solicitação foi pausada enquanto a página estava em segundo plano; tente novamente"
   },
+  "PluginPageEntries": {
+    "count": "{label}, {count} {count, plural, one {item} other {itens}}",
+    "error": "{label}, erro",
+    "countError": "{label}, {count} {count, plural, one {item} other {itens}}, erro"
+  },
   "ProjectIconStyle": {
     "label": "Ícones do projeto",
     "auto": "Próprio ícone",
@@ -3987,7 +3992,11 @@
     "captureSelection": "Citar o texto selecionado",
     "captureElement": "Selecione um elemento da página",
     "includeStyles": "Incluir CSS computado",
-    "pickElementHint": "Clique em um elemento para citá-lo. Esc para cancelar.",
+    "pickElementHint": "Clique em um elemento para comentar. Esc para cancelar.",
+    "pickedElements": "{count, plural, one {# elemento adicionado} other {# elementos adicionados}}. Clique em outro ou pressione Esc para concluir.",
+    "donePicking": "Concluir",
+    "elementNote": "Adicione um comentário (opcional)",
+    "addElement": "Adicionar",
     "pickRegionHint": "Arraste para capturar uma área. Esc para cancelar.",
     "share": "Compartilhe com Agent",
     "shared": "Gerenciar compartilhamento de páginas",
@@ -4703,6 +4712,7 @@
     "noGroupChatsYet": "Ainda não há bate-papos em grupo. Clique em + no canto superior direito e mude para bate-papo em grupo.",
     "groupBy": "Agrupar por",
     "sortBy": "Ordenar por",
+    "activityFirst": "Ativas primeiro",
     "showArchived": "Mostrar arquivado ({archived})",
     "conversationTitle": "Título da conversa",
     "inPane": "No painel {value1}",
@@ -5733,6 +5743,9 @@
     "upNext": "A seguir",
     "unread": "Não lido",
     "starting": "Começando",
+    "hideEarlierItems": "Ocultar {count} {count, plural, one {item anterior ou do Agent} other {itens anteriores ou do Agent}}",
+    "includeEarlierItems": "Mostrar {count} {count, plural, one {item anterior ou do Agent} other {itens anteriores ou do Agent}}",
+    "noRecentToDos": "Nada para você nos últimos 3 dias",
     "hideArchivedItems": "Ocultar {count} {count, plural, one {item} other {itens}} em conversas arquivadas",
     "includeArchivedItems": "Incluir {count} {count, plural, one {item} other {itens}} em conversas arquivadas",
     "today": "Hoje",
@@ -6579,7 +6592,7 @@
     "agentCanDo": "Agent posso fazer",
     "incompleteGroups": "{left} incompleto · {value2} {value2, plural, one {grupo} other {grupos}}",
     "add": "＋ Adicionar",
-    "noToDosYetWhenAgentListsThings": "Ainda não há tarefas. Quando Agent lista coisas para você fazer mais tarde, como trabalho de pré-lançamento, coordenação ou verificação, ele as registra aqui. Você também pode adicionar o seu próprio.",
+    "noToDosYetWhenAgentListsThings": "Ainda não há tarefas. Agent registra aqui o que só você pode fazer: usar sua conta ou dispositivo, tomar uma decisão ou falar com alguém. Você também pode adicionar o seu próprio.",
     "completedGroups": "{value1} grupos concluídos",
     "deleteToDoGroup": "Excluir grupo de tarefas “{value1}”?",
     "markAllOfIncomplete": "Marcar todos os “{value1}” incompletos",
@@ -9094,7 +9107,8 @@
     "comment": "Publicar comentário",
     "normalizeSettings": "Verificar configurações",
     "normalizeKey": "Verificar número do item",
-    "envCredential": "Ler credencial"
+    "envCredential": "Ler credencial",
+    "renewCredential": "Renovar login"
   },
   "PluginCheckin": {
     "title": "Check-in diário",
@@ -9245,7 +9259,8 @@
     "other": "usar outra ferramenta",
     "or": " ou ",
     "paused": "Não é mais consultado antes das ações dos agentes: falhou várias vezes seguidas, e elas seguem sem ele. Último erro: {error}",
-    "resumed": "Volta a ser consultado antes das ações dos agentes"
+    "resumed": "Volta a ser consultado antes das ações dos agentes",
+    "members": "; também consultado para membros da equipe e membros delegados"
   },
   "PluginRecords": {
     "title": "Nenhum plug-in foi carregado: não foi possível ler os registros",
