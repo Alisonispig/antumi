@@ -9620,6 +9620,13 @@ div.inspector-empty > p { margin: 0 0 8px; }
 
 .chat-quote-add-note:hover { background: var(--fill-2); color: var(--text); }
 
+/* The picture that came with a quote, no taller than a quote with its note. */
+.chat-input-card .chat-quote-card .chat-images { flex-shrink: 0; padding: 0; }
+.chat-quote-card .chat-image-button { height: 36px; max-width: 72px; }
+.chat-quote-card .chat-image-button[data-square] { width: 36px; }
+/* Too small for buttons of its own: a click opens it. */
+.chat-quote-card .chat-image-actions { display: none; }
+
 .chat-quote-remove {
   flex-shrink: 0;
   display: grid;

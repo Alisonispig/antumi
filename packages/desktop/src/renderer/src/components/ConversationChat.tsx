@@ -22,7 +22,7 @@ import { useOutOfReach } from '../host-links'
 import { useHostPlace } from '../host-place'
 import { ChatDisclosureScope, ChatFindExpansion, setOpened, useDisclosure } from '../chat-disclosure'
 import { compactionTitle, isCompaction, noticeSummary, readableNotice } from '../chat-notices'
-import { parseQuotes, withoutQuoteMarkers } from '../chat-quotes'
+import { BROWSER_QUOTE, parseQuotes, quoteShown, withoutQuoteMarkers } from '../chat-quotes'
 import { formatTokens, isSubagent, thoughtFor, workedFor } from '../chat-tools'
 import { useCodingRulesEnabled, useConversationArchiveSupported, useConversationRuleSnapshots, useCore, usePerform, useHostKey } from '../core-store'
 import { clearChatTodoReveal, showError, showConversationRules, showTaskRules, useWindow } from '../window-store'
@@ -315,8 +315,8 @@ function UserQuotes({ quotes }: { quotes: ReturnType<typeof parseQuotes>['quotes
     <div className="chat-user-quotes">
       {quotes.map((quote, index) => (
         <div key={index} className="chat-user-quote">
-          <button type="button" className="chat-user-quote-text" disabled={!quote.source} title={quote.source ? t('ConversationChat.jumpToOriginalQuote') : undefined} onClick={() => quote.source && jump(quote.source)}>
-            {quote.text}
+          <button type="button" className="chat-user-quote-text" disabled={!quote.source || quote.source === BROWSER_QUOTE} title={quote.source === BROWSER_QUOTE ? quote.text : quote.source ? t('ConversationChat.jumpToOriginalQuote') : undefined} onClick={() => quote.source && jump(quote.source)}>
+            {quoteShown(quote)}
           </button>
           {quote.note && <div className="chat-user-quote-note">{quote.note}</div>}
         </div>

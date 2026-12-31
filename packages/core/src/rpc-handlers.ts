@@ -1679,7 +1679,7 @@ export function createRpcHandlers(
       }
       return browser.shareTab(connection, tabId, conversationId)
     },
-    'browser.capture': ({ tabId, mode, accent }, connection) => browser.capture(connection, tabId, mode, accent),
+    'browser.capture': ({ tabId, ...options }, connection) => browser.capture(connection, tabId, options),
     'browser.cancelCapture': async ({ tabId }, connection) => { await browser.cancelCapture(connection, tabId); return OK },
     'browser.devtools': async ({ tabId }, connection) => { await browser.devtools(connection, tabId); return OK },
     'browser.userConsole': ({ tabId, requestId }, connection) => browser.userConsole(connection, tabId, requestId),

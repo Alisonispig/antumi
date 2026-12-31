@@ -13,7 +13,8 @@ import type { MentionedText } from './chat-mentions'
 // Drafts kept before images were have none.
 const Quote = z.object({
   id: z.string(), source: z.string().nullable(), text: z.string(), note: z.string(),
-  anchor: z.object({ diff: z.string(), rows: z.array(z.string()) }).optional()
+  anchor: z.object({ diff: z.string(), rows: z.array(z.string()) }).optional(),
+  image: z.string().optional()
 })
 const Draft = z.object({
   text: z.string(), mentions: z.array(ChatReference), images: z.array(ChatImage).default([]),

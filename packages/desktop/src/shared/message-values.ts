@@ -3763,6 +3763,10 @@ export interface MessageValues {
   "BrowserActions.captureElement": NoValues
   "BrowserActions.includeStyles": NoValues
   "BrowserActions.pickElementHint": NoValues
+  "BrowserActions.pickedElements": { count: number }
+  "BrowserActions.donePicking": NoValues
+  "BrowserActions.elementNote": NoValues
+  "BrowserActions.addElement": NoValues
   "BrowserActions.pickRegionHint": NoValues
   "BrowserActions.share": NoValues
   "BrowserActions.shared": NoValues

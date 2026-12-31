@@ -7,7 +7,7 @@ import {
 } from 'lucide-react-native'
 import {
   agentDescriptor, agentResultCallIds, browserToolKind, commandExitCode, deliveredResults, diffCounts, formatTokens, isCommandTool, isPlanApproval, isPreviewTool, isSubagent,
-  isMarkdownDocument, isTerminalRunTool, parseHandoffMessage, parseQuotes, previewPages, proposalOf, shouldShowTurnPerformance, subagentBrief, terminalToolKind, toolDisplayStatus, toolRunStatus, withoutMessageNotes,
+  isMarkdownDocument, isTerminalRunTool, parseHandoffMessage, parseQuotes, previewPages, proposalOf, quoteShown, shouldShowTurnPerformance, subagentBrief, terminalToolKind, toolDisplayStatus, toolRunStatus, withoutMessageNotes,
   type RoutineRunNote, type AgentKind, type ChatDecision, type ChatTodo, type PreviewFile, type MobilePreviewRef, type ChatDiff, type ChatImage, type ChatItem, type ChatPermissionMode, type ChatQuestion, type Conversation
 } from '@antumi/protocol'
 import { compactionLabel, questionLine, readableNotice, routineNoteText, runLabel, turnMetricValues, turnPerformanceText, turnRequestLines, turnText, usageLimitText, workedFor } from '../chat-text'
@@ -133,7 +133,7 @@ export const UserMessage = memo(function UserMessage({ item, agent, backend }: {
       {label ? <Text style={[type.micro, { color: theme.text3 }]}>{label}</Text> : null}
       {quotes.map((quote, index) => (
         <View key={index} style={[styles.quote, { backgroundColor: theme.raised, borderLeftColor: theme.borderStrong }]}>
-          <Text style={[type.caption, { color: theme.textMuted }]} numberOfLines={4}>{quote.text}</Text>
+          <Text style={[type.caption, { color: theme.textMuted }]} numberOfLines={4}>{quoteShown(quote)}</Text>
           {quote.note ? <Text style={[type.secondary, { color: theme.text }]}>{quote.note}</Text> : null}
         </View>
       ))}
