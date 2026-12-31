@@ -811,7 +811,11 @@ struct ChatPage {
         .width('100%')
     } else if (item.kind === 'assistant') {
       Column({ space: Space.xs }) {
-        MarkdownView({ text: this.shownText(item) })
+        MarkdownView({
+          text: this.shownText(item), session: this.live(), online: this.live().status === 'online',
+          conversationId: this.conversationId, stageId: item.stageId,
+          itemId: item.streaming || !this.live().replyImagesSupported() ? '' : item.id
+        })
         if (this.foreign(item)) {
           this.TranslateBar(item)
         }
