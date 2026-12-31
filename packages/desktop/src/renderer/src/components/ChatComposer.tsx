@@ -20,7 +20,7 @@ import { endMessageEdit, messageEditOf, setMessageEditSubmitting, setRestoreFile
 import { messageReferences, shiftMentions, readMentionedText, writeMentionedText } from '../chat-mentions'
 import { saidText, useChat, usePlans } from '../chat-state'
 import { QuoteCards } from './ChatQuoteCards'
-import { agentDisplayLabel, useConnector } from '../connectors'
+import { useAgentIdentity } from '../agent-identity'
 import { agentLabel } from '../labels'
 import { currentShortcutLabel, isShortcut, recordingShortcut, useShortcutLabel } from '../keyboard-shortcuts'
 import { usePreferences } from '../preferences'
@@ -495,7 +495,7 @@ function ComposerBody({ conversation, state, onSendNow, repairPermission, varian
     composer: id, value, setValue, input: editorRef, agent: compact || editing ? null : conversation.agent, modelProvider: conversation.modelProvider ?? null,
     quotes, disabled: hidden || inputReadOnly || voice.active
   })
-  const agentName = agentDisplayLabel(conversation.agent, useConnector(conversation.agent, conversation.backend))
+  const agentName = useAgentIdentity(conversation).label
   const mentionMenu = useChatMentionMenu({
     conversationId: conversation.id, value, setText, setValue, roots: conversation.projectPaths,
     cwd: conversation.workspacePath, agent: conversation.agent, input: editorRef, suppressed: inputHistory.browsing

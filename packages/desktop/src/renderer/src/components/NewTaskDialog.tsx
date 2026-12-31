@@ -11,7 +11,7 @@ import { AgentKind, IMAGE_MIME_TYPES, type RpcParams, type TaskImage } from '@an
 import { selectTask, useCore, useHostKey, usePerform } from '../core-store'
 import { dismissError, closeNewTask, openNewTask, showError, useWindow } from '../window-store'
 import { defaultAgent } from '../default-agent'
-import { useNewAgentNames } from '../connectors'
+import { useNewAgentNames } from '../agent-identity'
 import { useInstalledAgents } from '../installed-agents'
 import { isShortcut, useShortcutLabel } from '../keyboard-shortcuts'
 import { AgentQuotaHint, useRecommendation } from './AgentQuota'

@@ -6,6 +6,7 @@ import type { AgentCommand } from '../../agent-command'
 import { probeChatCatalog } from '../../chat-catalog'
 import type { ChatStageOptions } from '../../chat-driver'
 import { Rejection } from '../../rejection'
+import { connectorInfo } from './connector-info'
 import { adaptersDir, findConnectorCommand, loadConnectorManifests, manifestFor, resolveConnectorArgv } from './manifest-loader'
 
 const connectorDialect = (loaded: LoadedAdapterManifest | null): AcpDialect => ({
@@ -82,14 +83,16 @@ export const connector: AgentAdapter = {
   // Ready when the one new conversations run on is there. Another being installed does not help it,
   // but keeps the agent listed, where the user can pick that one instead.
   detect: async (pathEnv, platform) => {
-    const { manifests } = loadConnectorManifests()
+    const { manifests, problems } = loadConnectorManifests()
     const paths = new Map(await Promise.all(manifests.map(async (each) => [each.manifest.id, await findConnectorCommand(each, pathEnv, platform)] as const)))
     foundIds = new Set([...paths].flatMap(([id, file]) => file ? [id] : []))
     const id = active(manifests)?.manifest.id
     const file = id ? paths.get(id) ?? null : null
     const state = file ? { status: 'ok' as const } : foundIds.size ? { status: 'unknown' as const, problem: 'probe-failed' as const } : { status: 'missing' as const }
+    const connectors = await Promise.all(manifests.map((each) => connectorInfo(each, foundIds.has(each.manifest.id))))
     return {
       ...state, version: null, path: file, signedIn: null,
+      added: { ...(connectors.length ? { connectors } : {}), ...(problems.length ? { connectorProblems: problems } : {}) },
       ...(id ? { runtime: { active: id, available: [...foundIds] } } : {})
     }
   },

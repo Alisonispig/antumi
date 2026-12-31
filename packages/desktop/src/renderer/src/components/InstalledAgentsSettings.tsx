@@ -4,7 +4,7 @@ import { getLocale, t, tr } from '../i18n'
 import { useEffect, useId, useRef, useState, type DragEvent, type ReactNode } from 'react'
 import { AGENT_KINDS, type ChatSettings, AUTO_BACKEND, agentCliOwner, agentDescriptor, agentReadiness, backendChoice, backendChoices, type AgentCliInstallation, type AgentKind, type AgentReadiness, type ConnectorInfo, type ConnectorProblem, type DetectedAgent, type EnvironmentCheck } from '@antumi/protocol'
 import { askConfirm } from '../confirm-dialog'
-import { activeConnector, agentDisplayLabel, connectorLabel } from '../connectors'
+import { connectorLabel, newAgentIdentity } from '../agent-identity'
 import { openAddConnector } from './AddConnectorDialog'
 import { perform, refreshAgentCli, upgradeAgentCli, cancelAgentCliUpgrade, selectConversation, installAgentCli, refreshEnvironment, setChatSettings, useCore, useHostKey } from '../core-store'
 import { showTerminal } from '../window-store'
@@ -393,8 +393,7 @@ function AgentRow({ kind, check, enabled, last, drag, updateAgent }: { kind: Age
   const labelId = useId()
   const bodyId = useId()
   const environment = useCore((s) => s.environment)
-  const connector = activeConnector(kind, environment)
-  const label = agentDisplayLabel(kind, connector)
+  const { label, icon } = newAgentIdentity(kind, environment)
   const rpc = useCore((s) => s.rpc)
   const providers = useCore((s) => s.modelProviders)
   const disabled = useHostPreferences((s) => s.disabledAgents)
@@ -492,7 +491,7 @@ function AgentRow({ kind, check, enabled, last, drag, updateAgent }: { kind: Age
         >
           <GripIcon />
         </button>
-        <span className="agent-row-icon" aria-hidden="true"><AgentIcon agent={kind} icon={connector?.icon} /></span>
+        <span className="agent-row-icon" aria-hidden="true"><AgentIcon agent={kind} icon={icon} /></span>
         <div className="agent-item-text">
           <div className="agent-row-head">
             <span id={labelId} className="settings-row-label">{label}</span>

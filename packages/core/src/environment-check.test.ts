@@ -482,4 +482,11 @@ describe('environment check', () => {
     expect(environment.connectorProblems?.[0]?.error).toContain('manifest.json')
     expect(environment.checks.find((check) => check.tool === 'connector')).toMatchObject({ status: 'ok', runtime: { active: 'alpha', available: ['alpha'] } })
   })
+  it('names the folders that did not load though no connector did, and leaves the kind out', async () => {
+    mkdirSync(path.join(root, 'adapters', 'broken'), { recursive: true })
+    const environment = await new EnvironmentService({ pathEnv: bin, platform: process.platform, applicationDirs: [root], signedIn: {} }).check()
+    expect(environment.connectorProblems).toHaveLength(1)
+    expect(environment.connectors).toBeUndefined()
+    expect(environment.checks.some((check) => check.tool === 'connector')).toBe(false)
+  })
 })

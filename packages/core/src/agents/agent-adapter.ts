@@ -1,4 +1,4 @@
-import type { AccountCheckin, AgentAuthentication, AgentCliInstallation, AgentKind, ChatCatalog, ChatModel, ChatModelRequest, ChatPermissionMode, EnvironmentCheck, FileRewind, KnowledgeBase } from '@antumi/protocol'
+import type { AccountCheckin, AgentAuthentication, AgentCliInstallation, AgentKind, ChatCatalog, ChatModel, ChatModelRequest, ChatPermissionMode, Environment, EnvironmentCheck, FileRewind, KnowledgeBase } from '@antumi/protocol'
 import type { AccountAuthCommand, AgentCommand, AgentMcpServer, McpServer } from '../agent-command'
 import type { ChatDriver, ChatPreferences, ChatStageOptions } from '../chat-driver'
 import type { ResetCreditUse, UsageSource } from '../usage-source'
@@ -174,7 +174,9 @@ export type AccountSupport = {
   loginToken?(accessToken: string, edition: string, headers: Record<string, string>): Record<string, string>
 }
 
-export type AgentDetection = Omit<EnvironmentCheck, 'tool'>
+// `added`: for a kind the user adds agents to (dynamicBackends), those and what could not be read as
+// one, reported beside the check.
+export type AgentDetection = Omit<EnvironmentCheck, 'tool'> & { added?: Pick<Environment, 'connectors' | 'connectorProblems'> }
 
 // A one-off request: the prompt on stdin or in argv, and the answer on stdout or in a file.
 export type QuickCommand = { command: string; args: string[]; stdin: string | null; output: 'stdout' | 'file'; env?: Record<string, string>; unsetEnv?: readonly string[] }

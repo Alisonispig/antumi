@@ -2,7 +2,7 @@ import { t } from '../i18n'
 import { quotaVerdict, type AgentKind } from '@antumi/protocol'
 import { useCore } from '../core-store'
 import { useInstalledAgents } from '../installed-agents'
-import { activeConnector, agentDisplayLabel } from '../connectors'
+import { newAgentIdentity } from '../agent-identity'
 import { usePreferences } from '../preferences'
 import { useNow } from '../usage-format'
 import { quotaText, useRecommendation } from './AgentQuota'
@@ -40,11 +40,11 @@ export function AgentPicker({
       placeholder={t('AgentPicker.chooseAgent')}
       options={[
         ...kinds.map((kind) => {
-          const connector = activeConnector(kind, environment)
+          const identity = newAgentIdentity(kind, environment)
           return {
             value: kind,
-            label: agentDisplayLabel(kind, connector),
-            icon: <AgentIcon agent={kind} icon={connector?.icon} />,
+            label: identity.label,
+            icon: <AgentIcon agent={kind} icon={identity.icon} />,
             description: installed.includes(kind)
               ? [kind === recommended ? t('AgentPicker.recommended') : null, quotaText(quotaVerdict(usage?.[kind], now), display, now)].filter(Boolean).join(' · ') || null
               : t('AgentPicker.notInstalled')
@@ -56,7 +56,7 @@ export function AgentPicker({
       placement="below"
       align="end"
       disabled={locked}
-      title={locked ? t('AgentPicker.agentCannotChangeNow', { value1: agent ? agentDisplayLabel(agent, activeConnector(agent, environment)) : t('AgentPicker.notSelected') }) : undefined}
+      title={locked ? t('AgentPicker.agentCannotChangeNow', { value1: agent ? newAgentIdentity(agent, environment).label : t('AgentPicker.notSelected') }) : undefined}
       onChange={(value) => onChange(kinds.find((kind) => kind === value) ?? null)}
     />
   )
