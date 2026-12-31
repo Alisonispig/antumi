@@ -38,7 +38,7 @@ import { PluginService } from './plugin-service'
 import { PluginSettingsStore } from './plugin-settings'
 import { pluginSourceMethods } from './plugin-sources'
 import { pluginStorageMethods } from './plugin-storage'
-import { pluginTargetRefusal, pluginVisible } from './plugin-targets'
+import { pluginBeforeToolScope, pluginTargetRefusal, pluginVisible } from './plugin-targets'
 import { pluginTaskMethods } from './plugin-tasks'
 import { pluginUsageMethods } from './plugin-usage'
 import { pluginRefreshMethods } from './plugin-view-refresh'
@@ -318,14 +318,14 @@ export async function startPlugins(deps: PluginStartDeps): Promise<PluginSystem>
       const hook = new PluginBeforeTool({
         targets: () => plugins.beforeToolTargets(),
         ask: (id, call, signal) => plugins.askBeforeTool(id, call, signal),
-        visible: (id) => { const conversation = deps.storedConversation(id); return conversation !== null && pluginVisible(conversation) },
+        scope: (id) => { const conversation = deps.storedConversation(id); return conversation === null ? 'hidden' : pluginBeforeToolScope(conversation) },
         limits, changed: () => plugins.refresh()
       })
       beforeTool = hook
       hook.rebuild()
       core.conversations.setBeforeTool({
         get size() { return hook.size },
-        kinds: (conversation) => pluginVisible(conversation) ? hook.kinds() : [],
+        kinds: (conversation) => { const scope = pluginBeforeToolScope(conversation); return scope === 'hidden' ? [] : hook.kinds(scope) },
         ask: (call) => hook.ask(call),
         sending: (plugin, conversationId, ref) => origins.recordMessage(plugin, conversationId, ref)
       })

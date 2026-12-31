@@ -9252,7 +9252,8 @@
     "other": "uses another tool",
     "or": " or ",
     "paused": "No longer asked before agents act: it failed several times in a row, and what agents do goes ahead without it. Last error: {error}",
-    "resumed": "Asked before agents act again"
+    "resumed": "Asked before agents act again",
+    "members": "; also asked for team members and delegated members"
   },
   "PluginRecords": {
     "title": "No plugins are loaded: their records cannot be read",

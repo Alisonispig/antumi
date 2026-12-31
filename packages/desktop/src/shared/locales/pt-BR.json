@@ -9252,7 +9252,8 @@
     "other": "usar outra ferramenta",
     "or": " ou ",
     "paused": "Não é mais consultado antes das ações dos agentes: falhou várias vezes seguidas, e elas seguem sem ele. Último erro: {error}",
-    "resumed": "Volta a ser consultado antes das ações dos agentes"
+    "resumed": "Volta a ser consultado antes das ações dos agentes",
+    "members": "; também consultado para membros da equipe e membros delegados"
   },
   "PluginRecords": {
     "title": "Nenhum plug-in foi carregado: não foi possível ler os registros",

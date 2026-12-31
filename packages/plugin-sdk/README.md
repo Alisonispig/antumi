@@ -146,6 +146,8 @@ if (host.has('conversations.handoff')) await host.call('conversations.handoff', 
 
 - 要插件接口 0.27.0。已保存的智能体不能移交，也不能接手。完整说明见 Antumi 的 docs/PLUGINS.md「移交会话」。
 
+同一版里，`beforeTool` 多了可选的 `members: true`：团队成员和委派出去的成员动手前也会问这个插件。用了它，`engines.antumi` 要从 `>=0.27.0` 写起。
+
 ## 0.25.0：选模型、选文件夹
 
 `agents.models` 列出一个智能体能用的模型和默认的那个；`conversations.create` 多了 `model`；`conversations.setModel` 给插件自己开的会话换模型；插件读到的会话多一个 `model`。

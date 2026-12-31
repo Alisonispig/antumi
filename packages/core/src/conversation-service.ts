@@ -270,7 +270,7 @@ type Approval = Extract<ChatItem, { kind: 'approval' }>
 // Plugins asked about what an agent wants to do (feature plugin-before-tool). sending: before the
 // message that tells the agent why one refused goes, so it shows as the plugin's.
 export type BeforeToolHook = Pick<PluginBeforeTool, 'size' | 'ask'> & {
-  // The kinds of call the plugins watch, where they may know of the conversation.
+  // The kinds of call the plugins watch in the conversation: none where they may not be asked.
   kinds(conversation: Conversation): readonly BeforeToolKind[]
   sending(plugin: string, conversationId: string, ref: string): void
 }

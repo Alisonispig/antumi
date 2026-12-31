@@ -356,7 +356,8 @@ export const PluginInfo = z.object({
   // promptContext; and that it failed too often, until plugins.resumeBeforeTool.
   beforeTool: z.object({
     label: PluginBeforeToolDeclaration.shape.label, translations: PluginBeforeToolDeclaration.shape.translations,
-    match: z.object({ kinds: z.array(BeforeToolKind), keywords: z.array(z.string()).optional(), pattern: z.string().optional() })
+    match: z.object({ kinds: z.array(BeforeToolKind), keywords: z.array(z.string()).optional(), pattern: z.string().optional() }),
+    members: PluginBeforeToolDeclaration.shape.members
   }).optional().catch(undefined),
   beforeToolPaused: z.object({ error: z.string().max(500), at: z.number() }).optional(),
   // That it keeps a process running while it is on (feature plugin-background), and how that one

@@ -31,10 +31,16 @@ describe('what a plugin declares only from a certain Antumi on', () => {
     const earlier = { ...quota, checkins, memory: { label: 'Mem0' }, settings: [setting({ bindsCredential: true }), token] }
     const all = { ...earlier, views: [{ id: 'review', slot: 'panel', title: 'Review', render: 'declarative', when: { source: {} } }] }
     const foldered = { ...all, settings: [...all.settings, { key: 'library', type: 'text', label: 'Library', required: true, folder: true }] }
-    const latest = { ...foldered, background: { label: 'Inbox' } }
+    const latest = { ...foldered, background: { label: 'Inbox' }, beforeTool: { label: 'Guard', match: { kinds: ['command'] }, members: true } }
     expect(PLUGIN_ENGINE_FLOORS.every(({ declared }) => declared(latest))).toBe(true)
     expect(unmetEngineFloor(latest, '>=0.26.0')?.id).toBe('background')
     expect(unmetEngineFloor(latest, '>=0.27.0')).toBeNull()
+    // A guard that says members, even false, is held to it; one that does not is held to nothing.
+    for (const members of [true, false]) {
+      expect(unmetEngineFloor({ beforeTool: { label: 'Guard', match: { kinds: ['command'] }, members } }, '>=0.26.0')?.id).toBe('beforeToolMembers')
+      expect(unmetEngineFloor({ beforeTool: { label: 'Guard', match: { kinds: ['command'] }, members } }, '>=0.27.0')).toBeNull()
+    }
+    expect(unmetEngineFloor({ beforeTool: { label: 'Guard', match: { kinds: ['command'] } } }, '*')).toBeNull()
     expect(unmetEngineFloor(foldered, '>=0.25.0')?.id).toBe('folder')
     expect(unmetEngineFloor(foldered, '>=0.26.0')).toBeNull()
     expect(unmetEngineFloor(all, '*')?.id).toBe('panelWhen')
