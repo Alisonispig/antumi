@@ -811,7 +811,11 @@ struct ChatPage {
         .width('100%')
     } else if (item.kind === 'assistant') {
       Column({ space: Space.xs }) {
-        MarkdownView({ text: this.shownText(item) })
+        MarkdownView({
+          text: this.shownText(item), session: this.live(), online: this.live().status === 'online',
+          conversationId: this.conversationId, stageId: item.stageId,
+          itemId: item.streaming || !this.live().replyImagesSupported() ? '' : item.id
+        })
         if (this.foreign(item)) {
           this.TranslateBar(item)
         }
@@ -1197,7 +1201,10 @@ struct ChatPage {
           .fontSize(Type.rowSub.size + 1)
           .fontWeight(600)
           .fontColor(this.colors.accent)
-          .padding({ top: Space.sm, bottom: Space.sm })
+          .padding({ left: Space.lg, right: Space.lg, top: Space.sm, bottom: Space.sm })
+          .borderRadius(Radius.pill)
+          .backgroundColor(this.colors.surface)
+          .border({ width: 0.5, color: this.colors.border })
           .onClick(() => {
             tap();
             const caller = this.conversation() !== null ? this.conversation()!.parentId : null;
@@ -1223,9 +1230,17 @@ struct ChatPage {
         .width('100%')
         .flexShrink(0)
       } else if (this.live().access() === 'view') {
+        // On a card, as in a group chat: the chat scrolls behind it.
         Text($r('app.string.view_only'))
-          .fontSize(13)
+          .fontSize(Type.rowSub.size)
+          .lineHeight(Type.rowSub.line)
           .fontColor(this.colors.textMuted)
+          .textAlign(TextAlign.Center)
+          .width('100%')
+          .padding(Space.md)
+          .borderRadius(Radius.group)
+          .backgroundColor(this.colors.surface)
+          .border({ width: 0.5, color: this.colors.border })
           .flexShrink(0)
       }
     }

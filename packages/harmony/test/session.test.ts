@@ -460,6 +460,51 @@ describe('the HarmonyOS app\'s session against the real gateway', () => {
     expect(await phone.image(`${'cd'.repeat(32)}.png`)).toBeNull()
   })
 
+  describe('the local pictures a reply links', () => {
+    const ref = { conversationId: ID, stageId: STAGE, itemId: 'a1', path: 'shots/before.png' }
+    let answer: () => { id: string; mime: 'image/png'; size: number; width: number; height: number }
+    let asked: RpcParams<'mobile.replyImage'>[]
+    const found = () => ({ id: PICTURE_ID, mime: 'image/png' as const, size: PICTURE.length, width: 640, height: 480 })
+
+    async function phoneOn(features = ['mobile-reply-images']): Promise<Session> {
+      asked = []
+      answer = found
+      await computer.close()
+      computer = await startComputer({
+        'conversations.list': () => [held],
+        'mobile.replyImage': (params) => { asked.push(params); return answer() }
+      }, null, features)
+      const phone = session()
+      await paired(phone)
+      return phone
+    }
+
+    it('asks for a missing file again, and keeps what it found once the link is gone', async () => {
+      const phone = await phoneOn()
+      expect(phone.replyImagesSupported()).toBe(true)
+      answer = () => { throw new Rejection('visualization-unreadable') }
+      expect(await phone.findReplyImage(ref)).toBe(false)
+      expect(phone.replyImageInfo(ref)).toBeUndefined()
+      answer = found
+      expect(await phone.findReplyImage(ref)).toBe(true)
+      expect(asked).toEqual([ref, ref])
+      phone.disconnect()
+      expect(phone.replyImageInfo({ ...ref })).toEqual({ id: PICTURE_ID, width: 640, height: 480 })
+      expect(await phone.findReplyImage(ref)).toBe(false)
+    })
+
+    it('remembers what core will never give', async () => {
+      const phone = await phoneOn()
+      answer = () => { throw new Rejection('visualization-outside-workspace') }
+      expect(await phone.findReplyImage(ref)).toBe(true)
+      expect(phone.replyImageInfo(ref)).toBeNull()
+    })
+
+    it('is not offered by an older computer', async () => {
+      expect((await phoneOn([])).replyImagesSupported()).toBe(false)
+    })
+  })
+
   describe('opening a page an agent showed', () => {
     const route = new PreviewRoute(ID, STAGE, 't9', '/Users/me/web/报告.html', '报告')
     // A little over two chunks of three-byte characters, so that both cuts fall inside one.

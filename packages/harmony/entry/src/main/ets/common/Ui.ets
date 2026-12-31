@@ -26,9 +26,11 @@ export class TypeSize {
 // omp's is assets/icon.svg in can1357/oh-my-pi, in one colour, as the desktop's; Hermes Agent's is
 // the desktop's monogram. WorkBuddy's is its own logo (assets.workbuddy.cn), in its own colours, as the desktop's.
 const MARKED: string[] = ['claude', 'codex', 'cursor', 'opencode', 'pi', 'dsh', 'antigravity', 'zcode', 'kimi', 'gemini', 'codebuddy', 'codearts', 'trae', 'omp', 'hermes', 'workbuddy', 'mcode', 'qoder', 'qodercn', 'kiro', 'connector'];
-// Marks drawn in their own colours rather than the text's.
+// Marks of one colour that keep it rather than the text's.
 const CLAUDE_ORANGE = '#D97757';
-const COLOURED: string[] = ['dsh', 'antigravity', 'gemini', 'codebuddy', 'codearts', 'workbuddy'];
+const DEEPSEEK_BLUE = '#4D6BFE';
+// Marks drawn in several colours of their own.
+const COLOURED: string[] = ['antigravity', 'gemini', 'codebuddy', 'codearts', 'workbuddy'];
 
 function agentMark(agent: string): Resource {
   if (agent === 'claude') return $r('app.media.agent_claude');
@@ -62,12 +64,13 @@ function colouredMark(agent: string): boolean {
   return COLOURED.indexOf(agent) >= 0;
 }
 
-// What a mark is tinted: none for one in its own colours, Claude's orange for Claude's (as Android's
-// agent-mark.tsx), else the colour of the text around it. ArkUI drops an SVG's own fill on a
-// one-colour mark, so the orange is a tint here rather than in the file.
+// What a mark is tinted: none for one in several colours, its own for Claude's and DeepSeek's (as
+// Android's agent-mark.tsx), else the colour of the text around it. ArkUI drops an SVG's own fill on
+// a one-colour mark, so that colour is a tint here rather than in the file.
 function markTint(agent: string, text: ResourceColor): ResourceColor | undefined {
   if (colouredMark(agent)) return undefined;
-  return agent === 'claude' ? CLAUDE_ORANGE : text;
+  if (agent === 'claude') return CLAUDE_ORANGE;
+  return agent === 'dsh' ? DEEPSEEK_BLUE : text;
 }
 
 // Counts the changes to the agents the user connected (model/connectors.ts), so their marks follow.

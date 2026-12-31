@@ -13,6 +13,8 @@ import { computerId, parseWebScanRequest } from '../link/web-scan'
 import type { WebScan, WebScanRequest } from '../link/web-scan'
 import { appendChatText, chatItemKey, mergeChatItems, parseCachedChatItem, parseChatItems, prependChatItems, replaceChatStage } from '../model/chat'
 import type { ChatImage, ChatItem } from '../model/chat'
+import { finalImageRefusal, replyImageKey } from '../model/reply-images'
+import type { ReplyImageRef } from '../model/reply-images'
 import { parseCachedConversation, parseConversation } from '../model/conversation'
 import { CONNECTOR, setConnectors } from '../model/connectors'
 import { parseAccounts } from '../model/accounts'
@@ -268,6 +270,7 @@ export class Session {
   private readonly listeners: Set<() => void> = new Set<() => void>()
   private readonly outgoing: Map<string, Promise<void>> = new Map<string, Promise<void>>()
   private readonly images: Map<string, Promise<ImageBytes | null>> = new Map<string, Promise<ImageBytes | null>>()
+  private readonly replyImages: Map<string, ChatImage | null> = new Map<string, ChatImage | null>()
   private backgroundAt: number | null = null
   // Bumped by each notification of agents, routines and chat defaults: a list read before one
   // arrived is older than what it said, and is not kept.
@@ -430,6 +433,7 @@ export class Session {
 
   private clearHeld(): void {
     this.welcome = null
+    this.replyImages.clear()
     this.tasks = new Map<string, Task>()
     this.providers = []
     setConnectors(null)
@@ -2239,6 +2243,39 @@ export class Session {
     const bytes = concatBytes(parts)
     if (bytes.length !== size) return null
     return { mime: mime, width: width, height: height, bytes: bytes }
+  }
+
+  // One that gives a phone the local pictures a reply links (mobile-reply-images).
+  replyImagesSupported(): boolean {
+    return this.hasFeature('mobile-reply-images')
+  }
+
+  // What a reply's picture was last found to be: undefined until asked, null once core refused it
+  // for good.
+  replyImageInfo(ref: ReplyImageRef): ChatImage | null | undefined {
+    return this.replyImages.get(replyImageKey(ref))
+  }
+
+  // Asked of core each time, which then holds the bytes for image() to read; false when it could
+  // not be had just now.
+  async findReplyImage(ref: ReplyImageRef): Promise<boolean> {
+    const rpc = this.rpc
+    if (rpc === null) return false
+    try {
+      const params: JsonRecord = { conversationId: ref.conversationId, stageId: ref.stageId, itemId: ref.itemId, path: ref.path }
+      const info = recordOrNull(await rpc.call('mobile.replyImage', params))
+      const id = info === null ? null : textOrNull(info['id'])
+      const width = info === null ? 0 : numberOf(info['width'], 0)
+      const height = info === null ? 0 : numberOf(info['height'], 0)
+      if (this.rpc !== rpc || id === null || width <= 0 || height <= 0) return false
+      this.replyImages.set(replyImageKey(ref), { id: id, width: width, height: height })
+      return true
+    } catch (error) {
+      const failure = asError(error)
+      if (this.rpc !== rpc || !(failure instanceof RpcError) || !finalImageRefusal(failure.reason)) return false
+      this.replyImages.set(replyImageKey(ref), null)
+      return true
+    }
   }
 
   // A computer that lets a phone open the pages its agents showed (mobile-previews).
