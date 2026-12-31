@@ -4397,6 +4397,7 @@ export interface MessageValues {
   "ConversationList.noGroupChatsYet": NoValues
   "ConversationList.groupBy": NoValues
   "ConversationList.sortBy": NoValues
+  "ConversationList.activityFirst": NoValues
   "ConversationList.showArchived": { archived: unknown }
   "ConversationList.conversationTitle": NoValues
   "ConversationList.inPane": { value1: unknown }
