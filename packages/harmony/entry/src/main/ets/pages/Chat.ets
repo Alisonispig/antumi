@@ -1201,7 +1201,10 @@ struct ChatPage {
           .fontSize(Type.rowSub.size + 1)
           .fontWeight(600)
           .fontColor(this.colors.accent)
-          .padding({ top: Space.sm, bottom: Space.sm })
+          .padding({ left: Space.lg, right: Space.lg, top: Space.sm, bottom: Space.sm })
+          .borderRadius(Radius.pill)
+          .backgroundColor(this.colors.surface)
+          .border({ width: 0.5, color: this.colors.border })
           .onClick(() => {
             tap();
             const caller = this.conversation() !== null ? this.conversation()!.parentId : null;
